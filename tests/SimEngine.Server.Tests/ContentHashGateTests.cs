@@ -23,6 +23,7 @@ public sealed class ContentHashGateTests : IAsyncLifetime
         [
             WorldCatalog.ResolvePath(WorldCatalog.Find(WorldId)!),
             WorldCatalog.ResolveCountriesPath(WorldCatalog.Find(WorldId)!),
+            WorldCatalog.SetupPath,
         ],
         GameContentDefaults.ContentVersion);
 

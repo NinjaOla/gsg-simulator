@@ -1,0 +1,11 @@
+{
+  "startDate": "1836-01-01",
+  "annualGrowthRateE6": 5000,
+  "monthlyProductionE2": 100,
+  "initialTreasuryE2": 0,
+  "standalone": {
+    "provincePopulation": 1000000,
+    "countryTag": "DEU",
+    "countryName": "Germany"
+  }
+}

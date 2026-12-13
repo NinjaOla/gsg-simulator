@@ -44,7 +44,6 @@ public sealed class StaticWorld
         var asset = WorldCatalog.Find(worldId)
             ?? throw new ArgumentException($"Unknown world id '{worldId}'.", nameof(worldId));
         var worldPath = WorldCatalog.ResolvePath(asset);
-        var countriesPath = WorldCatalog.ResolveCountriesPath(asset);
 
         WorldLoadResult result;
         using (var stream = new FileStream(worldPath, FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -55,7 +54,7 @@ public sealed class StaticWorld
         // Same adjacency the server's state is built with (includes edge-less provinces).
         var adjacency = WorldLoaders.LoadIntoState(result).Adjacency;
         var provinces = result.Provinces.OrderBy(p => p.ProvinceId.Value).ToArray();
-        var contentHash = ContentHasher.ComputeFromFiles([worldPath, countriesPath], GameContentDefaults.ContentVersion);
+        var contentHash = WorldCatalog.ComputeContentHash(asset);
 
         return new StaticWorld(worldId, contentHash, provinces, adjacency);
     }

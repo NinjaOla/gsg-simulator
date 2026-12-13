@@ -290,17 +290,46 @@ public abstract class GatewayTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Lobby_ControlIsExclusive_ReplicatedAndLockedAtStart()
+    {
+        var (_, host) = await HostGameAsync();
+        var guest = await _harness.ConnectAsync("guest", Ct);
+        var other = await guest.JoinGameAsync(host.SessionId, _contentHash, Ct);
+        await using var view = await host.SubscribeAsync(Ct);
+        var alpha = view.Cache.Countries.Single(c => c.Tag == "ALP");
+        Assert.NotNull(alpha.ControllableEntityId);
+        var select = new SelectEntityCommand(alpha.ControllableEntityId);
+
+        await other.SendCommandAsync(select, Ct);
+        await WaitUntilAsync(() => view.Cache.GetControlledCountry(guest.PlayerId)?.Tag == "ALP");
+        await Assert.ThrowsAsync<CommandRejectedException>(() => host.SendCommandAsync(select, Ct));
+        await Assert.ThrowsAsync<CommandRejectedException>(() => other.SendCommandAsync(new SelectEntityCommand(0), Ct));
+        Assert.Equal(alpha.ControllableEntityId, (await host.GetStatusAsync(Ct)).Players.Single(p => p.Id == guest.PlayerId).ControlledEntityId);
+
+        await other.SendCommandAsync(new SelectEntityCommand(null), Ct);
+        await host.SendCommandAsync(select, Ct);
+        await host.StartGameAsync(paused: true, Ct);
+        await Assert.ThrowsAsync<CommandRejectedException>(() => host.SendCommandAsync(new SelectEntityCommand(null), Ct));
+        await WaitUntilAsync(() => view.Cache.GetControlledCountry(host.PlayerId)?.Tag == "ALP");
+        Assert.Null(view.Cache.GetControlledCountry(guest.PlayerId));
+    }
+
+    [Fact]
     public async Task GuestDisconnecting_AfterStart_StaysMemberMarkedDisconnected()
     {
         var (_, hostSession) = await HostGameAsync();
         var guest = await _harness.ConnectAsync("guest", Ct);
-        await guest.JoinGameAsync(hostSession.SessionId, _contentHash, Ct);
-        await hostSession.StartGameAsync(paused: true, Ct);
+        var session = await guest.JoinGameAsync(hostSession.SessionId, _contentHash, Ct);
         await using var hostView = await hostSession.SubscribeAsync(Ct);
+        var id = hostView.Cache.Countries[0].ControllableEntityId;
+        Assert.NotNull(id);
+        await session.SendCommandAsync(new SelectEntityCommand(id), Ct);
+        await hostSession.StartGameAsync(paused: true, Ct);
 
         await guest.DisposeAsync();
 
         await WaitUntilAsync(() => hostView.Cache.Players.Any(p => p.Id == guest.PlayerId && !p.Connected));
+        Assert.Null(hostView.Cache.Players.Single(p => p.Id == guest.PlayerId).ControlledEntityId);
         Assert.Equal(SessionStage.Paused, hostView.Cache.Stage);
     }
 

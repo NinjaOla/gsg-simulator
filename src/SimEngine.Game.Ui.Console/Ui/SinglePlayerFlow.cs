@@ -54,7 +54,13 @@ public static class SinglePlayerFlow
             {
                 // Single-player keeps debug commands on so `step` works while paused.
                 lobby.UpdateSettings(lobby.State.Settings with { AllowDebugCommands = true });
-                return quickStart ? lobby.Start() : LobbyScreen.Run(lobby);
+                if (!quickStart)
+                {
+                    return LobbyScreen.Run(lobby);
+                }
+
+                LobbyScreen.ChooseCountry(lobby);
+                return lobby.Start();
             }
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException or InvalidOperationException or ContentMismatchException or CommandRejectedException or RemoteRequestException)

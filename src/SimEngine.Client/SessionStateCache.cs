@@ -132,6 +132,17 @@ public sealed class SessionStateCache
         }
     }
 
+    /// <summary>Resolves a player's current assignment from the replicated session state.</summary>
+    public CountryState? GetControlledCountry(string playerId)
+    {
+        lock (_gate)
+        {
+            return _players.FirstOrDefault(p => p.Id == playerId)?.ControlledEntityId is { } id
+                ? _countries.Values.FirstOrDefault(c => c.ControllableEntityId == id)
+                : null;
+        }
+    }
+
     /// <summary>The most recent game events, oldest first (capped).</summary>
     public IReadOnlyList<string> Events
     {

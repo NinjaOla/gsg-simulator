@@ -340,13 +340,14 @@ internal sealed class GameScreen
             _ => "[red]Ended[/]",
         };
         var role = state.HostPlayerId == _session.PlayerId ? "host" : "player";
+        var country = state.GetControlledCountry(_session.PlayerId)?.Tag ?? "spectator";
 
         return new Rows(
             new Rule($"[bold gold1]{Markup.Escape(_session.WorldName)}[/]").RuleStyle("gold1 dim"),
             new Markup(
                 $"[bold]{state.CurrentDate:yyyy-MM-dd}[/]  [dim]tick {state.TickNumber}[/]   {stage}   " +
                 $"speed [bold]{state.Speed}[/][dim]/{GameSettings.MaxSpeed}[/]   " +
-                $"[dim]{Markup.Escape(_session.PlayerId)} ({role}) · {_session.ProvinceCount} provinces[/]"));
+                $"[dim]{Markup.Escape(_session.PlayerId)} ({role}, {Markup.Escape(country)}) · {_session.ProvinceCount} provinces[/]"));
     }
 
     private Rows BuildEvents()

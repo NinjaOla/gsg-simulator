@@ -1,3 +1,6 @@
+using SimEngine.Contracts;
+using SimEngine.Ids;
+
 namespace SimEngine.Server;
 
 /// <summary>
@@ -9,6 +12,9 @@ public sealed record SessionRuntimeOptions
 {
     /// <summary>Production defaults: speed 1 = 5 s, 2 = 2 s, 3 = 1 s, 4 = 0.25 s, 5 = no wait.</summary>
     public static SessionRuntimeOptions Default { get; } = new();
+
+    /// <summary>Maps supported game inputs to authoritative orders. Null rejects unsupported inputs.</summary>
+    public Func<EntityId, EntityIntent, IEntityCommand?>? CreateEntityCommand { get; init; }
 
     /// <summary>
     /// Minimum wall-clock time per tick, indexed by speed level − 1. The next

@@ -122,7 +122,7 @@ public sealed class ActorEngineParityTests : IAsyncLifetime
         var definition = GameDefinition.CreateDefault(
             scenarioId: WorldId,
             contentVersion: GameContentDefaults.ContentVersion,
-            contentHash: ContentHasher.ComputeFromFiles([worldPath, countriesPath], GameContentDefaults.ContentVersion));
+            contentHash: WorldCatalog.ComputeContentHash(asset));
 
         return new SimulationEngine(
             new SimulationEngineOptions

@@ -17,6 +17,10 @@
     project (UI, server, tools, tests) so they are not duplicated per project.
   -->
   <ItemGroup>
+    <Content Include="..\..\data\setup\defaults.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>Worlds\setup\defaults.json</Link>
+    </Content>
     <Content Include="..\..\data\custom-test\grid4.geojson">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <Link>Worlds\grid4.geojson</Link>

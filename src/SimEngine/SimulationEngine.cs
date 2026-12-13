@@ -1,6 +1,7 @@
 using SimEngine.Events;
 using SimEngine.Random;
 using SimEngine.State;
+using SimEngine.State.Components;
 using SimEngine.State.Serialization;
 using SimEngine.Systems;
 using SimEngine.Time;
@@ -20,6 +21,7 @@ public sealed class SimulationEngine
     private readonly SimulationTimeProvider _time;
     private readonly Xoshiro256StarStar _random;
     private readonly DeferredEventBus _events;
+    private readonly DeferredEventBus _commands = new();
     private readonly SimulationState _state;
     private readonly Dictionary<string, Xoshiro256StarStar> _systemRandoms;
     private long _tickNumber;
@@ -34,6 +36,7 @@ public sealed class SimulationEngine
         _random = new Xoshiro256StarStar(options.Seed);
         _events = new DeferredEventBus();
         _state = options.InitialState ?? new SimulationState();
+        _commands.Subscribe<IEntityCommand>(ExecuteCommand);
 
         var systemList = systems.ToArray();
         _graph = SystemDependencyGraph.Build(systemList);
@@ -75,6 +78,32 @@ public sealed class SimulationEngine
     public SimulationState State => _state;
 
     public long TickNumber => _tickNumber;
+
+    public string? ValidateCommand(IEntityCommand command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return _state.Entities.Has<ControllableComponent>(command.Issuer)
+            ? command.Validate(_state)
+            : $"Entity {command.Issuer} is not controllable.";
+    }
+
+    /// <summary>Deliver in submission order before systems run, separately from end-of-tick events.</summary>
+    public void EnqueueCommand(IEntityCommand command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        _commands.Publish(command);
+    }
+
+    private void ExecuteCommand(IEntityCommand command)
+    {
+        if (ValidateCommand(command) is { } reason)
+        {
+            _events.Publish(new EntityCommandRejected(command.Issuer, reason));
+            return;
+        }
+
+        command.Apply(_state);
+    }
 
     public IReadOnlyList<IReadOnlyList<ISimulationSystem>> Batches => _graph.Batches;
 
@@ -143,6 +172,11 @@ public sealed class SimulationEngine
         try
         {
             ct.ThrowIfCancellationRequested();
+
+            if (_commands.PendingCount > 0)
+            {
+                _commands.Flush();
+            }
 
             foreach (var batch in _graph.Batches)
             {

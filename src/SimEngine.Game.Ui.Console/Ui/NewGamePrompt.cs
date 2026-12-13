@@ -1,4 +1,5 @@
 using System.Globalization;
+using SimEngine.Game.Seeding;
 using SimEngine.Game.Worlds;
 using Spectre.Console;
 
@@ -33,14 +34,25 @@ internal static class NewGamePrompt
             return null;
         }
 
+        GameSetup setup;
+        try
+        {
+            setup = GameSetup.Load();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            MainMenu.ShowNotice($"[red]Could not load game setup:[/] {Markup.Escape(ex.Message)}");
+            return null;
+        }
+
         var startDateStr = AnsiConsole.Prompt(
             new TextPrompt<string>("Start date [dim](yyyy-MM-dd)[/]:")
-                .DefaultValue("1836-01-01")
+                .DefaultValue(setup.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
                 .Validate(s =>
                     DateTimeOffset.TryParseExact(s, "yyyy-MM-dd",
                         CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
                         ? ValidationResult.Success()
-                        : ValidationResult.Error("[red]Enter a date like 1836-01-01[/]")));
+                        : ValidationResult.Error("[red]Enter a date in yyyy-MM-dd format[/]")));
 
         var startDate = DateTimeOffset.ParseExact(startDateStr, "yyyy-MM-dd", CultureInfo.InvariantCulture);
 

@@ -7,6 +7,9 @@ namespace SimEngine.Contracts;
 /// </summary>
 public sealed record CountryState
 {
+    /// <summary>Selection key supplied by the server, null for non-playable countries.</summary>
+    public uint? ControllableEntityId { get; init; }
+
     /// <summary>Stable short identifier (e.g. "DEU").</summary>
     public string Tag { get; init; } = string.Empty;
 

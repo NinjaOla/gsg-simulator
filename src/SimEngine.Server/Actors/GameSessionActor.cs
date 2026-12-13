@@ -7,6 +7,7 @@ using SimEngine.Game.Components;
 using SimEngine.Game.Events;
 using SimEngine.Game.Seeding;
 using SimEngine.Game.Worlds;
+using SimEngine.Ids;
 using SimEngine.State;
 using SimEngine.State.Components;
 using SimEngine.State.Loading;
@@ -36,12 +37,14 @@ public sealed class GameSessionActor : ReceiveActor
     private readonly SessionRuntimeOptions _options;
     private readonly SortedDictionary<string, PlayerInfo> _players = new(StringComparer.Ordinal);
     private readonly List<string> _pendingStreamEvents = [];
+    private readonly List<(string PlayerId, IEntityCommand Command)> _pendingOrders = [];
     private readonly Dictionary<string, long> _lastPublishedFunds = new(StringComparer.Ordinal);
     private readonly Dictionary<IActorRef, SubscriberState> _subscribers = [];
 
     private SimulationEngine? _engine;
     private string? _contentHash;
     private IDisposable? _engineEventSubscription;
+    private IDisposable? _rejectionSubscription;
     private SessionStage _stage = SessionStage.Lobby;
     private GameSettings _settings = new();
     private int _speed;
@@ -122,9 +125,7 @@ public sealed class GameSessionActor : ReceiveActor
         state.Metadata[WorldNameMetadataKey] = asset.DisplayName;
         state.Metadata[GameManifestMetadata.ScenarioIdKey] = msg.WorldId;
 
-        _contentHash = ContentHasher.ComputeFromFiles(
-            [worldPath, countriesPath],
-            GameContentDefaults.ContentVersion);
+        _contentHash = WorldCatalog.ComputeContentHash(asset);
 
         var definition = GameDefinition.CreateDefault(
             scenarioId: msg.WorldId,
@@ -195,13 +196,18 @@ public sealed class GameSessionActor : ReceiveActor
     }
 
     /// <summary>
-    /// Applies a command immediately. The actor never processes a message
-    /// mid-step, so this is always a tick boundary.
+    /// Session controls apply immediately between steps. Entity orders wait for the next tick.
     /// </summary>
     private void ApplyCommand(string playerId, PlayerCommand command)
     {
         switch (command)
         {
+            case SelectEntityCommand select:
+                SelectEntity(playerId, select.EntityId);
+                break;
+            case EntityIntent intent:
+                QueueOrder(playerId, intent);
+                break;
             case PausePlayerCommand:
                 RequirePermission(playerId, _settings.PauseControl, "pause the game");
                 Pause();
@@ -217,6 +223,55 @@ public sealed class GameSessionActor : ReceiveActor
             default:
                 throw new CommandRejectedException($"Unsupported command '{command.GetType().Name}'.");
         }
+    }
+
+    private void SelectEntity(string playerId, uint? entityId)
+    {
+        RequireStage(SessionStage.Lobby, "Control can only be changed in the lobby.");
+        var player = _players[playerId];
+        if (entityId is { } id)
+        {
+            if (!GetEngine().State.Entities.Has<ControllableComponent>(new EntityId(id)))
+            {
+                throw new CommandRejectedException("This entity is not controllable.");
+            }
+
+            if (_players.Values.Any(p => p.Id != playerId && p.ControlledEntityId == id))
+            {
+                throw new CommandRejectedException("Another player already controls this entity.");
+            }
+        }
+
+        _players[playerId] = player with { ControlledEntityId = entityId };
+        PublishStatus();
+    }
+
+    private void QueueOrder(string playerId, EntityIntent intent)
+    {
+        if (_stage is not (SessionStage.Running or SessionStage.Paused))
+        {
+            throw new CommandRejectedException("The game is not in progress.");
+        }
+
+        if (_players[playerId].ControlledEntityId is not { } id)
+        {
+            throw new CommandRejectedException("Spectators cannot issue entity orders.");
+        }
+
+        var issuer = new EntityId(id);
+        var command = _options.CreateEntityCommand?.Invoke(issuer, intent)
+            ?? throw new CommandRejectedException($"Unsupported intent '{intent.GetType().Name}'.");
+        if (command.Issuer != issuer)
+        {
+            throw new CommandRejectedException("The order does not match the controlled entity.");
+        }
+
+        if (GetEngine().ValidateCommand(command) is { } reason)
+        {
+            throw new CommandRejectedException(reason);
+        }
+
+        _pendingOrders.Add((playerId, command));
     }
 
     private void Pause()
@@ -313,7 +368,8 @@ public sealed class GameSessionActor : ReceiveActor
             return Ack.Instance;
         }
 
-        _players[msg.PlayerId] = player with { Connected = false };
+        _players[msg.PlayerId] = player with { Connected = false, ControlledEntityId = null };
+        _pendingOrders.RemoveAll(order => order.PlayerId == msg.PlayerId);
         PublishStatus();
         return Ack.Instance;
     }
@@ -325,6 +381,7 @@ public sealed class GameSessionActor : ReceiveActor
             return;
         }
 
+        _pendingOrders.RemoveAll(order => order.PlayerId == playerId);
         if (_hostPlayerId == playerId)
         {
             EndSession(hostLeftReason);
@@ -461,6 +518,12 @@ public sealed class GameSessionActor : ReceiveActor
 
     private void RunTick(SimulationEngine engine)
     {
+        foreach (var (_, command) in _pendingOrders)
+        {
+            engine.EnqueueCommand(command);
+        }
+
+        _pendingOrders.Clear();
         engine.Step();
         PublishUpdate(CurrentTick(engine, ticksExecuted: 1));
     }
@@ -475,7 +538,7 @@ public sealed class GameSessionActor : ReceiveActor
     private void RequireMember(string playerId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(playerId);
-        if (!_players.ContainsKey(playerId))
+        if (!_players.TryGetValue(playerId, out var player) || !player.Connected)
         {
             throw new CommandRejectedException($"Player '{playerId}' is not a member of this session.");
         }
@@ -617,6 +680,9 @@ public sealed class GameSessionActor : ReceiveActor
     {
         _engineEventSubscription?.Dispose();
         _engineEventSubscription = null;
+        _rejectionSubscription?.Dispose();
+        _rejectionSubscription = null;
+        _pendingOrders.Clear();
         _pendingStreamEvents.Clear();
         _lastPublishedFunds.Clear();
         _players.Clear();
@@ -628,6 +694,13 @@ public sealed class GameSessionActor : ReceiveActor
     /// <summary>Starts collecting game events for the per-tick broadcast.</summary>
     private void CompleteInitialization(SimulationEngine engine)
     {
+        _rejectionSubscription = engine.Events.Subscribe<EntityCommandRejected>(e =>
+        {
+            if (_pendingStreamEvents.Count < MaxEventsPerUpdate)
+            {
+                _pendingStreamEvents.Add($"Order rejected for {e.Issuer}: {e.Reason}");
+            }
+        });
         _engineEventSubscription = engine.Events.Subscribe<IncomeCollectedEvent>(e =>
         {
             if (_pendingStreamEvents.Count < MaxEventsPerUpdate)
@@ -844,6 +917,7 @@ public sealed class GameSessionActor : ReceiveActor
 
             countries.Add(new CountryState
             {
+                ControllableEntityId = engine.State.Entities.Has<ControllableComponent>(countryId) ? countryId.Value : null,
                 Tag = country.Tag,
                 DisplayName = country.DisplayName,
                 FundsE2 = funds,

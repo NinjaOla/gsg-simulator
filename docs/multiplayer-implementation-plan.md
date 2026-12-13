@@ -4,7 +4,7 @@ This document tracks the phased rollout for an Akka.NET-based multiplayer runtim
 
 ## Goals
 
-- Use **Akka.NET end-to-end** for lobby, sessions, country actors, and client/server communication.
+- Use **Akka.NET** for the server lobby, sessions, and gateway. Clients use the wire protocol.
 - Keep **single-player on the same client/server architecture** as multiplayer.
 - Keep `SimEngine` and `SimEngine.Game` **framework-free** and authoritative for simulation behavior.
 - Let actors be the running parts of the app while the engine remains the only simulation authority.
@@ -65,19 +65,16 @@ Responsibilities:
 - own the tick timer / lockstep gate
 - publish queued commands to the engine event bus before stepping
 - broadcast snapshots/deltas after each tick
-- supervise country and observer child actors
+- manage exclusive control assignments separately from world ownership
 
-### `CountryActor`
+### Entity control
 
-Responsibilities:
-- represent one country/nation at the app layer
-- observe current synchronized state
-- decide and issue commands
-- never mutate authoritative simulation state directly
-
-Variants:
-- `AICountryActor`
-- `PlayerCountryActor`
+The game marks eligible entities with `ControllableComponent`. This game marks
+countries; the engine does not require a particular entity type. In the lobby,
+`SelectEntityCommand` requests exclusive control or releases it with `null`.
+Unassigned players spectate. Host and clock permissions are independent of control.
+Assignments lock at start, clear on leave or disconnect, and are not saved.
+Loading restores eligibility, not the identities of the previous players.
 
 ### `ObserverActor` / client bridge actor
 
@@ -96,14 +93,12 @@ Responsibilities:
 
 ## Command and Tick Flow
 
-1. Client UI submits a player command.
-2. Client bridge actor sends that command to the target server session.
-3. AI or player country actors may also issue commands for the same tick.
-4. `GameSessionActor` queues all commands for tick `N`.
-5. On the tick boundary, `GameSessionActor` publishes queued commands into `DeferredEventBus`.
-6. `SimulationEngine.Step()` runs once and resolves the tick deterministically.
-7. `GameSessionActor` collects the resulting state snapshot/delta.
-8. Observer/client actors receive updates and feed them to the frontend.
+1. The client submits input through `SessionClient`. The gateway supplies the player identity.
+2. Session controls apply between ticks, including while paused. Gameplay inputs derive from `EntityIntent` and carry no issuer.
+3. The session resolves the player's entity and invokes `SessionRuntimeOptions.CreateEntityCommand`. Register each supported input on `PlayerCommand` for wire serialization and map it to an `IEntityCommand` on the server. Unmapped inputs are rejected.
+4. The session checks issuer and validity, queues accepted orders in receipt order, and drops pending orders when the player leaves or disconnects. An acknowledgement means queued, not executed.
+5. `SimulationEngine.Step()` drains a separate `DeferredEventBus` before systems run, rechecking controllability and game rules before applying each order. Validation must be side-effect free.
+6. End-of-tick events, including order rejections, and state updates reach clients through their subscriptions.
 
 This keeps actors at the orchestration layer and the simulation engine at the authority layer.
 
@@ -191,18 +186,12 @@ Deliverable:
 Deliverable:
 - `ConsoleHost` runs through the client/server boundary in both SP and MP modes
 
-### Phase 5 — Country Actors
+### Phase 5 — Controllers
 
-1. Add `CountryActor` base behavior on the server side.
-2. Add `AICountryActor`.
-3. Add `PlayerCountryActor`.
-4. Have `GameSessionActor` spawn country actors for session countries.
-5. Feed synchronized state into country actors.
-6. Have country actors emit commands back to the session actor.
-7. Ensure the session actor remains the only writer to the engine.
-
-Deliverable:
-- countries run as actors while still issuing commands into the authoritative engine
+Human assignments and the order pipeline are in place. Future AI controllers
+can observe unassigned entities and submit orders through the same validation
+path. Entities remain simulation state, not actors. `GameSessionActor` remains
+the only writer to the engine.
 
 ### Phase 6 — Multiplayer Hosting
 

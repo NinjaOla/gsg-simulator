@@ -1,6 +1,7 @@
 using SimEngine.Game.Components;
 using SimEngine.Ids;
 using SimEngine.State;
+using SimEngine.State.Components;
 using SimEngine.State.Loading;
 
 namespace SimEngine.Game.Seeding;
@@ -12,24 +13,27 @@ namespace SimEngine.Game.Seeding;
 /// </summary>
 public static class GameWorldSeeder
 {
-    private const long InitialPopulation = 1_000_000;
-    private const int AnnualGrowthRateE6 = 5_000;   // 0.5 %/year
-    private const int ProductionE2 = 100;             // 1.00 units/month per province
-
     public static void Seed(SimulationState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        SeedProvinceEconomyAndPopulationFromState(state);
-        SeedPlaceholderCountry(state);
+        var setup = GameSetup.Load();
+        var standalone = setup.Standalone;
+        var country = CreateCountry(state, standalone.CountryTag, standalone.CountryName, setup);
+        foreach (var (provinceId, _) in state.Entities.Query<ProvinceComponent>())
+        {
+            SeedProvince(state, provinceId, standalone.ProvincePopulation, setup);
+            state.Relationships.Add(country, RelationshipLabel.Owns, provinceId);
+        }
     }
 
-    public static void Seed(SimulationState state, WorldLoadResult world, string countriesPath)
+    public static void Seed(SimulationState state, WorldLoadResult world, string countriesPath) =>
+        Seed(state, world, countriesPath, GameSetup.Load());
+
+    internal static void Seed(SimulationState state, WorldLoadResult world, string countriesPath, GameSetup setup)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(world);
         ArgumentException.ThrowIfNullOrWhiteSpace(countriesPath);
-
-        SeedProvinceEconomyAndPopulationFromSeeds(state, world.Provinces);
 
         var definitions = CountryDefinitionsLoader.Load(countriesPath);
         if (definitions.Count == 0)
@@ -37,23 +41,7 @@ public static class GameWorldSeeder
             throw new InvalidDataException($"Countries file '{countriesPath}' contained no countries.");
         }
 
-        SeedCountries(state, definitions);
-    }
-
-    private static void SeedProvinceEconomyAndPopulationFromState(SimulationState state)
-    {
-        foreach (var (provinceId, _) in state.Entities.Query<SimEngine.State.Components.ProvinceComponent>())
-        {
-            state.Entities.Attach(provinceId, new PopulationComponent(InitialPopulation, AnnualGrowthRateE6));
-            state.Entities.Attach(provinceId, new EconomyComponent(ProductionE2));
-        }
-    }
-
-    private static void SeedProvinceEconomyAndPopulationFromSeeds(
-        SimulationState state,
-        IReadOnlyList<ProvinceSeed> seeds)
-    {
-        foreach (var seed in seeds)
+        foreach (var seed in world.Provinces)
         {
             var provinceEntityId = seed.ProvinceId.AsEntity();
             if (!state.Entities.Exists(provinceEntityId))
@@ -62,26 +50,30 @@ public static class GameWorldSeeder
                     $"Province {seed.ProvinceId} from world seed did not exist in SimulationState.");
             }
 
-            state.Entities.Attach(provinceEntityId, new PopulationComponent(seed.InitialPopulation, AnnualGrowthRateE6));
-            state.Entities.Attach(provinceEntityId, new EconomyComponent(ProductionE2));
+            SeedProvince(state, provinceEntityId, seed.InitialPopulation, setup);
         }
+
+        SeedCountries(state, definitions, setup);
     }
 
-    private static void SeedPlaceholderCountry(SimulationState state)
+    private static void SeedProvince(SimulationState state, EntityId id, long population, GameSetup setup)
+    {
+        state.Entities.Attach(id, new PopulationComponent(population, setup.AnnualGrowthRateE6));
+        state.Entities.Attach(id, new EconomyComponent(setup.MonthlyProductionE2));
+    }
+
+    private static EntityId CreateCountry(SimulationState state, string tag, string name, GameSetup setup)
     {
         var country = state.Entities.Create();
-        state.Entities.Attach(country, new CountryComponent("DEU", "Germany"));
-        state.Entities.Attach(country, new TreasuryComponent(0L));
-
-        foreach (var (provinceId, _) in state.Entities.Query<SimEngine.State.Components.ProvinceComponent>())
-        {
-            state.Relationships.Add(country, RelationshipLabel.Owns, provinceId);
-        }
+        state.Entities.Attach(country, new CountryComponent(tag, name));
+        state.Entities.Attach(country, new ControllableComponent());
+        state.Entities.Attach(country, new TreasuryComponent(setup.InitialTreasuryE2));
+        return country;
     }
 
-    private static void SeedCountries(SimulationState state, IReadOnlyList<CountryDefinition> definitions)
+    private static void SeedCountries(SimulationState state, IReadOnlyList<CountryDefinition> definitions, GameSetup setup)
     {
-        var provinceEntityIds = state.Entities.Query<SimEngine.State.Components.ProvinceComponent>()
+        var provinceEntityIds = state.Entities.Query<ProvinceComponent>()
             .Select(static x => x.Id)
             .ToHashSet();
         var ownedByCountry = new Dictionary<ProvinceId, string>();
@@ -114,9 +106,7 @@ public static class GameWorldSeeder
                     $"Country '{def.Tag}' capital {def.CapitalProvinceId} must be listed in owns[].");
             }
 
-            var country = state.Entities.Create();
-            state.Entities.Attach(country, new CountryComponent(def.Tag, def.DisplayName));
-            state.Entities.Attach(country, new TreasuryComponent(0L));
+            var country = CreateCountry(state, def.Tag, def.DisplayName, setup);
 
             foreach (var provinceId in def.OwnedProvinceIds)
             {

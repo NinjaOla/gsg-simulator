@@ -1,3 +1,5 @@
+using SimEngine.Client;
+using SimEngine.Contracts;
 using SimEngine.Game.Ui.Stride;
 using Stride.CommunityToolkit.Engine;
 using Stride.CommunityToolkit.Games;
@@ -10,22 +12,50 @@ using Stride.Input;
 using Stride.UI;
 using Stride.UI.Controls;
 using Stride.UI.Panels;
-using System.Text.Json;
+using System.Net.Sockets;
 
 using var game = new Game();
 var selection = GeoJsonSelection.Parse(args);
+var address = args.FirstOrDefault(a => a.StartsWith("--connect=", StringComparison.OrdinalIgnoreCase))?["--connect=".Length..];
+var playerName = args.FirstOrDefault(a => a.StartsWith("--name=", StringComparison.OrdinalIgnoreCase))?["--name=".Length..] ?? "Stride";
+using var shutdown = new CancellationTokenSource();
+var connection = new StrideSession();
+Task? pending = null;
+string? error = null;
+int lobbyIndex = 0;
+int countryIndex = 0;
+CountryState[] countries = [];
+TextBlock? status = null;
 
 Entity? sphereEntity = null;
-Entity? menuUiEntity = null;
+Action? begin = null;
+StackPanel? overlay = null;
 Scene? activeScene = null;
 Entity? activeCameraEntity = null;
 bool inMainMenu = true;
 float spinAngle = 0f;
 const float SphereDiameter = 4.5f;
 
-SpriteFont? menuFont = null;
-
-game.Run(start: Start, update: Update);
+try
+{
+    game.Run(start: Start, update: Update);
+}
+finally
+{
+    shutdown.Cancel();
+    try
+    {
+        pending?.GetAwaiter().GetResult();
+    }
+    catch (OperationCanceledException) when (shutdown.IsCancellationRequested)
+    {
+        Console.WriteLine("Session request cancelled on exit.");
+    }
+    finally
+    {
+        connection.DisposeAsync().AsTask().GetAwaiter().GetResult();
+    }
+}
 
 void Start(Scene rootScene)
 {
@@ -54,14 +84,7 @@ void Start(Scene rootScene)
 
     activeCameraEntity = cameraEntity;
 
-    try
-    {
-        menuFont = game.Content.Load<SpriteFont>("StrideDefaultFont");
-    }
-    catch
-    {
-        // Keep menu functional even if explicit font load fails.
-    }
+    var menuFont = game.Content.Load<SpriteFont>("StrideDefaultFont");
 
     var menuLayout = new StackPanel
     {
@@ -80,7 +103,7 @@ void Start(Scene rootScene)
 
     menuLayout.Children.Add(new TextBlock
     {
-        Text = "Press Enter to Start",
+        Text = selection.IsPreview ? "Map preview" : address is null ? "Single player" : $"Multiplayer: {address}",
         TextColor = new Color(198, 214, 226),
         TextSize = 24f,
         Font = menuFont,
@@ -88,7 +111,7 @@ void Start(Scene rootScene)
 
     menuLayout.Children.Add(new TextBlock
     {
-        Text = "(or click the buttons)",
+        Text = "Press Enter or click Start",
         TextColor = new Color(176, 196, 214),
         TextSize = 16f,
         Font = menuFont,
@@ -122,7 +145,6 @@ void Start(Scene rootScene)
         SizeToContent = true,
         ClickMode = ClickMode.Release,
     };
-    startButton.Click += (_, _) => StartGameScene();
     menuLayout.Children.Add(startButton);
 
     menuLayout.Children.Add(new TextBlock
@@ -162,7 +184,7 @@ void Start(Scene rootScene)
         VerticalAlignment = VerticalAlignment.Stretch,
     };
     menuRoot.Children.Add(menuLayout);
-    menuUiEntity = new Entity("MainMenuUI")
+    var menuUiEntity = new Entity("MainMenuUI")
     {
         new UIComponent
         {
@@ -172,27 +194,53 @@ void Start(Scene rootScene)
     };
     scene.Entities.Add(menuUiEntity);
 
-    var geoJsonPath = selection.ResolvePath();
-    var featureCount = TryCountFeatures(geoJsonPath);
-    global::System.Console.WriteLine($"Main menu loaded. GeoJSON ready in memory: {geoJsonPath} features={featureCount}");
-    global::System.Console.WriteLine("Press Enter to start game scene.");
+    void BeginSession()
+    {
+        if (!inMainMenu)
+        {
+            return;
+        }
+
+        inMainMenu = false;
+        if (selection.IsPreview)
+        {
+            scene.Entities.Remove(menuUiEntity);
+            StartGameScene(selection.ResolvePath());
+            return;
+        }
+
+        menuLayout.Children.Clear();
+        overlay = menuLayout;
+        status = new TextBlock { TextSize = 22f, TextColor = Color.White, Font = menuFont, Text = "Connecting..." };
+        menuLayout.Children.Add(status);
+        pending = Task.Run(() => connection.ConnectAsync(address, playerName, selection.WorldId, shutdown.Token));
+    }
+
+    startButton.Click += (_, _) => BeginSession();
+    begin = BeginSession;
 }
 
 void Update(Scene _, GameTime gameTime)
 {
+    if (game.Input.IsKeyPressed(Keys.Escape))
+    {
+        game.Exit();
+        return;
+    }
+
     if (inMainMenu)
     {
         if (game.Input.IsKeyPressed(Keys.Enter) || game.Input.IsKeyPressed(Keys.S))
         {
-            StartGameScene();
-        }
-
-        if (game.Input.IsKeyPressed(Keys.Escape))
-        {
-            game.Exit();
+            begin?.Invoke();
         }
 
         return;
+    }
+
+    if (status is not null)
+    {
+        UpdateSession(status);
     }
 
     if (sphereEntity is null)
@@ -204,19 +252,124 @@ void Update(Scene _, GameTime gameTime)
     sphereEntity.Transform.Rotation = Quaternion.RotationAxis(Vector3.UnitY, spinAngle);
 }
 
-void StartGameScene()
+void UpdateSession(TextBlock text)
 {
-    if (activeScene is null || !inMainMenu)
+    if (pending is { IsCompleted: false })
     {
+        text.Text = "Waiting for server...   Esc: exit";
         return;
     }
 
-    inMainMenu = false;
-
-    if (menuUiEntity is not null)
+    if (pending is { } completed)
     {
-        activeScene.Entities.Remove(menuUiEntity);
-        menuUiEntity = null;
+        pending = null;
+        try
+        {
+            completed.GetAwaiter().GetResult();
+            error = null;
+        }
+        catch (Exception ex) when (ex is IOException or SocketException or TimeoutException or InvalidDataException
+            or InvalidOperationException or ArgumentException or ContentMismatchException or CommandRejectedException or RemoteRequestException)
+        {
+            error = ex.Message;
+        }
+    }
+
+    var notice = error is null ? "" : $"\n{error}";
+    var ct = shutdown.Token;
+    if (connection.State is not { } state || connection.Session is not { } session)
+    {
+        if (!connection.IsConnected || address is null)
+        {
+            text.Text = $"Could not open session. Esc: exit{notice}";
+            return;
+        }
+
+        var lobbies = connection.Lobbies;
+        lobbyIndex = MoveSelection(lobbyIndex, lobbies.Length + 1);
+        var existing = lobbyIndex == 0 ? null : lobbies[lobbyIndex - 1];
+        var label = existing is null ? $"Create game: {selection.WorldId}" : $"Join {existing.Name} ({existing.PlayerCount} players)";
+        text.Text = $"Multiplayer   {lobbyIndex + 1}/{lobbies.Length + 1}\n{label}\nLeft/Right: browse   Enter: open   R: refresh   Esc: exit{notice}";
+        if (game.Input.IsKeyPressed(Keys.R))
+        {
+            pending = connection.RefreshAsync(ct);
+        }
+        else if (game.Input.IsKeyPressed(Keys.Enter))
+        {
+            pending = Task.Run(() => connection.OpenAsync(selection.WorldId, existing, ct));
+        }
+
+        return;
+    }
+
+    if (state.EndReason is { } reason)
+    {
+        text.Text = $"Session ended: {reason}\nEsc: exit";
+        return;
+    }
+
+    var controlled = state.GetControlledCountry(session.PlayerId);
+    var role = controlled?.DisplayName ?? "Spectator";
+    if (state.Stage == SessionStage.Lobby)
+    {
+        if (countries.Length == 0)
+        {
+            countries = state.Countries.Where(c => c.ControllableEntityId.HasValue).ToArray();
+        }
+
+        countryIndex = MoveSelection(countryIndex, countries.Length + 1);
+        var choice = countryIndex == 0 ? null : countries[countryIndex - 1];
+        var owner = choice is null ? null : state.Players.FirstOrDefault(p => p.ControlledEntityId == choice.ControllableEntityId);
+        var label = choice is null ? "Spectate" : $"{choice.Tag} - {choice.DisplayName} ({owner?.Name ?? "available"})";
+        var host = state.HostPlayerId == session.PlayerId;
+        text.Text = $"{state.WorldName}   {state.Players.Count} players\nPlaying as: {role}\n\n{countryIndex + 1}/{countries.Length + 1}   {label}\n" +
+            "Left/Right: browse   Enter: select   Esc: exit\n" +
+            (host ? "S: start game" : "Waiting for host to start") + notice;
+        if (game.Input.IsKeyPressed(Keys.Enter))
+        {
+            pending = session.SendCommandAsync(new SelectEntityCommand(choice?.ControllableEntityId), ct);
+        }
+        else if (host && game.Input.IsKeyPressed(Keys.S))
+        {
+            pending = session.StartGameAsync(ct: ct);
+        }
+
+        return;
+    }
+
+    if (sphereEntity is null)
+    {
+        StartGameScene(connection.MapPath!);
+        overlay!.VerticalAlignment = VerticalAlignment.Top;
+    }
+
+    text.Text = $"{role}   {state.CurrentDate:yyyy-MM-dd}   Tick {state.TickNumber}   {state.Stage}   Speed {state.Speed}\n" +
+        $"Space: pause/resume   Up/Down: speed   Esc: exit{notice}";
+    if (game.Input.IsKeyPressed(Keys.Space))
+    {
+        pending = session.SendCommandAsync(state.Stage == SessionStage.Paused ? new ResumePlayerCommand() : new PausePlayerCommand(), ct);
+    }
+    else if (game.Input.IsKeyPressed(Keys.Up) || game.Input.IsKeyPressed(Keys.Down))
+    {
+        var speed = state.Speed + (game.Input.IsKeyPressed(Keys.Up) ? 1 : -1);
+        if (GameSettings.IsValidSpeed(speed))
+        {
+            pending = session.SendCommandAsync(new SetSpeedPlayerCommand(speed), ct);
+        }
+    }
+}
+
+int MoveSelection(int index, int count)
+{
+    var delta = game.Input.IsKeyPressed(Keys.Right) ? 1 : game.Input.IsKeyPressed(Keys.Left) ? -1 : 0;
+    return (index + delta + count) % count;
+}
+
+void StartGameScene(string geoJsonPath)
+{
+    if (activeScene is null)
+    {
+        return;
     }
 
     sphereEntity = game.Create3DPrimitive(
@@ -234,7 +387,6 @@ void StartGameScene()
     // The toolkit maps Primitive3DEntityOptions.Size.X to SphereProceduralModel.Radius,
     // so the sphere's actual radius equals SphereDiameter (despite the name).
     var globeRadius = SphereDiameter;
-    var geoJsonPath = selection.ResolvePath();
 
     var borderEntity = GeoJsonBorderLines.CreateEntity(
         game,
@@ -274,31 +426,10 @@ void StartGameScene()
         $"Game scene started. Borders drawn from {geoJsonPath} provinces={provinceIndex.FeatureCount}");
 }
 
-static int TryCountFeatures(string geoJsonPath)
-{
-    try
-    {
-        using var stream = File.OpenRead(geoJsonPath);
-        using var doc = JsonDocument.Parse(stream);
-
-        if (!doc.RootElement.TryGetProperty("features", out var features)
-            || features.ValueKind != JsonValueKind.Array)
-        {
-            return 0;
-        }
-
-        return features.GetArrayLength();
-    }
-    catch
-    {
-        return 0;
-    }
-}
-
 internal sealed class GeoJsonSelection
 {
-    private const string DefaultGeoJson = "grid4.geojson";
-    private const string FullWorldGeoJson = "world_admin1.geojson";
+    public bool IsPreview => !string.IsNullOrWhiteSpace(customPath);
+    public string WorldId => useFullWorld ? "world_admin1" : "grid4";
 
     private readonly string? customPath;
     private readonly bool useFullWorld;
@@ -333,7 +464,7 @@ internal sealed class GeoJsonSelection
 
             if (arg.StartsWith("--geojson=", StringComparison.OrdinalIgnoreCase))
             {
-                customPath = arg[10..].Trim('"');
+                customPath = arg["--geojson=".Length..].Trim('"');
                 continue;
             }
 
@@ -349,70 +480,16 @@ internal sealed class GeoJsonSelection
 
     public string ResolvePath()
     {
-        if (!string.IsNullOrWhiteSpace(customPath))
+        ArgumentException.ThrowIfNullOrWhiteSpace(customPath);
+        foreach (var candidate in new[] { customPath, Path.Combine(AppContext.BaseDirectory, customPath) })
         {
-            return ResolveCustomPath(customPath);
-        }
-
-        var fileName = useFullWorld ? FullWorldGeoJson : DefaultGeoJson;
-        if (TryResolveExistingPath(
-            [
-                Path.Combine("Worlds", fileName),
-                Path.Combine(AppContext.BaseDirectory, "Worlds", fileName),
-                Path.Combine("data", "custom-test", fileName),
-                Path.Combine("data", "full-world", "states", fileName),
-                Path.Combine(AppContext.BaseDirectory, "data", "custom-test", fileName),
-                Path.Combine(AppContext.BaseDirectory, "data", "full-world", "states", fileName),
-            ],
-            out var resolved))
-        {
-            return resolved;
-        }
-
-        throw new FileNotFoundException(
-            $"Bundled GeoJSON not found for '{fileName}'. " +
-            "Tried Worlds/ and data/ locations relative to both current directory and app base directory. " +
-            "Use --geojson to pass an explicit file path.");
-    }
-
-    private static string ResolveCustomPath(string rawPath)
-    {
-        if (TryResolveExistingPath(
-            [
-                rawPath,
-                Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), rawPath)),
-                Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, rawPath)),
-            ],
-            out var resolved))
-        {
-            return resolved;
-        }
-
-        throw new FileNotFoundException(
-            $"GeoJSON file not found: '{rawPath}'. " +
-            "Checked raw path, current-directory relative, and app-base-directory relative forms.",
-            rawPath);
-    }
-
-    private static bool TryResolveExistingPath(IEnumerable<string> candidates, out string resolved)
-    {
-        foreach (var candidate in candidates)
-        {
-            if (string.IsNullOrWhiteSpace(candidate))
+            if (File.Exists(candidate))
             {
-                continue;
-            }
-
-            var normalized = Path.GetFullPath(candidate);
-            if (File.Exists(normalized))
-            {
-                resolved = normalized;
-                return true;
+                return Path.GetFullPath(candidate);
             }
         }
 
-        resolved = string.Empty;
-        return false;
+        throw new FileNotFoundException($"GeoJSON file not found: '{customPath}'.", customPath);
     }
 }
 

@@ -30,6 +30,8 @@ public sealed class GameSaveLoadTests
 
         Assert.Equal(json, SaveToJson(loaded));
         Assert.Equal(engine.TickNumber, loaded.TickNumber);
+        var country = loaded.State.Entities.Query<CountryComponent>().Single();
+        Assert.True(loaded.State.Entities.Has<ControllableComponent>(country.Id));
 
         var (_, treasury) = loaded.State.Entities.Query<TreasuryComponent>().Single();
         Assert.True(treasury.FundsE2 > 0, "Treasury should have accumulated income.");

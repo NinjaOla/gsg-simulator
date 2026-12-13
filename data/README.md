@@ -1,22 +1,69 @@
-# World Data Assets
+# World data and game setup
 
-GeoJSON world assets used by the runtime `WorldCatalog` and the loader test
-suite. All files are public-domain Natural Earth data (or synthetic test
-geometry) plus authored game-seeding properties used by Phase A
-country/province data loading.
+[`WorldCatalog`](../src/SimEngine.Game/Worlds/WorldCatalog.cs) lists the
+playable worlds. Land geometry comes from Natural Earth or the synthetic
+test grid. Country ownership, capitals and starting values are game data.
+The [marine overlay](#marine-regions-eez-overlay) is a separate dataset.
 
 ## Layout
 
-Each world lives under `data/<world>/`:
+| Catalog ID | Source directory | Provinces | Countries |
+| --- | --- | ---: | ---: |
+| `grid4` | `custom-test/` | 4 | 2 |
+| `germany_admin1` | `germany-test/` | 16 | 1 |
+| `europe_west_admin1` | `europe-west/` | 216 | 10 |
+| `world_admin1` | `full-world/` | 4,596 | 251 |
 
-- `custom-test/` — `grid4.geojson`, `grid4.countries.json` (synthetic 2x2 grid)
-- `germany-test/` — `germany_admin1.geojson`, `germany_admin1.countries.json`
-- `europe-west/` — `europe_west_admin1.geojson`, `europe_west_admin1.countries.json`
-- `full-world/` — `states/world_admin1.geojson`, `countries/world_admin1.countries.json`,
-  `marineregions/world_eez.geojson`
+Each world pairs `<id>.geojson` with `<id>.countries.json`. The full world
+keeps these in `states/` and `countries/` respectively. All worlds share
+[`setup/defaults.json`](setup/defaults.json).
 
 Projects copy these into their build output (`Worlds/` for `WorldCatalog`,
 `TestAssets/` for unit-test path constants) via `<Content Include>` links.
+
+## New-game setup
+
+Edit `setup/defaults.json` and rebuild to copy it to `Worlds/setup/defaults.json`.
+`SimEngine.Game` reads these settings for new games. All fields are required;
+unknown fields are rejected. Use integers for fixed-point values.
+
+| Field | Meaning |
+| --- | --- |
+| `startDate` | Default calendar date (`yyyy-MM-dd`). The console lets the host override it. |
+| `annualGrowthRateE6` | Annual population growth in millionths; `5000` means 0.5%. |
+| `monthlyProductionE2` | Monthly production per province in hundredths; `100` means 1.00. |
+| `initialTreasuryE2` | Starting balance per country in hundredths; `50000` means 500.00. |
+| `standalone` | `provincePopulation`, `countryTag` and `countryName` for synthetic states seeded without world files. |
+
+Catalog worlds use each GeoJSON feature's `population` and the world's
+`*.countries.json` for country identity, ownership and capitals. Loading a save
+does not reseed it. The content hash includes the setup file, so clients and
+servers need matching files, including when joining a restored session.
+`ContentHasher` hashes file bytes, not parsed JSON. Reformatting a file can
+therefore change the hash. Saves made with only the province and country
+files in their hash are incompatible with current clients.
+
+### Suggested scenario layout (not loaded yet)
+
+Keep geography shared across start dates. Add a folder per scenario only when
+the same map needs multiple starting states:
+
+```text
+data/
+  setup/defaults.json
+  full-world/
+    states/world_admin1.geojson
+    countries/world_admin1.countries.json
+    scenarios/
+      1836/
+        scenario.json     # scenario ID, display name, start date, world ID
+        countries.json    # overrides keyed by country tag
+        provinces.json    # overrides keyed by stable province_id
+```
+
+Apply shared defaults first, authored world data second, and scenario overrides
+last. Keep scenario files sparse, reject unknown identifiers, and hash only
+the selected scenario's files alongside its world and defaults.
 
 ## `grid4.geojson`
 
@@ -44,17 +91,49 @@ Each feature now includes:
 
 ## Countries files
 
-`grid4.countries.json` and `germany_admin1.countries.json` define country
-ownership/capital data consumed by `GameWorldSeeder` in Phase A.
+`GameWorldSeeder` creates a controllable country with a treasury for each
+entry. For example, [`grid4.countries.json`](custom-test/grid4.countries.json)
+assigns provinces 1 and 2 to Alpha, province 3 to Beta and leaves 4 unowned.
+
+```json
+{ "tag": "ALP", "name": "Alpha", "capital": 1, "owns": [1, 2] }
+```
+
+Put entries in the file's `countries` array. Tags must be unique ignoring
+case. The capital must be in `owns`, all IDs must exist in the map, and a
+province cannot be claimed twice. Player assignments belong to the session,
+not this file.
+
+## Marine regions (EEZ overlay)
+
+`full-world/marineregions/world_eez.geojson` is a **271,896,521-byte Git LFS
+object**. If the file begins with `version https://git-lfs.github.com/spec/v1`,
+you have the pointer, not the geometry. Install [Git LFS](https://git-lfs.com/)
+and run from the repository root:
+
+```sh
+git lfs install --local
+git lfs pull --include="data/full-world/marineregions/world_eez.geojson"
+dotnet build src/SimEngine.Game.Ui.Console
+```
+
+The console `map` command draws EEZ outlines over the selected map when
+the file is present. Stride draws province borders only. The overlay is not
+part of the content hash, entity store, ownership graph or pathfinding.
+
+The file contains **285 features**: 229 classified as `200NM`, 35 as
+`Overlapping claim` and 21 as `Joint regime`. `mrgid_eez` identifies the
+region, `geoname` names it and `pol_type` describes its classification.
+`iso_ter1` identifies a territory, which can differ from its sovereign:
+American Samoa is `ASM` with `iso_sov1` of `USA`. All 285 features have
+`iso_sov1`, 56 also have `iso_sov2`, and 6 have `iso_sov3`. These are source
+attributes, not assignments of exclusive ownership in the game.
 
 ## Feature `terrain` property (planned)
 
-An optional `terrain` property (`"land"` / `"sea"`) is being introduced to mark
-sea provinces for ocean-geometry support. When absent, features default to
-`Terrain.Land`, so all existing assets remain all-land without edits. Sea
-provinces are unowned (not referenced by any `*.countries.json`). See
-[`docs/ocean-geometry-plan.md`](../../../docs/ocean-geometry-plan.md).
-
+The current loader creates land provinces. A `terrain` property for sea
+provinces and land-sea adjacency is [proposed](../docs/ocean-geometry-plan.md),
+not implemented by the EEZ overlay.
 
 ## `europe_west_admin1.geojson`
 
@@ -85,10 +164,23 @@ dotnet run --project tools/SimEngine.WorldGen -- data/europe-west
 
 The tool downloads `ne_10m_admin_1_states_provinces.geojson` into the output
 directory when absent, filters to the country set, sorts features by
-`adm1_code`, and assigns `province_id` sequentially so ProvinceIds remain
-stable across upstream releases. Delete the downloaded upstream file
+`adm1_code`, and assigns `province_id` sequentially. IDs are reproducible
+for a fixed input, but adding or removing features can renumber provinces.
+Review ownership and capitals before replacing shipped files. Delete the downloaded upstream file
 afterwards; it is intentionally not committed. To change the country set,
-edit `countryNames` in `tools/SimEngine.WorldGen/Program.cs`.
+edit `curatedCountryNames` in `tools/SimEngine.WorldGen/Program.cs`.
+
+### Reproduction (world_admin1)
+
+Generate both files in a staging directory, then review them before copying
+the GeoJSON to `full-world/states/` and the country file to `full-world/countries/`:
+
+```sh
+dotnet run --project tools/SimEngine.WorldGen -- --all world-staging
+```
+
+The generator assigns a placeholder population and uses the lowest owned
+province ID as the capital. It does not generate the marine dataset.
 
 ### Reproduction (germany_admin1)
 
@@ -121,12 +213,9 @@ foreach ($feature in $out) {
   Set-Content -LiteralPath germany_admin1.geojson -NoNewline
 ```
 
-Equivalent ogr2ogr command (if GDAL is available):
+To extract geometry only with GDAL (this does **not** assign the required
+`province_id` and `population` properties):
 
 ```bash
-ogr2ogr -f GeoJSON germany_admin1.geojson admin1.geojson -where "admin='Germany'"
+ogr2ogr -f GeoJSON germany_geometry.geojson admin1.geojson -where "admin='Germany'"
 ```
-
-The reproduction sorts features by `adm1_code` and then assigns
-`province_id` sequentially so ProvinceIds remain stable across upstream
-releases.

@@ -2,7 +2,10 @@ using System.Diagnostics;
 using Akka.Actor;
 using SimEngine.Client;
 using SimEngine.Contracts;
+using SimEngine.Game.Components;
+using SimEngine.Ids;
 using SimEngine.Server.Direct;
+using SimEngine.State;
 using Xunit;
 
 namespace SimEngine.Server.Tests;
@@ -22,6 +25,7 @@ public sealed class SessionLifecycleTests : IAsyncLifetime
 
     private static readonly SessionRuntimeOptions FastOptions = new()
     {
+        CreateEntityCommand = (issuer, intent) => intent is TestIntent input ? new TestOrder(issuer, input.Label) : null,
         SpeedIntervals =
         [
             TimeSpan.FromMilliseconds(300),
@@ -33,6 +37,42 @@ public sealed class SessionLifecycleTests : IAsyncLifetime
         MaxUnackedUpdates = MaxUnacked,
         MaxHeldUpdates = MaxHeld,
     };
+
+    private sealed record TestIntent(string Label) : EntityIntent;
+
+    private sealed record TestOrder(EntityId Issuer, string Label) : IEntityCommand
+    {
+        public string? Validate(SimulationState state) => Label.Length == 0 ? "Missing label." : null;
+
+        public void Apply(SimulationState state)
+        {
+            ref var country = ref state.Entities.GetRef<CountryComponent>(Issuer);
+            country = country with { DisplayName = Label };
+        }
+    }
+
+    [Fact]
+    public async Task EntityIntent_UsesServerAssignment_AndWaitsForTick()
+    {
+        var session = await NewLobbyAsync("orders", new GameSettings { AllowDebugCommands = true });
+        var alpha = (await session.GetSnapshotAsync(Ct)).Countries.Single(c => c.Tag == "ALP");
+        await session.SendCommandAsync(Guest, new SelectEntityCommand(alpha.ControllableEntityId), Ct);
+        var intent = new TestIntent("applied");
+        await Assert.ThrowsAsync<CommandRejectedException>(() => session.SendCommandAsync(Guest, intent, Ct));
+        await session.StartGameAsync(Host, paused: true, Ct);
+        await Assert.ThrowsAsync<CommandRejectedException>(() => session.SendCommandAsync(Host, intent, Ct));
+        await Assert.ThrowsAsync<CommandRejectedException>(() => session.SendCommandAsync(Guest, new TestIntent(""), Ct));
+
+        await session.SendCommandAsync(Guest, intent, Ct);
+        Assert.Equal(alpha, (await session.GetSnapshotAsync(Ct)).Countries.Single(c => c.Tag == "ALP"));
+        await session.DebugStepAsync(Host, 1, Ct);
+        Assert.Equal("applied", (await session.GetSnapshotAsync(Ct)).Countries.Single(c => c.Tag == "ALP").DisplayName);
+
+        await session.SendCommandAsync(Guest, new TestIntent("cancelled"), Ct);
+        await session.LeaveAsync(Guest, Ct);
+        await session.DebugStepAsync(Host, 1, Ct);
+        Assert.Equal("applied", (await session.GetSnapshotAsync(Ct)).Countries.Single(c => c.Tag == "ALP").DisplayName);
+    }
 
     private ServerTestHarness _harness = null!;
 

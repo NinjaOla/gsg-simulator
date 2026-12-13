@@ -53,6 +53,10 @@ public static class LobbyScreen
                 {
                     switch (char.ToLowerInvariant(key.KeyChar))
                     {
+                        case 'c':
+                            ChooseCountry(lobby);
+                            message = null;
+                            break;
                         case 's' when lobby.IsHost:
                             return lobby.Start();
                         case 'e' when lobby.IsHost:
@@ -104,7 +108,7 @@ public static class LobbyScreen
         }
 
         AnsiConsole.WriteLine();
-        var players = new Table().Border(TableBorder.Minimal).AddColumns("[bold]Player[/]", "[bold]Role[/]");
+        var players = new Table().Border(TableBorder.Minimal).AddColumns("[bold]Player[/]", "[bold]Role[/]", "[bold]Country[/]");
         foreach (var player in state.Players)
         {
             var role = player.Id == state.HostPlayerId ? "[gold1]host[/]" : "[dim]player[/]";
@@ -119,7 +123,7 @@ public static class LobbyScreen
                 name += " [red](disconnected)[/]";
             }
 
-            players.AddRow(name, role);
+            players.AddRow(name, role, Markup.Escape(state.GetControlledCountry(player.Id)?.DisplayName ?? "Spectator"));
         }
 
         AnsiConsole.Write(players);
@@ -143,9 +147,26 @@ public static class LobbyScreen
         }
 
         AnsiConsole.WriteLine();
+        AnsiConsole.MarkupLine("[yellow]c[/] choose country or spectate");
         AnsiConsole.MarkupLine(isHost
             ? "[yellow]s[/] start  [yellow]e[/] edit settings  [yellow]l[/]/[yellow]Esc[/] leave"
             : "[yellow]l[/]/[yellow]Esc[/] leave");
+    }
+
+    internal static void ChooseCountry(LobbyGame lobby)
+    {
+        var taken = lobby.State.Players.Where(p => p.Id != lobby.PlayerId)
+            .Select(p => p.ControlledEntityId).ToHashSet();
+        var choices = lobby.State.Countries
+            .Where(c => c.ControllableEntityId is not null && !taken.Contains(c.ControllableEntityId))
+            .Select(c => (Id: c.ControllableEntityId, Label: $"{c.Tag} - {c.DisplayName}"))
+            .Append((Id: (uint?)null, Label: "Spectate"));
+        var choice = AnsiConsole.Prompt(new SelectionPrompt<(uint? Id, string Label)>()
+            .Title("Choose a country or spectate")
+            .EnableSearch()
+            .UseConverter(c => Markup.Escape(c.Label))
+            .AddChoices(choices));
+        lobby.Session.SendCommandAsync(new SelectEntityCommand(choice.Id)).GetAwaiter().GetResult();
     }
 
     private static GameSettings PromptSettings(GameSettings current)

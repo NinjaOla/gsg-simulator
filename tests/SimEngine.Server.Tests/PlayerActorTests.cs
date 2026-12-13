@@ -1,6 +1,5 @@
 using Akka.Actor;
 using SimEngine.Contracts;
-using SimEngine.Game;
 using SimEngine.Game.Worlds;
 using Xunit;
 
@@ -11,12 +10,7 @@ public sealed class PlayerActorTests : IAsyncLifetime
     private const string WorldId = "grid4";
     private static readonly DateTimeOffset StartDate = new(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(1);
-    private static readonly string ContentHash = ContentHasher.ComputeFromFiles(
-        [
-            WorldCatalog.ResolvePath(WorldCatalog.Find(WorldId)!),
-            WorldCatalog.ResolveCountriesPath(WorldCatalog.Find(WorldId)!),
-        ],
-        GameContentDefaults.ContentVersion);
+    private static readonly string ContentHash = StaticWorld.Load(WorldId).ContentHash;
 
     private ServerTestHarness _harness = null!;
 

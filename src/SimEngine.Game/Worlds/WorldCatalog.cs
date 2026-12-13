@@ -14,6 +14,13 @@ public sealed record WorldAssetInfo(string WorldId, string DisplayName, string P
 /// </summary>
 public static class WorldCatalog
 {
+    public static string SetupPath => Path.Combine(AppContext.BaseDirectory, "Worlds", "setup", "defaults.json");
+
+    public static string ComputeContentHash(WorldAssetInfo asset) =>
+        ContentHasher.ComputeFromFiles(
+            [ResolvePath(asset), ResolveCountriesPath(asset), SetupPath],
+            GameContentDefaults.ContentVersion);
+
     public static IReadOnlyList<WorldAssetInfo> All { get; } =
     [
         new("grid4", "Grid 4  (2x2 synthetic)", "grid4.geojson", "grid4.countries.json"),

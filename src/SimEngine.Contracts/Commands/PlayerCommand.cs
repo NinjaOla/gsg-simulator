@@ -11,7 +11,14 @@ namespace SimEngine.Contracts;
 [JsonDerivedType(typeof(PausePlayerCommand), "pause")]
 [JsonDerivedType(typeof(ResumePlayerCommand), "resume")]
 [JsonDerivedType(typeof(SetSpeedPlayerCommand), "setSpeed")]
+[JsonDerivedType(typeof(SelectEntityCommand), "selectEntity")]
 public abstract record PlayerCommand;
+
+/// <summary>Lobby only. Request exclusive control, or pass null to spectate.</summary>
+public sealed record SelectEntityCommand(uint? EntityId) : PlayerCommand;
+
+/// <summary>Game-specific input. Only the server supplies the issuing entity.</summary>
+public abstract record EntityIntent : PlayerCommand;
 
 /// <summary>Pause the simulation (no-op if already paused). Governed by <see cref="GameSettings.PauseControl"/>.</summary>
 public sealed record PausePlayerCommand : PlayerCommand;

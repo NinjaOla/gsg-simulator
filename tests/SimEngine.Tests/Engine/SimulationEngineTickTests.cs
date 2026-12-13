@@ -1,5 +1,8 @@
 using SimEngine;
 using SimEngine.Events;
+using SimEngine.Ids;
+using SimEngine.State;
+using SimEngine.State.Components;
 using SimEngine.Systems;
 using SimEngine.Tests.TestSupport;
 using SimEngine.Time;
@@ -22,6 +25,33 @@ public sealed class SimulationEngineTickTests
             DefaultTickDelta = delta ?? TimeSpan.FromDays(1),
             EnableParallelBatches = parallel,
         };
+
+    private sealed record Relinquish(EntityId Issuer) : IEntityCommand
+    {
+        public string? Validate(SimulationState state) => null;
+        public void Apply(SimulationState state) => state.Entities.Detach<ControllableComponent>(Issuer);
+    }
+
+    [Fact]
+    public void EntityCommands_RecheckControlBeforeEachOrder_AndRunBeforeSystems()
+    {
+        var state = new SimulationState();
+        var id = state.Entities.Create();
+        state.Entities.Attach(id, new ControllableComponent());
+        var observed = new List<string>();
+        var system = new RecordingSystem("observer", TickCadence.EveryTick, onExecute: _ =>
+            observed.Add(state.Entities.Has<ControllableComponent>(id) ? "controlled" : "released"));
+        var engine = new SimulationEngine(
+            new SimulationEngineOptions { StartDate = Start, Seed = 42, InitialState = state }, [system]);
+        using var subscription = engine.Events.Subscribe<EntityCommandRejected>(e => observed.Add($"rejected {e.Issuer}"));
+
+        engine.EnqueueCommand(new Relinquish(id));
+        engine.EnqueueCommand(new Relinquish(id));
+        Assert.True(state.Entities.Has<ControllableComponent>(id));
+        engine.Step();
+
+        Assert.Equal(["released", $"rejected {id}"], observed);
+    }
 
     [Fact]
     public void EmptyEngine_StepManyAdvancesTime()
