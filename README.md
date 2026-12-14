@@ -49,9 +49,9 @@ camera and multiplayer controls.
 
 ## Multiplayer
 
-**Console-hosted game:** Choose **Host multiplayer** to start a child TCP
-server and create a lobby. Other console players choose **Join multiplayer**
-and enter the displayed address. Stride players use `--connect=host:port`.
+**Player-hosted game:** Choose **Host multiplayer** in the console or Stride
+to start a child TCP server and create a lobby. Other players choose
+**Join multiplayer** and enter the host's address and port.
 Join before the host starts the game.
 
 **Dedicated server:** For a local test, start the server in one terminal:
@@ -60,7 +60,8 @@ Join before the host starts the game.
 dotnet run --project src/SimEngine.Game.Ui.Console -- --server --host 127.0.0.1 --port 8110
 ```
 
-In another terminal on Windows, connect Stride and choose **Create game**:
+In another terminal on Windows, open Stride, confirm **Join multiplayer**
+and **Connect**, then choose **Create game**:
 
 ```sh
 dotnet run --project src/SimEngine.Game.Ui.Stride -- --connect=127.0.0.1:8110 --name=Alice --grid
@@ -77,14 +78,14 @@ only to loopback. Without `--host` or `--listen`, the server listens on
   Leaving or disconnecting releases control and drops that player's pending
   orders. There is no automatic AI takeover or mid-game rejoin.
 - The host leaving ends the session. A dedicated server remains available
-  for other games; a console-hosted child server stops with its host.
+  for other games; a player-hosted child server stops with its host.
 
 ## Worlds and saves
 
 The [data guide](data/README.md) lists the four shipped worlds, starting
 values, country definitions and marine data. Edit
 [`data/setup/defaults.json`](data/setup/defaults.json) and rebuild to change
-new-game defaults. The console can override the starting date.
+new-game defaults. Both clients let the host override the starting date.
 
 Clients load static content locally. The server checks a hash of the chosen
 province file, country file, setup defaults and content version when a player

@@ -16,16 +16,33 @@ small test map. New sessions use the date in
 dotnet run --project src/SimEngine.Game.Ui.Stride -- --grid
 ```
 
-For multiplayer, use an existing console-hosted lobby or start a dedicated
-server in one terminal. This example accepts local connections only:
+## Main menu
+
+Click an option or use **Up/Down** and **Enter**. Click a field or press
+**Tab** to edit it. **Esc** returns from setup to the menu.
+
+| Choice | What it does |
+| --- | --- |
+| Single player | Cycle the world button, set the start date and seed (`0` for random), then open the lobby. |
+| Host multiplayer | Enter a name and TCP port, then choose the new-game settings. Stride starts a child server on all network interfaces. |
+| Join multiplayer | Enter a name and `host[:port]`. The default port is `8110`. |
+| Load game | Choose a JSON save from `saves/` beside the executable, or enter a local path. Leave the port blank for single-player. To host a save, use a file name in `saves/` and enter a port. |
+| Quit | Close Stride. |
+
+Both console and Stride clients can join a hosted lobby. Leaving as host
+ends the session and stops its child server.
+
+## Dedicated server
+
+Alternatively, start a dedicated server in one terminal. This example
+accepts local connections only:
 
 ```powershell
 dotnet run --project src/SimEngine.Game.Ui.Console -- --server --host 127.0.0.1 --port 8110
 ```
 
-Connect from another terminal. Replace the address to join a remote host.
-Stride can create a session on a running TCP server, but does not launch
-a shared multiplayer server itself.
+Connect from another terminal. `--connect` highlights **Join multiplayer**
+and fills in the address. `--name` supplies the initial player name.
 
 ```powershell
 dotnet run --project src/SimEngine.Game.Ui.Stride -- --connect=127.0.0.1:8110 --name=Alice
@@ -33,12 +50,12 @@ dotnet run --project src/SimEngine.Game.Ui.Stride -- --connect=127.0.0.1:8110 --
 
 ## Session controls
 
-- Press **Enter** to connect. On TCP, browse open lobbies or create a game with
+- After connecting to a server, browse open lobbies or create a game with
   **Left/Right**, **Enter** to confirm and **R** to refresh. Joining uses the lobby's map.
 - In the lobby, browse countries with **Left/Right**. Press **Enter** to claim one
   or select **Spectate** to release it. The host presses **S** to start.
 - **Space** requests pause/resume; **Up/Down** request a speed change. The server
-  enforces permissions. **Esc** exits and disconnects.
+  enforces permissions. **Esc** disconnects and returns to the main menu.
 
 Only one player may claim a country. The lobby shows the current owner of
 the highlighted choice. Selection locks at game start. If the host exits,
@@ -53,7 +70,7 @@ the session ends. The console and Stride must have matching
 
 Picking is for inspection, not country selection. The globe draws province
 borders, not the [EEZ overlay](../../data/README.md#marine-regions-eez-overlay).
-Use the console for PNG maps, save/load and debug stepping.
+Use the console to create saves, render PNG maps and run debug steps.
 
 ## Hybrid editor workflow
 
@@ -69,7 +86,8 @@ Runtime code in `Program.cs` still creates the sphere and loads GeoJSON in code;
 
 ## Standalone map preview
 
-An explicit GeoJSON file opens as a preview without creating or joining a session.
+An explicit GeoJSON file adds **Preview map** to the main menu. It opens
+the map without creating or joining a session.
 
 ```powershell
 dotnet run --project src/SimEngine.Game.Ui.Stride -- --geojson data\europe-west\europe_west_admin1.geojson

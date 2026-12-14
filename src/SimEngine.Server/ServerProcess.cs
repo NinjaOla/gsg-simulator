@@ -5,7 +5,7 @@ using System.Text;
 using SimEngine.Networking;
 using SimEngine.Networking.Tcp;
 
-namespace SimEngine.Game.Ui.Console.Game;
+namespace SimEngine.Server;
 
 /// <summary>
 /// A child <c>--server</c> process that hosts a multiplayer game. Starting waits
@@ -13,8 +13,14 @@ namespace SimEngine.Game.Ui.Console.Game;
 /// <see cref="GameTempDirectory"/>. The child exits with this process (its
 /// <c>--parent-pid</c> watchdog); disposing kills it right away.
 /// </summary>
-internal sealed class ServerProcess : IAsyncDisposable
+public sealed class ServerProcess : IAsyncDisposable
 {
+    public const string Switch = "--server";
+    public const string ListenArg = "--listen";
+    public const string ParentPidArg = "--parent-pid";
+    public const string ReadyPrefix = "READY ";
+    public const int DefaultPort = 8110;
+
     private const int MaxErrorLines = 20;
     private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan ExitTimeout = TimeSpan.FromSeconds(5);
@@ -96,6 +102,7 @@ internal sealed class ServerProcess : IAsyncDisposable
         }
         catch (TimeoutException)
         {
+            Trace.TraceWarning("Timed out draining the server log: {0}", LogPath);
         }
 
         _process.Dispose();
@@ -123,10 +130,10 @@ internal sealed class ServerProcess : IAsyncDisposable
             startInfo.ArgumentList.Add(Environment.GetCommandLineArgs()[0]);
         }
 
-        startInfo.ArgumentList.Add(ServerMode.Switch);
-        startInfo.ArgumentList.Add(ServerMode.ListenArg);
+        startInfo.ArgumentList.Add(Switch);
+        startInfo.ArgumentList.Add(ListenArg);
         startInfo.ArgumentList.Add(TcpTransport.CreateEndpoint("0.0.0.0", port).ToString());
-        startInfo.ArgumentList.Add(ServerMode.ParentPidArg);
+        startInfo.ArgumentList.Add(ParentPidArg);
         startInfo.ArgumentList.Add(Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
         return startInfo;
     }
@@ -154,12 +161,12 @@ internal sealed class ServerProcess : IAsyncDisposable
             }
 
             log.WriteLine(line);
-            if (!line.StartsWith(ServerMode.ReadyPrefix, StringComparison.Ordinal))
+            if (!line.StartsWith(ReadyPrefix, StringComparison.Ordinal))
             {
                 continue;
             }
 
-            var first = line[ServerMode.ReadyPrefix.Length..].Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+            var first = line[ReadyPrefix.Length..].Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
             if (!TransportEndpoint.TryParse(first, out var endpoint) || endpoint.Scheme != TcpTransport.SchemeName)
             {
                 throw new InvalidOperationException($"The server reported an unexpected endpoint: '{line}'.");
@@ -180,6 +187,7 @@ internal sealed class ServerProcess : IAsyncDisposable
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
         {
+            Trace.TraceWarning("Server log stream closed: {0}", ex.Message);
         }
     }
 
@@ -193,6 +201,7 @@ internal sealed class ServerProcess : IAsyncDisposable
         }
         catch (Exception ex) when (ex is TimeoutException or InvalidOperationException)
         {
+            Trace.TraceWarning("Could not confirm server shutdown: {0}", ex.Message);
         }
     }
 
@@ -207,6 +216,7 @@ internal sealed class ServerProcess : IAsyncDisposable
         }
         catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException)
         {
+            Trace.TraceWarning("Could not stop server process: {0}", ex.Message);
         }
     }
 

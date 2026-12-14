@@ -22,15 +22,15 @@ namespace SimEngine.Game.Ui.Console;
 internal static class ServerMode
 {
     /// <summary>The <c>--server</c> switch that selects this mode.</summary>
-    internal const string Switch = "--server";
+    internal const string Switch = ServerProcess.Switch;
 
-    internal const string ListenArg = "--listen";
-    internal const string ParentPidArg = "--parent-pid";
+    internal const string ListenArg = ServerProcess.ListenArg;
+    internal const string ParentPidArg = ServerProcess.ParentPidArg;
 
     /// <summary>Prefix of the stdout line that reports the bound endpoints.</summary>
-    internal const string ReadyPrefix = "READY ";
+    internal const string ReadyPrefix = ServerProcess.ReadyPrefix;
 
-    internal const int DefaultPort = 8110;
+    internal const int DefaultPort = ServerProcess.DefaultPort;
 
     private const string SystemName = "SimEngineServer";
     private const string HostArg = "--host";

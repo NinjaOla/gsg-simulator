@@ -29,7 +29,7 @@ unknown fields are rejected. Use integers for fixed-point values.
 
 | Field | Meaning |
 | --- | --- |
-| `startDate` | Default calendar date (`yyyy-MM-dd`). The console lets the host override it. |
+| `startDate` | Default calendar date (`yyyy-MM-dd`). Both clients let the host override it during new-game setup. |
 | `annualGrowthRateE6` | Annual population growth in millionths; `5000` means 0.5%. |
 | `monthlyProductionE2` | Monthly production per province in hundredths; `100` means 1.00. |
 | `initialTreasuryE2` | Starting balance per country in hundredths; `50000` means 500.00. |

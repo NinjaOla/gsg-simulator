@@ -1,6 +1,7 @@
 using SimEngine.Client;
 using SimEngine.Contracts;
 using SimEngine.Game.Ui.Stride;
+using SimEngine.Server;
 using Stride.CommunityToolkit.Engine;
 using Stride.CommunityToolkit.Games;
 using Stride.CommunityToolkit.Rendering.ProceduralModels;
@@ -14,13 +15,23 @@ using Stride.UI.Controls;
 using Stride.UI.Panels;
 using System.Net.Sockets;
 
+if (args is [ServerProcess.Switch, ..])
+{
+    StrideSession.RunChildAsync(args).GetAwaiter().GetResult();
+    return;
+}
+
 using var game = new Game();
 var selection = GeoJsonSelection.Parse(args);
 var address = args.FirstOrDefault(a => a.StartsWith("--connect=", StringComparison.OrdinalIgnoreCase))?["--connect=".Length..];
 var playerName = args.FirstOrDefault(a => a.StartsWith("--name=", StringComparison.OrdinalIgnoreCase))?["--name=".Length..] ?? "Stride";
-using var shutdown = new CancellationTokenSource();
+var shutdown = new CancellationTokenSource();
 var connection = new StrideSession();
+SessionSetup? setup = null;
+StrideMainMenu? menu = null;
+var page = new UIPage();
 Task? pending = null;
+Task? closing = null;
 string? error = null;
 int lobbyIndex = 0;
 int countryIndex = 0;
@@ -28,7 +39,7 @@ CountryState[] countries = [];
 TextBlock? status = null;
 
 Entity? sphereEntity = null;
-Action? begin = null;
+Entity? borderEntity = null;
 StackPanel? overlay = null;
 Scene? activeScene = null;
 Entity? activeCameraEntity = null;
@@ -42,19 +53,7 @@ try
 }
 finally
 {
-    shutdown.Cancel();
-    try
-    {
-        pending?.GetAwaiter().GetResult();
-    }
-    catch (OperationCanceledException) when (shutdown.IsCancellationRequested)
-    {
-        Console.WriteLine("Session request cancelled on exit.");
-    }
-    finally
-    {
-        connection.DisposeAsync().AsTask().GetAwaiter().GetResult();
-    }
+    (closing ?? CloseSession()).GetAwaiter().GetResult();
 }
 
 void Start(Scene rootScene)
@@ -86,161 +85,122 @@ void Start(Scene rootScene)
 
     var menuFont = game.Content.Load<SpriteFont>("StrideDefaultFont");
 
-    var menuLayout = new StackPanel
+    overlay = new StackPanel
     {
         Orientation = Orientation.Vertical,
         HorizontalAlignment = HorizontalAlignment.Center,
         VerticalAlignment = VerticalAlignment.Center,
     };
 
-    menuLayout.Children.Add(new TextBlock
-    {
-        Text = "GSG Simulator",
-        TextColor = new Color(242, 247, 252),
-        TextSize = 48f,
-        Font = menuFont,
-    });
-
-    menuLayout.Children.Add(new TextBlock
-    {
-        Text = selection.IsPreview ? "Map preview" : address is null ? "Single player" : $"Multiplayer: {address}",
-        TextColor = new Color(198, 214, 226),
-        TextSize = 24f,
-        Font = menuFont,
-    });
-
-    menuLayout.Children.Add(new TextBlock
-    {
-        Text = "Press Enter or click Start",
-        TextColor = new Color(176, 196, 214),
-        TextSize = 16f,
-        Font = menuFont,
-    });
-
-    menuLayout.Children.Add(new TextBlock
-    {
-        Text = " ",
-        TextSize = 10f,
-    });
-
-    var startButton = new Button
-    {
-        Content = new Border
-        {
-            Width = 360f,
-            BackgroundColor = new Color(36, 122, 196, 255),
-            BorderColor = new Color(202, 225, 242, 255),
-            BorderThickness = new Thickness(2f, 2f, 2f, 2f),
-            Padding = new Thickness(24f, 14f, 24f, 14f),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Content = new TextBlock
-            {
-                Text = "START GAME",
-                TextColor = new Color(248, 251, 255),
-                TextSize = 26f,
-                TextAlignment = TextAlignment.Center,
-                Font = menuFont,
-            },
-        },
-        SizeToContent = true,
-        ClickMode = ClickMode.Release,
-    };
-    menuLayout.Children.Add(startButton);
-
-    menuLayout.Children.Add(new TextBlock
-    {
-        Text = " ",
-        TextSize = 6f,
-    });
-
-    var exitButton = new Button
-    {
-        Content = new Border
-        {
-            Width = 360f,
-            BackgroundColor = new Color(150, 54, 54, 255),
-            BorderColor = new Color(242, 206, 206, 255),
-            BorderThickness = new Thickness(2f, 2f, 2f, 2f),
-            Padding = new Thickness(24f, 12f, 24f, 12f),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Content = new TextBlock
-            {
-                Text = "EXIT",
-                TextColor = new Color(255, 245, 245),
-                TextSize = 22f,
-                TextAlignment = TextAlignment.Center,
-                Font = menuFont,
-            },
-        },
-        SizeToContent = true,
-        ClickMode = ClickMode.Release,
-    };
-    exitButton.Click += (_, _) => game.Exit();
-    menuLayout.Children.Add(exitButton);
-
-    var menuRoot = new Grid
-    {
-        HorizontalAlignment = HorizontalAlignment.Stretch,
-        VerticalAlignment = VerticalAlignment.Stretch,
-    };
-    menuRoot.Children.Add(menuLayout);
+    status = new TextBlock { TextSize = 22f, TextColor = Color.White, Font = menuFont };
+    overlay.Children.Add(status);
+    menu = new StrideMainMenu(menuFont, selection.WorldId, playerName, address,
+        BeginSession, game.Exit, selection.IsPreview ? Preview : null);
+    page.RootElement = menu.Root;
     var menuUiEntity = new Entity("MainMenuUI")
     {
         new UIComponent
         {
             IsFullScreen = true,
-            Page = new UIPage { RootElement = menuRoot },
+            Page = page,
+            Resolution = new Vector3(1280, 720, 1000),
         },
     };
     scene.Entities.Add(menuUiEntity);
 
-    void BeginSession()
+    void Preview()
     {
-        if (!inMainMenu)
-        {
-            return;
-        }
-
         inMainMenu = false;
-        if (selection.IsPreview)
-        {
-            scene.Entities.Remove(menuUiEntity);
-            StartGameScene(selection.ResolvePath());
-            return;
-        }
-
-        menuLayout.Children.Clear();
-        overlay = menuLayout;
-        status = new TextBlock { TextSize = 22f, TextColor = Color.White, Font = menuFont, Text = "Connecting..." };
-        menuLayout.Children.Add(status);
-        pending = Task.Run(() => connection.ConnectAsync(address, playerName, selection.WorldId, shutdown.Token));
+        page.RootElement = overlay;
+        overlay.VerticalAlignment = VerticalAlignment.Top;
+        status.Text = "Map preview   Esc: main menu";
+        StartGameScene(selection.ResolvePath());
     }
 
-    startButton.Click += (_, _) => BeginSession();
-    begin = BeginSession;
+    void BeginSession(SessionSetup options)
+    {
+        inMainMenu = false;
+        setup = options;
+        page.RootElement = overlay;
+        status.Text = "Connecting...";
+        pending = Task.Run(() => connection.ConnectAsync(options, shutdown.Token));
+    }
+}
+
+async Task CloseSession()
+{
+    shutdown.Cancel();
+    try
+    {
+        if (pending is not null)
+        {
+            await pending.ConfigureAwait(false);
+        }
+    }
+    catch (OperationCanceledException) when (shutdown.IsCancellationRequested)
+    {
+        Console.WriteLine("Session request cancelled on exit.");
+    }
+    catch (Exception ex) when (IsSessionError(ex))
+    {
+        Console.Error.WriteLine(ex.Message);
+    }
+    finally
+    {
+        shutdown.Dispose();
+        await connection.DisposeAsync().ConfigureAwait(false);
+    }
 }
 
 void Update(Scene _, GameTime gameTime)
 {
-    if (game.Input.IsKeyPressed(Keys.Escape))
-    {
-        game.Exit();
-        return;
-    }
-
     if (inMainMenu)
     {
-        if (game.Input.IsKeyPressed(Keys.Enter) || game.Input.IsKeyPressed(Keys.S))
-        {
-            begin?.Invoke();
-        }
-
+        menu!.Update(game.Input);
         return;
     }
 
-    if (status is not null)
+    if (closing is null && game.Input.IsKeyPressed(Keys.Escape))
     {
-        UpdateSession(status);
+        status!.Text = "Leaving session...";
+        closing = CloseSession();
+    }
+
+    if (closing is not null)
+    {
+        if (!closing.IsCompleted)
+        {
+            return;
+        }
+
+        closing.GetAwaiter().GetResult();
+        closing = null;
+        pending = null;
+        shutdown = new CancellationTokenSource();
+        connection = new StrideSession();
+        setup = null;
+        error = null;
+        countries = [];
+        lobbyIndex = countryIndex = 0;
+        if (sphereEntity is not null)
+        {
+            activeScene!.Entities.Remove(sphereEntity);
+            activeScene.Entities.Remove(borderEntity!);
+            sphereEntity = borderEntity = null;
+            activeCameraEntity?.Remove<GlobeOrbitCameraController>();
+            activeCameraEntity?.Remove<GlobePickScript>();
+        }
+
+        overlay!.VerticalAlignment = VerticalAlignment.Center;
+        menu!.ShowMain();
+        page.RootElement = menu.Root;
+        inMainMenu = true;
+        return;
+    }
+
+    if (setup is not null)
+    {
+        UpdateSession(status!, setup);
     }
 
     if (sphereEntity is null)
@@ -252,11 +212,15 @@ void Update(Scene _, GameTime gameTime)
     sphereEntity.Transform.Rotation = Quaternion.RotationAxis(Vector3.UnitY, spinAngle);
 }
 
-void UpdateSession(TextBlock text)
+static bool IsSessionError(Exception ex) => ex is IOException or SocketException or TimeoutException or InvalidDataException
+    or UnauthorizedAccessException or InvalidOperationException or ArgumentException or ContentMismatchException
+    or CommandRejectedException or RemoteRequestException;
+
+void UpdateSession(TextBlock text, SessionSetup options)
 {
     if (pending is { IsCompleted: false })
     {
-        text.Text = "Waiting for server...   Esc: exit";
+        text.Text = "Waiting for server...   Esc: main menu";
         return;
     }
 
@@ -268,8 +232,7 @@ void UpdateSession(TextBlock text)
             completed.GetAwaiter().GetResult();
             error = null;
         }
-        catch (Exception ex) when (ex is IOException or SocketException or TimeoutException or InvalidDataException
-            or InvalidOperationException or ArgumentException or ContentMismatchException or CommandRejectedException or RemoteRequestException)
+        catch (Exception ex) when (IsSessionError(ex))
         {
             error = ex.Message;
         }
@@ -279,24 +242,24 @@ void UpdateSession(TextBlock text)
     var ct = shutdown.Token;
     if (connection.State is not { } state || connection.Session is not { } session)
     {
-        if (!connection.IsConnected || address is null)
+        if (!connection.IsConnected || options.Address is null)
         {
-            text.Text = $"Could not open session. Esc: exit{notice}";
+            text.Text = $"Could not open session. Esc: main menu{notice}";
             return;
         }
 
         var lobbies = connection.Lobbies;
         lobbyIndex = MoveSelection(lobbyIndex, lobbies.Length + 1);
-        var existing = lobbyIndex == 0 ? null : lobbies[lobbyIndex - 1];
-        var label = existing is null ? $"Create game: {selection.WorldId}" : $"Join {existing.Name} ({existing.PlayerCount} players)";
-        text.Text = $"Multiplayer   {lobbyIndex + 1}/{lobbies.Length + 1}\n{label}\nLeft/Right: browse   Enter: open   R: refresh   Esc: exit{notice}";
+        var existing = lobbyIndex == lobbies.Length ? null : lobbies[lobbyIndex];
+        var label = existing is null ? $"Create game: {options.WorldId}" : $"Join {existing.Name} ({existing.PlayerCount} players)";
+        text.Text = $"Multiplayer   {lobbyIndex + 1}/{lobbies.Length + 1}\n{label}\nLeft/Right: browse   Enter: open   R: refresh   Esc: main menu{notice}";
         if (game.Input.IsKeyPressed(Keys.R))
         {
             pending = connection.RefreshAsync(ct);
         }
         else if (game.Input.IsKeyPressed(Keys.Enter))
         {
-            pending = Task.Run(() => connection.OpenAsync(selection.WorldId, existing, ct));
+            pending = Task.Run(() => connection.OpenAsync(options, existing, ct));
         }
 
         return;
@@ -304,7 +267,7 @@ void UpdateSession(TextBlock text)
 
     if (state.EndReason is { } reason)
     {
-        text.Text = $"Session ended: {reason}\nEsc: exit";
+        text.Text = $"Session ended: {reason}\nEsc: main menu";
         return;
     }
 
@@ -322,8 +285,9 @@ void UpdateSession(TextBlock text)
         var owner = choice is null ? null : state.Players.FirstOrDefault(p => p.ControlledEntityId == choice.ControllableEntityId);
         var label = choice is null ? "Spectate" : $"{choice.Tag} - {choice.DisplayName} ({owner?.Name ?? "available"})";
         var host = state.HostPlayerId == session.PlayerId;
-        text.Text = $"{state.WorldName}   {state.Players.Count} players\nPlaying as: {role}\n\n{countryIndex + 1}/{countries.Length + 1}   {label}\n" +
-            "Left/Right: browse   Enter: select   Esc: exit\n" +
+        var hosting = connection.HostPort is { } port ? $"   TCP port {port}" : "";
+        text.Text = $"{state.WorldName}   {state.Players.Count} players{hosting}\nPlaying as: {role}\n\n{countryIndex + 1}/{countries.Length + 1}   {label}\n" +
+            "Left/Right: browse   Enter: select   Esc: main menu\n" +
             (host ? "S: start game" : "Waiting for host to start") + notice;
         if (game.Input.IsKeyPressed(Keys.Enter))
         {
@@ -344,7 +308,7 @@ void UpdateSession(TextBlock text)
     }
 
     text.Text = $"{role}   {state.CurrentDate:yyyy-MM-dd}   Tick {state.TickNumber}   {state.Stage}   Speed {state.Speed}\n" +
-        $"Space: pause/resume   Up/Down: speed   Esc: exit{notice}";
+        $"Space: pause/resume   Up/Down: speed   Esc: main menu{notice}";
     if (game.Input.IsKeyPressed(Keys.Space))
     {
         pending = session.SendCommandAsync(state.Stage == SessionStage.Paused ? new ResumePlayerCommand() : new PausePlayerCommand(), ct);
@@ -388,7 +352,7 @@ void StartGameScene(string geoJsonPath)
     // so the sphere's actual radius equals SphereDiameter (despite the name).
     var globeRadius = SphereDiameter;
 
-    var borderEntity = GeoJsonBorderLines.CreateEntity(
+    borderEntity = GeoJsonBorderLines.CreateEntity(
         game,
         geoJsonPath,
         globeRadius,

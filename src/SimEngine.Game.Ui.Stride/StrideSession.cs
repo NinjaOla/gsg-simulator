@@ -8,13 +8,18 @@ using SimEngine.Networking;
 using SimEngine.Networking.InProc;
 using SimEngine.Networking.Tcp;
 using SimEngine.Server;
+using SimEngine.Server.Gateway;
 
 namespace SimEngine.Game.Ui.Stride;
 
-/// <summary>Owns one client connection and, only in single-player, the local server.</summary>
+internal sealed record SessionSetup(string PlayerName, string WorldId, DateOnly? StartDate = null,
+    ulong Seed = 0, string? Address = null, int? HostPort = null, string? Save = null);
+
+/// <summary>Owns the client and, when hosting, an in-process or child server.</summary>
 internal sealed class StrideSession : IAsyncDisposable
 {
     private IHost? _host;
+    private ServerProcess? _server;
     private GameClient? _client;
     private SessionSubscription? _subscription;
 
@@ -23,31 +28,61 @@ internal sealed class StrideSession : IAsyncDisposable
     public SessionClient? Session { get; private set; }
     public SessionStateCache? State => _subscription?.Cache;
     public string? MapPath { get; private set; }
+    public int? HostPort => _server?.Port;
 
-    public async Task ConnectAsync(string? address, string playerName, string worldId, CancellationToken ct)
+    private static IHost BuildHost(ITransportListener listener, bool local) =>
+        new HostBuilder()
+            .ConfigureServices(services => services.AddAkka("SimEngine", (builder, _) =>
+                builder.WithSimEngineActors().WithSimEngineGateway(listener,
+                    new GatewayOptions { AllowArbitrarySavePaths = local })))
+            .Build();
+
+    public static async Task RunChildAsync(string[] args)
     {
-        if (address is not null)
+        if (args is not [ServerProcess.Switch, ServerProcess.ListenArg, var address, ServerProcess.ParentPidArg, var parent]
+            || !int.TryParse(parent, out var pid) || pid <= 0)
         {
-            if (!TcpTransport.TryCreateEndpoint(address, 8110, out var remote) || remote is null)
+            throw new ArgumentException("Expected a listen endpoint and parent process ID.", nameof(args));
+        }
+
+        await using var listener = await new TcpTransport().ListenAsync(TransportEndpoint.Parse(address));
+        using var host = BuildHost(listener, local: false);
+        await host.StartAsync();
+        Console.WriteLine(ServerProcess.ReadyPrefix + listener.LocalEndpoint);
+        await ParentProcessWatchdog.WaitForExitAsync(pid);
+        await host.StopAsync();
+    }
+
+    public async Task ConnectAsync(SessionSetup setup, CancellationToken ct)
+    {
+        if (setup.Address is not null)
+        {
+            if (!TcpTransport.TryCreateEndpoint(setup.Address, ServerProcess.DefaultPort, out var remote) || remote is null)
             {
-                throw new ArgumentException("Expected --connect=host[:port].", nameof(address));
+                throw new ArgumentException("Enter a host name or IP address with an optional port.", nameof(setup));
             }
 
-            _client = await GameClient.ConnectAsync(new TransportRegistry(new TcpTransport()), remote, playerName, ct);
+            _client = await GameClient.ConnectAsync(new TransportRegistry(new TcpTransport()), remote, setup.PlayerName, ct);
             await RefreshAsync(ct);
             return;
         }
 
-        var transport = new InProcTransport();
-        var endpoint = new TransportEndpoint(InProcTransport.SchemeName, "local");
-        var listener = await transport.ListenAsync(endpoint, ct);
-        _host = new HostBuilder()
-            .ConfigureServices(services => services.AddAkka("SimEngine", (builder, _) =>
-                builder.WithSimEngineActors().WithSimEngineGateway(listener)))
-            .Build();
-        await _host.StartAsync(ct);
-        _client = await GameClient.ConnectAsync(new TransportRegistry(transport), endpoint, playerName, ct);
-        await OpenAsync(worldId, null, ct);
+        if (setup.HostPort is { } port)
+        {
+            _server = await ServerProcess.StartAsync(port, ct);
+            _client = await GameClient.ConnectAsync(new TransportRegistry(new TcpTransport()), _server.ConnectEndpoint, setup.PlayerName, ct);
+        }
+        else
+        {
+            var transport = new InProcTransport();
+            var endpoint = new TransportEndpoint(InProcTransport.SchemeName, "local");
+            var listener = await transport.ListenAsync(endpoint, ct);
+            _host = BuildHost(listener, local: true);
+            await _host.StartAsync(ct);
+            _client = await GameClient.ConnectAsync(new TransportRegistry(transport), endpoint, setup.PlayerName, ct);
+        }
+
+        await OpenAsync(setup, null, ct);
     }
 
     public async Task RefreshAsync(CancellationToken ct)
@@ -56,23 +91,28 @@ internal sealed class StrideSession : IAsyncDisposable
         Lobbies = (await client.ListGamesAsync(ct).ConfigureAwait(false)).Where(g => g.Stage == SessionStage.Lobby).ToArray();
     }
 
-    public async Task OpenAsync(string worldId, GameListing? existing, CancellationToken ct)
+    public async Task OpenAsync(SessionSetup setup, GameListing? existing, CancellationToken ct)
     {
         var client = _client ?? throw new InvalidOperationException("Not connected.");
-        var asset = WorldCatalog.Find(existing?.WorldId ?? worldId)
-            ?? throw new InvalidDataException("The selected world is not installed.");
-        var world = StaticWorld.Load(asset.WorldId);
-        var listing = existing ?? await client.CreateGameAsync(new CreateGameRequest
-        {
-            Name = $"{client.PlayerId} - {asset.DisplayName}",
-            WorldId = asset.WorldId,
-            StartDate = new DateTimeOffset(GameSetup.Load().StartDate.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
-            Seed = (ulong)DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-        }, ct);
-
+        var listing = existing;
         SessionClient? joined = null;
         try
         {
+            if (setup.Save is { } save)
+            {
+                listing = await client.LoadGameAsync(Path.GetFileNameWithoutExtension(save), save, ct);
+            }
+
+            var asset = WorldCatalog.Find(listing?.WorldId ?? setup.WorldId)
+                ?? throw new InvalidDataException("The selected world is not installed.");
+            var world = StaticWorld.Load(asset.WorldId);
+            listing ??= await client.CreateGameAsync(new CreateGameRequest
+            {
+                Name = $"{setup.PlayerName}'s game",
+                WorldId = asset.WorldId,
+                StartDate = new DateTimeOffset((setup.StartDate ?? GameSetup.Load().StartDate).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
+                Seed = setup.Seed == 0 ? (ulong)DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() : setup.Seed,
+            }, ct);
             joined = await client.JoinGameAsync(listing.SessionId, world.ContentHash, ct);
             _subscription = await joined.SubscribeAsync(ct);
             Session = joined;
@@ -86,7 +126,7 @@ internal sealed class StrideSession : IAsyncDisposable
                 {
                     await joined.LeaveAsync(ct);
                 }
-                else if (existing is null)
+                else if (existing is null && listing is not null)
                 {
                     await client.RemoveGameAsync(listing.SessionId, ct);
                 }
@@ -119,6 +159,11 @@ internal sealed class StrideSession : IAsyncDisposable
             if (_client is not null)
             {
                 await _client.DisposeAsync().ConfigureAwait(false);
+            }
+
+            if (_server is not null)
+            {
+                await _server.DisposeAsync().ConfigureAwait(false);
             }
 
             if (_host is not null)

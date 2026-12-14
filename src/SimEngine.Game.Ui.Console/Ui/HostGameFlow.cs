@@ -6,6 +6,7 @@ using SimEngine.Contracts;
 using SimEngine.Game.Ui.Console.Game;
 using SimEngine.Networking;
 using SimEngine.Networking.Tcp;
+using SimEngine.Server;
 using Spectre.Console;
 
 namespace SimEngine.Game.Ui.Console.Ui;

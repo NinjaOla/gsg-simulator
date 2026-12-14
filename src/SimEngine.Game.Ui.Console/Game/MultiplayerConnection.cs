@@ -1,4 +1,5 @@
 using SimEngine.Client;
+using SimEngine.Server;
 
 namespace SimEngine.Game.Ui.Console.Game;
 
