@@ -8,6 +8,7 @@ internal sealed class GeoJsonProvinceIndex
     private readonly List<ProvinceFeature> features;
     public static GeoJsonProvinceIndex Empty { get; } = new([]);
     public int FeatureCount => features.Count;
+    public IEnumerable<GeoPolygon> Polygons => features.SelectMany(static feature => feature.Polygons);
 
     private GeoJsonProvinceIndex(List<ProvinceFeature> features)
     {
@@ -46,9 +47,9 @@ internal sealed class GeoJsonProvinceIndex
 
                 features.Add(new ProvinceFeature(id, name, centroid, polygons));
             }
-            catch
+            catch (Exception ex) when (ex is InvalidOperationException or FormatException or JsonException)
             {
-                // Ignore malformed feature geometry and continue indexing.
+                Console.Error.WriteLine($"Skipping malformed province in {geoJsonPath}: {ex.Message}");
             }
         }
 
@@ -224,7 +225,7 @@ internal sealed class GeoJsonProvinceIndex
         return points.ToArray();
     }
 
-    private static Vector2 ComputeCentroid(IReadOnlyList<GeoPolygon> polygons)
+    private static Vector2 ComputeCentroid(List<GeoPolygon> polygons)
     {
         var sumX = 0f;
         var sumY = 0f;
@@ -397,7 +398,7 @@ internal sealed class GeoJsonProvinceIndex
         }
     }
 
-    private sealed record GeoPolygon(Vector2[] Exterior, IReadOnlyList<Vector2[]> Holes);
+    internal sealed record GeoPolygon(Vector2[] Exterior, IReadOnlyList<Vector2[]> Holes);
 }
 
 

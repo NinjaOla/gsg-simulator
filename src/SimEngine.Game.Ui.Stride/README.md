@@ -65,9 +65,13 @@ the session ends. The console and Stride must have matching
 ## Camera controls
 
 - Hold right mouse button and drag: orbit around globe
-- Mouse wheel: zoom in or out
+- Mouse wheel or Page Up/Page Down: zoom in or out
+- Home: restore the initial orbit and fit the globe to the window
+- Drag the window edges or maximize to resize; the camera retains your zoom level
 - Left click: pick globe lon/lat and print inside/nearest province lookup to console
 
+The globe generates a shaded land and water texture from the selected GeoJSON.
+Colors vary by latitude, not actual terrain or political ownership.
 Picking is for inspection, not country selection. The globe draws province
 borders, not the [EEZ overlay](../../data/README.md#marine-regions-eez-overlay).
 Use the console to create saves, render PNG maps and run debug steps.

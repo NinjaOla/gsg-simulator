@@ -4,7 +4,8 @@ using SimEngine.Game.Ui.Stride;
 using SimEngine.Server;
 using Stride.CommunityToolkit.Engine;
 using Stride.CommunityToolkit.Games;
-using Stride.CommunityToolkit.Rendering.ProceduralModels;
+using Stride.CommunityToolkit.Rendering.Compositing;
+using Stride.Rendering.ProceduralModels;
 using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Games;
@@ -44,8 +45,9 @@ StackPanel? overlay = null;
 Scene? activeScene = null;
 Entity? activeCameraEntity = null;
 bool inMainMenu = true;
-float spinAngle = 0f;
-const float SphereDiameter = 4.5f;
+Texture? globeTexture = null;
+const float GlobeRadius = 4.5f;
+const string CameraHelp = "Wheel: zoom   Right drag: orbit   Home: reset";
 
 try
 {
@@ -53,35 +55,19 @@ try
 }
 finally
 {
+    globeTexture?.Dispose();
     (closing ?? CloseSession()).GetAwaiter().GetResult();
 }
 
 void Start(Scene rootScene)
 {
-    game.SetupBase3D();
+    game.Window.AllowUserResizing = true;
+    game.AddGraphicsCompositor().AddCleanUIStage();
+    activeCameraEntity = game.Add3DCamera();
+    game.AddDirectionalLight().Get<LightComponent>().Intensity = 3f;
 
     activeScene = rootScene;
     var scene = activeScene;
-    var cameraEntity = scene.Entities.FirstOrDefault(static entity => entity.Get<CameraComponent>() is not null);
-
-    if (cameraEntity is null)
-    {
-        cameraEntity = new Entity("Camera")
-        {
-            new CameraComponent
-            {
-                NearClipPlane = 0.01f,
-                FarClipPlane = 2000f,
-            },
-        };
-
-        scene.Entities.Add(cameraEntity);
-
-        cameraEntity.Transform.Position = new Vector3(0f, 0f, -10f);
-        cameraEntity.Transform.Rotation = Quaternion.Identity;
-    }
-
-    activeCameraEntity = cameraEntity;
 
     var menuFont = game.Content.Load<SpriteFont>("StrideDefaultFont");
 
@@ -113,7 +99,7 @@ void Start(Scene rootScene)
         inMainMenu = false;
         page.RootElement = overlay;
         overlay.VerticalAlignment = VerticalAlignment.Top;
-        status.Text = "Map preview   Esc: main menu";
+        status.Text = $"Map preview   Esc: main menu\n{CameraHelp}";
         StartGameScene(selection.ResolvePath());
     }
 
@@ -187,6 +173,8 @@ void Update(Scene _, GameTime gameTime)
             activeScene!.Entities.Remove(sphereEntity);
             activeScene.Entities.Remove(borderEntity!);
             sphereEntity = borderEntity = null;
+            globeTexture?.Dispose();
+            globeTexture = null;
             activeCameraEntity?.Remove<GlobeOrbitCameraController>();
             activeCameraEntity?.Remove<GlobePickScript>();
         }
@@ -203,13 +191,6 @@ void Update(Scene _, GameTime gameTime)
         UpdateSession(status!, setup);
     }
 
-    if (sphereEntity is null)
-    {
-        return;
-    }
-
-    spinAngle += (float)gameTime.Elapsed.TotalSeconds * 0.6f;
-    sphereEntity.Transform.Rotation = Quaternion.RotationAxis(Vector3.UnitY, spinAngle);
 }
 
 static bool IsSessionError(Exception ex) => ex is IOException or SocketException or TimeoutException or InvalidDataException
@@ -308,7 +289,7 @@ void UpdateSession(TextBlock text, SessionSetup options)
     }
 
     text.Text = $"{role}   {state.CurrentDate:yyyy-MM-dd}   Tick {state.TickNumber}   {state.Stage}   Speed {state.Speed}\n" +
-        $"Space: pause/resume   Up/Down: speed   Esc: main menu{notice}";
+        $"Space: pause/resume   Up/Down: speed   Esc: main menu\n{CameraHelp}{notice}";
     if (game.Input.IsKeyPressed(Keys.Space))
     {
         pending = session.SendCommandAsync(state.Stage == SessionStage.Paused ? new ResumePlayerCommand() : new PausePlayerCommand(), ct);
@@ -336,54 +317,36 @@ void StartGameScene(string geoJsonPath)
         return;
     }
 
-    sphereEntity = game.Create3DPrimitive(
-        PrimitiveModelType.Sphere,
-        new Primitive3DEntityOptions
-        {
-            EntityName = "GameSphere",
-            Material = game.CreateFlatMaterial(new Color(255, 128, 40)),
-            Size = new Vector3(SphereDiameter),
-        });
-
-    sphereEntity.Transform.Position = Vector3.Zero;
+    var provinceIndex = GeoJsonProvinceIndex.Load(geoJsonPath);
+    globeTexture = GlobeSurface.CreateTexture(game.GraphicsDevice, provinceIndex);
+    var sphere = new SphereProceduralModel { Radius = GlobeRadius, Tessellation = 160 };
+    sphere.MaterialInstance.Material = GlobeSurface.CreateMaterial(game.GraphicsDevice, globeTexture);
+    sphereEntity = new Entity("GameSphere") { new ModelComponent(sphere.Generate(game.Services)) };
     activeScene.Entities.Add(sphereEntity);
-
-    // The toolkit maps Primitive3DEntityOptions.Size.X to SphereProceduralModel.Radius,
-    // so the sphere's actual radius equals SphereDiameter (despite the name).
-    var globeRadius = SphereDiameter;
 
     borderEntity = GeoJsonBorderLines.CreateEntity(
         game,
         geoJsonPath,
-        globeRadius,
+        GlobeRadius,
         borderColor: new Color(235, 245, 255),
         maxSegments: 2_000_000);
     borderEntity.Transform.Position = Vector3.Zero;
     activeScene.Entities.Add(borderEntity);
 
-    var provinceIndex = GeoJsonProvinceIndex.Load(geoJsonPath);
-
-    if (activeCameraEntity is not null)
+    if (activeCameraEntity?.Get<CameraComponent>() is { } cameraComponent)
     {
+        cameraComponent.NearClipPlane = 0.01f;
         activeCameraEntity.Add(new GlobeOrbitCameraController
         {
-            Target = Vector3.Zero,
-            Radius = 12f,
-            MinRadius = globeRadius + 1f,
-            MaxRadius = 30f,
-            OrbitSensitivity = 0.012f,
-            ZoomSensitivity = 0.75f,
+            Camera = cameraComponent,
+            GlobeRadius = GlobeRadius,
         });
-
-        if (activeCameraEntity.Get<CameraComponent>() is { } cameraComponent)
+        activeCameraEntity.Add(new GlobePickScript
         {
-            activeCameraEntity.Add(new GlobePickScript
-            {
-                Camera = cameraComponent,
-                ProvinceIndex = provinceIndex,
-                GlobeRadius = globeRadius,
-            });
-        }
+            Camera = cameraComponent,
+            ProvinceIndex = provinceIndex,
+            GlobeRadius = GlobeRadius,
+        });
     }
 
     global::System.Console.WriteLine(
