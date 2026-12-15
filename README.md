@@ -173,6 +173,102 @@ server; the clients do not use Akka remoting or hold server actor references.
 | `SimEngine.Rendering` | GeoJSON-to-PNG rendering for the console. |
 | `SimEngine.Game.Ui.Console`, `SimEngine.Game.Ui.Stride` | User input, presentation and local server hosting. |
 
+### Who decides, and who changes the world?
+
+Players and future AI controllers choose **what to try**. `GameSessionActor`
+owns one engine per game and decides **who can act and when**. Commands and
+simulation systems define **what changes** in the authoritative world.
+
+```text
+Player -> ConnectionActor ---+
+                             +--> GameSessionActor (validate and queue orders)
+AI country actor (planned) --+          |
+                                        v
+                               SimulationEngine.Step
+                                 1. Recheck and apply orders --+--> World state
+                                 2. Run scheduled systems -----+    (components and
+                                 3. Deliver deferred events          ownership links)
+```
+
+The session sends snapshots and updates back to the player's `SessionStateCache`.
+A future AI actor would also observe a read-only view and submit orders through
+the same checks. Neither controller writes world state directly. Pause and speed
+are session controls, so they take effect between ticks.
+
+### Worked example: divert grain to a hungry capital
+
+**Design example, not a playable feature.** Inspired by the market pressures
+of *Victoria 3* and the provincial politics of *Europa Universalis IV*, this
+example uses the existing command pipeline with proposed rules and UI.
+
+The capital needs 100 grain this week but has only 70. The river port has
+40 in reserve. Sending 30 would feed the capital, but barges can carry only
+20 this week, and taking too much risks unrest at the port. What happens
+when the player clicks **Send 30 grain**?
+
+```text
+Stride relief panel or console: relief port capital 30
+  -> SessionClient.SendCommandAsync(DivertGrainIntent(port, capital, 30))
+  -> SendCommands over in-process transport or TCP
+  -> ConnectionActor -> GameSessionActor -> queued DivertGrainCommand
+  -> SimulationEngine.Step -> relief, food supply and unrest systems
+  -> GameSessionActor -> ConnectionActor -> SessionStateCache -> UI
+```
+
+1. **Preview.** The UI reads province names from `StaticWorld` and stocks and
+   route capacity from `SessionStateCache`. It shows **20 expected this week**.
+   Clicking marks the order pending; it doesn't subtract grain locally.
+2. **Authorize.** `ConnectionActor` uses the connection's player ID.
+   `GameSessionActor` looks up the controlled country and uses
+   `SessionRuntimeOptions.CreateEntityCommand` to build the command. The
+   country must own both provinces and have enough unreserved grain at the
+   port. A spectator can't issue the order. **Accepted means queued, not shipped.**
+3. **Reserve at the next tick.** The engine rechecks orders in submission
+   order. `Apply` reserves 30 of the port's 40 grain and creates a relief
+   order with 30 outstanding. If an earlier order already reserved 15, only
+   25 are free: the engine emits `EntityCommandRejected` instead. No partial
+   reservation is made.
+
+**At the next weekly settlement**, the following systems run in order. They
+communicate through components in simulation state, not actor messages.
+
+| Proposed system | Reads | Writes in the successful case |
+| --- | --- | --- |
+| `RiverFreightSystem` | Outstanding order, reserved grain and available capacity | Ships `min(30, 30, 20) = 20`. Port stock falls to 20, of which 10 remain reserved. Capital stock rises to 90. The order has 10 left. |
+| `FoodSupplySystem` | Each province's unreserved stock and weekly demand | The capital consumes 90 of 100 needed. The port needs 15 but can use only 10. Records shortages of 10 and 5 respectively. |
+| `UnrestSystem` | Shortage as a share of local demand | Adds 2 unrest where more than 25% of demand went unmet. The port gains 2; the capital gains none. |
+
+**Back to the decision.** After the tick, the session would include stocks,
+outstanding orders, shortages and unrest in snapshots and updates. The UI
+can now explain why the port is restless: **10 grain left, all reserved**.
+The player could cancel the remaining shipment. A planned `AICountryActor`
+might choose the same action if local shortages exceed 25%. Both would submit
+a cancellation order; only the engine could release those 10 units.
+
+### Worked example: delegate tactic selection to a general
+
+**Design example, not a playable feature.** In the army panel, the player
+chooses **Let the general decide**. A country AI could delegate the same
+decision. The army and general are separate entities in simulation state:
+when the general transfers, their skills go with them, not with the army.
+
+1. **Choose.** At the start of round 3, a proposed `GeneralActor` reads a
+   snapshot of the assignment, skills and available tactics. The general's
+   Breakthrough skill tips the choice toward **Breakthrough** over **Blitz**.
+   The actor proposes `ChooseTactic(armyId, battleId, round: 3, Breakthrough)`.
+2. **Check.** `GameSessionActor` checks that the general has authority to
+   decide for this army. At the tick boundary, the engine rechecks the
+   assignment and round. If the general transferred or round 3 ended while
+   the order was queued, the engine rejects it.
+3. **Resolve.** An accepted command records the tactic for round 3. The
+   proposed `BattleSystem` resolves the round and updates army morale.
+   The session sends the result back to the UI and the controller.
+
+**Does this need an actor?** If the choice always comes down to the highest
+skill score, a deterministic function is enough. A `GeneralActor` becomes
+useful when the character interprets orders or pursues a plan across rounds.
+The same army can change commanders without needing an `ArmyActor`.
+
 ### Adding features
 
 Keep reusable simulation behavior in `SimEngine` and game rules in
