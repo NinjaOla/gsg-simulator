@@ -72,6 +72,8 @@ the session ends. The console and Stride must have matching
 
 The globe generates a shaded land and water texture from the selected GeoJSON.
 Colors vary by latitude, not actual terrain or political ownership.
+Only the globe view shows the starfield. It follows camera rotation but stays at a fixed scale when zooming.
+The map uses fixed exposure without bloom to keep borders and HUD text crisp.
 Picking is for inspection, not country selection. The globe draws province
 borders, not the [EEZ overlay](../../data/README.md#marine-regions-eez-overlay).
 Use the console to create saves, render PNG maps and run debug steps.
@@ -89,6 +91,9 @@ In Stride Editor, open the `.sdpkg` file, then open `MainScene.sdscene`.
 Runtime code in `Program.cs` still creates the sphere and loads GeoJSON in code; this keeps your data/render logic code-driven while camera/light defaults are editable in the scene asset.
 
 ## Standalone map preview
+
+In Visual Studio, select **Stride - Preview map** in the launch dropdown,
+press **F5**, then choose **Preview map** to inspect the full world.
 
 An explicit GeoJSON file adds **Preview map** to the main menu. It opens
 the map without creating or joining a session.

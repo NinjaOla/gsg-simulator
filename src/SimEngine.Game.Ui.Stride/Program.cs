@@ -5,6 +5,7 @@ using SimEngine.Server;
 using Stride.CommunityToolkit.Engine;
 using Stride.CommunityToolkit.Games;
 using Stride.CommunityToolkit.Rendering.Compositing;
+using Stride.Rendering.Compositing;
 using Stride.Rendering.ProceduralModels;
 using Stride.Core.Mathematics;
 using Stride.Engine;
@@ -46,6 +47,7 @@ Scene? activeScene = null;
 Entity? activeCameraEntity = null;
 bool inMainMenu = true;
 Texture? globeTexture = null;
+Texture? starfield = null;
 const float GlobeRadius = 4.5f;
 const string CameraHelp = "Wheel: zoom   Right drag: orbit   Home: reset";
 
@@ -56,13 +58,15 @@ try
 finally
 {
     globeTexture?.Dispose();
+    starfield?.Dispose();
     (closing ?? CloseSession()).GetAwaiter().GetResult();
 }
 
 void Start(Scene rootScene)
 {
     game.Window.AllowUserResizing = true;
-    game.AddGraphicsCompositor().AddCleanUIStage();
+    // Keep exposure fixed and avoid bloom on fine borders and text against the dark sky.
+    game.SceneSystem.GraphicsCompositor = GraphicsCompositorHelper.CreateDefault(enablePostEffects: false).AddUIStage();
     activeCameraEntity = game.Add3DCamera();
     game.AddDirectionalLight().Get<LightComponent>().Intensity = 3f;
 
@@ -78,7 +82,7 @@ void Start(Scene rootScene)
         VerticalAlignment = VerticalAlignment.Center,
     };
 
-    status = new TextBlock { TextSize = 22f, TextColor = Color.White, Font = menuFont };
+    status = new TextBlock { TextSize = 22f, TextColor = new Color(210, 219, 230), Font = menuFont };
     overlay.Children.Add(status);
     menu = new StrideMainMenu(menuFont, selection.WorldId, playerName, address,
         BeginSession, game.Exit, selection.IsPreview ? Preview : null);
@@ -110,6 +114,43 @@ void Start(Scene rootScene)
         page.RootElement = overlay;
         status.Text = "Connecting...";
         pending = Task.Run(() => connection.ConnectAsync(options, shutdown.Token));
+    }
+}
+
+static void PopulateStarfield(Texture sky, CommandList commands)
+{
+    var random = new Random(1836);
+    var size = sky.Width;
+    var pixels = new Color[size * size];
+    var space = new Color(5, 10, 24);
+    for (var face = 0; face < 6; face++)
+    {
+        Array.Fill(pixels, space);
+        for (var i = 0; i < 4000; i++)
+        {
+            var x = random.Next(1, size - 1);
+            var y = random.Next(1, size - 1);
+            // Cube corners cover less sky per texel than face centers.
+            var u = (2f * x + 1f) / size - 1f;
+            var v = (2f * y + 1f) / size - 1f;
+            if (random.NextSingle() > MathF.Pow(1f + u * u + v * v, -1.5f))
+            {
+                continue;
+            }
+
+            var tint = Color.Lerp(new Color(155, 196, 255), new Color(255, 231, 201), random.NextSingle());
+            var brightness = random.NextSingle();
+            var center = y * size + x;
+            pixels[center] = Color.Lerp(space, tint, 0.3f + 0.7f * brightness * brightness);
+            if (brightness > 0.94f)
+            {
+                var glow = Color.Lerp(space, tint, 0.36f);
+                pixels[center - 1] = pixels[center + 1] = glow;
+                pixels[center - size] = pixels[center + size] = glow;
+            }
+        }
+
+        sky.SetData(commands, pixels, arraySlice: face);
     }
 }
 
@@ -321,14 +362,24 @@ void StartGameScene(string geoJsonPath)
     globeTexture = GlobeSurface.CreateTexture(game.GraphicsDevice, provinceIndex);
     var sphere = new SphereProceduralModel { Radius = GlobeRadius, Tessellation = 160 };
     sphere.MaterialInstance.Material = GlobeSurface.CreateMaterial(game.GraphicsDevice, globeTexture);
-    sphereEntity = new Entity("GameSphere") { new ModelComponent(sphere.Generate(game.Services)) };
+    if (starfield is null)
+    {
+        starfield = Texture.NewCube(game.GraphicsDevice, 1024, PixelFormat.R8G8B8A8_UNorm_SRgb);
+        PopulateStarfield(starfield, game.GraphicsContext.CommandList);
+    }
+
+    sphereEntity = new Entity("GameSphere")
+    {
+        new ModelComponent(sphere.Generate(game.Services)),
+        new BackgroundComponent { Texture = starfield, Is2D = false, Intensity = 1f },
+    };
     activeScene.Entities.Add(sphereEntity);
 
     borderEntity = GeoJsonBorderLines.CreateEntity(
         game,
         geoJsonPath,
         GlobeRadius,
-        borderColor: new Color(235, 245, 255),
+        borderColor: new Color(154, 173, 183),
         maxSegments: 2_000_000);
     borderEntity.Transform.Position = Vector3.Zero;
     activeScene.Entities.Add(borderEntity);

@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "SimEngine.Game.Ui.Stride": {
+      "commandName": "Project"
+    },
+    "Stride - Preview map": {
+      "commandName": "Project",
+      "workingDirectory": "..\\..",
+      "commandLineArgs": "--geojson=data\\full-world\\states\\world_admin1.geojson"
+    }
+  }
+}
