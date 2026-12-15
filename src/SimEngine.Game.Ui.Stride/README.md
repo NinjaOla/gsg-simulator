@@ -7,6 +7,9 @@ tick, session stage and speed from the server's updates.
 
 ## Run from the repository root
 
+For headless Linux UI debugging with Docker, see the
+[Stride devbox guide](../../setup-stride-devbox.md).
+
 Use the [.NET 10 SDK](../../global.json) on Windows. Single-player starts
 an in-process server. The default is the full world; use `--grid` for the
 small test map. New sessions use the date in

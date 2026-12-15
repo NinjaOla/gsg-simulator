@@ -286,6 +286,7 @@ internal sealed class StrideMainMenu
         _panel.Children.Add(Label(label, 16, Muted));
         var field = new EditText
         {
+            Name = label,
             Font = _font, TextSize = 20, TextColor = Color.White, CaretColor = Gold,
             BackgroundColor = new Color(5, 15, 26), Height = 36, MaxLines = 1,
             MaxLength = maxLength, Text = value, TextAlignment = TextAlignment.Center,
@@ -306,6 +307,7 @@ internal sealed class StrideMainMenu
         };
         var button = new Button
         {
+            Name = action,
             Content = border, SizeToContent = true, ClickMode = ClickMode.Release,
             Margin = new Thickness(0, 3, 0, 3),
         };

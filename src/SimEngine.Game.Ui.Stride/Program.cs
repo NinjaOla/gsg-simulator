@@ -103,6 +103,9 @@ void Start(Scene rootScene)
         },
     };
     scene.Entities.Add(menuUiEntity);
+#if DEBUG
+    scene.Entities.Add(new Entity("UiTreeDumper") { new UiTreeDumper() });
+#endif
 
     void Preview()
     {
