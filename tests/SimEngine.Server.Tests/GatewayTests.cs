@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using SimEngine.Client;
 using SimEngine.Contracts;
 using SimEngine.Contracts.Wire;
@@ -52,6 +54,60 @@ public abstract class GatewayTests : IAsyncLifetime
         var client = await _harness.ConnectAsync("Al ice/../", Ct);
 
         Assert.StartsWith("Alice-", client.PlayerId, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WireRequests_EmitActivitiesAndMarkErrorReplies()
+    {
+        var activities = new ConcurrentQueue<Activity>();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == "SimEngine.Client",
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+            ActivityStopped = activities.Enqueue,
+        };
+        ActivitySource.AddActivityListener(listener);
+        using var parent = new Activity("telemetry-test").SetIdFormat(ActivityIdFormat.W3C).Start();
+
+        var client = await _harness.ConnectAsync("guest", Ct);
+        await Assert.ThrowsAsync<RemoteRequestException>(() => client.JoinGameAsync("no-such-game", _contentHash, Ct));
+
+        var captured = activities.Where(activity => activity.TraceId == parent.TraceId).ToArray();
+        Assert.Contains(captured, activity => activity.GetTagItem("simengine.request.type") as string == "Hello");
+        Assert.Contains(captured, activity => activity.GetTagItem("simengine.request.type") as string == "JoinGame"
+            && activity.Status == ActivityStatusCode.Error);
+    }
+
+    [Fact]
+    public async Task Commands_EmitIndividualServerActivitiesAndClientEvents()
+    {
+        var activities = new ConcurrentQueue<Activity>();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name is "SimEngine.Client" or "SimEngine.Server",
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+            ActivityStopped = activities.Enqueue,
+        };
+        ActivitySource.AddActivityListener(listener);
+        var (_, session) = await HostGameAsync();
+        using var parent = new Activity("command-telemetry-test").SetIdFormat(ActivityIdFormat.W3C).Start();
+
+        await Assert.ThrowsAsync<CommandRejectedException>(() => session.SendCommandsAsync(
+            [new SelectEntityCommand(null), new PausePlayerCommand()], Ct));
+
+        var request = Assert.Single(activities, activity => activity.TraceId == parent.TraceId
+            && activity.GetTagItem("simengine.request.type") as string == "SendCommands");
+        Assert.Equal(ActivityStatusCode.Error, request.Status);
+        var events = request.Events.ToArray();
+        Assert.Equal(2, events.Length);
+        Assert.Equal("SelectEntityCommand", events[0].Tags.Single(tag => tag.Key == "simengine.command.type").Value);
+        Assert.Equal("PausePlayerCommand", events[1].Tags.Single(tag => tag.Key == "simengine.command.type").Value);
+        var commands = activities.Where(activity => activity.OperationName == "session.command"
+            && activity.GetTagItem("simengine.session.id") as string == session.SessionId).ToArray();
+        Assert.Contains(commands, activity => activity.GetTagItem("simengine.command.type") as string == "SelectEntityCommand"
+            && activity.Status != ActivityStatusCode.Error);
+        Assert.Contains(commands, activity => activity.GetTagItem("simengine.command.type") as string == "PausePlayerCommand"
+            && activity.Status == ActivityStatusCode.Error);
     }
 
     [Fact]

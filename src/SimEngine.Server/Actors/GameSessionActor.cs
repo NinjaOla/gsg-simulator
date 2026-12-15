@@ -1,5 +1,4 @@
 using Akka.Actor;
-using System.Diagnostics;
 using Akka.Event;
 using SimEngine.Contracts;
 using SimEngine.Game;
@@ -12,6 +11,8 @@ using SimEngine.State;
 using SimEngine.State.Components;
 using SimEngine.State.Loading;
 using SimEngine.State.Loading.GeoJson;
+using System.Diagnostics;
+using System.Diagnostics.Metrics;
 
 namespace SimEngine.Server.Actors;
 
@@ -31,6 +32,10 @@ public sealed class GameSessionActor : ReceiveActor
 {
     private const string WorldNameMetadataKey = "worldName";
     private const int MaxEventsPerUpdate = 200;
+    private static readonly ActivitySource ActivitySource = new("SimEngine.Server");
+    private static readonly Meter Meter = new("SimEngine.Server");
+    private static readonly Histogram<double> TickDuration = Meter.CreateHistogram<double>("simengine.tick.duration", "ms");
+    private static readonly Counter<long> TickCount = Meter.CreateCounter<long>("simengine.tick.count");
 
     private readonly ILoggingAdapter _log = Context.GetLogger();
     private readonly string _sessionId;
@@ -101,6 +106,7 @@ public sealed class GameSessionActor : ReceiveActor
 
     private SessionInfo Initialize(SessionProtocol.Initialize msg)
     {
+        using var activity = ActivitySource.StartActivity("session.initialize");
         EnsureNotInitialized();
         ArgumentException.ThrowIfNullOrWhiteSpace(msg.WorldId);
 
@@ -199,6 +205,23 @@ public sealed class GameSessionActor : ReceiveActor
     /// Session controls apply immediately between steps. Entity orders wait for the next tick.
     /// </summary>
     private void ApplyCommand(string playerId, PlayerCommand command)
+    {
+        using var activity = ActivitySource.StartActivity("session.command");
+        activity?.SetTag("simengine.command.type", command.GetType().Name);
+        activity?.SetTag("simengine.session.id", _sessionId);
+        _log.Info("Applying command {CommandType} in session {SessionId}", command.GetType().Name, _sessionId);
+        try
+        {
+            ApplyCommandCore(playerId, command);
+        }
+        catch (CommandRejectedException)
+        {
+            activity?.SetStatus(ActivityStatusCode.Error, "rejected");
+            throw;
+        }
+    }
+
+    private void ApplyCommandCore(string playerId, PlayerCommand command)
     {
         switch (command)
         {
@@ -518,6 +541,7 @@ public sealed class GameSessionActor : ReceiveActor
 
     private void RunTick(SimulationEngine engine)
     {
+        var started = TickDuration.Enabled ? Stopwatch.GetTimestamp() : 0;
         foreach (var (_, command) in _pendingOrders)
         {
             engine.EnqueueCommand(command);
@@ -526,6 +550,12 @@ public sealed class GameSessionActor : ReceiveActor
         _pendingOrders.Clear();
         engine.Step();
         PublishUpdate(CurrentTick(engine, ticksExecuted: 1));
+        if (started != 0)
+        {
+            TickDuration.Record(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        }
+
+        TickCount.Add(1);
     }
 
     private static TickResult CurrentTick(SimulationEngine engine, int ticksExecuted) => new()

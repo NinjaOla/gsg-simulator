@@ -1,6 +1,7 @@
 using Akka.Actor;
 using Akka.Cluster.Hosting;
 using Akka.Cluster.Sharding;
+using Akka.Configuration;
 using Akka.Hosting;
 using SimEngine.Contracts;
 using SimEngine.Networking;
@@ -31,6 +32,13 @@ public static class SimEngineServerExtensions
         ArgumentNullException.ThrowIfNull(builder);
         var options = sessionOptions ?? SessionRuntimeOptions.Default;
         Props SessionProps(string entityId) => GameSessionActor.Props(entityId, options);
+
+        builder.AddHocon(ConfigurationFactory.ParseString("akka.actor.telemetry.enabled = on"), HoconAddMode.Prepend);
+        builder.WithActors((system, _) =>
+        {
+            var metrics = system.ActorOf(Props.Create(() => new ActorMetricsActor()), "actor-metrics");
+            system.EventStream.Subscribe(metrics, typeof(IActorTelemetryEvent));
+        });
 
         if (executionMode == AkkaExecutionMode.LocalTest)
         {

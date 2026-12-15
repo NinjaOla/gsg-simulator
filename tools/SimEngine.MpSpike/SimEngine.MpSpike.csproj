@@ -21,6 +21,7 @@
     <ProjectReference Include="..\..\src\SimEngine.Contracts\SimEngine.Contracts.csproj" />
     <ProjectReference Include="..\..\src\SimEngine.Server\SimEngine.Server.csproj" />
     <ProjectReference Include="..\..\src\SimEngine.Client\SimEngine.Client.csproj" />
+    <ProjectReference Include="..\..\src\SimEngine.Telemetry\SimEngine.Telemetry.csproj" />
   </ItemGroup>
 
 </Project>

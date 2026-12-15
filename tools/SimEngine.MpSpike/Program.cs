@@ -18,6 +18,7 @@ using SimEngine.Server.Direct;
 using SimEngine.Game.Worlds;
 using SimEngine.State.Loading;
 using SimEngine.State.Loading.GeoJson;
+using SimEngine.Telemetry;
 
 // Akka go/no-go spike. Stands up a standalone server actor system with a TCP
 // gateway, connects an external wire client over loopback sharing one session,
@@ -42,6 +43,11 @@ const int StreamIterations = 100;
 const string ServerSystemName = "SimEngineServer";
 const string SpikePlayer = "spike";
 
+using var telemetry = TelemetryHost.Start();
+using var activitySource = new ActivitySource("SimEngine.MpSpike");
+using var activity = activitySource.StartActivity("spike.run");
+var loggerFactory = telemetry?.Services.GetRequiredService<ILoggerFactory>();
+
 Console.WriteLine("=== SimEngine MP runtime spike ===");
 Console.WriteLine($"World: {World}   seed: {Seed}   start: {startDate:yyyy-MM-dd}");
 Console.WriteLine();
@@ -57,6 +63,11 @@ var server = new HostBuilder()
     {
         s.AddAkka(ServerSystemName, builder =>
         {
+            if (loggerFactory is not null)
+            {
+                builder.ConfigureLoggers(loggers => loggers.AddLoggerFactory(loggerFactory));
+            }
+
             builder
                 .WithSimEngineActors(AkkaExecutionMode.LocalTest)
                 .WithSimEngineGateway(listener);

@@ -1,5 +1,6 @@
 using Akka.Hosting;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using SimEngine.Client;
 using SimEngine.Contracts;
 using SimEngine.Game.Seeding;
@@ -16,7 +17,7 @@ internal sealed record SessionSetup(string PlayerName, string WorldId, DateOnly?
     ulong Seed = 0, string? Address = null, int? HostPort = null, string? Save = null);
 
 /// <summary>Owns the client and, when hosting, an in-process or child server.</summary>
-internal sealed class StrideSession : IAsyncDisposable
+internal sealed class StrideSession(ILoggerFactory? loggerFactory) : IAsyncDisposable
 {
     private IHost? _host;
     private ServerProcess? _server;
@@ -30,14 +31,21 @@ internal sealed class StrideSession : IAsyncDisposable
     public string? MapPath { get; private set; }
     public int? HostPort => _server?.Port;
 
-    private static IHost BuildHost(ITransportListener listener, bool local) =>
+    private static IHost BuildHost(ITransportListener listener, bool local, ILoggerFactory? loggerFactory) =>
         new HostBuilder()
             .ConfigureServices(services => services.AddAkka("SimEngine", (builder, _) =>
+            {
+                if (loggerFactory is not null)
+                {
+                    builder.ConfigureLoggers(loggers => loggers.AddLoggerFactory(loggerFactory));
+                }
+
                 builder.WithSimEngineActors().WithSimEngineGateway(listener,
-                    new GatewayOptions { AllowArbitrarySavePaths = local })))
+                    new GatewayOptions { AllowArbitrarySavePaths = local });
+            }))
             .Build();
 
-    public static async Task RunChildAsync(string[] args)
+    public static async Task RunChildAsync(string[] args, ILoggerFactory? loggerFactory)
     {
         if (args is not [ServerProcess.Switch, ServerProcess.ListenArg, var address, ServerProcess.ParentPidArg, var parent]
             || !int.TryParse(parent, out var pid) || pid <= 0)
@@ -46,7 +54,7 @@ internal sealed class StrideSession : IAsyncDisposable
         }
 
         await using var listener = await new TcpTransport().ListenAsync(TransportEndpoint.Parse(address));
-        using var host = BuildHost(listener, local: false);
+        using var host = BuildHost(listener, local: false, loggerFactory);
         await host.StartAsync();
         Console.WriteLine(ServerProcess.ReadyPrefix + listener.LocalEndpoint);
         await ParentProcessWatchdog.WaitForExitAsync(pid);
@@ -77,7 +85,7 @@ internal sealed class StrideSession : IAsyncDisposable
             var transport = new InProcTransport();
             var endpoint = new TransportEndpoint(InProcTransport.SchemeName, "local");
             var listener = await transport.ListenAsync(endpoint, ct);
-            _host = BuildHost(listener, local: true);
+            _host = BuildHost(listener, local: true, loggerFactory);
             await _host.StartAsync(ct);
             _client = await GameClient.ConnectAsync(new TransportRegistry(transport), endpoint, setup.PlayerName, ct);
         }

@@ -124,6 +124,11 @@ public sealed class ServerProcess : IAsyncDisposable
             StandardErrorEncoding = Encoding.UTF8,
         };
 
+        if (startInfo.Environment.TryGetValue("OTEL_SERVICE_NAME", out var serviceName) && !string.IsNullOrWhiteSpace(serviceName))
+        {
+            startInfo.Environment["OTEL_SERVICE_NAME"] = serviceName + "-server";
+        }
+
         // Started as `dotnet Game.dll`: pass the entry assembly to the host again.
         if (string.Equals(Path.GetFileNameWithoutExtension(processPath), "dotnet", StringComparison.OrdinalIgnoreCase))
         {

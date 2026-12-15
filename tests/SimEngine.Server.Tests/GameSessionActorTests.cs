@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics.Metrics;
 using Akka.Actor;
 using SimEngine.Contracts;
 using SimEngine.Server.Direct;
@@ -61,6 +63,43 @@ public sealed class GameSessionActorTests : IAsyncLifetime
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => session.InitializeAsync(WorldId, StartDate, seed: 42, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task DebugStep_RecordsTickMetrics()
+    {
+        long ticks = 0;
+        var durations = new ConcurrentQueue<double>();
+        using var listener = new MeterListener();
+        listener.InstrumentPublished = (instrument, meterListener) =>
+        {
+            if (instrument.Meter.Name == "SimEngine.Server")
+            {
+                meterListener.EnableMeasurementEvents(instrument);
+            }
+        };
+        listener.SetMeasurementEventCallback<long>((instrument, value, _, _) =>
+        {
+            if (instrument.Name == "simengine.tick.count")
+            {
+                Interlocked.Add(ref ticks, value);
+            }
+        });
+        listener.SetMeasurementEventCallback<double>((instrument, value, _, _) =>
+        {
+            if (instrument.Name == "simengine.tick.duration")
+            {
+                durations.Enqueue(value);
+            }
+        });
+        listener.Start();
+
+        var session = await NewInitializedSessionAsync("step-metrics");
+        await session.StepAsync(3, TestContext.Current.CancellationToken);
+
+        Assert.True(Interlocked.Read(ref ticks) >= 3);
+        Assert.True(durations.Count >= 3);
+        Assert.All(durations, duration => Assert.True(duration >= 0));
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using SimEngine.Telemetry;
 using Stride.CommunityToolkit.Engine;
 using Stride.Core.Mathematics;
 using Stride.Engine;
@@ -18,6 +19,7 @@ internal sealed class GlobePickScript : SyncScript
             return;
         }
 
+        UiTelemetry.RecordAction("stride", "Pick globe");
         var ray = Camera.GetPickRay(Input.MousePosition);
         if (!TryIntersectSphere(ray, Vector3.Zero, GlobeRadius, out var hitPoint))
         {

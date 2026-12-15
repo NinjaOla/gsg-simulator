@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SimEngine.Client;
 using SimEngine.Contracts;
 using SimEngine.Game.Ui.Console.Game;
+using SimEngine.Telemetry;
 using Spectre.Console;
 
 namespace SimEngine.Game.Ui.Console.Ui;
@@ -28,6 +29,7 @@ public static class SinglePlayerFlow
             new SelectionPrompt<bool>()
                 .UseConverter(q => q ? "Quick start" : "Open lobby")
                 .AddChoices(true, false));
+        UiTelemetry.RecordAction("console", quickStart ? "Quick start" : "Open lobby");
 
         try
         {

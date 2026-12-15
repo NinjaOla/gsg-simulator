@@ -1,3 +1,5 @@
+using SimEngine.Telemetry;
+
 namespace SimEngine.Game.Ui.Console.Game.Commands;
 
 public sealed class CommandRegistry
@@ -24,8 +26,12 @@ public sealed class CommandRegistry
         if (parts.Length == 0) return true;
 
         if (!_map.TryGetValue(parts[0], out var cmd))
+        {
+            UiTelemetry.RecordAction("console", "Unknown command");
             return false;
+        }
 
+        UiTelemetry.RecordAction("console", $"Command: {cmd.Name}");
         cmd.Execute(session, parts[1..]);
         return true;
     }

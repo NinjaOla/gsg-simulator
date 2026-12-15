@@ -1,6 +1,7 @@
 using System.Text;
 using SimEngine.Contracts;
 using SimEngine.Game.Ui.Console.Game.Commands;
+using SimEngine.Telemetry;
 using Spectre.Console;
 using Spectre.Console.Rendering;
 
@@ -123,6 +124,7 @@ internal sealed class GameScreen
                 BeginCommand(string.Empty);
                 return;
             case ConsoleKey.Escape:
+                UiTelemetry.RecordAction("console", "Open game menu");
                 _mode = Mode.Menu;
                 return;
             case ConsoleKey.PageUp or ConsoleKey.PageDown:
@@ -178,18 +180,22 @@ internal sealed class GameScreen
         switch (char.ToLowerInvariant(key.KeyChar))
         {
             case 's':
+                UiTelemetry.RecordAction("console", "Open save command");
                 BeginCommand("save ");
                 return;
             case 'l':
+                UiTelemetry.RecordAction("console", "Open load command");
                 BeginCommand("load ");
                 return;
             case 'q':
+                UiTelemetry.RecordAction("console", "Quit game");
                 _session.ShouldQuit = true;
                 return;
         }
 
         if (key.Key == ConsoleKey.Escape)
         {
+            UiTelemetry.RecordAction("console", "Close game menu");
             _mode = Mode.Live;
         }
     }
@@ -202,6 +208,7 @@ internal sealed class GameScreen
 
     private void TogglePause()
     {
+        UiTelemetry.RecordAction("console", "Toggle pause");
         switch (_session.State.Stage)
         {
             case SessionStage.Running:
@@ -218,6 +225,7 @@ internal sealed class GameScreen
 
     private void ChangeSpeed(int delta)
     {
+        UiTelemetry.RecordAction("console", delta > 0 ? "Increase speed" : "Decrease speed");
         var speed = _session.State.Speed + delta;
         if (!GameSettings.IsValidSpeed(speed))
         {

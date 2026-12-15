@@ -1,5 +1,6 @@
 using SimEngine.Game.Ui.Console.Game;
 using SimEngine.Game.Ui.Console.Ui;
+using SimEngine.Telemetry;
 
 internal static class App
 {
@@ -8,6 +9,7 @@ internal static class App
         while (true)
         {
             var choice = MainMenu.Show();
+            UiTelemetry.RecordAction("console", $"Main menu: {choice}");
 
             GameSession? session = choice switch
             {

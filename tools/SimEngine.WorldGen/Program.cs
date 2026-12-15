@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Text.Json;
+using SimEngine.Telemetry;
 
 // Offline content-pipeline tool. Generates a multi-country world asset
 // (province GeoJSON + country ownership) from public-domain Natural Earth
@@ -19,6 +21,10 @@ using System.Text.Json;
 const string UpstreamUrl =
     "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_1_states_provinces.geojson";
 const long SeedPopulation = 1_000_000;
+
+using var telemetry = TelemetryHost.Start();
+using var activitySource = new ActivitySource("SimEngine.WorldGen");
+using var activity = activitySource.StartActivity("world.generate");
 
 var positional = new List<string>();
 var allCountries = false;

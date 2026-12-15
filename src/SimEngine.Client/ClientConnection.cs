@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using SimEngine.Contracts;
 using SimEngine.Contracts.Wire;
 using SimEngine.Networking;
@@ -12,6 +13,7 @@ namespace SimEngine.Client;
 /// </summary>
 internal sealed class ClientConnection : IAsyncDisposable
 {
+    private static readonly ActivitySource ActivitySource = new("SimEngine.Client");
     private readonly ConcurrentDictionary<long, TaskCompletionSource<ServerReply>> _pending = new();
     private readonly TaskCompletionSource<string> _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly ITransportConnection _transport;
@@ -69,14 +71,49 @@ internal sealed class ClientConnection : IAsyncDisposable
         var id = Interlocked.Increment(ref _nextRequestId);
         var completion = new TaskCompletionSource<ServerReply>(TaskCreationOptions.RunContinuationsAsynchronously);
         _pending[id] = completion;
+        using var activity = ActivitySource.StartActivity("wire.request", ActivityKind.Client);
         try
         {
-            if (_closed.Task.IsCompleted || !_transport.TrySend(WireCodec.Encode(create(id))))
+            if (_closed.Task.IsCompleted)
+            {
+                throw new ConnectionLostException(_closed.Task.Result);
+            }
+
+            var request = create(id);
+            activity?.SetTag("simengine.request.type", request.GetType().Name);
+            if (activity is not null && request is ClientMessages.SendCommands commands)
+            {
+                foreach (var command in commands.Commands)
+                {
+                    activity.AddEvent(new ActivityEvent("command", tags: new ActivityTagsCollection
+                    {
+                        { "simengine.command.type", command?.GetType().Name ?? "null" },
+                    }));
+                }
+            }
+
+            if (!_transport.TrySend(WireCodec.Encode(request)))
             {
                 throw new ConnectionLostException(_closed.Task.IsCompleted ? _closed.Task.Result : "The connection was closed.");
             }
 
-            return await completion.Task.WaitAsync(timeout, ct).ConfigureAwait(false);
+            var reply = await completion.Task.WaitAsync(timeout, ct).ConfigureAwait(false);
+            if (reply is ServerMessages.ErrorReply error)
+            {
+                activity?.SetStatus(ActivityStatusCode.Error, error.Code.ToString());
+            }
+
+            return reply;
+        }
+        catch (TimeoutException)
+        {
+            activity?.SetStatus(ActivityStatusCode.Error, "timeout");
+            throw;
+        }
+        catch (ConnectionLostException)
+        {
+            activity?.SetStatus(ActivityStatusCode.Error, "connection lost");
+            throw;
         }
         finally
         {

@@ -1,6 +1,7 @@
 using Akka.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using SimEngine.Client;
 using SimEngine.Contracts;
 using SimEngine.Game.Ui.Console;
@@ -9,6 +10,10 @@ using SimEngine.Networking;
 using SimEngine.Networking.InProc;
 using SimEngine.Server;
 using SimEngine.Server.Gateway;
+using SimEngine.Telemetry;
+
+using var telemetry = TelemetryHost.Start();
+var loggerFactory = telemetry?.Services.GetRequiredService<ILoggerFactory>();
 
 if (ServerMode.IsRequested(args))
 {
@@ -19,7 +24,7 @@ if (ServerMode.IsRequested(args))
         cts.Cancel();
     };
 
-    return await ServerMode.RunAsync(args, cts.Token);
+    return await ServerMode.RunAsync(args, loggerFactory, cts.Token);
 }
 
 // Single-player: a host-owned server in this process, reached through the same
@@ -33,6 +38,11 @@ var host = new HostBuilder()
     {
         services.AddAkka("SimEngine", (builder, _) =>
         {
+            if (loggerFactory is not null)
+            {
+                builder.ConfigureLoggers(loggers => loggers.AddLoggerFactory(loggerFactory));
+            }
+
             builder
                 .WithSimEngineActors(AkkaExecutionMode.LocalTest)
                 .WithSimEngineGateway(listener, new GatewayOptions

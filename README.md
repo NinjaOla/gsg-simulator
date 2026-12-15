@@ -47,6 +47,55 @@ For the graphical client on Windows, run
 See the [Stride guide](src/SimEngine.Game.Ui.Stride/README.md) for lobby,
 camera and multiplayer controls.
 
+## Aspire dashboard and telemetry
+
+Install the [Aspire CLI](https://aspire.dev/get-started/install-cli/), version
+13.6.5 or later, in addition to the .NET SDK. From the repository root run:
+
+```powershell
+aspire run --apphost src\SimEngine.AppHost
+```
+
+Open the dashboard URL printed by Aspire. The resources start only when you
+select **Start** in the dashboard:
+
+- **console** opens an interactive terminal in the dashboard's Console logs
+  view. Terminal support uses Aspire's experimental `WithTerminal` API.
+- **stride** opens the graphical client in a desktop window on the machine
+  running the AppHost.
+- **server** starts a dedicated TCP server on `127.0.0.1:8110`; choose Join
+  multiplayer in a client to connect to it. Single-player and player-hosted
+  games continue to use their existing local-server paths.
+
+Stop resources from the dashboard or stop the AppHost when finished. In Visual
+Studio, select `SimEngine.AppHost` as the startup project to launch the same
+workflow. Console and Stride can also still be run directly as described above.
+
+The hosts export OpenTelemetry logs, runtime and HTTP metrics, client request
+and UI-action spans, server command and session-initialization spans, and tick
+counts and durations. Actor lifecycle metrics (`simengine.actor.live`,
+`simengine.actor.started`, `simengine.actor.stopped`, and
+`simengine.actor.restarted`) are grouped by `actor.type` and include actors
+observed after the server's metrics subscriber starts. They do not include
+Akka infrastructure actors started earlier. Mailbox depth and message rates
+are not collected. Future actor types are included when they are created;
+country and AI actors are not implemented yet.
+
+Commands in a batch appear individually in the request span and on the server;
+rejected server commands are marked as errors. UI telemetry records action
+names, not typed command arguments or form values.
+
+Single-player's in-process server uses the client's telemetry pipeline: find its
+Akka logs under the **stride** or **console** resource in Aspire's structured
+logs, not under a separate server resource. Player-hosted child servers inherit
+OTLP settings and use a `-server` service-name suffix when one is configured.
+Set `OTEL_EXPORTER_OTLP_ENDPOINT` (and standard OTLP authentication settings,
+if required) to enable export outside Aspire; without an OTLP endpoint the
+hosts do not enable telemetry. The wire protocol does not propagate trace
+context, so client and server spans are not linked across requests. The offline
+tools can also export telemetry when run directly with OTLP configured, but
+are not started by the AppHost. Telemetry can affect the MP spike's timings.
+
 ## Multiplayer
 
 **Player-hosted game:** Choose **Host multiplayer** in the console or Stride

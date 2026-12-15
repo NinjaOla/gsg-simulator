@@ -13,6 +13,7 @@
     <ProjectReference Include="..\SimEngine.Server\SimEngine.Server.csproj" />
     <ProjectReference Include="..\SimEngine.Client\SimEngine.Client.csproj" />
     <ProjectReference Include="..\SimEngine.Rendering\SimEngine.Rendering.csproj" />
+    <ProjectReference Include="..\SimEngine.Telemetry\SimEngine.Telemetry.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,7 +1,10 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using SimEngine.Client;
 using SimEngine.Contracts;
 using SimEngine.Game.Ui.Stride;
 using SimEngine.Server;
+using SimEngine.Telemetry;
 using Stride.CommunityToolkit.Engine;
 using Stride.CommunityToolkit.Games;
 using Stride.CommunityToolkit.Rendering.Compositing;
@@ -17,9 +20,12 @@ using Stride.UI.Controls;
 using Stride.UI.Panels;
 using System.Net.Sockets;
 
+using var telemetry = TelemetryHost.Start();
+var loggerFactory = telemetry?.Services.GetRequiredService<ILoggerFactory>();
+
 if (args is [ServerProcess.Switch, ..])
 {
-    StrideSession.RunChildAsync(args).GetAwaiter().GetResult();
+    StrideSession.RunChildAsync(args, loggerFactory).GetAwaiter().GetResult();
     return;
 }
 
@@ -28,7 +34,7 @@ var selection = GeoJsonSelection.Parse(args);
 var address = args.FirstOrDefault(a => a.StartsWith("--connect=", StringComparison.OrdinalIgnoreCase))?["--connect=".Length..];
 var playerName = args.FirstOrDefault(a => a.StartsWith("--name=", StringComparison.OrdinalIgnoreCase))?["--name=".Length..] ?? "Stride";
 var shutdown = new CancellationTokenSource();
-var connection = new StrideSession();
+var connection = new StrideSession(loggerFactory);
 SessionSetup? setup = null;
 StrideMainMenu? menu = null;
 var page = new UIPage();
@@ -189,6 +195,7 @@ void Update(Scene _, GameTime gameTime)
 
     if (closing is null && game.Input.IsKeyPressed(Keys.Escape))
     {
+        UiTelemetry.RecordAction("stride", "Leave session");
         status!.Text = "Leaving session...";
         closing = CloseSession();
     }
@@ -204,7 +211,7 @@ void Update(Scene _, GameTime gameTime)
         closing = null;
         pending = null;
         shutdown = new CancellationTokenSource();
-        connection = new StrideSession();
+        connection = new StrideSession(loggerFactory);
         setup = null;
         error = null;
         countries = [];
@@ -277,10 +284,12 @@ void UpdateSession(TextBlock text, SessionSetup options)
         text.Text = $"Multiplayer   {lobbyIndex + 1}/{lobbies.Length + 1}\n{label}\nLeft/Right: browse   Enter: open   R: refresh   Esc: main menu{notice}";
         if (game.Input.IsKeyPressed(Keys.R))
         {
+            UiTelemetry.RecordAction("stride", "Refresh games");
             pending = connection.RefreshAsync(ct);
         }
         else if (game.Input.IsKeyPressed(Keys.Enter))
         {
+            UiTelemetry.RecordAction("stride", existing is null ? "Create game" : "Join game");
             pending = Task.Run(() => connection.OpenAsync(options, existing, ct));
         }
 
@@ -313,10 +322,12 @@ void UpdateSession(TextBlock text, SessionSetup options)
             (host ? "S: start game" : "Waiting for host to start") + notice;
         if (game.Input.IsKeyPressed(Keys.Enter))
         {
+            UiTelemetry.RecordAction("stride", "Select country");
             pending = session.SendCommandAsync(new SelectEntityCommand(choice?.ControllableEntityId), ct);
         }
         else if (host && game.Input.IsKeyPressed(Keys.S))
         {
+            UiTelemetry.RecordAction("stride", "Start game");
             pending = session.StartGameAsync(ct: ct);
         }
 
@@ -333,10 +344,12 @@ void UpdateSession(TextBlock text, SessionSetup options)
         $"Space: pause/resume   Up/Down: speed   Esc: main menu\n{CameraHelp}{notice}";
     if (game.Input.IsKeyPressed(Keys.Space))
     {
+        UiTelemetry.RecordAction("stride", "Toggle pause");
         pending = session.SendCommandAsync(state.Stage == SessionStage.Paused ? new ResumePlayerCommand() : new PausePlayerCommand(), ct);
     }
     else if (game.Input.IsKeyPressed(Keys.Up) || game.Input.IsKeyPressed(Keys.Down))
     {
+        UiTelemetry.RecordAction("stride", game.Input.IsKeyPressed(Keys.Up) ? "Increase speed" : "Decrease speed");
         var speed = state.Speed + (game.Input.IsKeyPressed(Keys.Up) ? 1 : -1);
         if (GameSettings.IsValidSpeed(speed))
         {

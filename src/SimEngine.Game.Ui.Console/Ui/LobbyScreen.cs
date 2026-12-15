@@ -1,6 +1,7 @@
 using SimEngine.Client;
 using SimEngine.Contracts;
 using SimEngine.Game.Ui.Console.Game;
+using SimEngine.Telemetry;
 using Spectre.Console;
 
 namespace SimEngine.Game.Ui.Console.Ui;
@@ -46,6 +47,7 @@ public static class LobbyScreen
                 dirty = true;
                 if (key.Key == ConsoleKey.Escape)
                 {
+                    UiTelemetry.RecordAction("console", "Leave lobby");
                     return null;
                 }
 
@@ -54,16 +56,20 @@ public static class LobbyScreen
                     switch (char.ToLowerInvariant(key.KeyChar))
                     {
                         case 'c':
+                            UiTelemetry.RecordAction("console", "Choose country");
                             ChooseCountry(lobby);
                             message = null;
                             break;
                         case 's' when lobby.IsHost:
+                            UiTelemetry.RecordAction("console", "Start game");
                             return lobby.Start();
                         case 'e' when lobby.IsHost:
+                            UiTelemetry.RecordAction("console", "Edit settings");
                             lobby.UpdateSettings(PromptSettings(state.Settings));
                             message = "[green]Settings updated.[/]";
                             break;
                         case 'l':
+                            UiTelemetry.RecordAction("console", "Leave lobby");
                             return null;
                     }
                 }

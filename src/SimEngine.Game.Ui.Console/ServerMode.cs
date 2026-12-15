@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using Akka.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using SimEngine.Contracts;
 using SimEngine.Game.Ui.Console.Game;
 using SimEngine.Networking;
@@ -48,7 +49,7 @@ internal static class ServerMode
     /// Starts the network server and blocks until the process is asked to stop
     /// (Ctrl+C / SIGTERM / parent exit). Returns a process exit code.
     /// </summary>
-    internal static async Task<int> RunAsync(string[] args, CancellationToken cancellationToken)
+    internal static async Task<int> RunAsync(string[] args, ILoggerFactory? loggerFactory, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(args);
 
@@ -84,6 +85,11 @@ internal static class ServerMode
             {
                 services.AddAkka(SystemName, builder =>
                 {
+                    if (loggerFactory is not null)
+                    {
+                        builder.ConfigureLoggers(loggers => loggers.AddLoggerFactory(loggerFactory));
+                    }
+
                     builder.WithSimEngineActors(AkkaExecutionMode.LocalTest);
                     foreach (var listener in listeners)
                     {

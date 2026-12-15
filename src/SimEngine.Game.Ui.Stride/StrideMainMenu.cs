@@ -3,6 +3,7 @@ using SimEngine.Game.Seeding;
 using SimEngine.Game.Worlds;
 using SimEngine.Networking.Tcp;
 using SimEngine.Server;
+using SimEngine.Telemetry;
 using Stride.Core.Mathematics;
 using Stride.Graphics;
 using Stride.Input;
@@ -85,6 +86,7 @@ internal sealed class StrideMainMenu
     {
         if (input.IsKeyPressed(Keys.Escape))
         {
+            UiTelemetry.RecordAction("stride", _main ? "Quit" : "Back");
             if (_main)
             {
                 _quit();
@@ -147,7 +149,7 @@ internal sealed class StrideMainMenu
         {
             _world = (_world + 1) % WorldCatalog.All.Count;
             world.Text = $"World: {WorldCatalog.All[_world].DisplayName}";
-        });
+        }, "Cycle world");
         var date = Field("Start date (yyyy-MM-dd)", setup.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), 10);
         var seed = Field("Seed (0 = random)", "0", 20);
         FinishForm(host ? "Host game" : "Open lobby", () =>
@@ -293,9 +295,9 @@ internal sealed class StrideMainMenu
         return field;
     }
 
-    private void AddButton(string text, Action activate) => AddButton(Label(text, 21, Color.White), activate);
+    private void AddButton(string text, Action activate) => AddButton(Label(text, 21, Color.White), activate, text);
 
-    private void AddButton(TextBlock label, Action activate)
+    private void AddButton(TextBlock label, Action activate, string action)
     {
         var border = new Border
         {
@@ -307,8 +309,14 @@ internal sealed class StrideMainMenu
             Content = border, SizeToContent = true, ClickMode = ClickMode.Release,
             Margin = new Thickness(0, 3, 0, 3),
         };
-        button.Click += (_, _) => activate();
-        _buttons.Add((button, border, activate));
+        void Activate()
+        {
+            UiTelemetry.RecordAction("stride", action);
+            activate();
+        }
+
+        button.Click += (_, _) => Activate();
+        _buttons.Add((button, border, Activate));
         _panel.Children.Add(button);
     }
 }
