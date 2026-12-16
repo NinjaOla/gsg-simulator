@@ -16,6 +16,9 @@ public sealed class LocalizationCatalogTests
             File.WriteAllText(Path.Combine(directory.FullName, "names.json"), """
                 {
                   "title": "{country.tag}: {country} / {country.short} / {country.formal} / {country.adjective}",
+                  "event": "{country.funnyname} hosts!",
+                  "country.NOR.funnyname": "The Viking Empire",
+                  "country.SWE.funnyname": "The Meatball Kingdom",
                   "country.NOR": "Norway",
                   "country.NOR.formal": "The Norwegian Empire",
                   "country.NOR.adjective": "Norwegian",
@@ -24,6 +27,9 @@ public sealed class LocalizationCatalogTests
                 """);
             var labels = LocalizationCatalog.Load("en", root.FullName);
             var args = new LocalizationArguments("NOR", "Original", 0, 0);
+            Assert.Equal("The Viking Empire hosts!", labels.Format("event", arguments: args));
+            Assert.Equal("The Meatball Kingdom hosts!", labels.Format("event", arguments: args with { Tag = "SWE" }));
+            Assert.Equal("Germany hosts!", labels.Format("event", arguments: args with { Tag = "DEU" }));
             Assert.Equal("NOR: Norway / Norway / The Norwegian Empire / Norwegian", labels.Format("title", arguments: args));
             Assert.Equal("DEU: Germany / Germany / Germany / Germany",
                 labels.Format("title", arguments: args with { Tag = "DEU" }));

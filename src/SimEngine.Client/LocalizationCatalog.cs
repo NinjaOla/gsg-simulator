@@ -147,7 +147,7 @@ public sealed partial class LocalizationCatalog
             {
                 ("country.tag", { } args) => args.Tag,
                 ("country" or "country.short", { } args) => Country(args.Tag, args.Country),
-                ("country.formal" or "country.adjective", { } args) =>
+                (_, { } args) when name.StartsWith("country.", StringComparison.Ordinal) && name.Length > "country.".Length =>
                     _templates.TryGetValue($"country.{args.Tag}.{name["country.".Length..]}", out var form)
                         ? form : Country(args.Tag, args.Country),
                 ("economy.funds", { } args) => Funds(args.FundsE2),

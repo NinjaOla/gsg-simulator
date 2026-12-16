@@ -25,7 +25,11 @@ country names to `countries.json` using the stable country tag:
 | `{country.formal}` | `country.NOR.formal` | The Norwegian Empire |
 | `{country.adjective}` | `country.NOR.adjective` | Norwegian |
 
-The author chooses the form; it does not change with government type.
-Missing formal names and adjectives fall back to the short name, then the
+Any other `{country.<form>}` looks up `country.<tag>.<form>` without code
+changes. For example, define `country.NOR.funnyname` in `countries.json`
+and use `{country.funnyname}` in an event to select the host's nickname.
+Use `{@country.NOR.funnyname}` to always reference Norway's nickname instead.
+`tag` and `short` are reserved. Forms do not change with government type.
+Missing forms fall back to the short name, then the
 captured display name. Missing top-level keys appear as `[key]` and unavailable
 variables remain visible as `{variable}`.
