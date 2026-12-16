@@ -24,6 +24,7 @@ public sealed class ContentHashGateTests : IAsyncLifetime
             WorldCatalog.ResolvePath(WorldCatalog.Find(WorldId)!),
             WorldCatalog.ResolveCountriesPath(WorldCatalog.Find(WorldId)!),
             WorldCatalog.SetupPath,
+            .. Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Worlds", "events"), "*.json"),
         ],
         GameContentDefaults.ContentVersion);
 

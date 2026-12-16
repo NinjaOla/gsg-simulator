@@ -64,6 +64,11 @@ public sealed class SimulationEngine
             var streamId = StableNameHash(system.Key);
             _systemRandoms[system.Key] = (Xoshiro256StarStar)_random.Fork(streamId);
         }
+
+        foreach (var system in systemList)
+        {
+            system.Initialize(_state, _events);
+        }
     }
 
     public SimulationEngineOptions Options { get; }

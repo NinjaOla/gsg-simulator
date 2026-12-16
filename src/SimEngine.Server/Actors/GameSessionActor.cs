@@ -4,6 +4,7 @@ using SimEngine.Contracts;
 using SimEngine.Game;
 using SimEngine.Game.Components;
 using SimEngine.Game.Events;
+using SimEngine.Game.Narrative;
 using SimEngine.Game.Seeding;
 using SimEngine.Game.Worlds;
 using SimEngine.Ids;
@@ -42,6 +43,7 @@ public sealed class GameSessionActor : ReceiveActor
     private readonly SessionRuntimeOptions _options;
     private readonly SortedDictionary<string, PlayerInfo> _players = new(StringComparer.Ordinal);
     private readonly List<string> _pendingStreamEvents = [];
+    private NarrativeNews[] _lastPublishedNews = [];
     private readonly List<(string PlayerId, IEntityCommand Command)> _pendingOrders = [];
     private readonly Dictionary<string, long> _lastPublishedFunds = new(StringComparer.Ordinal);
     private readonly Dictionary<IActorRef, SubscriberState> _subscribers = [];
@@ -283,7 +285,9 @@ public sealed class GameSessionActor : ReceiveActor
         }
 
         var issuer = new EntityId(id);
-        var command = _options.CreateEntityCommand?.Invoke(issuer, intent)
+        var command = intent is ChooseEventOptionIntent choice
+            ? new ChooseEventOptionCommand(issuer, choice.InstanceId, choice.OptionId)
+            : _options.CreateEntityCommand?.Invoke(issuer, intent)
             ?? throw new CommandRejectedException($"Unsupported intent '{intent.GetType().Name}'.");
         if (command.Issuer != issuer)
         {
@@ -543,6 +547,16 @@ public sealed class GameSessionActor : ReceiveActor
     private void RunTick(SimulationEngine engine)
     {
         var started = TickDuration.Enabled ? Stopwatch.GetTimestamp() : 0;
+        var controlled = NarrativeState.For(engine.State).PlayerCountries;
+        controlled.Clear();
+        foreach (var player in _players.Values)
+        {
+            if (player is { Connected: true, ControlledEntityId: { } id })
+            {
+                controlled.Add(id);
+            }
+        }
+
         foreach (var (_, command) in _pendingOrders)
         {
             engine.EnqueueCommand(command);
@@ -716,6 +730,7 @@ public sealed class GameSessionActor : ReceiveActor
         _pendingOrders.Clear();
         _pendingStreamEvents.Clear();
         _lastPublishedFunds.Clear();
+        _lastPublishedNews = [];
         _players.Clear();
         _hostPlayerId = null;
         _engine = null;
@@ -760,6 +775,7 @@ public sealed class GameSessionActor : ReceiveActor
             return;
         }
 
+        var narrative = NarrativeState.For(GetEngine().State);
         var update = new SessionStreamUpdate
         {
             SessionId = _sessionId,
@@ -771,6 +787,8 @@ public sealed class GameSessionActor : ReceiveActor
             Settings = _settings,
             Players = [.. _players.Values],
             Events = _pendingStreamEvents.ToArray(),
+            News = CollectNews(narrative.News),
+            PendingDecisions = ProjectDecisions(narrative),
             CountryDeltas = CollectTreasuryDeltas(),
         };
         _pendingStreamEvents.Clear();
@@ -868,6 +886,7 @@ public sealed class GameSessionActor : ReceiveActor
         {
             Tick = last.Tick with { TicksExecuted = held.Sum(u => u.Tick.TicksExecuted) },
             Events = [.. events],
+            News = held.LastOrDefault(u => u.News is not null)?.News,
             CountryDeltas = [.. deltas.Values],
         };
     }
@@ -934,6 +953,7 @@ public sealed class GameSessionActor : ReceiveActor
     private SessionSnapshot BuildSnapshot()
     {
         var engine = GetEngine();
+        var narrative = NarrativeState.For(engine.State);
         var worldName = engine.State.Metadata.TryGetValue(WorldNameMetadataKey, out var name)
             && !string.IsNullOrWhiteSpace(name)
             ? name
@@ -968,6 +988,8 @@ public sealed class GameSessionActor : ReceiveActor
             ProvinceCount = engine.State.Entities.CountOf<ProvinceComponent>(),
             AdjacencyEdgeCount = engine.State.Adjacency.EdgeCount,
             Countries = [.. countries],
+            News = ProjectNews(narrative.News),
+            PendingDecisions = ProjectDecisions(narrative),
             Sequence = _sequence,
             Stage = _stage,
             Speed = _speed,
@@ -975,6 +997,25 @@ public sealed class GameSessionActor : ReceiveActor
             Settings = _settings,
             Players = [.. _players.Values],
         };
+    }
+
+    private static PendingDecision[] ProjectDecisions(NarrativeState narrative) =>
+        narrative.Pending.Select(d => new PendingDecision(
+            d.InstanceId, d.CountryId, d.Message, d.Deadline, new Dictionary<string, string>(d.Options))).ToArray();
+
+    private static WorldNews[] ProjectNews(IReadOnlyList<NarrativeNews> news) =>
+        news.Select(n => new WorldNews(n.InstanceId, n.Date, n.Message)).ToArray();
+
+    private WorldNews[]? CollectNews(IReadOnlyList<NarrativeNews> news)
+    {
+        // Only the broadcast advances this cursor; a private snapshot must not consume updates.
+        if (news.SequenceEqual(_lastPublishedNews))
+        {
+            return null;
+        }
+
+        _lastPublishedNews = [.. news];
+        return ProjectNews(news);
     }
 
     private SessionStatus BuildStatus() => new()

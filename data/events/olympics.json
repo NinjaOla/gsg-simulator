@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "strings": {
+    "olympics.summer": "The Summer Olympics are taking place in {country}!",
+    "olympics.winter": "The Winter Olympics are taking place in {country}!"
+  },
+  "events": [
+    {
+      "id": "olympics.summer",
+      "trigger": { "type": "yearly", "interval": 4, "offset": 0 },
+      "scope": "random_country",
+      "effects": [
+        { "type": "economy.change_funds", "amountE2": -50000 },
+        { "type": "event.publish_news", "text": "olympics.summer" }
+      ]
+    },
+    {
+      "id": "olympics.winter",
+      "trigger": { "type": "yearly", "interval": 4, "offset": 2 },
+      "scope": "random_country",
+      "effects": [
+        { "type": "economy.change_funds", "amountE2": -50000 },
+        { "type": "event.publish_news", "text": "olympics.winter" }
+      ]
+    }
+  ]
+}

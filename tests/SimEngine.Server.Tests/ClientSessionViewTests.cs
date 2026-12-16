@@ -71,6 +71,24 @@ public sealed class ClientSessionViewTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WorldwideNews_ReachesLiveAndLateObservers()
+    {
+        var session = _harness.Client.GetSession("worldwide-news");
+        await session.InitializeForDebugAsync(WorldId, StartDate.AddHours(-1), seed: 42, Ct);
+        await using var live = await _harness.SubscribeAsync(session, Ct);
+
+        var result = await session.StepAsync(2, Ct);
+
+        Assert.True(live.Cache.WaitForTick(result.TickNumber, TimeSpan.FromSeconds(20)));
+        var news = Assert.Single(live.Cache.News);
+        Assert.Contains("Summer Olympics", news.Message, StringComparison.Ordinal);
+        Assert.Single(live.Cache.Events, entry => entry.Contains(news.Message, StringComparison.Ordinal));
+        await using var late = await _harness.SubscribeAsync(session, Ct);
+        Assert.Equal(live.Cache.News, late.Cache.News);
+        Assert.Contains(news.FormatEvent(), late.Cache.Events);
+    }
+
+    [Fact]
     public async Task Subscription_SyncsCacheAfterAdvance()
     {
         var session = _harness.Client.GetSession("subscription");

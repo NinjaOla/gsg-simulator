@@ -18,7 +18,7 @@ public static class WorldCatalog
 
     public static string ComputeContentHash(WorldAssetInfo asset) =>
         ContentHasher.ComputeFromFiles(
-            [ResolvePath(asset), ResolveCountriesPath(asset), SetupPath],
+            [ResolvePath(asset), ResolveCountriesPath(asset), SetupPath, .. Narrative.EventCatalog.Files()],
             GameContentDefaults.ContentVersion);
 
     public static IReadOnlyList<WorldAssetInfo> All { get; } =

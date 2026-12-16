@@ -1,3 +1,4 @@
+using SimEngine.Game.Narrative;
 using SimEngine.Game.Serialization;
 using SimEngine.Game.Systems;
 using SimEngine.State.Serialization;
@@ -97,11 +98,13 @@ public sealed class GameDefinition
             [
                 new PopulationSystem(),
                 new EconomySystem(),
+                new NarrativeSystem(EventCatalog.Load(EventCatalog.Files())),
             ],
             componentCodecs: GameCodecs.All,
             stateSectionCodecs:
             [
                 new GameMetadataStateSectionCodec(),
+                new NarrativeCodec(),
             ]);
     }
 }

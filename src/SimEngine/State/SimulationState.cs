@@ -11,6 +11,12 @@ namespace SimEngine.State;
 /// </summary>
 public sealed class SimulationState
 {
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Type, object> _extensions = new();
+
+    /// <summary>Per-world feature state. Register a state section codec for persistent data.</summary>
+    public T GetOrCreateExtension<T>() where T : class, new() =>
+        (T)_extensions.GetOrAdd(typeof(T), static _ => new T());
+
     public EntityStore Entities { get; }
 
     public RelationshipGraph Relationships { get; }

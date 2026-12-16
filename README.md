@@ -299,6 +299,9 @@ multiple boundaries. Use `StepMany` to process intermediate ticks.
 
 ### Gameplay slices and feature contracts
 
+For a step-by-step example and test checklist, see the
+[connected simulation systems skill](.github/skills/connected-simulation-systems/SKILL.md).
+
 Organize game code by domain, then by behavior. For example,
 [Economy/CollectIncome](src/SimEngine.Game/Economy/CollectIncome) owns monthly
 collection and [Population/Growth](src/SimEngine.Game/Population/Growth) owns
@@ -336,6 +339,15 @@ Keep projections pure. Contributions run in ordinal source-name order, and
 duplicate names within a calculation are rejected. For one-time reactions,
 subscribe with `engine.Events.Subscribe<TEvent>` and dispose the subscription
 when done. Do not rely on delivery order between parallel systems.
+
+### Narrative events
+
+Every two years a random country hosts the [Olympics](data/events/olympics.json)
+and pays 500 treasury units. All countries see the announcement. From the
+default 1836 start, the first Winter Games are in 1838, then Summer in 1840.
+Use `news` to see recent headlines, `decisions` to list pending choices and
+`choose <instanceId> <optionId>` to respond. See the
+[event pack guide](data/events/README.md) for modding and examples.
 
 ### Adding features
 

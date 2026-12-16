@@ -116,6 +116,7 @@ Systems/
  SystemDependencyCycleException.cs
  SystemDependencyGraph.cs
  SystemRegistry.cs
+ Variable.cs
 Time/
  SimulationTimeProvider.cs
  TickCadence.cs

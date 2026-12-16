@@ -47,6 +47,12 @@ public static class GameSaves
 
         entries.TryGetValue(GameManifestMetadata.ContentVersionKey, out var contentVersion);
         entries.TryGetValue(GameManifestMetadata.ContentHashKey, out var contentHash);
+        if (!string.IsNullOrWhiteSpace(contentHash) && contentHash != LegacyContentHash
+            && Worlds.WorldCatalog.Find(scenarioId) is { } world
+            && contentHash != Worlds.WorldCatalog.ComputeContentHash(world))
+        {
+            throw new InvalidDataException("Saved world or event packs differ from installed content.");
+        }
 
         var enabledFeatures = entries.TryGetValue(GameManifestMetadata.EnabledFeaturesKey, out var featureCsv)
             && !string.IsNullOrWhiteSpace(featureCsv)

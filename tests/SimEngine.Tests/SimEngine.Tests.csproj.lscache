@@ -71,8 +71,10 @@ Events/DeferredEventBusTests.cs
 Game/
  ContentHasherTests.cs
  EconomySystemTests.cs
+ FeatureContractTests.cs
  GameSaveLoadTests.cs
  GameWorldSeederTests.cs
+ NarrativeTests.cs
  PopulationSystemTests.cs
 GameUiConsole/SaveGamePathsTests.cs
 Ids/StronglyTypedIdTests.cs

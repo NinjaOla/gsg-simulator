@@ -60,4 +60,9 @@ public sealed record SessionSnapshot
 
     /// <summary>Ordered session members.</summary>
     public PlayerInfo[] Players { get; init; } = [];
+
+    /// <summary>The complete retained worldwide news window, oldest first.</summary>
+    public WorldNews[] News { get; init; } = [];
+
+    public PendingDecision[] PendingDecisions { get; init; } = [];
 }

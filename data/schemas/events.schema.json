@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SimEngine narrative event pack",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "strings", "events"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "strings": { "type": "object", "additionalProperties": { "$ref": "#/$defs/text" } },
+    "events": { "type": "array", "items": { "$ref": "#/$defs/story" } }
+  },
+  "$defs": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "positive": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+    "nonnegative": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+    "long": { "type": "integer", "minimum": -9223372036854775808, "maximum": 9223372036854775807 },
+    "story": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "trigger"],
+      "properties": {
+        "id": { "$ref": "#/$defs/text" },
+        "trigger": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": {
+            "type": { "enum": ["monthly", "yearly", "triggered_only", "economy.income_collected"] },
+            "interval": { "$ref": "#/$defs/positive" },
+            "offset": { "$ref": "#/$defs/nonnegative" },
+            "chance": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "scope": { "enum": ["country", "random_country"] },
+        "conditions": { "$ref": "#/$defs/condition" },
+        "cooldownDays": { "$ref": "#/$defs/nonnegative" },
+        "effects": { "$ref": "#/$defs/effects", "minItems": 1 },
+        "text": { "$ref": "#/$defs/text" },
+        "timeoutDays": { "$ref": "#/$defs/positive" },
+        "defaultOption": { "$ref": "#/$defs/text" },
+        "options": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "text", "effects"],
+            "properties": {
+              "id": { "$ref": "#/$defs/text" },
+              "text": { "$ref": "#/$defs/text" },
+              "aiWeight": { "$ref": "#/$defs/nonnegative" },
+              "effects": { "$ref": "#/$defs/effects" }
+            }
+          }
+        }
+      },
+      "if": { "required": ["effects"] },
+      "then": { "properties": { "text": false, "options": false, "defaultOption": false } },
+      "else": { "required": ["text", "options", "defaultOption"] }
+    },
+    "effects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type"],
+        "unevaluatedProperties": false,
+        "oneOf": [
+          {
+            "properties": { "type": { "const": "economy.change_funds" }, "amountE2": { "$ref": "#/$defs/long" } },
+            "required": ["amountE2"]
+          },
+          {
+            "properties": { "type": { "const": "event.publish_news" }, "text": { "$ref": "#/$defs/text" } },
+            "required": ["text"]
+          },
+          {
+            "properties": { "type": { "enum": ["event.set_flag", "event.clear_flag"] }, "flag": { "$ref": "#/$defs/text" } },
+            "required": ["flag"]
+          },
+          {
+            "properties": {
+              "type": { "const": "event.schedule" },
+              "event": { "$ref": "#/$defs/text" },
+              "delayDays": { "$ref": "#/$defs/positive" }
+            },
+            "required": ["event", "delayDays"]
+          }
+        ]
+      }
+    },
+    "condition": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "oneOf": [
+        { "properties": { "all": { "$ref": "#/$defs/conditions" } }, "required": ["all"] },
+        { "properties": { "any": { "$ref": "#/$defs/conditions" } }, "required": ["any"] },
+        { "properties": { "not": { "$ref": "#/$defs/condition" } }, "required": ["not"] },
+        {
+          "properties": { "type": { "const": "event.has_flag" }, "flag": { "$ref": "#/$defs/text" } },
+          "required": ["type", "flag"]
+        },
+        {
+          "properties": {
+            "type": { "enum": ["economy.funds", "population.total"] },
+            "operator": { "enum": ["gte", "lte", "eq"] },
+            "value": { "$ref": "#/$defs/long" }
+          },
+          "required": ["type", "operator", "value"]
+        }
+      ]
+    },
+    "conditions": { "type": "array", "items": { "$ref": "#/$defs/condition" } }
+  }
+}

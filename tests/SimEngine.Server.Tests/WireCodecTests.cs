@@ -1,3 +1,4 @@
+using SimEngine.Client;
 using SimEngine.Contracts;
 using SimEngine.Contracts.Wire;
 using Xunit;
@@ -6,6 +7,42 @@ namespace SimEngine.Server.Tests;
 
 public sealed class WireCodecTests
 {
+    [Fact]
+    public void Narrative_RoundTripsAndSurvivesEventFloodAndResyncWithoutDuplicates()
+    {
+        var first = new WorldNews(1, DateTimeOffset.UnixEpoch, "Election");
+        var second = new WorldNews(2, first.Date.AddDays(1), "Summit");
+        var pending = new PendingDecision(2, 7, "Attend?", second.Date.AddDays(2),
+            new Dictionary<string, string> { ["yes"] = "Attend" });
+        var snapshot = new SessionSnapshot { News = [first] };
+        var cache = new SessionStateCache(Assert.IsType<ServerMessages.SnapshotReply>(
+            WireCodec.DecodeServer(WireCodec.Encode(new ServerMessages.SnapshotReply(1, snapshot)))).Snapshot);
+        Assert.Equal([first], cache.News);
+        var update = new SessionStreamUpdate
+        {
+            Sequence = 1,
+            News = [first, second],
+            PendingDecisions = [pending],
+            Events = Enumerable.Repeat("income", 200).ToArray(),
+        };
+        cache.Apply(Assert.IsType<ServerMessages.StreamUpdatePush>(
+            WireCodec.DecodeServer(WireCodec.Encode(new ServerMessages.StreamUpdatePush(update)))).Update);
+        Assert.Equal([first, second], cache.News);
+        Assert.Contains(second.FormatEvent(), cache.Events);
+        var decision = Assert.Single(cache.PendingDecisions);
+        Assert.Equal("Attend", decision.Options["yes"]);
+
+        var choice = new ChooseEventOptionIntent(decision.InstanceId, "yes");
+        var request = new ClientMessages.SendCommands(2, "s", [choice]);
+        Assert.Equal(choice, Assert.Single(Assert.IsType<ClientMessages.SendCommands>(
+            WireCodec.DecodeClient(WireCodec.Encode(request))).Commands));
+
+        cache.ApplySnapshot(snapshot with { Sequence = 2, News = [second] });
+        Assert.Empty(cache.PendingDecisions);
+        Assert.Equal([second], cache.News);
+        Assert.Single(cache.Events, e => e == second.FormatEvent());
+    }
+
     [Fact]
     public void ClientMessages_RoundTrip_IncludingPolymorphicCommands()
     {

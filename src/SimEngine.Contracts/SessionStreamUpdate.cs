@@ -35,6 +35,12 @@ public sealed record SessionStreamUpdate
     /// <summary>Game events emitted during the step, rendered as plain text.</summary>
     public string[] Events { get; init; } = [];
 
+    /// <summary>Replacement worldwide news window, or null when unchanged.</summary>
+    public WorldNews[]? News { get; init; }
+
+    /// <summary>All currently pending decisions, including those for other countries.</summary>
+    public PendingDecision[] PendingDecisions { get; init; } = [];
+
     /// <summary>Countries whose treasury changed during the step (absolute balances).</summary>
     public CountryTreasuryDelta[] CountryDeltas { get; init; } = [];
 }

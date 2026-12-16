@@ -9,6 +9,9 @@ namespace SimEngine.Systems;
 /// </summary>
 public interface ISimulationSystem
 {
+    /// <summary>Attach per-engine event handlers after initial state or save restoration.</summary>
+    void Initialize(State.SimulationState state, Events.IEventBus events) { }
+
     /// <summary>
     /// Display name used for diagnostics and batch ordering tiebreaking.
     /// </summary>

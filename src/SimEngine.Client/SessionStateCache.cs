@@ -19,6 +19,8 @@ public sealed class SessionStateCache
     private readonly object _gate = new();
     private readonly Dictionary<string, CountryState> _countries = new(StringComparer.Ordinal);
     private readonly List<string> _events = [];
+    private WorldNews[] _news = [];
+    private PendingDecision[] _pendingDecisions = [];
 
     private string _worldName = string.Empty;
     private string _worldId = string.Empty;
@@ -155,6 +157,17 @@ public sealed class SessionStateCache
         get { lock (_gate) { return _events.ToArray(); } }
     }
 
+    /// <summary>Recent worldwide news, retained separately from ordinary event traffic.</summary>
+    public IReadOnlyList<WorldNews> News
+    {
+        get { lock (_gate) { return _news; } }
+    }
+
+    public IReadOnlyList<PendingDecision> PendingDecisions
+    {
+        get { lock (_gate) { return _pendingDecisions; } }
+    }
+
     /// <summary>Gets a country's current state by tag, or <c>false</c> if unknown.</summary>
     public bool TryGetCountry(string tag, out CountryState country)
     {
@@ -237,6 +250,7 @@ public sealed class SessionStateCache
             _hostPlayerId = snapshot.HostPlayerId;
             _settings = snapshot.Settings;
             _players = snapshot.Players;
+            ApplyNarrative(snapshot.News, snapshot.PendingDecisions);
 
             _countries.Clear();
             foreach (var country in snapshot.Countries)
@@ -281,17 +295,30 @@ public sealed class SessionStateCache
                     : new CountryState { Tag = delta.Tag, DisplayName = delta.Tag, FundsE2 = delta.FundsE2 };
             }
 
-            foreach (var entry in update.Events)
-            {
-                _events.Add(entry);
-            }
-
-            if (_events.Count > MaxEvents)
-            {
-                _events.RemoveRange(0, _events.Count - MaxEvents);
-            }
+            _events.AddRange(update.Events);
+            ApplyNarrative(update.News, update.PendingDecisions);
 
             Monitor.PulseAll(_gate);
+        }
+    }
+
+    private void ApplyNarrative(WorldNews[]? news, PendingDecision[] decisions)
+    {
+        _pendingDecisions = decisions;
+        if (news is not null)
+        {
+            // A resync or a merged update may overlap the previous window.
+            foreach (var item in news.Except(_news))
+            {
+                _events.Add(item.FormatEvent());
+            }
+
+            _news = news;
+        }
+
+        if (_events.Count > MaxEvents)
+        {
+            _events.RemoveRange(0, _events.Count - MaxEvents);
         }
     }
 }
