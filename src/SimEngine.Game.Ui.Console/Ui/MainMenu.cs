@@ -1,3 +1,4 @@
+using SimEngine.Client;
 using Spectre.Console;
 
 namespace SimEngine.Game.Ui.Console.Ui;
@@ -14,19 +15,20 @@ public static class MainMenu
                 .Centered()
                 .Color(Color.Gold1));
 
-        AnsiConsole.Write(new Rule("[dim]Grand Strategy Simulation[/]").RuleStyle("dim grey"));
+        static string Label(string key) => Markup.Escape(LocalizationCatalog.Current.Format($"ui.menu.{key}"));
+        AnsiConsole.Write(new Rule($"[dim]{Label("subtitle")}[/]").RuleStyle("dim grey"));
         AnsiConsole.WriteLine();
 
         return AnsiConsole.Prompt(
             new SelectionPrompt<MainMenuChoice>()
-                .Title("What would you like to do?")
+                .Title(Label("prompt"))
                 .UseConverter(c => c switch
                 {
-                    MainMenuChoice.SinglePlayer => "Single player",
-                    MainMenuChoice.HostMultiplayer => "Host multiplayer",
-                    MainMenuChoice.JoinMultiplayer => "Join multiplayer",
-                    MainMenuChoice.LoadGame => "Load game",
-                    MainMenuChoice.Quit => "Quit",
+                    MainMenuChoice.SinglePlayer => Label("single"),
+                    MainMenuChoice.HostMultiplayer => Label("host"),
+                    MainMenuChoice.JoinMultiplayer => Label("join"),
+                    MainMenuChoice.LoadGame => Label("load"),
+                    MainMenuChoice.Quit => Label("quit"),
                     _ => c.ToString(),
                 })
                 .AddChoices(Enum.GetValues<MainMenuChoice>()));

@@ -1001,10 +1001,14 @@ public sealed class GameSessionActor : ReceiveActor
 
     private static PendingDecision[] ProjectDecisions(NarrativeState narrative) =>
         narrative.Pending.Select(d => new PendingDecision(
-            d.InstanceId, d.CountryId, d.Message, d.Deadline, new Dictionary<string, string>(d.Options))).ToArray();
+            d.InstanceId, d.CountryId, d.Key, d.Deadline, new Dictionary<string, string>(d.Options),
+            ProjectArguments(d.Arguments))).ToArray();
+
+    private static LocalizationArguments ProjectArguments(NarrativeArguments args) =>
+        new(args.Tag, args.Country, args.FundsE2, args.Population);
 
     private static WorldNews[] ProjectNews(IReadOnlyList<NarrativeNews> news) =>
-        news.Select(n => new WorldNews(n.InstanceId, n.Date, n.Message)).ToArray();
+        news.Select(n => new WorldNews(n.InstanceId, n.Date, n.Key, ProjectArguments(n.Arguments))).ToArray();
 
     private WorldNews[]? CollectNews(IReadOnlyList<NarrativeNews> news)
     {

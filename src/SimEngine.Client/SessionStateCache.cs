@@ -310,7 +310,7 @@ public sealed class SessionStateCache
             // A resync or a merged update may overlap the previous window.
             foreach (var item in news.Except(_news))
             {
-                _events.Add(item.FormatEvent());
+                _events.Add(LocalizationCatalog.Current.FormatEvent(item));
             }
 
             _news = news;

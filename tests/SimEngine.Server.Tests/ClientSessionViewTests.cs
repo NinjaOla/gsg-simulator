@@ -1,3 +1,4 @@
+using SimEngine.Client;
 using SimEngine.Contracts;
 using SimEngine.Game.Worlds;
 using Xunit;
@@ -81,11 +82,14 @@ public sealed class ClientSessionViewTests : IAsyncLifetime
 
         Assert.True(live.Cache.WaitForTick(result.TickNumber, TimeSpan.FromSeconds(20)));
         var news = Assert.Single(live.Cache.News);
-        Assert.Contains("Summer Olympics", news.Message, StringComparison.Ordinal);
-        Assert.Single(live.Cache.Events, entry => entry.Contains(news.Message, StringComparison.Ordinal));
+        Assert.Equal("olympics.summer", news.Key);
+        Assert.Contains("Summer Olympics", LocalizationCatalog.Load("en").FormatEvent(news), StringComparison.Ordinal);
+        Assert.Contains("Sommerspiele", LocalizationCatalog.Load("de").FormatEvent(news), StringComparison.Ordinal);
+        var line = LocalizationCatalog.Current.FormatEvent(news);
+        Assert.Single(live.Cache.Events, entry => entry == line);
         await using var late = await _harness.SubscribeAsync(session, Ct);
         Assert.Equal(live.Cache.News, late.Cache.News);
-        Assert.Contains(news.FormatEvent(), late.Cache.Events);
+        Assert.Contains(line, late.Cache.Events);
     }
 
     [Fact]

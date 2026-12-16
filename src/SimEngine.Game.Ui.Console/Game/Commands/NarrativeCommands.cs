@@ -1,3 +1,4 @@
+using SimEngine.Client;
 using SimEngine.Contracts;
 using Spectre.Console;
 
@@ -22,7 +23,7 @@ public sealed class NewsCommand : ICommand
         var count = args.Length > 0 && int.TryParse(args[0], out var n) && n > 0 ? n : 20;
         foreach (var item in news.TakeLast(count))
         {
-            AnsiConsole.WriteLine(item.FormatEvent());
+            AnsiConsole.WriteLine(LocalizationCatalog.Current.FormatEvent(item));
         }
     }
 }
@@ -50,10 +51,11 @@ public sealed class DecisionsCommand : ICommand
             var country = countries.FirstOrDefault(c => c.ControllableEntityId == decision.CountryId);
             var label = country?.Tag ?? $"Country {decision.CountryId}";
             var yours = controlled == decision.CountryId ? " (yours)" : "";
-            AnsiConsole.WriteLine($"#{decision.InstanceId} {label}{yours} — due {decision.Deadline:yyyy-MM-dd HH:mm}: {decision.Message}");
-            foreach (var (id, text) in decision.Options)
+            var message = LocalizationCatalog.Current.Format(decision.Key, arguments: decision.Arguments);
+            AnsiConsole.WriteLine($"#{decision.InstanceId} {label}{yours} — due {decision.Deadline:yyyy-MM-dd HH:mm}: {message}");
+            foreach (var (id, key) in decision.Options)
             {
-                AnsiConsole.WriteLine($"  {id}: {text}");
+                AnsiConsole.WriteLine($"  {id}: {LocalizationCatalog.Current.Format(key, arguments: decision.Arguments)}");
             }
         }
 

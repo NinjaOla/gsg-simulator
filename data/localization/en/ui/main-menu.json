@@ -1,0 +1,9 @@
+{
+  "ui.menu.single": "Single player",
+  "ui.menu.host": "Host multiplayer",
+  "ui.menu.join": "Join multiplayer",
+  "ui.menu.load": "Load game",
+  "ui.menu.quit": "Quit",
+  "ui.menu.prompt": "What would you like to do?",
+  "ui.menu.subtitle": "Grand Strategy Simulation"
+}

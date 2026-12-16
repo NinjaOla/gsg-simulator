@@ -306,7 +306,8 @@ void UpdateSession(TextBlock text, SessionSetup options)
     }
 
     var controlled = state.GetControlledCountry(session.PlayerId);
-    var role = controlled?.DisplayName ?? "Spectator";
+    var labels = LocalizationCatalog.Current;
+    var role = controlled == null ? labels.Format("ui.lobby.spectator") : labels.Country(controlled.Tag, controlled.DisplayName);
     if (state.Stage == SessionStage.Lobby)
     {
         if (countries.Length == 0)
@@ -317,7 +318,7 @@ void UpdateSession(TextBlock text, SessionSetup options)
         countryIndex = MoveSelection(countryIndex, countries.Length + 1);
         var choice = countryIndex == 0 ? null : countries[countryIndex - 1];
         var owner = choice is null ? null : state.Players.FirstOrDefault(p => p.ControlledEntityId == choice.ControllableEntityId);
-        var label = choice is null ? "Spectate" : $"{choice.Tag} - {choice.DisplayName} ({owner?.Name ?? "available"})";
+        var label = choice is null ? "Spectate" : $"{choice.Tag} - {labels.Country(choice.Tag, choice.DisplayName)} ({owner?.Name ?? "available"})";
         var host = state.HostPlayerId == session.PlayerId;
         var hosting = connection.HostPort is { } port ? $"   TCP port {port}" : "";
         text.Text = $"{state.WorldName}   {state.Players.Count} players{hosting}\nPlaying as: {role}\n\n{countryIndex + 1}/{countries.Length + 1}   {label}\n" +
@@ -343,8 +344,9 @@ void UpdateSession(TextBlock text, SessionSetup options)
         overlay!.VerticalAlignment = VerticalAlignment.Top;
     }
 
+    var news = state.News is { Count: > 0 } headlines ? $"\n{labels.FormatEvent(headlines[^1])}" : "";
     text.Text = $"{role}   {state.CurrentDate:yyyy-MM-dd HH:mm}   Tick {state.TickNumber}   {state.Stage}   Speed {state.Speed}\n" +
-        $"Space: pause/resume   Up/Down: speed   Esc: main menu\n{CameraHelp}{notice}";
+        $"Space: pause/resume   Up/Down: speed   Esc: main menu\n{CameraHelp}{news}{notice}";
     if (game.Input.IsKeyPressed(Keys.Space))
     {
         UiTelemetry.RecordAction("stride", "Toggle pause");

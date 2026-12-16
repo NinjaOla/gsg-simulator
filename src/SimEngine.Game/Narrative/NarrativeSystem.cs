@@ -144,8 +144,8 @@ internal sealed class NarrativeSystem(EventCatalog catalog) : ISimulationSystem
         }
         else
         {
-            var view = new NarrativeDecision(id, country.Value, batch.Format(story.Message), now.AddDays(spec.TimeoutDays),
-                story.Choices.ToDictionary(pair => pair.Key, pair => batch.Format(pair.Value.Text), StringComparer.Ordinal));
+            var view = new NarrativeDecision(id, country.Value, story.Message, now.AddDays(spec.TimeoutDays),
+                story.Choices.ToDictionary(pair => pair.Key, pair => pair.Value.Text, StringComparer.Ordinal), batch.Capture());
             var pending = new OpenDecision(spec.Id, chainId, view);
             data.Open.Add(pending);
             Resolve(ctx, narrative, pending);

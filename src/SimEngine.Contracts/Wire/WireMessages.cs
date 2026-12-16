@@ -6,7 +6,7 @@ namespace SimEngine.Contracts.Wire;
 public static class WireProtocol
 {
     /// <summary>Bumped on any incompatible wire change; checked in the handshake.</summary>
-    public const int Version = 2;
+    public const int Version = 3;
 }
 
 /// <summary>

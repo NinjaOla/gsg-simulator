@@ -2,6 +2,7 @@
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <InvariantGlobalization>false</InvariantGlobalization>
     <!--
       Relax analyzer rules that conflict with standard xUnit conventions:
         CA1707    - test method names use Method_Condition_Result underscores

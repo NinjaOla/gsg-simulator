@@ -1,3 +1,4 @@
+using SimEngine.Client;
 using SimEngine.Contracts;
 using Spectre.Console;
 
@@ -26,9 +27,14 @@ public sealed class CountryCommand : ICommand
             return;
         }
 
-        var tree = new Tree($"[bold]{Markup.Escape(country.DisplayName)}[/]  [dim][[{Markup.Escape(country.Tag)}]][/]");
+        var labels = LocalizationCatalog.Current;
+        var title = labels.Country(country.Tag, country.DisplayName);
+        var tree = new Tree($"[bold]{Markup.Escape(title)}[/]  [dim][[{Markup.Escape(country.Tag)}]][/]");
         tree.AddNode($"Provinces owned: [yellow]{country.ProvinceCount}[/]");
-        tree.AddNode($"Treasury: [cyan]{country.FundsE2 / 100.0:F2}[/]");
+        tree.AddNode(Markup.Escape(labels.Format("ui.country.funds", new Dictionary<string, object>
+        {
+            ["economy.funds"] = labels.Funds(country.FundsE2)
+        })));
 
         AnsiConsole.Write(tree);
     }
@@ -36,7 +42,8 @@ public sealed class CountryCommand : ICommand
     internal static CountryState? FindCountry(GameSession session, string tag) =>
         session.State.Countries.FirstOrDefault(c =>
             string.Equals(c.Tag, tag, StringComparison.OrdinalIgnoreCase)
-            || c.DisplayName.Contains(tag, StringComparison.OrdinalIgnoreCase));
+            || c.DisplayName.Contains(tag, StringComparison.OrdinalIgnoreCase)
+            || LocalizationCatalog.Current.Country(c.Tag, c.DisplayName).Contains(tag, StringComparison.OrdinalIgnoreCase));
 }
 
 public sealed class CountriesCommand : ICommand
@@ -49,15 +56,16 @@ public sealed class CountriesCommand : ICommand
     public void Execute(GameSession session, string[] args)
     {
         var table = new Table().Border(TableBorder.Minimal);
-        table.AddColumns("[bold]Tag[/]", "[bold]Name[/]", "[bold]Provinces[/]", "[bold]Treasury[/]");
+        table.AddColumns("[bold]Tag[/]", "[bold]Name[/]", "[bold]Provinces[/]",
+            $"[bold]{Markup.Escape(LocalizationCatalog.Current.Format("common.treasury"))}[/]");
 
         foreach (var country in session.State.Countries)
         {
             table.AddRow(
                 Markup.Escape(country.Tag),
-                Markup.Escape(country.DisplayName),
-                country.ProvinceCount.ToString(),
-                $"{country.FundsE2 / 100.0:F2}");
+                Markup.Escape(LocalizationCatalog.Current.Country(country.Tag, country.DisplayName)),
+                country.ProvinceCount.ToString(System.Globalization.CultureInfo.CurrentCulture),
+                LocalizationCatalog.Current.Funds(country.FundsE2));
         }
 
         AnsiConsole.Write(table);

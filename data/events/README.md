@@ -9,9 +9,28 @@ have a different set of deterministic random streams.
 
 Associate `data/events/*.json` with the [JSON Schema](../schemas/events.schema.json)
 in your editor. The game also checks references, identifiers, timing and action
-parameters at startup. Put reusable labels in `strings`; `{country}` expands
-to the selected country's display name. String keys and event IDs must be
-unique across packs. A pack can contain just strings and an empty `events` array.
+parameters at startup. Event IDs must be unique across packs.
+
+## Localization
+
+News, decision prompts and options use a label key in `text`. Move any old
+inline `strings` into `data/localization/en/` and start a new game. For
+example, save these labels as `data/localization/en/events/fair.json`:
+
+```json
+{
+  "fair.ask": "Sponsor a fair in {country}? {@common.treasury}: {economy.funds}",
+  "fair.yes": "Pay 10",
+  "fair.no": "Not now",
+  "fair.open": "{country} opens the fair to {population.total} residents."
+}
+```
+
+`{@common.treasury}` reuses a label from [common.json](../localization/en/common.json).
+The server captures the country tag and fallback name, treasury in cents and
+population before the news effect batch commits or when a decision opens.
+The client displays funds in whole currency units with two decimal places.
+See [localization](../localization/README.md) for language selection and fallback.
 
 ## Automatic events and news
 
@@ -31,12 +50,6 @@ The server retains the latest 50 headlines. Negative balances are allowed:
 ```json
 {
   "schemaVersion": 1,
-  "strings": {
-    "fair.ask": "Sponsor a fair in {country}?",
-    "fair.yes": "Pay 10",
-    "fair.no": "Not now",
-    "fair.open": "The fair opens in {country}."
-  },
   "events": [
     {
       "id": "fair.offer",

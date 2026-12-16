@@ -60,11 +60,11 @@ internal static class NewGamePrompt
             new TextPrompt<string>("PRNG seed [dim](0 = random)[/]:")
                 .DefaultValue("0")
                 .Validate(s =>
-                    ulong.TryParse(s, out _)
+                    ulong.TryParse(s, CultureInfo.InvariantCulture, out _)
                         ? ValidationResult.Success()
                         : ValidationResult.Error("[red]Enter a non-negative integer[/]")));
 
-        ulong seed = ulong.Parse(seedStr);
+        ulong seed = ulong.Parse(seedStr, CultureInfo.InvariantCulture);
         if (seed == 0)
             seed = (ulong)Math.Abs(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
 

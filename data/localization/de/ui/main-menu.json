@@ -1,0 +1,9 @@
+{
+  "ui.menu.single": "Einzelspieler",
+  "ui.menu.host": "Mehrspielerpartie erstellen",
+  "ui.menu.join": "Mehrspielerpartie beitreten",
+  "ui.menu.load": "Spiel laden",
+  "ui.menu.quit": "Beenden",
+  "ui.menu.prompt": "Was möchtest du tun?",
+  "ui.menu.subtitle": "Strategiesimulation"
+}

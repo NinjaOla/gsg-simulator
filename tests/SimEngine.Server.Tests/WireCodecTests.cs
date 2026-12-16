@@ -10,10 +10,11 @@ public sealed class WireCodecTests
     [Fact]
     public void Narrative_RoundTripsAndSurvivesEventFloodAndResyncWithoutDuplicates()
     {
-        var first = new WorldNews(1, DateTimeOffset.UnixEpoch, "Election");
-        var second = new WorldNews(2, first.Date.AddDays(1), "Summit");
-        var pending = new PendingDecision(2, 7, "Attend?", second.Date.AddDays(2),
-            new Dictionary<string, string> { ["yes"] = "Attend" });
+        var args = new LocalizationArguments("DEU", "Germany", -12345, 1234);
+        var first = new WorldNews(1, DateTimeOffset.UnixEpoch, "olympics.summer", args);
+        var second = new WorldNews(2, first.Date.AddDays(1), "olympics.winter", args);
+        var pending = new PendingDecision(2, 7, "event.attend", second.Date.AddDays(2),
+            new Dictionary<string, string> { ["yes"] = "common.confirm" }, args);
         var snapshot = new SessionSnapshot { News = [first] };
         var cache = new SessionStateCache(Assert.IsType<ServerMessages.SnapshotReply>(
             WireCodec.DecodeServer(WireCodec.Encode(new ServerMessages.SnapshotReply(1, snapshot)))).Snapshot);
@@ -28,9 +29,11 @@ public sealed class WireCodecTests
         cache.Apply(Assert.IsType<ServerMessages.StreamUpdatePush>(
             WireCodec.DecodeServer(WireCodec.Encode(new ServerMessages.StreamUpdatePush(update)))).Update);
         Assert.Equal([first, second], cache.News);
-        Assert.Contains(second.FormatEvent(), cache.Events);
+        var line = LocalizationCatalog.Current.FormatEvent(second);
+        Assert.Contains(line, cache.Events);
         var decision = Assert.Single(cache.PendingDecisions);
-        Assert.Equal("Attend", decision.Options["yes"]);
+        Assert.Equal("common.confirm", decision.Options["yes"]);
+        Assert.Equal(args, decision.Arguments);
 
         var choice = new ChooseEventOptionIntent(decision.InstanceId, "yes");
         var request = new ClientMessages.SendCommands(2, "s", [choice]);
@@ -40,7 +43,7 @@ public sealed class WireCodecTests
         cache.ApplySnapshot(snapshot with { Sequence = 2, News = [second] });
         Assert.Empty(cache.PendingDecisions);
         Assert.Equal([second], cache.News);
-        Assert.Single(cache.Events, e => e == second.FormatEvent());
+        Assert.Single(cache.Events, e => e == line);
     }
 
     [Fact]

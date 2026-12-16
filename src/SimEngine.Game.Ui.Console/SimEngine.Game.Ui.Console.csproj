@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <InvariantGlobalization>false</InvariantGlobalization>
     <RootNamespace>SimEngine.Game.Ui.Console</RootNamespace>
     <AssemblyName>SimEngine.Game.Ui.Console</AssemblyName>
   </PropertyGroup>

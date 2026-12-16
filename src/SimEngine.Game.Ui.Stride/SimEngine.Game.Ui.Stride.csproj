@@ -2,6 +2,7 @@
 
     <PropertyGroup>
         <OutputType>Exe</OutputType>
+        <InvariantGlobalization>false</InvariantGlobalization>
         <RootNamespace>SimEngine.Game.Ui.Stride</RootNamespace>
         <AssemblyName>SimEngine.Game.Ui.Stride</AssemblyName>
         <NoWarn>$(NoWarn);NU1901;NU1903</NoWarn>

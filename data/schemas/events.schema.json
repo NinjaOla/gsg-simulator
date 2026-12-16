@@ -3,10 +3,9 @@
   "title": "SimEngine narrative event pack",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "strings", "events"],
+  "required": ["schemaVersion", "events"],
   "properties": {
     "schemaVersion": { "const": 1 },
-    "strings": { "type": "object", "additionalProperties": { "$ref": "#/$defs/text" } },
     "events": { "type": "array", "items": { "$ref": "#/$defs/story" } }
   },
   "$defs": {

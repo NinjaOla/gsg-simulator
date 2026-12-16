@@ -1,4 +1,5 @@
 using System.Globalization;
+using SimEngine.Client;
 using SimEngine.Game.Seeding;
 using SimEngine.Game.Worlds;
 using SimEngine.Networking.Tcp;
@@ -65,7 +66,8 @@ internal sealed class StrideMainMenu
 
     public void ShowMain()
     {
-        Reset("GSG Engine", "Grand Strategy Simulation");
+        var labels = LocalizationCatalog.Current;
+        Reset("GSG Engine", labels.Format("ui.menu.subtitle"));
         _main = true;
         _panel.Children.Add(Label("What would you like to do?", 21, Color.White));
         if (_preview is not null)
@@ -73,11 +75,11 @@ internal sealed class StrideMainMenu
             AddButton("Preview map", _preview);
         }
 
-        AddButton("Single player", () => ShowSetup(host: false));
-        AddButton("Host multiplayer", () => ShowSetup(host: true));
-        AddButton("Join multiplayer", ShowJoin);
-        AddButton("Load game", ShowLoad);
-        AddButton("Quit", _quit);
+        AddButton(labels.Format("ui.menu.single"), () => ShowSetup(host: false));
+        AddButton(labels.Format("ui.menu.host"), () => ShowSetup(host: true));
+        AddButton(labels.Format("ui.menu.join"), ShowJoin);
+        AddButton(labels.Format("ui.menu.load"), ShowLoad);
+        AddButton(labels.Format("ui.menu.quit"), _quit);
         _panel.Children.Add(Label("Up / Down to select     Enter to confirm", 16, Muted));
         _panel.Children.Add(_message);
     }
@@ -141,7 +143,7 @@ internal sealed class StrideMainMenu
             return;
         }
 
-        Reset(host ? "Host multiplayer" : "Single player", "Select the world button to cycle maps");
+        Reset(LocalizationCatalog.Current.Format(host ? "ui.menu.host" : "ui.menu.single"), "Select the world button to cycle maps");
         var name = host ? Field("Player name", _name, 24) : null;
         var port = host ? Field("TCP port", ServerProcess.DefaultPort.ToString(CultureInfo.InvariantCulture), 5) : null;
         var world = Label($"World: {WorldCatalog.All[_world].DisplayName}", 21, Color.White);
@@ -167,7 +169,7 @@ internal sealed class StrideMainMenu
 
     private void ShowJoin()
     {
-        Reset("Join multiplayer", "Connect to a running server");
+        Reset(LocalizationCatalog.Current.Format("ui.menu.join"), "Connect to a running server");
         var name = Field("Player name", _name, 24);
         var address = Field("Host address (host[:port])", _address, 255);
         FinishForm("Connect", () =>
@@ -196,7 +198,7 @@ internal sealed class StrideMainMenu
             return;
         }
 
-        Reset("Load game", "Restore a saved session into the lobby");
+        Reset(LocalizationCatalog.Current.Format("ui.menu.load"), "Restore a saved session into the lobby");
         var path = Field("Save name or local path", saves.Length == 0 ? "" : Path.GetFileName(saves[0]), 1024);
         if (saves.Length > 1)
         {

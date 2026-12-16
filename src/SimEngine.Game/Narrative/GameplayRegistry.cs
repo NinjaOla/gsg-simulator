@@ -1,6 +1,8 @@
 using System.Text.Json;
 using SimEngine.Events;
 using SimEngine.Game.Components;
+using SimEngine.Game.Economy;
+using SimEngine.Game.Population;
 using SimEngine.Ids;
 using SimEngine.State;
 using SimEngine.Systems;
@@ -16,7 +18,8 @@ internal sealed class GameplayRegistry
     private readonly Dictionary<string, Func<JsonElement, GameplayCondition>> _conditions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Action<IEventBus, Action<EntityId>>> _triggers = new(StringComparer.Ordinal);
 
-    public HashSet<StateKey> Reads { get; } = [ComponentStateKeys.Of<CountryComponent>()];
+    public HashSet<StateKey> Reads { get; } = [ComponentStateKeys.Of<CountryComponent>(),
+        .. EconomyVariables.FundsE2.Reads, .. PopulationVariables.TotalPopulation.Reads];
     public HashSet<StateKey> Writes { get; } = [new("game/narrative")];
 
     public void Action(string name, Func<JsonElement, GameplayAction> bind, params StateKey[] writes) =>
@@ -107,14 +110,18 @@ internal sealed class ActionBatch(SimulationState state, EntityId country, DateT
     public long ChainId => chainId;
     public NarrativeState Narrative => NarrativeState.For(state);
 
-    public string Format(string text) =>
-        text.Replace("{country}", state.Entities.GetRef<CountryComponent>(country).DisplayName, StringComparison.Ordinal);
+    public NarrativeArguments Capture()
+    {
+        var host = state.Entities.GetRef<CountryComponent>(country);
+        return new(host.Tag, host.DisplayName, EconomyVariables.FundsE2.Read(state, country),
+            PopulationVariables.TotalPopulation.Read(state, country));
+    }
 
     public void Stage(Action change) => _changes.Add(change);
 
-    public void Announce(string text)
+    public void Announce(string key)
     {
-        var news = new NarrativeNews(InstanceId, Date, Format(text));
+        var news = new NarrativeNews(InstanceId, Date, key, Capture());
         Stage(() =>
         {
             Narrative.Publish(news);

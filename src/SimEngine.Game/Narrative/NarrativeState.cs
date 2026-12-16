@@ -6,9 +6,10 @@ using SimEngine.State.Serialization;
 
 namespace SimEngine.Game.Narrative;
 
-public sealed record NarrativeNews(long InstanceId, DateTimeOffset Date, string Message) : ISimulationEvent;
-public sealed record NarrativeDecision(long InstanceId, uint CountryId, string Message,
-    DateTimeOffset Deadline, IReadOnlyDictionary<string, string> Options);
+public sealed record NarrativeArguments(string Tag, string Country, long FundsE2, long Population);
+public sealed record NarrativeNews(long InstanceId, DateTimeOffset Date, string Key, NarrativeArguments Arguments) : ISimulationEvent;
+public sealed record NarrativeDecision(long InstanceId, uint CountryId, string Key,
+    DateTimeOffset Deadline, IReadOnlyDictionary<string, string> Options, NarrativeArguments Arguments);
 
 internal sealed record ScheduledStory(string StoryId, uint CountryId, DateTimeOffset Due, long ChainId);
 internal sealed record OpenDecision(string StoryId, long ChainId, NarrativeDecision View);
@@ -44,7 +45,7 @@ public sealed class NarrativeState
 
 internal sealed class NarrativeCodec : IStateSectionCodec
 {
-    public string SectionType => "SimEngine.Game.Narrative.v1";
+    public string SectionType => "SimEngine.Game.Narrative.v2";
     public bool IsRequired => true;
 
     public JsonElement WriteSection(SimulationState state, JsonSerializerOptions options) =>

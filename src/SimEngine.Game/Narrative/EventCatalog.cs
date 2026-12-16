@@ -7,7 +7,7 @@ using SimEngine.Ids;
 
 namespace SimEngine.Game.Narrative;
 
-internal sealed record EventPack(int SchemaVersion, Dictionary<string, string> Strings, EventSpec[] Events);
+internal sealed record EventPack(int SchemaVersion, EventSpec[] Events);
 internal sealed record TriggerSpec(string Type, int Interval = 1, int Offset = 0, decimal Chance = 1);
 internal sealed record OptionSpec(string Id, string Text, JsonElement[] Effects, int AiWeight = 1);
 internal sealed record EventSpec(string Id, TriggerSpec Trigger, string Scope = "country",
@@ -26,7 +26,6 @@ internal sealed record Story(EventSpec Spec, GameplayCondition Eligible, Gamepla
 
 internal sealed class EventCatalog
 {
-    private readonly Dictionary<string, string> _strings = new(StringComparer.Ordinal);
     private readonly HashSet<string> _references = new(StringComparer.Ordinal);
     public GameplayRegistry Registry { get; } = new();
     public SortedDictionary<string, Story> Stories { get; } = new(StringComparer.Ordinal);
@@ -47,13 +46,6 @@ internal sealed class EventCatalog
                 if (pack is not { SchemaVersion: 1 })
                 {
                     throw new InvalidDataException("Expected event schemaVersion 1.");
-                }
-
-                foreach (var (key, value) in pack.Strings)
-                {
-                    ArgumentException.ThrowIfNullOrWhiteSpace(key);
-                    ArgumentException.ThrowIfNullOrWhiteSpace(value);
-                    catalog._strings.Add(key, value);
                 }
 
                 packs.Add((file, pack));
@@ -107,7 +99,7 @@ internal sealed class EventCatalog
         Registry.Action("event.publish_news", json =>
         {
             GameplayRegistry.Fields(json, "text");
-            var text = _strings[GameplayRegistry.Text(json, "text")];
+            var text = GameplayRegistry.Text(json, "text");
             return batch => batch.Announce(text);
         });
         Registry.Action("event.schedule", json =>
@@ -169,13 +161,14 @@ internal sealed class EventCatalog
             ArgumentNullException.ThrowIfNull(option);
             ArgumentException.ThrowIfNullOrWhiteSpace(option.Id);
             ArgumentOutOfRangeException.ThrowIfNegative(option.AiWeight);
-            choices.Add(option.Id, new Choice(_strings[option.Text], option.AiWeight,
+            ArgumentException.ThrowIfNullOrWhiteSpace(option.Text);
+            choices.Add(option.Id, new Choice(option.Text, option.AiWeight,
                 option.Effects.Select(Registry.BindAction).ToArray()));
         }
 
         var automatic = spec.Effects is { Length: > 0 } && spec.Options == null
             && spec.DefaultOption == null && spec.Text == null;
-        var decision = spec.Effects == null && spec.Text != null
+        var decision = spec.Effects == null && !string.IsNullOrWhiteSpace(spec.Text)
             && spec.DefaultOption != null && choices.ContainsKey(spec.DefaultOption);
         if (!automatic && !decision)
         {
@@ -185,6 +178,6 @@ internal sealed class EventCatalog
         Stories.Add(spec.Id, new Story(spec,
             spec.Conditions is { } conditions ? Registry.BindCondition(conditions) : static (_, _) => true,
             (spec.Effects ?? []).Select(Registry.BindAction).ToArray(),
-            spec.Text == null ? "" : _strings[spec.Text], choices, subscribe));
+            spec.Text ?? "", choices, subscribe));
     }
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using SimEngine.Ids;
 using SimEngine.State.Loading;
 using Spectre.Console;
@@ -27,12 +28,12 @@ public sealed class ProvincesCommand : ICommand
             var lat = province.CentroidLatE6 / 1_000_000.0;
             var lon = province.CentroidLonE6 / 1_000_000.0;
             table.AddRow(
-                pid.Value.ToString(),
+                pid.Value.ToString(CultureInfo.InvariantCulture),
                 Markup.Escape(province.Name),
                 province.Terrain.ToString(),
                 $"{lat:F2}",
                 $"{lon:F2}",
-                neighbors.ToString());
+                neighbors.ToString(CultureInfo.CurrentCulture));
         }
 
         AnsiConsole.Write(table);

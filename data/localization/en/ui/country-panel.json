@@ -1,0 +1,5 @@
+{
+  "ui.country.title": "{country}",
+  "ui.country.funds": "{@common.treasury}: {economy.funds}",
+  "ui.country.population": "Population: {population.total}"
+}

@@ -26,9 +26,10 @@ public sealed class NarrativeTests
         using var subscription = engine.Events.Subscribe<NarrativeNews>(broadcasts.Add);
         engine.Step();
         var first = Assert.Single(broadcasts);
-        Assert.Contains("Winter Olympics", first.Message);
-        var host = first.Message.Contains("Alpha", StringComparison.Ordinal) ? a : b;
-        Assert.Contains(engine.State.Entities.GetRef<CountryComponent>(host).DisplayName, first.Message);
+        Assert.Equal("olympics.winter", first.Key);
+        var host = first.Arguments.Tag == "Alpha" ? a : b;
+        Assert.Equal(engine.State.Entities.GetRef<CountryComponent>(host).DisplayName, first.Arguments.Country);
+        Assert.Equal(0, first.Arguments.FundsE2);
         Assert.Equal(-50_000, Funds(engine, host));
         Assert.Equal(0, Funds(engine, host == a ? b : a));
 
@@ -38,7 +39,7 @@ public sealed class NarrativeTests
         engine.Step(TimeSpan.FromDays(365));
         loaded.Step(TimeSpan.FromDays(365));
         Assert.Equal(2, broadcasts.Count);
-        Assert.Contains("Summer Olympics", broadcasts[1].Message);
+        Assert.Equal("olympics.summer", broadcasts[1].Key);
         Assert.Equal(broadcasts, NarrativeState.For(loaded.State).News);
         Assert.Equal(-100_000, Funds(loaded, a) + Funds(loaded, b));
         Assert.Equal(Funds(engine, a), Funds(loaded, a));
@@ -47,7 +48,6 @@ public sealed class NarrativeTests
     private const string DecisionPack = """
         {
           "schemaVersion": 1,
-          "strings": { "question": "Sponsor?", "yes": "Yes", "no": "No", "news": "{country} sponsored!" },
           "events": [
             {
               "id": "offer", "trigger": { "type": "yearly" },
@@ -104,7 +104,10 @@ public sealed class NarrativeTests
         Assert.Empty(state.News);
         Assert.Equal(0, Funds(engine, b));
         engine.Step();
-        Assert.Equal("Alpha sponsored!", Assert.Single(state.News).Message);
+        var news = Assert.Single(state.News);
+        Assert.Equal("news", news.Key);
+        Assert.Equal("Alpha", news.Arguments.Country);
+        Assert.Equal(-150, news.Arguments.FundsE2);
     }
 
     [Fact]
@@ -120,6 +123,24 @@ public sealed class NarrativeTests
         engine.Step();
         Assert.Equal(-150, Funds(engine, country));
         Assert.Empty(NarrativeState.For(engine.State).Pending);
+    }
+
+    [Fact]
+    public void DecisionsKeepArgumentsFromOpeningAcrossReload()
+    {
+        var system = new NarrativeSystem(Load(DecisionPack));
+        Assert.Contains(CoreStateKeys.Relationships, system.Reads);
+        var engine = Create([system]);
+        var id = Country(engine, "Alpha");
+        engine.State.Entities.GetRef<TreasuryComponent>(id) = new TreasuryComponent(123);
+        var state = NarrativeState.For(engine.State);
+        state.PlayerCountries.Add(id.Value);
+        engine.Step();
+        engine.State.Entities.GetRef<TreasuryComponent>(id) = new TreasuryComponent(456);
+        var decision = Assert.Single(NarrativeState.For(Reload(engine, [system]).State).Pending);
+        Assert.Equal("question", decision.Key);
+        Assert.Equal("yes", decision.Options["yes"]);
+        Assert.Equal(123, decision.Arguments.FundsE2);
     }
 
     [Theory]
