@@ -90,6 +90,11 @@ State/
    SharedEdgeAdjacencyBuilder.cs
   IWorldLoader.cs
   WorldLoaders.cs
+ Movement/
+  MovementComponent.cs
+  MovementComponentCodec.cs
+  MovementNetwork.cs
+  MovementSystem.cs
  Pathfinding/
   AStarPathfinder.cs
   FixedPointGeo.cs

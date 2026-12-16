@@ -1,3 +1,6 @@
+using SimEngine.State.Loading;
+using SimEngine.State.Loading.GeoJson;
+
 namespace SimEngine.Game.Worlds;
 
 /// <summary>
@@ -5,7 +8,10 @@ namespace SimEngine.Game.Worlds;
 /// clients pass in <c>SessionProtocol.Initialize</c>; it is also used as
 /// the scenario id in save metadata, so it must never change for a shipped world.
 /// </summary>
-public sealed record WorldAssetInfo(string WorldId, string DisplayName, string ProvinceFileName, string CountryFileName);
+public sealed record WorldAssetInfo(string WorldId, string DisplayName, string ProvinceFileName, string CountryFileName)
+{
+    public string? SpacePath { get; init; }
+}
 
 /// <summary>
 /// Catalog of loadable worlds, shared by server and clients: the server loads
@@ -18,15 +24,27 @@ public static class WorldCatalog
 
     public static string ComputeContentHash(WorldAssetInfo asset) =>
         ContentHasher.ComputeFromFiles(
-            [ResolvePath(asset), ResolveCountriesPath(asset), SetupPath, .. Narrative.EventCatalog.Files()],
+            [ResolvePath(asset), ResolveCountriesPath(asset), SetupPath, .. Narrative.EventCatalog.Files(),
+                .. asset.SpacePath is { } path ? new[] { path } : Array.Empty<string>()],
             GameContentDefaults.ContentVersion);
+
+    public static WorldLoadResult LoadWorld(WorldAssetInfo asset, out SpaceMap? space)
+    {
+        using var stream = File.OpenRead(ResolvePath(asset));
+        var surface = new GeoJsonWorldLoader().Load(stream);
+        space = SpaceMap.Load(asset);
+        return space?.AddSurfaces(surface) ?? surface;
+    }
 
     public static IReadOnlyList<WorldAssetInfo> All { get; } =
     [
         new("grid4", "Grid 4  (2x2 synthetic)", "grid4.geojson", "grid4.countries.json"),
         new("germany_admin1", "Germany  (16 Bundeslander)", "germany_admin1.geojson", "germany_admin1.countries.json"),
         new("europe_west_admin1", "Western Europe  (Germany + neighbors)", "europe_west_admin1.geojson", "europe_west_admin1.countries.json"),
-        new("world_admin1", "World  (all countries, admin-1)", "world_admin1.geojson", "world_admin1.countries.json"),
+        new("world_admin1", "World  (Earth, Moon, Mars)", "world_admin1.geojson", "world_admin1.countries.json")
+        {
+            SpacePath = Path.Combine(AppContext.BaseDirectory, "Worlds", "space.json"),
+        },
     ];
 
     /// <summary>Finds a world by its stable id, or null if unknown.</summary>

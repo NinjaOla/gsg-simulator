@@ -1,3 +1,4 @@
+using SimEngine.State.Movement;
 using SimEngine.State.Serialization;
 
 namespace SimEngine.Game.Serialization;
@@ -8,6 +9,7 @@ public static class GameCodecs
     [
         new CountryComponentCodec(),
         new EconomyComponentCodec(),
+        new MovementComponentCodec(),
         new PopulationComponentCodec(),
         new TreasuryComponentCodec(),
     ];

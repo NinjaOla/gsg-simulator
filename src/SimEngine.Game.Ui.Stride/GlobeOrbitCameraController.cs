@@ -1,19 +1,39 @@
+using SimEngine.Game.Worlds;
 using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Input;
+using Stride.UI;
+using Stride.UI.Controls;
 
 namespace SimEngine.Game.Ui.Stride;
+
+internal sealed record GlobeTarget(Vector3 Center, float Radius, CelestialBody? Body)
+{
+    public TextBlock? Label { get; set; }
+}
 
 internal sealed class GlobeOrbitCameraController : SyncScript
 {
     public required CameraComponent Camera { get; init; }
-    public required float GlobeRadius { get; init; }
+    public required IReadOnlyList<GlobeTarget> Targets { get; init; }
+    private int targetIndex;
+    public GlobeTarget Target => Targets[targetIndex];
+    public bool InOverview => Targets.Count > 1 && zoom < 0.5f;
+    public string TargetHelp => Targets.Count == 1 ? "" :
+        $"\nTarget: {(InOverview ? "Solar system" : Target.Body!.Name)}   0: Overview   1: Earth   2: Moon   3: Mars   Tab: cycle";
 
+    private const float OverviewZoom = 0.125f;
     private const float InitialYaw = 0.3f;
     private const float InitialPitch = 0.6f;
     private float yaw = InitialYaw;
     private float pitch = InitialPitch;
     private float zoom = 1f;
+
+    public void Focus(int index)
+    {
+        targetIndex = index;
+        zoom = 1f;
+    }
 
     public override void Update()
     {
@@ -23,14 +43,30 @@ internal sealed class GlobeOrbitCameraController : SyncScript
             return;
         }
 
+        var next = -1;
+        if (Input.IsKeyPressed(Keys.Tab))
+            next = (targetIndex + 1) % Targets.Count;
+        else if (Input.IsKeyPressed(Keys.D1) || Input.IsKeyPressed(Keys.NumPad1))
+            next = 0;
+        else if (Input.IsKeyPressed(Keys.D2) || Input.IsKeyPressed(Keys.NumPad2))
+            next = 1;
+        else if (Input.IsKeyPressed(Keys.D3) || Input.IsKeyPressed(Keys.NumPad3))
+            next = 2;
+
+        if (next >= 0 && next < Targets.Count)
+            Focus(next);
+        if (Targets.Count > 1 && (Input.IsKeyPressed(Keys.D0) || Input.IsKeyPressed(Keys.NumPad0)))
+            zoom = OverviewZoom;
+
+        var radius = Target.Radius;
         var aspect = (float)bounds.Width / bounds.Height;
         var halfHeight = MathF.Tan(MathUtil.DegreesToRadians(Camera.VerticalFieldOfView) / 2f);
         // Fit the sphere's tangent cone inside the shorter dimension, leaving room for the HUD.
         var halfAngle = MathF.Atan(0.76f * halfHeight * Math.Min(1f, aspect));
-        var fitDistance = GlobeRadius / MathF.Sin(halfAngle);
+        var fitDistance = radius / MathF.Sin(halfAngle);
         var keys = (Input.IsKeyDown(Keys.PageUp) ? 1 : 0) - (Input.IsKeyDown(Keys.PageDown) ? 1 : 0);
         var steps = Input.MouseWheelDelta + keys * 8f * (float)Game.UpdateTime.Elapsed.TotalSeconds;
-        zoom = Math.Clamp(zoom * MathF.Pow(1.2f, steps), 0.5f, 48f);
+        zoom = Math.Clamp(zoom * MathF.Pow(1.2f, steps), Targets.Count > 1 ? OverviewZoom : 0.5f, 48f);
         if (Input.IsKeyPressed(Keys.Home))
         {
             zoom = 1f;
@@ -38,22 +74,58 @@ internal sealed class GlobeOrbitCameraController : SyncScript
             pitch = InitialPitch;
         }
 
-        var altitude = (fitDistance - GlobeRadius) / zoom;
-        if (Input.IsMouseButtonDown(MouseButton.Right))
+        var altitude = (fitDistance - radius) / Math.Max(zoom, 0.5f);
+        if (!InOverview && Input.IsMouseButtonDown(MouseButton.Right))
         {
             var delta = Input.MouseDelta;
-            var sensitivity = 2f * halfHeight * altitude / GlobeRadius;
+            var sensitivity = 2f * halfHeight * altitude / radius;
             yaw -= delta.X * aspect * sensitivity;
             pitch = Math.Clamp(pitch + delta.Y * sensitivity, -1.56f, 1.56f);
         }
 
-        var eye = GeoProjection.ToUnitSphere(MathUtil.RadiansToDegrees(yaw), MathUtil.RadiansToDegrees(pitch))
-            * (GlobeRadius + altitude);
+        var center = Target.Center;
+        var distance = radius + altitude;
+        var viewYaw = yaw;
+        var viewPitch = pitch;
+        if (InOverview)
+        {
+            // Blend into a common view so the bodies cannot eclipse one another at maximum zoom-out.
+            var blend = (0.5f / zoom - 1f) / (0.5f / OverviewZoom - 1f);
+            var min = center;
+            var max = center;
+            foreach (var body in Targets)
+            {
+                min = Vector3.Min(min, body.Center - Vector3.One * body.Radius);
+                max = Vector3.Max(max, body.Center + Vector3.One * body.Radius);
+            }
+            var extent = (max - min) / 2;
+            var fit = extent.Z + Math.Max(extent.X / (0.8f * aspect), extent.Y + extent.Z) / halfHeight;
+            center = Vector3.Lerp(center, (min + max) / 2, blend);
+            distance = MathUtil.Lerp(distance, fit, blend);
+            viewYaw = MathF.IEEERemainder(yaw, MathF.Tau) * (1 - blend);
+            viewPitch = MathUtil.Lerp(pitch, 0.8f, blend);
+        }
+        var eye = GeoProjection.ToUnitSphere(MathUtil.RadiansToDegrees(viewYaw), MathUtil.RadiansToDegrees(viewPitch))
+            * distance + center;
         Entity.Transform.Position = eye;
 
-        var view = Matrix.LookAtRH(eye, Vector3.Zero, Vector3.UnitY);
+        var view = Matrix.LookAtRH(eye, center, Vector3.UnitY);
         var world = Matrix.Invert(view);
         Entity.Transform.Rotation = Quaternion.RotationMatrix(world);
+        Camera.FarClipPlane = Math.Max(200f, distance + 100f);
+        foreach (var body in Targets)
+        {
+            if (body.Label is not { } label)
+                continue;
+            var point = Vector3.TransformCoordinate(body.Center, view);
+            var scale = -2 * point.Z * halfHeight;
+            var x = 0.5f + point.X / (scale * aspect);
+            var y = 0.52f + (body.Radius - point.Y) / scale;
+            var visible = InOverview && point.Z < -body.Radius && x is > 0.04f and < 0.96f && y is > 0.2f and < 0.95f;
+            label.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            if (visible)
+                label.SetCanvasRelativePosition(new Vector3(x, y, 0));
+        }
     }
 }
 

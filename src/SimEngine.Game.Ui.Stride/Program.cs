@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using SimEngine.Client;
 using SimEngine.Contracts;
 using SimEngine.Game.Ui.Stride;
+using SimEngine.Game.Worlds;
 using SimEngine.Server;
 using SimEngine.Telemetry;
 using Stride.CommunityToolkit.Engine;
@@ -46,13 +47,15 @@ int countryIndex = 0;
 CountryState[] countries = [];
 TextBlock? status = null;
 
-Entity? sphereEntity = null;
+var globes = new List<(Entity Entity, Texture Texture)>();
+GlobeOrbitCameraController? orbit = null;
 Entity? borderEntity = null;
 StackPanel? overlay = null;
+var globeLabels = new Canvas();
+var gameHud = new UniformGrid();
 Scene? activeScene = null;
 Entity? activeCameraEntity = null;
 bool inMainMenu = true;
-Texture? globeTexture = null;
 Texture? starfield = null;
 const float GlobeRadius = 4.5f;
 const string CameraHelp = "Wheel: zoom   Right drag: orbit   Home: reset";
@@ -63,7 +66,8 @@ try
 }
 finally
 {
-    globeTexture?.Dispose();
+    foreach (var globe in globes)
+        globe.Texture.Dispose();
     starfield?.Dispose();
     (closing ?? CloseSession()).GetAwaiter().GetResult();
 }
@@ -90,6 +94,8 @@ void Start(Scene rootScene)
 
     status = new TextBlock { TextSize = 22f, TextColor = new Color(210, 219, 230), Font = menuFont };
     overlay.Children.Add(status);
+    gameHud.Children.Add(overlay);
+    gameHud.Children.Add(globeLabels);
     menu = new StrideMainMenu(menuFont, selection.WorldId, playerName, address,
         BeginSession, game.Exit, selection.IsPreview ? Preview : null);
     page.RootElement = menu.Root;
@@ -110,17 +116,18 @@ void Start(Scene rootScene)
     void Preview()
     {
         inMainMenu = false;
-        page.RootElement = overlay;
+        page.RootElement = gameHud;
         overlay.VerticalAlignment = VerticalAlignment.Top;
-        status.Text = $"Map preview   Esc: main menu\n{CameraHelp}";
-        StartGameScene(selection.ResolvePath());
+        var path = selection.ResolvePath();
+        var asset = WorldCatalog.All.FirstOrDefault(a => a.ProvinceFileName == Path.GetFileName(path));
+        StartGameScene(path, asset is null ? null : SpaceMap.Load(asset));
     }
 
     void BeginSession(SessionSetup options)
     {
         inMainMenu = false;
         setup = options;
-        page.RootElement = overlay;
+        page.RootElement = gameHud;
         status.Text = "Connecting...";
         pending = Task.Run(() => connection.ConnectAsync(options, shutdown.Token));
     }
@@ -219,13 +226,18 @@ void Update(Scene _, GameTime gameTime)
         error = null;
         countries = [];
         lobbyIndex = countryIndex = 0;
-        if (sphereEntity is not null)
+        if (globes.Count > 0)
         {
-            activeScene!.Entities.Remove(sphereEntity);
-            activeScene.Entities.Remove(borderEntity!);
-            sphereEntity = borderEntity = null;
-            globeTexture?.Dispose();
-            globeTexture = null;
+            foreach (var globe in globes)
+            {
+                activeScene!.Entities.Remove(globe.Entity);
+                globe.Texture.Dispose();
+            }
+            globes.Clear();
+            globeLabels.Children.Clear();
+            activeScene!.Entities.Remove(borderEntity!);
+            borderEntity = null;
+            orbit = null;
             activeCameraEntity?.Remove<GlobeOrbitCameraController>();
             activeCameraEntity?.Remove<GlobePickScript>();
         }
@@ -240,6 +252,10 @@ void Update(Scene _, GameTime gameTime)
     if (setup is not null)
     {
         UpdateSession(status!, setup);
+    }
+    else if (orbit is not null)
+    {
+        status!.Text = $"Map preview   Esc: main menu\n{CameraHelp}{orbit.TargetHelp}";
     }
 
 }
@@ -338,15 +354,15 @@ void UpdateSession(TextBlock text, SessionSetup options)
         return;
     }
 
-    if (sphereEntity is null)
+    if (globes.Count == 0)
     {
-        StartGameScene(connection.MapPath!);
+        StartGameScene(connection.MapPath!, connection.Space);
         overlay!.VerticalAlignment = VerticalAlignment.Top;
     }
 
     var news = state.News is { Count: > 0 } headlines ? $"\n{labels.FormatEvent(headlines[^1])}" : "";
     text.Text = $"{role}   {state.CurrentDate:yyyy-MM-dd HH:mm}   Tick {state.TickNumber}   {state.Stage}   Speed {state.Speed}\n" +
-        $"Space: pause/resume   Up/Down: speed   Esc: main menu\n{CameraHelp}{news}{notice}";
+        $"Space: pause/resume   Up/Down: speed   Esc: main menu\n{CameraHelp}{orbit?.TargetHelp}{news}{notice}";
     if (game.Input.IsKeyPressed(Keys.Space))
     {
         UiTelemetry.RecordAction("stride", "Toggle pause");
@@ -369,7 +385,7 @@ int MoveSelection(int index, int count)
     return (index + delta + count) % count;
 }
 
-void StartGameScene(string geoJsonPath)
+void StartGameScene(string geoJsonPath, SpaceMap? space)
 {
     if (activeScene is null)
     {
@@ -377,21 +393,49 @@ void StartGameScene(string geoJsonPath)
     }
 
     var provinceIndex = GeoJsonProvinceIndex.Load(geoJsonPath);
-    globeTexture = GlobeSurface.CreateTexture(game.GraphicsDevice, provinceIndex);
-    var sphere = new SphereProceduralModel { Radius = GlobeRadius, Tessellation = 160 };
-    sphere.MaterialInstance.Material = GlobeSurface.CreateMaterial(game.GraphicsDevice, globeTexture);
     if (starfield is null)
     {
         starfield = Texture.NewCube(game.GraphicsDevice, 1024, PixelFormat.R8G8B8A8_UNorm_SRgb);
         PopulateStarfield(starfield, game.GraphicsContext.CommandList);
     }
 
-    sphereEntity = new Entity("GameSphere")
+    var targets = new List<GlobeTarget>();
+    var earth = AddGlobe(new GlobeTarget(Vector3.Zero, GlobeRadius, space?.Bodies["earth"]),
+        GlobeSurface.CreateTexture(game.GraphicsDevice, provinceIndex));
+    earth.Add(new BackgroundComponent { Texture = starfield, Is2D = false, Intensity = 1f });
+    if (space is not null)
     {
-        new ModelComponent(sphere.Generate(game.Services)),
-        new BackgroundComponent { Texture = starfield, Is2D = false, Intensity = 1f },
-    };
-    activeScene.Entities.Add(sphereEntity);
+        // Display spacing is independent of simulation distances.
+        AddGlobe(new GlobeTarget(new Vector3(36, 0, 0), GlobeRadius * 0.273f, space.Bodies["moon"]),
+            GlobeSurface.CreateRockyTexture(game.GraphicsDevice, mars: false));
+        AddGlobe(new GlobeTarget(new Vector3(-48, 0, -24), GlobeRadius * 0.532f, space.Bodies["mars"]),
+            GlobeSurface.CreateRockyTexture(game.GraphicsDevice, mars: true));
+    }
+
+    Entity AddGlobe(GlobeTarget target, Texture texture)
+    {
+        var sphere = new SphereProceduralModel { Radius = target.Radius, Tessellation = 160 };
+        sphere.MaterialInstance.Material = GlobeSurface.CreateMaterial(game.GraphicsDevice, texture);
+        var entity = new Entity(target.Body?.Name ?? "GameSphere") { new ModelComponent(sphere.Generate(game.Services)) };
+        entity.Transform.Position = target.Center;
+        activeScene.Entities.Add(entity);
+        globes.Add((entity, texture));
+        if (target.Body is { } body)
+        {
+            target.Label = new TextBlock
+            {
+                Text = $"{targets.Count + 1}  {body.Name}",
+                TextSize = 22f,
+                TextColor = new Color(225, 235, 248),
+                Font = status!.Font,
+                Visibility = Visibility.Collapsed,
+            };
+            target.Label.SetCanvasPinOrigin(new Vector3(0.5f, 0, 0));
+            globeLabels.Children.Add(target.Label);
+        }
+        targets.Add(target);
+        return entity;
+    }
 
     borderEntity = GeoJsonBorderLines.CreateEntity(
         game,
@@ -405,16 +449,13 @@ void StartGameScene(string geoJsonPath)
     if (activeCameraEntity?.Get<CameraComponent>() is { } cameraComponent)
     {
         cameraComponent.NearClipPlane = 0.01f;
-        activeCameraEntity.Add(new GlobeOrbitCameraController
-        {
-            Camera = cameraComponent,
-            GlobeRadius = GlobeRadius,
-        });
+        orbit = new GlobeOrbitCameraController { Camera = cameraComponent, Targets = targets };
+        activeCameraEntity.Add(orbit);
         activeCameraEntity.Add(new GlobePickScript
         {
             Camera = cameraComponent,
             ProvinceIndex = provinceIndex,
-            GlobeRadius = GlobeRadius,
+            Orbit = orbit,
         });
     }
 

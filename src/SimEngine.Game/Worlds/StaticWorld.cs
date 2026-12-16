@@ -1,7 +1,6 @@
 using SimEngine.Ids;
 using SimEngine.State;
 using SimEngine.State.Loading;
-using SimEngine.State.Loading.GeoJson;
 
 namespace SimEngine.Game.Worlds;
 
@@ -33,6 +32,8 @@ public sealed class StaticWorld
 
     public AdjacencyGraph Adjacency { get; }
 
+    public SpaceMap? Space { get; private init; }
+
     public bool TryGetProvince(ProvinceId id, out ProvinceSeed province) =>
         _byId.TryGetValue(id, out province);
 
@@ -43,19 +44,13 @@ public sealed class StaticWorld
 
         var asset = WorldCatalog.Find(worldId)
             ?? throw new ArgumentException($"Unknown world id '{worldId}'.", nameof(worldId));
-        var worldPath = WorldCatalog.ResolvePath(asset);
-
-        WorldLoadResult result;
-        using (var stream = new FileStream(worldPath, FileMode.Open, FileAccess.Read, FileShare.Read))
-        {
-            result = new GeoJsonWorldLoader().Load(stream);
-        }
+        var result = WorldCatalog.LoadWorld(asset, out var space);
 
         // Same adjacency the server's state is built with (includes edge-less provinces).
         var adjacency = WorldLoaders.LoadIntoState(result).Adjacency;
         var provinces = result.Provinces.OrderBy(p => p.ProvinceId.Value).ToArray();
         var contentHash = WorldCatalog.ComputeContentHash(asset);
 
-        return new StaticWorld(worldId, contentHash, provinces, adjacency);
+        return new StaticWorld(worldId, contentHash, provinces, adjacency) { Space = space };
     }
 }

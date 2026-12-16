@@ -37,6 +37,10 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <Link>Worlds\europe_west_admin1.geojson</Link>
     </Content>
+    <Content Include="..\..\data\full-world\space.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>Worlds\space.json</Link>
+    </Content>
     <Content Include="..\..\data\full-world\states\world_admin1.geojson">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <Link>Worlds\world_admin1.geojson</Link>

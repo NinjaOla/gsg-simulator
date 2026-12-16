@@ -85,6 +85,52 @@ internal static class GlobeSurface
         }
     }
 
+    public static Texture CreateRockyTexture(GraphicsDevice device, bool mars)
+    {
+        const int width = 1024;
+        const int height = width / 2;
+        var pixels = new Color[width * height];
+        var random = new System.Random(mars ? 4 : 2);
+        var low = mars ? new Color(100, 42, 32) : new Color(68, 71, 79);
+        var high = mars ? new Color(236, 143, 82) : new Color(196, 193, 185);
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var p = GeoProjection.ToUnitSphere(x * 360f / width, 90f - y * 180f / height);
+                var relief = MathF.Sin(8 * p.X + 3 * MathF.Sin(6 * p.Z)) *
+                    MathF.Cos(10 * p.Y + 2 * MathF.Sin(9 * p.X)) + 0.4f * MathF.Sin(34 * (p.Z + p.Y * p.X));
+                var color = Color.Lerp(low, high, 0.4f + 0.25f * relief + 0.2f * random.NextSingle());
+                if (mars)
+                    color = Color.Lerp(color, new Color(231, 213, 190),
+                        Math.Clamp((MathF.Abs(p.Y) + 0.008f * relief - 0.965f) * 36f, 0f, 1f));
+                pixels[y * width + x] = color;
+            }
+        }
+
+        // Wrap crater rims across the texture seam and compensate for polar stretching.
+        for (var i = 0; i < (mars ? 180 : 1400); i++)
+        {
+            var cx = random.Next(width);
+            var cy = random.Next(24, height - 24);
+            var scale = MathF.Sin(MathF.PI * cy / height);
+            var radius = 2 + 20 * MathF.Pow(random.NextSingle(), 6);
+            var span = (int)MathF.Ceiling(radius / scale);
+            for (var dy = -(int)radius; dy <= radius; dy++)
+            {
+                for (var dx = -span; dx <= span; dx++)
+                {
+                    var r2 = (dx * dx * scale * scale + dy * dy) / (radius * radius);
+                    if (r2 > 1)
+                        continue;
+                    ref var pixel = ref pixels[(cy + dy) * width + (cx + dx + width) % width];
+                    pixel = Color.Lerp(pixel, r2 > 0.75f ? high : low, 0.35f);
+                }
+            }
+        }
+        return Texture.New2D(device, width, height, PixelFormat.R8G8B8A8_UNorm_SRgb, pixels);
+    }
+
     public static Material CreateMaterial(GraphicsDevice device, Texture texture) =>
         Material.New(device, new MaterialDescriptor
         {

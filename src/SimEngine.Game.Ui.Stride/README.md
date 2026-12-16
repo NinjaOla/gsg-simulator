@@ -69,11 +69,15 @@ the session ends. The console and Stride must have matching
 
 - Hold right mouse button and drag: orbit around globe
 - Mouse wheel or Page Up/Page Down: zoom in or out
-- Home: restore the initial orbit and fit the globe to the window
+- Full world: zoom out or press **0** for a labeled solar system overview. Click a globe to focus it.
+- Press **1** for Earth, **2** for Moon, **3** for Mars, or **Tab** to cycle. Switching fits the target to the window.
+- Home: restore the initial orbit and fit the selected globe to the window
 - Drag the window edges or maximize to resize; the camera retains your zoom level
 - Left click: pick globe lon/lat and print inside/nearest province lookup to console
 
-The globe generates a shaded land and water texture from the selected GeoJSON.
+Earth generates a shaded land and water texture from the selected GeoJSON.
+The Moon and Mars use illustrative procedural surfaces, each with one pickable province.
+Globe spacing is for display only and does not affect travel distances.
 Colors vary by latitude, not actual terrain or political ownership.
 Only the globe view shows the starfield. It follows camera rotation but stays at a fixed scale when zooming.
 The map uses fixed exposure without bloom to keep borders and HUD text crisp.

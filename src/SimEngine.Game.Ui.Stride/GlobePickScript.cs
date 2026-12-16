@@ -10,7 +10,7 @@ internal sealed class GlobePickScript : SyncScript
 {
     public required CameraComponent Camera { get; init; }
     public required GeoJsonProvinceIndex ProvinceIndex { get; init; }
-    public float GlobeRadius { get; init; }
+    public required GlobeOrbitCameraController Orbit { get; init; }
 
     public override void Update()
     {
@@ -21,12 +21,36 @@ internal sealed class GlobePickScript : SyncScript
 
         UiTelemetry.RecordAction("stride", "Pick globe");
         var ray = Camera.GetPickRay(Input.MousePosition);
-        if (!TryIntersectSphere(ray, Vector3.Zero, GlobeRadius, out var hitPoint))
+        if (Orbit.InOverview)
+        {
+            var nearest = float.PositiveInfinity;
+            for (var i = 0; i < Orbit.Targets.Count; i++)
+            {
+                var globe = Orbit.Targets[i];
+                if (TryIntersectSphere(ray, globe.Center, globe.Radius, out var hit))
+                {
+                    var distance = Vector3.DistanceSquared(hit, ray.Position);
+                    if (distance < nearest)
+                    {
+                        nearest = distance;
+                        Orbit.Focus(i);
+                    }
+                }
+            }
+            return;
+        }
+        var target = Orbit.Target;
+        if (!TryIntersectSphere(ray, target.Center, target.Radius, out var hitPoint))
         {
             return;
         }
 
-        var (lon, lat) = GeoProjection.ToLonLat(hitPoint);
+        var (lon, lat) = GeoProjection.ToLonLat(hitPoint - target.Center);
+        if (target.Body is { Id: not "earth" } body)
+        {
+            Console.WriteLine($"Pick lon/lat=({lon:F4},{lat:F4}) province={body.Name} [{body.Gateway}]");
+            return;
+        }
         var result = ProvinceIndex.Lookup(lon, lat);
 
         var mode = result.IsInside ? "inside" : "nearest";

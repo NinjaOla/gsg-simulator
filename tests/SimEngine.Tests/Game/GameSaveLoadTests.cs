@@ -5,6 +5,7 @@ using SimEngine.Game.Seeding;
 using SimEngine.Ids;
 using SimEngine.State;
 using SimEngine.State.Components;
+using SimEngine.State.Movement;
 using SimEngine.State.Serialization;
 using SimEngine.Systems;
 using Xunit;
@@ -18,6 +19,50 @@ public sealed class GameSaveLoadTests
         scenarioId: "test-scenario",
         contentVersion: "test-v1",
         contentHash: "hash-123");
+
+    [Fact]
+    public void SaveLoad_PreMovementFeatureListKeepsOriginalSystems()
+    {
+        var legacy = GameDefinition.CreateDefault("test", "dev", "test-hash", []);
+        var engine = new SimulationEngine(new SimulationEngineOptions
+        {
+            StartDate = StartDate,
+            Seed = 42,
+            SaveMetadata = legacy.SaveMetadata,
+            ComponentCodecs = legacy.ComponentCodecs.Where(codec => codec is not MovementComponentCodec).ToArray(),
+            StateSectionCodecs = legacy.StateSectionCodecs,
+        }, legacy.Systems.Where(system => system is not MovementSystem));
+        var path = Path.GetTempFileName();
+        try
+        {
+            engine.Save(path);
+            var definition = GameSaves.ReadDefinition(path);
+            var restored = SimulationEngine.Load(path, definition.Systems, definition.ComponentCodecs,
+                definition.StateSectionCodecs, definition.SaveMetadata);
+            restored.Step();
+            Assert.Equal(1, restored.TickNumber);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void SaveLoad_ResumesMovementWithPartialDistanceAndZoneOrder()
+    {
+        var engine = CreateGameEngine();
+        var id = engine.State.Entities.Create();
+        var network = new MovementNetwork(MovementDomain.Space, [new(new(1), new(2), 101, 3)]);
+        engine.State.Entities.Attach(id, network.Start(new(1), new(2), 20).OrderZone(2));
+        engine.Step(TimeSpan.FromMinutes(17));
+        var resumed = LoadFromJson(SaveToJson(engine));
+        Assert.Equal(SaveToJson(engine), SaveToJson(resumed));
+        engine.Step(TimeSpan.FromHours(3));
+        resumed.Step(TimeSpan.FromHours(3));
+        Assert.Equal(2, resumed.State.Entities.GetRef<MovementComponent>(id).Zone);
+        Assert.Equal(SaveToJson(engine), SaveToJson(resumed));
+    }
 
     [Fact]
     public void SaveLoad_RoundTripsGameComponents()

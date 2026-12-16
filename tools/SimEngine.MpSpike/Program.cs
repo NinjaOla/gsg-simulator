@@ -17,7 +17,6 @@ using SimEngine.Server;
 using SimEngine.Server.Direct;
 using SimEngine.Game.Worlds;
 using SimEngine.State.Loading;
-using SimEngine.State.Loading.GeoJson;
 using SimEngine.Telemetry;
 
 // Akka go/no-go spike. Stands up a standalone server actor system with a TCP
@@ -216,10 +215,8 @@ SimulationEngine BuildEngine()
     var asset = WorldCatalog.Find(World)
         ?? throw new InvalidOperationException($"Unknown world '{World}'.");
 
-    var worldPath = WorldCatalog.ResolvePath(asset);
     var countriesPath = WorldCatalog.ResolveCountriesPath(asset);
-    using var worldStream = File.OpenRead(worldPath);
-    var worldResult = new GeoJsonWorldLoader().Load(worldStream);
+    var worldResult = WorldCatalog.LoadWorld(asset, out _);
     var state = WorldLoaders.LoadIntoState(worldResult);
     GameWorldSeeder.Seed(state, worldResult, countriesPath);
     state.Metadata["worldName"] = asset.DisplayName;

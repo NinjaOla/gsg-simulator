@@ -1,0 +1,12 @@
+{
+  "bodies": [
+    { "id": "earth", "name": "Earth", "gateway": 4388 },
+    { "id": "moon", "name": "Moon", "gateway": 5001 },
+    { "id": "mars", "name": "Mars", "gateway": 5002 }
+  ],
+  "lanes": [
+    { "from": "earth", "to": "moon", "distanceKm": 384400, "zones": 3 },
+    { "from": "earth", "to": "mars", "distanceKm": 225000000, "zones": 6 },
+    { "from": "moon", "to": "mars", "distanceKm": 224900000, "zones": 5 }
+  ]
+}

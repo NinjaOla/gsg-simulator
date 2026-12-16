@@ -11,7 +11,6 @@ using SimEngine.Ids;
 using SimEngine.State;
 using SimEngine.State.Components;
 using SimEngine.State.Loading;
-using SimEngine.State.Loading.GeoJson;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 
@@ -126,8 +125,7 @@ public sealed class GameSessionActor : ReceiveActor
             throw new FileNotFoundException($"Countries file for '{msg.WorldId}' not found.", countriesPath);
         }
 
-        using var worldStream = new FileStream(worldPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var worldResult = new GeoJsonWorldLoader().Load(worldStream);
+        var worldResult = WorldCatalog.LoadWorld(asset, out _);
         var state = WorldLoaders.LoadIntoState(worldResult);
         GameWorldSeeder.Seed(state, worldResult, countriesPath);
         state.Metadata[WorldNameMetadataKey] = asset.DisplayName;

@@ -1,6 +1,8 @@
 using SimEngine.Game.Narrative;
 using SimEngine.Game.Serialization;
 using SimEngine.Game.Systems;
+using SimEngine.Game.Worlds;
+using SimEngine.State.Movement;
 using SimEngine.State.Serialization;
 using SimEngine.Systems;
 
@@ -90,16 +92,24 @@ public sealed class GameDefinition
             ScenarioId: scenarioId,
             ContentVersion: contentVersion,
             ContentHash: contentHash,
-            EnabledFeatures: enabledFeatures ?? []);
+            EnabledFeatures: enabledFeatures ?? ["movement"]);
+
+        // A save's explicit feature list must reproduce its original system RNG keys.
+        var systems = new List<ISimulationSystem>
+        {
+            new PopulationSystem(),
+            new EconomySystem(),
+            new NarrativeSystem(EventCatalog.Load(EventCatalog.Files())),
+        };
+        if (manifest.EnabledFeatures.Contains("movement"))
+        {
+            var space = WorldCatalog.Find(scenarioId) is { } asset ? SpaceMap.Load(asset) : null;
+            systems.Add(new MovementSystem(space?.Network));
+        }
 
         return new GameDefinition(
             manifest,
-            systems:
-            [
-                new PopulationSystem(),
-                new EconomySystem(),
-                new NarrativeSystem(EventCatalog.Load(EventCatalog.Files())),
-            ],
+            systems,
             componentCodecs: GameCodecs.All,
             stateSectionCodecs:
             [

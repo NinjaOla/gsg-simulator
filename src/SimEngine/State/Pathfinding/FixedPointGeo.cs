@@ -40,6 +40,20 @@ internal static class FixedPointGeo
 
     public static int EstimateLowerBoundKilometers(ProvinceGeoPoint from, ProvinceGeoPoint to)
     {
+        var aLower = HaversineLower(from, to);
+        var sqrtFixed = IntegerSquareRoot(aLower * FixedScale);
+        var distanceKilometers = FloorDivide(2L * EarthRadiusKilometers * sqrtFixed, FixedScale);
+        return distanceKilometers >= int.MaxValue ? int.MaxValue : (int)distanceKilometers;
+    }
+
+    public static int SurfaceKilometers(ProvinceGeoPoint from, ProvinceGeoPoint to)
+    {
+        var sine = Math.Sqrt((double)HaversineLower(from, to) / FixedScale);
+        return Math.Max(1, (int)Math.Round(2 * EarthRadiusKilometers * Math.Asin(Math.Min(1, sine))));
+    }
+
+    private static long HaversineLower(ProvinceGeoPoint from, ProvinceGeoPoint to)
+    {
         var deltaLatE6 = Math.Abs((long)from.LatitudeE6 - to.LatitudeE6);
         var deltaLonE6 = NormalizeLongitudeDelta(from.LongitudeE6, to.LongitudeE6);
 
@@ -54,9 +68,7 @@ internal static class FixedPointGeo
             throw new InvalidOperationException("Computed a negative haversine lower bound.");
         }
 
-        var sqrtFixed = IntegerSquareRoot(aLower * FixedScale);
-        var distanceKilometers = FloorDivide(2L * EarthRadiusKilometers * sqrtFixed, FixedScale);
-        return distanceKilometers >= int.MaxValue ? int.MaxValue : (int)distanceKilometers;
+        return aLower;
     }
 
     public static int ScaleKilometersToCost(int distanceKilometers, int minimumCostPerKilometer)
