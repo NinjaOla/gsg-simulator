@@ -122,7 +122,7 @@ public sealed class GameSessionActorTests : IAsyncLifetime
 
         Assert.Equal(40, result.TickNumber);
         Assert.Equal(40, result.TicksExecuted);
-        Assert.True(result.CurrentDate > StartDate);
+        Assert.Equal(StartDate.AddHours(40), result.CurrentDate);
     }
 
     [Fact]
@@ -187,11 +187,15 @@ public sealed class GameSessionActorTests : IAsyncLifetime
     {
         var session = await NewInitializedSessionAsync("snapshot-stepped");
 
-        // 40 ticks crosses a month boundary, so EconomySystem collects income.
-        await session.StepAsync(40, TestContext.Current.CancellationToken);
+        const int januaryHours = 31 * 24;
+        await session.StepAsync(januaryHours - 1, TestContext.Current.CancellationToken);
+        var before = await session.GetSnapshotAsync(TestContext.Current.CancellationToken);
+        Assert.All(before.Countries, country => Assert.Equal(0, country.FundsE2));
+        await session.StepAsync(1, TestContext.Current.CancellationToken);
         var snapshot = await session.GetSnapshotAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(40, snapshot.TickNumber);
+        Assert.Equal(januaryHours, snapshot.TickNumber);
+        Assert.Equal(StartDate.AddMonths(1), snapshot.CurrentDate);
         Assert.Equal(2, snapshot.Countries.Length);
         Assert.All(snapshot.Countries, country => Assert.True(country.FundsE2 > 0));
     }
@@ -245,20 +249,20 @@ public sealed class GameSessionActorTests : IAsyncLifetime
         var resumedPath = TempSavePath();
         try
         {
-            // Run 40 ticks (crosses a month boundary so game systems fire), save.
+            // Save after the first monthly update and cross another in both branches.
             var original = await NewInitializedSessionAsync("det-continued");
-            await original.StepAsync(40, TestContext.Current.CancellationToken);
+            await original.StepAsync(40 * 24, TestContext.Current.CancellationToken);
             await original.SaveAsync(savePath, TestContext.Current.CancellationToken);
 
             // Branch A: keep stepping the original session.
-            await original.StepAsync(25, TestContext.Current.CancellationToken);
+            await original.StepAsync(25 * 24, TestContext.Current.CancellationToken);
             await original.SaveAsync(continuedPath, TestContext.Current.CancellationToken);
 
             // Branch B: reload from the save and step the same amount.
             var restored = GetSession("det-resumed");
             var info = await restored.InitializeFromSaveAsync(savePath, TestContext.Current.CancellationToken);
             await restored.PrepareForDebugAsync(info.ContentHash, TestContext.Current.CancellationToken);
-            await restored.StepAsync(25, TestContext.Current.CancellationToken);
+            await restored.StepAsync(25 * 24, TestContext.Current.CancellationToken);
             await restored.SaveAsync(resumedPath, TestContext.Current.CancellationToken);
 
             Assert.Equal(

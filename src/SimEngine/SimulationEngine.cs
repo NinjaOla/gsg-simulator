@@ -185,7 +185,7 @@ public sealed class SimulationEngine
                 var firingSystems = new List<ISimulationSystem>(batch.Count);
                 foreach (var system in batch)
                 {
-                    if (TickScheduler.ShouldFire(system.Cadence, previousTime, currentTime))
+                    if (TickScheduler.ShouldFire(system.Cadence, previousTime, currentTime, _tickNumber, Options.StartDate))
                     {
                         firingSystems.Add(system);
                     }

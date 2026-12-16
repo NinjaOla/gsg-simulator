@@ -24,6 +24,7 @@ public sealed class SessionStateCache
     private string _worldId = string.Empty;
     private long _tickNumber;
     private DateTimeOffset _currentDate;
+    private TimeSpan _tickDuration;
     private int _provinceCount;
     private int _adjacencyEdgeCount;
     private long _sequence;
@@ -62,6 +63,11 @@ public sealed class SessionStateCache
     public DateTimeOffset CurrentDate
     {
         get { lock (_gate) { return _currentDate; } }
+    }
+
+    public TimeSpan TickDuration
+    {
+        get { lock (_gate) { return _tickDuration; } }
     }
 
     /// <summary>Number of provinces in the world (static).</summary>
@@ -222,6 +228,7 @@ public sealed class SessionStateCache
             _worldId = snapshot.WorldId;
             _tickNumber = snapshot.TickNumber;
             _currentDate = snapshot.CurrentDate;
+            _tickDuration = snapshot.TickDuration;
             _provinceCount = snapshot.ProvinceCount;
             _adjacencyEdgeCount = snapshot.AdjacencyEdgeCount;
             _sequence = snapshot.Sequence;

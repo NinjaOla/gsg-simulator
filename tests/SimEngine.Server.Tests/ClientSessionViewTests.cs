@@ -83,8 +83,7 @@ public sealed class ClientSessionViewTests : IAsyncLifetime
             Assert.Equal(0, subscription.Cache.TickNumber);
             Assert.Equal(SessionStage.Paused, subscription.Cache.Stage);
 
-            // 40 ticks crosses a month boundary, so EconomySystem changes treasury.
-            var result = await session.StepAsync(40, Ct);
+            var result = await session.StepAsync(31 * 24, Ct);
 
             Assert.True(subscription.Cache.WaitForTick(result.TickNumber, TimeSpan.FromSeconds(20)));
             Assert.Equal(result.CurrentDate, subscription.Cache.CurrentDate);

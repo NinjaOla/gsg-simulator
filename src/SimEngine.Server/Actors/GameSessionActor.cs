@@ -142,6 +142,7 @@ public sealed class GameSessionActor : ReceiveActor
             new SimulationEngineOptions
             {
                 StartDate = msg.StartDate,
+                DefaultTickDelta = GameDefinition.DefaultTickDelta,
                 Seed = msg.Seed,
                 InitialState = state,
                 ComponentCodecs = definition.ComponentCodecs,
@@ -963,6 +964,7 @@ public sealed class GameSessionActor : ReceiveActor
             ContentHash = _contentHash ?? string.Empty,
             TickNumber = engine.TickNumber,
             CurrentDate = engine.Time.GetUtcNow(),
+            TickDuration = engine.Options.DefaultTickDelta,
             ProvinceCount = engine.State.Entities.CountOf<ProvinceComponent>(),
             AdjacencyEdgeCount = engine.State.Adjacency.EdgeCount,
             Countries = [.. countries],

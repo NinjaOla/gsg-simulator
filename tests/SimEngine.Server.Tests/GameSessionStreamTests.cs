@@ -13,7 +13,8 @@ namespace SimEngine.Server.Tests;
 public sealed class GameSessionStreamTests : IAsyncLifetime
 {
     private const string WorldId = "grid4";
-    private static readonly DateTimeOffset StartDate = new(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    // Cross month-end without overflowing the delta backlog into a snapshot resync.
+    private static readonly DateTimeOffset StartDate = new(2000, 1, 31, 0, 0, 0, TimeSpan.Zero);
 
     private ServerTestHarness _harness = null!;
 
@@ -42,7 +43,6 @@ public sealed class GameSessionStreamTests : IAsyncLifetime
         await session.SubscribeAsync(subscriber, Ct);
         try
         {
-            // 40 ticks crosses a month boundary, so EconomySystem emits income events.
             await session.StepAsync(40, Ct);
 
             await WaitUntilAsync(() => collector.Last?.Tick.TickNumber == 40);
@@ -78,7 +78,6 @@ public sealed class GameSessionStreamTests : IAsyncLifetime
         await session.SubscribeAsync(subscriber, Ct);
         try
         {
-            // 40 ticks crosses a month boundary, so EconomySystem changes treasury.
             await session.StepAsync(40, Ct);
 
             await WaitUntilAsync(() => cache.TickNumber == 40);

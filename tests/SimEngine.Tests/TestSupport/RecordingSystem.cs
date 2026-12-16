@@ -16,7 +16,7 @@ internal sealed class RecordingSystem : ISimulationSystem
 
     public RecordingSystem(
         string name,
-        TickCadence cadence = TickCadence.EveryTick,
+        TickCadence cadence = default,
         int order = 0,
         StateKey[]? reads = null,
         StateKey[]? writes = null,

@@ -19,6 +19,14 @@ namespace SimEngine.Time;
 public static class TickScheduler
 {
     public static bool ShouldFire(TickCadence cadence, DateTimeOffset previous, DateTimeOffset current)
+        => ShouldFire(cadence, previous, current, 0);
+
+    /// <summary>
+    /// Tick intervals use the one-based tick counter. Day and month intervals count
+    /// calendar boundaries from the simulation start; hours align to the clock.
+    /// </summary>
+    public static bool ShouldFire(
+        TickCadence cadence, DateTimeOffset previous, DateTimeOffset current, long tickNumber, DateTimeOffset origin = default)
     {
         if (previous == current)
         {
@@ -26,17 +34,27 @@ public static class TickScheduler
             return false;
         }
 
-        return cadence switch
+        return cadence.Period switch
         {
-            TickCadence.EveryTick => true,
-            TickCadence.Daily     => IsDailyBoundary(previous, current),
-            TickCadence.Weekly    => IsWeeklyBoundary(previous, current),
-            TickCadence.Monthly   => IsMonthlyBoundary(previous, current),
-            TickCadence.Quarterly => IsQuarterlyBoundary(previous, current),
-            TickCadence.Yearly    => IsYearlyBoundary(previous, current),
+            TickCadence.Unit.EveryTick => true,
+            TickCadence.Unit.Ticks => tickNumber > 0
+                ? tickNumber % cadence.Interval == 0
+                : throw new ArgumentOutOfRangeException(nameof(tickNumber), "A positive tick number is required."),
+            TickCadence.Unit.Hours => previous.Ticks / TimeSpan.TicksPerHour / cadence.Interval
+                != current.Ticks / TimeSpan.TicksPerHour / cadence.Interval,
+            TickCadence.Unit.Days => (previous.Date - origin.Date).Days / cadence.Interval
+                != (current.Date - origin.Date).Days / cadence.Interval,
+            TickCadence.Unit.Weeks => IsWeeklyBoundary(previous, current),
+            TickCadence.Unit.Months => MonthsSince(origin, previous) / cadence.Interval
+                != MonthsSince(origin, current) / cadence.Interval,
+            TickCadence.Unit.Quarters => IsQuarterlyBoundary(previous, current),
+            TickCadence.Unit.Years => IsYearlyBoundary(previous, current),
             _ => throw new ArgumentOutOfRangeException(nameof(cadence), cadence, "Unknown TickCadence"),
         };
     }
+
+    private static int MonthsSince(DateTimeOffset origin, DateTimeOffset date) =>
+        (date.Year - origin.Year) * 12 + date.Month - origin.Month;
 
     public static bool IsDailyBoundary(DateTimeOffset previous, DateTimeOffset current)
         => previous.Date != current.Date;

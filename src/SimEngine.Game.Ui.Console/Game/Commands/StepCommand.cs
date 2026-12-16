@@ -8,14 +8,14 @@ public sealed class StepCommand : ICommand
     public string Name => "step";
     public string[] Aliases => ["s"];
     public string Description => "Debug: advance ticks immediately (game must be paused).";
-    public string Usage => "step [n|day|week|month|year]";
+    public string Usage => "step [n|hour|day|week|month|year]";
 
     public void Execute(GameSession session, string[] args)
     {
-        int ticks = ParseTicks(args);
+        int ticks = ParseTicks(args, session.State.TickDuration);
         if (ticks <= 0)
         {
-            AnsiConsole.MarkupLine("[red]Invalid step argument.[/] Usage: step [[n|day|week|month|year]]");
+            AnsiConsole.MarkupLine($"[red]Invalid step for this clock.[/] Usage: {Markup.Escape(Usage)}");
             return;
         }
 
@@ -29,20 +29,34 @@ public sealed class StepCommand : ICommand
         var executed = session.Advance(ticks).TicksExecuted;
         var after = session.State.CurrentDate;
         AnsiConsole.MarkupLine(
-            $"[green]{before:yyyy-MM-dd}[/] [dim]->[/] [bold gold1]{after:yyyy-MM-dd}[/]  " +
+            $"[green]{before:yyyy-MM-dd HH:mm}[/] [dim]->[/] [bold gold1]{after:yyyy-MM-dd HH:mm}[/]  " +
             $"[dim](+{executed} tick{(executed == 1 ? "" : "s")})[/]");
     }
 
-    private static int ParseTicks(string[] args) =>
-        args.Length == 0 ? 1 :
-        args[0].ToLowerInvariant() switch
+    private static int ParseTicks(string[] args, TimeSpan tickDuration)
+    {
+        if (args.Length == 0)
         {
-            "day" => 1,
-            "week" => 7,
-            "month" => 30,
-            "year" => 365,
-            _ => int.TryParse(args[0], out var n) && n > 0 ? n : -1,
+            return 1;
+        }
+
+        if (int.TryParse(args[0], out var ticks))
+        {
+            return ticks;
+        }
+
+        var duration = args[0].ToLowerInvariant() switch
+        {
+            "hour" => TimeSpan.FromHours(1),
+            "day" => TimeSpan.FromDays(1),
+            "week" => TimeSpan.FromDays(7),
+            "month" => TimeSpan.FromDays(30),
+            "year" => TimeSpan.FromDays(365),
+            _ => TimeSpan.Zero,
         };
+
+        return duration.Ticks % tickDuration.Ticks == 0 ? checked((int)(duration.Ticks / tickDuration.Ticks)) : -1;
+    }
 }
 
 

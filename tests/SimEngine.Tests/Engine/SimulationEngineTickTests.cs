@@ -72,6 +72,31 @@ public sealed class SimulationEngineTickTests
     }
 
     [Fact]
+    public void IndependentSchedules_CountTicksAndCalendarBoundariesFromStart()
+    {
+        var ticks = new RecordingSystem("ticks", TickCadence.EveryTicks(3));
+        var days = new RecordingSystem("days", TickCadence.EveryDays(3));
+        var months = new RecordingSystem("months", TickCadence.EveryMonths(6));
+        var start = new DateTimeOffset(2024, 11, 28, 23, 0, 0, TimeSpan.Zero);
+        var engine = new SimulationEngine(new SimulationEngineOptions
+        {
+            StartDate = start,
+            Seed = 42,
+            DefaultTickDelta = TimeSpan.FromHours(1),
+        }, [ticks, days, months]);
+
+        engine.StepMany(6);
+        Assert.Equal([3L, 6L], ticks.Invocations.Select(i => i.TickNumber));
+        Assert.Empty(days.Invocations);
+        engine.Step(TimeSpan.FromHours(43));
+        Assert.Equal(7, Assert.Single(days.Invocations).TickNumber);
+        engine.Step(TimeSpan.FromDays(150));
+        Assert.Empty(months.Invocations);
+        engine.Step(TimeSpan.FromDays(1));
+        Assert.Equal(9, Assert.Single(months.Invocations).TickNumber);
+    }
+
+    [Fact]
     public void DailySystem_OnHourlyTicks_FiresOnlyOnDayRollover()
     {
         var sys = new RecordingSystem("daily", TickCadence.Daily);

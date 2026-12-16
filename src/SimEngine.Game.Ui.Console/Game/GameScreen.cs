@@ -353,7 +353,7 @@ internal sealed class GameScreen
         return new Rows(
             new Rule($"[bold gold1]{Markup.Escape(_session.WorldName)}[/]").RuleStyle("gold1 dim"),
             new Markup(
-                $"[bold]{state.CurrentDate:yyyy-MM-dd}[/]  [dim]tick {state.TickNumber}[/]   {stage}   " +
+                $"[bold]{state.CurrentDate:yyyy-MM-dd HH:mm}[/]  [dim]tick {state.TickNumber}[/]   {stage}   " +
                 $"speed [bold]{state.Speed}[/][dim]/{GameSettings.MaxSpeed}[/]   " +
                 $"[dim]{Markup.Escape(_session.PlayerId)} ({role}, {Markup.Escape(country)}) · {_session.ProvinceCount} provinces[/]"));
     }

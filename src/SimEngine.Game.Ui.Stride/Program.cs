@@ -343,7 +343,7 @@ void UpdateSession(TextBlock text, SessionSetup options)
         overlay!.VerticalAlignment = VerticalAlignment.Top;
     }
 
-    text.Text = $"{role}   {state.CurrentDate:yyyy-MM-dd}   Tick {state.TickNumber}   {state.Stage}   Speed {state.Speed}\n" +
+    text.Text = $"{role}   {state.CurrentDate:yyyy-MM-dd HH:mm}   Tick {state.TickNumber}   {state.Stage}   Speed {state.Speed}\n" +
         $"Space: pause/resume   Up/Down: speed   Esc: main menu\n{CameraHelp}{notice}";
     if (game.Input.IsKeyPressed(Keys.Space))
     {

@@ -31,6 +31,9 @@ public sealed record SessionSnapshot
     /// <summary>Current simulation date at the time the snapshot was taken.</summary>
     public DateTimeOffset CurrentDate { get; init; }
 
+    /// <summary>Simulation time per step. Older servers used daily ticks.</summary>
+    public TimeSpan TickDuration { get; init; } = TimeSpan.FromDays(1);
+
     /// <summary>Number of provinces in the world (static).</summary>
     public int ProvinceCount { get; init; }
 

@@ -25,12 +25,37 @@ public sealed class TickSchedulerTests
     public void AnyCadence_DoesNotFireWhenNoTimePasses()
     {
         var t = Dt(2025, 6, 15);
-        foreach (var cadence in Enum.GetValues<TickCadence>())
+        TickCadence[] schedules =
+        [
+            TickCadence.EveryTick, TickCadence.Hourly, TickCadence.EveryFourHours,
+            TickCadence.Daily, TickCadence.Weekly, TickCadence.Monthly,
+            TickCadence.Quarterly, TickCadence.Yearly, TickCadence.EveryTicks(3),
+        ];
+        foreach (var cadence in schedules)
         {
             Assert.False(
                 TickScheduler.ShouldFire(cadence, t, t),
                 $"Cadence {cadence} should not fire when previous == current.");
         }
+    }
+
+    [Fact]
+    public void ClockIntervals_FireOnBoundariesNotElapsedDurations()
+    {
+        var before = Dt(2025, 1, 1, 3, 58);
+        Assert.False(TickScheduler.ShouldFire(TickCadence.Hourly, before, before.AddMinutes(1)));
+        Assert.True(TickScheduler.ShouldFire(TickCadence.Hourly, before, before.AddMinutes(2)));
+        Assert.True(TickScheduler.ShouldFire(TickCadence.EveryFourHours, before, before.AddMinutes(2)));
+        Assert.False(TickScheduler.ShouldFire(TickCadence.EveryFourHours, before.AddHours(-1), before));
+        Assert.True(TickScheduler.ShouldFire(TickCadence.EveryFourHours, before, before.AddDays(1)));
+    }
+
+    [Fact]
+    public void IntervalsMustBePositive()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => TickCadence.EveryTicks(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TickCadence.EveryDays(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TickCadence.EveryMonths(0));
     }
 
     // ----- Daily -----------------------------------------------------------

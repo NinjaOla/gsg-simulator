@@ -206,8 +206,9 @@ public abstract class GatewayTests : IAsyncLifetime
         await using var hostView = await hostSession.SubscribeAsync(Ct);
         await using var guestView = await guestSession.SubscribeAsync(Ct);
 
-        // 40 ticks crosses a month boundary, so treasuries change.
-        var result = await hostSession.DebugStepAsync(40, Ct);
+        Assert.Equal(TimeSpan.FromHours(1), guestView.Cache.TickDuration);
+        var result = await hostSession.DebugStepAsync(31 * 24, Ct);
+        Assert.Equal(StartDate.AddMonths(1), result.CurrentDate);
 
         Assert.True(hostView.Cache.WaitForTick(result.TickNumber, WaitTimeout));
         Assert.True(guestView.Cache.WaitForTick(result.TickNumber, WaitTimeout));

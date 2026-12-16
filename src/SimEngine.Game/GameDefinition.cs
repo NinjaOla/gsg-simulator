@@ -49,6 +49,8 @@ public sealed record GameManifest(
 
 public sealed class GameDefinition
 {
+    public static TimeSpan DefaultTickDelta => TimeSpan.FromHours(1);
+
     public GameDefinition(
         GameManifest manifest,
         IReadOnlyList<ISimulationSystem> systems,

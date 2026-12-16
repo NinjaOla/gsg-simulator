@@ -37,7 +37,7 @@ In the running console, **Space** toggles pause, **+ / -** changes speed and
 | `help` | List commands and aliases. |
 | `countries` or `country ALP` | Inspect ownership counts and treasury balances without changing control. |
 | `province 1`, `adjacency 1`, `path 1 4` | Inspect the local map and find a route between provinces. |
-| `step 31` | Advance 31 ticks while paused, if debug commands are enabled. |
+| `step 24` or `step day` | Advance one day in a new game while paused, if debug commands are enabled. |
 | `events` | Read recent simulation events, including income collection. |
 | `map 1600` | Render a PNG and open it in the system image viewer. |
 | `save demo`, `load demo` | Save or reopen a game through the server. Loading returns to a lobby. |
@@ -268,6 +268,74 @@ when the general transfers, their skills go with them, not with the army.
 skill score, a deterministic function is enough. A `GeneralActor` becomes
 useful when the character interprets orders or pursues a plan across rounds.
 The same army can change commanders without needing an `ArmyActor`.
+
+### Simulation clock and scheduling
+
+New games advance **one simulation hour per tick**. Speed controls change
+how often ticks run, not how much time they represent. Saves retain their
+original tick duration. In the console, `step N` counts ticks; `step hour`,
+`day`, `week`, `month` and `year` use fixed durations (months are 30 days,
+years are 365 days) and must span a whole number of ticks.
+
+Give each scheduled behavior its own `ISimulationSystem` and register it in
+`GameDefinition.CreateDefault`. Systems in the same feature can run at
+different rates without subscribing to clock events. For example:
+
+```csharp
+public TickCadence Cadence => TickCadence.EveryTicks(10);
+```
+
+- `EveryTick` runs on each step. `EveryTicks(10)` runs on ticks 10, 20, 30,
+  and so on, using the saved tick counter.
+- `Hourly`, `EveryFourHours` and `EveryHours(n)` use clock boundaries.
+  Four-hour updates run at 00:00, 04:00, 08:00 and so on.
+- `Daily`, `Weekly` (ISO Monday), `Monthly`, `Quarterly` and `Yearly`
+  follow the calendar. Income and population growth still run monthly.
+- `EveryDays(3)` and `EveryMonths(6)` count midnights and month boundaries
+  respectively from the game's start date. All intervals must be positive.
+
+A system runs at most once per step even if a custom time delta crosses
+multiple boundaries. Use `StepMany` to process intermediate ticks.
+
+### Gameplay slices and feature contracts
+
+Organize game code by domain, then by behavior. For example,
+[Economy/CollectIncome](src/SimEngine.Game/Economy/CollectIncome) owns monthly
+collection and [Population/Growth](src/SimEngine.Game/Population/Growth) owns
+growth. Keep components and codecs beside the behavior that owns them, or at
+the domain level when shared. Use a scheduled system for recurring work and
+a command for an explicit player or AI decision.
+
+Features own their state. Other features can read it, influence a calculation,
+or observe a completed change:
+
+| Contract | Example | Rule |
+| --- | --- | --- |
+| Variable | `PopulationVariables.TotalPopulation` | Read the current value for an entity. Include the variable's `Reads` in the consuming system's dependencies. |
+| Modifier | `EconomyModifiers.MonthlyIncomeE2` | Supply a named contribution. The receiving feature defines the units and how contributions combine. |
+| Event | `IncomeCollectedEvent`, `PopulationChangedEvent` | Publish a fact, not an instruction. Subscribers choose how to respond at the tick boundary. |
+
+For example, to add one cent of monthly income per thousand residents, use
+this system **instead of** the default `new EconomySystem()` when composing
+the game in `GameDefinition.CreateDefault`:
+
+```csharp
+var bonus = new Modifier<long>("population.resident-bonus",
+    PopulationVariables.TotalPopulation.Select(count => count / 1_000));
+var economy = new EconomySystem(bonus);
+```
+
+The default game applies no bonuses. The example reads the country's owned
+provinces each month, so ownership changes need no event handlers to undo
+old bonuses. `economy.MonthlyIncomeE2` includes the bonus; the base variable
+does not. Growth modifiers instead add to a province's annual rate in E6.
+
+[Variable and modifier composition](src/SimEngine/Systems/Variable.cs) carries
+component and relationship reads into both systems' scheduling declarations.
+Keep projections pure. Contributions run in ordinal source-name order, and
+duplicate names within a calculation are rejected. For one-time reactions,
+subscribe with `engine.Events.Subscribe<TEvent>` and dispose the subscription
+when done. Do not rely on delivery order between parallel systems.
 
 ### Adding features
 

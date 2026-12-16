@@ -18,7 +18,7 @@ public sealed class ActorEngineParityTests : IAsyncLifetime
 {
     private const string WorldId = "grid4";
     private const ulong Seed = 42;
-    private const int Ticks = 40; // crosses a month boundary so game systems fire
+    private const int Ticks = 31 * 24; // crosses a month boundary so game systems fire
     private static readonly DateTimeOffset StartDate = new(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     private ServerTestHarness _harness = null!;
@@ -128,6 +128,7 @@ public sealed class ActorEngineParityTests : IAsyncLifetime
             new SimulationEngineOptions
             {
                 StartDate = StartDate,
+                DefaultTickDelta = GameDefinition.DefaultTickDelta,
                 Seed = Seed,
                 InitialState = state,
                 ComponentCodecs = definition.ComponentCodecs,

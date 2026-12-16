@@ -33,7 +33,7 @@ public sealed class DateCommand : ICommand
 
     public void Execute(GameSession session, string[] args)
     {
-        AnsiConsole.MarkupLine($"[bold gold1]{session.State.CurrentDate:yyyy-MM-dd}[/]  [dim]tick {session.State.TickNumber}[/]");
+        AnsiConsole.MarkupLine($"[bold gold1]{session.State.CurrentDate:yyyy-MM-dd HH:mm}[/]  [dim]tick {session.State.TickNumber}[/]");
     }
 }
 
@@ -66,7 +66,7 @@ public sealed class SaveCommand : ICommand
         {
             var resolvedPath = GameSessionFactory.Save(session, args[0]);
             AnsiConsole.MarkupLine(
-                $"[green]Saved.[/] {Markup.Escape(resolvedPath)}  [dim]{session.State.CurrentDate:yyyy-MM-dd} · tick {session.State.TickNumber} · {session.ProvinceCount} provinces[/]");
+                $"[green]Saved.[/] {Markup.Escape(resolvedPath)}  [dim]{session.State.CurrentDate:yyyy-MM-dd HH:mm} · tick {session.State.TickNumber} · {session.ProvinceCount} provinces[/]");
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or CommandRejectedException or RemoteRequestException)
         {
