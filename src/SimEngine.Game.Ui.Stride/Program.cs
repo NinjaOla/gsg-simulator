@@ -268,8 +268,9 @@ void Update(Scene _, GameTime gameTime)
 
     if (weather is not null && orbit is not null)
     {
-        var date = connection.State is { } state ? DateOnly.FromDateTime(state.CurrentDate.DateTime) : (DateOnly?)null;
-        weather.Update(game.Input, game.GraphicsContext.CommandList, orbit, date);
+        var state = connection.State;
+        weather.Update(game.Input, game.GraphicsContext.CommandList, orbit, state?.CurrentDate,
+            state?.TickDuration ?? TimeSpan.FromHours(1));
     }
 }
 

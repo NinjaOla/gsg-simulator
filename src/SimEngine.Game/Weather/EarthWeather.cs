@@ -12,7 +12,10 @@ public sealed record WeatherRegion(
     int RidgeBlockPercent = 0,
     int AtlanticExposurePercent = 0,
     bool Monsoon = false,
-    bool LouisianaCoast = false);
+    bool LouisianaCoast = false,
+    int LongitudeE6 = 0,
+    int LatitudeE6 = 0,
+    ThermalSurface Surface = ThermalSurface.Grassland);
 
 public readonly record struct WeatherDay(
     int TemperatureC10,
@@ -60,6 +63,7 @@ public sealed class EarthWeather
             if (region.Months.IsDefaultOrEmpty || region.Months.Length != 12 ||
                 region.Months.Any(m => m.PrecipitationMm10 is < 0 or > 100_000 ||
                     m.TemperatureC10 is < -1_000 or > 600) ||
+                region.LongitudeE6 is < -180_000_000 or > 180_000_000 || region.LatitudeE6 is < -90_000_000 or > 90_000_000 ||
                 region.UpwindIndex < -1 || region.UpwindIndex >= regions.Length ||
                 region.RidgeBlockPercent is < 0 or > 100 || region.AtlanticExposurePercent is < 0 or > 100)
             {

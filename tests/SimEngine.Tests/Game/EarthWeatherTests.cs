@@ -6,6 +6,72 @@ namespace SimEngine.Tests.Game;
 public sealed class EarthWeatherTests
 {
     [Fact]
+    public void SameInstantUsesUtcAndPutsOppositeLongitudesInDayAndNight()
+    {
+        var instant = new DateTimeOffset(2024, 3, 21, 12, 0, 0, TimeSpan.Zero);
+        var noon = new EarthTemperature(instant, TimeSpan.FromHours(1));
+        Assert.Equal(noon, new EarthTemperature(instant.ToOffset(TimeSpan.FromHours(13)), TimeSpan.FromHours(1)));
+
+        var equator = noon.AtLatitude(0);
+        var greenwich = equator.Sample(0, ThermalSurface.Grassland);
+        var opposite = equator.Sample(180, ThermalSurface.Grassland);
+        Assert.True(greenwich.SunlightE3 > 990);
+        Assert.Equal(0, opposite.SunlightE3);
+        Assert.True(greenwich.OffsetC10 > 0);
+        Assert.Equal(-greenwich.OffsetC10, opposite.OffsetC10);
+        Assert.Equal(opposite, equator.Sample(-180, ThermalSurface.Grassland));
+
+        var morning = new EarthTemperature(instant.AddHours(-6), TimeSpan.FromHours(1));
+        Assert.Equal(greenwich, morning.AtLatitude(0).Sample(90, ThermalSurface.Grassland));
+    }
+
+    [Fact]
+    public void DailyTicksReturnTheMeanAndHourlySamplingPreservesIt()
+    {
+        var instant = new DateTimeOffset(2024, 6, 21, 0, 0, 0, TimeSpan.Zero);
+        var region = EarthExamples.Regions[2];
+        var day = new WeatherDay { TemperatureC10 = 282, SoilMm10 = 500 };
+        var daily = new EarthTemperature(instant, TimeSpan.FromDays(1));
+        Assert.Null(daily.UtcHour);
+        Assert.Equal(daily, new EarthTemperature(instant.AddHours(15), TimeSpan.FromDays(7)));
+        Assert.Equal(day.TemperatureC10, daily.TemperatureC10(region, day));
+
+        var total = 0;
+        for (var h = 0; h < 24; h++)
+        {
+            var hourly = new EarthTemperature(instant.AddHours(h), TimeSpan.FromHours(1));
+            total += hourly.TemperatureC10(region, day);
+        }
+        Assert.Equal(24 * day.TemperatureC10, total);
+    }
+
+    [Fact]
+    public void AfternoonHeatingLagsNoonAndIsDampedByWaterAndWetWeather()
+    {
+        var instant = new DateTimeOffset(2024, 3, 21, 12, 0, 0, TimeSpan.Zero);
+        var noon = new EarthTemperature(instant, TimeSpan.FromHours(1)).AtLatitude(0);
+        var afternoon = new EarthTemperature(instant.AddHours(3), TimeSpan.FromHours(1)).AtLatitude(0);
+        var inland = afternoon.Sample(0, ThermalSurface.Grassland);
+        Assert.True(inland.OffsetC10 > noon.Sample(0, ThermalSurface.Grassland).OffsetC10);
+        Assert.True(inland.OffsetC10 > afternoon.Sample(0, ThermalSurface.Ocean).OffsetC10);
+        Assert.True(inland.OffsetC10 < afternoon.Sample(0, ThermalSurface.Desert).OffsetC10);
+        Assert.True(inland.OffsetC10 > afternoon.Sample(0, ThermalSurface.Grassland, wet: true).OffsetC10);
+        Assert.True(inland.OffsetC10 > afternoon.Sample(0, ThermalSurface.Grassland, soilMm10: 1_500).OffsetC10);
+    }
+
+    [Fact]
+    public void ArcticMidnightSunAndPolarNightReverseInDecember()
+    {
+        var solstice = new DateTimeOffset(2024, 6, 21, 0, 0, 0, TimeSpan.Zero);
+        var june = new EarthTemperature(solstice, TimeSpan.FromHours(1));
+        var december = new EarthTemperature(solstice.AddMonths(6), TimeSpan.FromHours(1));
+        Assert.True(june.AtLatitude(75).Sample(0, ThermalSurface.Ocean).SunlightE3 > 0);
+        Assert.True(december.AtLatitude(-75).Sample(0, ThermalSurface.Ocean).SunlightE3 > 0);
+        Assert.Equal((0, 0), june.AtLatitude(-75).Sample(180, ThermalSurface.Ocean));
+        Assert.Equal((0, 0), december.AtLatitude(75).Sample(180, ThermalSurface.Ocean));
+    }
+
+    [Fact]
     public void ReplayAcrossLeapDayConservesWaterAndKeepsUnlinkedCellsIndependent()
     {
         var profiles = EarthExamples.Regions;

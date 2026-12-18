@@ -109,6 +109,59 @@ not the actual ocean transit time. It does not predict changes in Atlantic
 circulation. A hurricane in the Gulf does not cause an immediate cold spell
 in Norway.
 
+### One UTC clock, two temperature resolutions
+
+The engine supplies time and tick duration. The **game** decides what to
+sample. [EarthTemperature](../src/SimEngine.Game/Weather/EarthTemperature.cs)
+reads the daily result without advancing `EarthWeather` or drawing randomness.
+Use the session's simulated tick duration, not its real-time playback speed.
+
+```csharp
+var clock = new DateTimeOffset(2024, 9, 1, 8, 0, 0, TimeSpan.Zero);
+var hourly = new EarthTemperature(clock, TimeSpan.FromHours(1));
+var daily = new EarthTemperature(clock, TimeSpan.FromDays(1));
+var station = EarthExamples.Regions[2];
+var nowC10 = hourly.TemperatureC10(station, bangkok);
+var meanC10 = daily.TemperatureC10(station, bangkok); // exactly bangkok.TemperatureC10
+```
+
+For ticks of **one day or longer**, return the current UTC day's mean directly.
+There is no solar calculation, midnight bias or loop over 24 hours. This is
+not a weekly average for a weekly tick. Shorter ticks sample the current whole
+UTC hour. At 08:00 UTC Bangkok (100.55°E) is near 14:42 solar time, while
+New Orleans (90.25°W) is near 01:59. Neither civil time zones nor daylight
+saving change the sun. Rain, snow, drought and soil accounting still run once
+per day, using the daily mean.
+
+```text
+declination = 23.44° × sin(360° × (dayOfYear - 81) / daysInYear)
+hour angle  = 15° × (UTC hour - 12) + east longitude
+A = sin(latitude) × sin(declination)
+B = cos(latitude) × cos(declination)
+sunlight = max(0, A + B × cos(hour angle))
+```
+
+Use only the daily oscillation of sunlight for heating: the normal already
+includes the seasonal mean. Its first harmonic has amplitude
+`(B × sunset + A × sin(sunset)) / π`, where `sunset = acos(-A / B)` in
+radians. Use zero during polar night and `B` during continuous daylight.
+Compute these terms once per latitude row.
+
+Surface heat lags sunlight. Instead of keeping a second mutable clock per
+cell, evaluate the repeating solution of `heat = (1-r) × previous heat +
+r × solar oscillation` at the requested hour. The illustrative hourly response
+`r` is 0.35 for desert, 0.22 for grassland, 0.15 for forest, 0.10 for coast
+and 0.03 for ocean. Scale by 22°C, damp wet days as a cloud proxy, and give
+dry soil a larger swing. The offset averages to zero over the day, with a
+later, smaller peak over water. This approximates inertia **within** the
+daily cycle; it does not carry a separate heat reservoir across days.
+Skipping frames or closing the overlay requires no hourly catch-up.
+
+Stride applies the same curve to the illustrative background using the map's
+land mask and approximate latitude bands, not measured terrain or cloud cover.
+The marked stations use their own coordinates, surface assumptions, daily
+rain/snow and soil water. Night shading is visual only.
+
 ### Rainfall and Southeast Asian monsoons
 
 Generate rain in two decisions: **is today wet, and if so, how much falls?**

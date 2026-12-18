@@ -94,8 +94,12 @@ Press **F** to focus each station in turn. The gold marker matches the
 highlighted reading. A pink ring in the Gulf of Mexico marks a regional
 hurricane episode, not a predicted track. **Home** restores the default view.
 
-During play the preview follows the session date. In **Preview map** it
-starts on 2024-01-01; press **N** for the next day. The five marked locations
+During play the preview follows the session clock. With sub-day ticks,
+temperatures change by UTC hour and the night side is shaded. With daily or
+longer ticks, the map shows the daily mean, not midnight temperatures.
+Precipitation always shows a daily total. In **Preview map** the clock starts
+at 2024-01-01 00:00 UTC; press **H** on the temperature layer for the next
+hour or **N** on either weather layer for the next day. The five marked locations
 use the [weather prototype](../../docs/world-weather-model.md) with seed 7,
 not live observations. The rest of the globe uses illustrative seasonal
 colors and moving patterns blended with nearby station values. This local

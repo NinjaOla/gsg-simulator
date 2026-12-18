@@ -1,3 +1,4 @@
+using SimEngine.Game.Weather;
 using Stride.Core.Mathematics;
 using Stride.Graphics;
 using Stride.Rendering;
@@ -11,14 +12,20 @@ internal static class GlobeSurface
     private const int Width = 4096;
     private const int Height = Width / 2;
 
-    public static Texture CreateTexture(GraphicsDevice device, GeoJsonProvinceIndex index, out Color[] backdrop)
+    internal readonly record struct BackdropPixel(Color Tint, ThermalSurface Surface);
+
+    public static Texture CreateTexture(GraphicsDevice device, GeoJsonProvinceIndex index, out BackdropPixel[] backdrop)
     {
+        const int stride = Width / WeatherOverlay.Width;
+        backdrop = new BackdropPixel[WeatherOverlay.Width * WeatherOverlay.Height];
         var pixels = new Color[Width * Height];
         for (var y = 0; y < Height; y++)
         {
             var polar = MathF.Abs(2f * y / Height - 1f);
             var water = Color.Lerp(new Color(20, 91, 137), new Color(13, 45, 83), polar);
             pixels.AsSpan(y * Width, Width).Fill(water);
+            if (y % stride == stride / 2)
+                backdrop.AsSpan(y / stride * WeatherOverlay.Width, WeatherOverlay.Width).Fill(new(water, ThermalSurface.Ocean));
         }
 
         var rows = new List<float>[Height];
@@ -40,6 +47,13 @@ internal static class GlobeSurface
                 var land = Color.Lerp(new Color(65, 137, 99), new Color(187, 179, 121),
                     Math.Clamp(1f - MathF.Abs(latitude - 28f) / 23f, 0f, 1f));
                 land = Color.Lerp(land, new Color(210, 227, 222), Math.Clamp((latitude - 55f) / 22f, 0f, 1f));
+                // The preview has a land mask, not actual land-cover data. Mirror the illustrative latitude bands.
+                var surface = latitude switch
+                {
+                    >= 18 and <= 35 => ThermalSurface.Desert,
+                    < 12 or (>= 50 and < 65) => ThermalSurface.Forest,
+                    _ => ThermalSurface.Grassland,
+                };
                 for (var i = 1; i < crossings.Count; i += 2)
                 {
                     var start = (int)MathF.Ceiling(crossings[i - 1] - 0.5f);
@@ -47,7 +61,10 @@ internal static class GlobeSurface
                     for (var x = start; x < end; x++)
                     {
                         // Stride's sphere starts U at Greenwich, increasing eastward.
-                        pixels[y * Width + (x % Width + Width) % Width] = land;
+                        var wrapped = (x % Width + Width) % Width;
+                        pixels[y * Width + wrapped] = land;
+                        if (y % stride == stride / 2 && wrapped % stride == stride / 2)
+                            backdrop[y / stride * WeatherOverlay.Width + wrapped / stride] = new(land, surface);
                     }
                 }
 
@@ -55,17 +72,6 @@ internal static class GlobeSurface
             }
 
             touched.Clear();
-        }
-
-        // Keep a small copy for the weather tint without reading the GPU texture back.
-        const int stride = Width / WeatherOverlay.Width;
-        backdrop = new Color[WeatherOverlay.Width * WeatherOverlay.Height];
-        for (var y = 0; y < WeatherOverlay.Height; y++)
-        {
-            for (var x = 0; x < WeatherOverlay.Width; x++)
-            {
-                backdrop[y * WeatherOverlay.Width + x] = pixels[(y * stride + stride / 2) * Width + x * stride + stride / 2];
-            }
         }
 
         return Texture.New2D(device, Width, Height, PixelFormat.R8G8B8A8_UNorm_SRgb, pixels);
