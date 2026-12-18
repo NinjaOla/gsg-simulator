@@ -210,7 +210,7 @@ public sealed class GameSessionActor : ReceiveActor
         using var activity = ActivitySource.StartActivity("session.command");
         activity?.SetTag("simengine.command.type", command.GetType().Name);
         activity?.SetTag("simengine.session.id", _sessionId);
-        _log.Info("Applying command {CommandType} in session {SessionId}", command.GetType().Name, _sessionId);
+        _log.Info("Applying command {0} in session {1}", command.GetType().Name, _sessionId);
         try
         {
             ApplyCommandCore(playerId, command);

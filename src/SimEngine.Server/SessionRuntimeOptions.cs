@@ -25,7 +25,7 @@ public sealed record SessionRuntimeOptions
         TimeSpan.FromSeconds(5),
         TimeSpan.FromSeconds(2),
         TimeSpan.FromSeconds(1),
-        TimeSpan.FromMilliseconds(250),
+        TimeSpan.FromMilliseconds(100),
         TimeSpan.Zero,
     ];
 

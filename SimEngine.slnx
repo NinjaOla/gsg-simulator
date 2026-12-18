@@ -9,6 +9,11 @@
     <File Path="docs/multiplayer-implementation-plan.md" />
     <File Path="docs/phase-1c-astar-heuristic-spec.md" />
   </Folder>
+  <Folder Name="/historyartifacts/" />
+  <Folder Name="/historyartifacts/weather1/">
+    <File Path="../../../OneDrive/Skrivebord/gsg-weathersim-1-hourly.gif" />
+    <File Path="w1.md" />
+  </Folder>
   <Folder Name="/Solution Items/">
     <File Path=".editorconfig" />
     <File Path=".gitignore" />
@@ -19,11 +24,11 @@
     <File Path="README.md" />
   </Folder>
   <Folder Name="/src/">
-    <Project Path="src/SimEngine.Game.Ui.Stride/SimEngine.Game.Ui.Stride.csproj" DefaultStartup="true" />
     <Project Path="src/SimEngine.AppHost/SimEngine.AppHost.csproj" />
     <Project Path="src/SimEngine.Client/SimEngine.Client.csproj" />
-    <Project Path="src/SimEngine.Game.Ui.Console/SimEngine.Game.Ui.Console.csproj" />
     <Project Path="src/SimEngine.Contracts/SimEngine.Contracts.csproj" />
+    <Project Path="src/SimEngine.Game.Ui.Console/SimEngine.Game.Ui.Console.csproj" />
+    <Project Path="src/SimEngine.Game.Ui.Stride/SimEngine.Game.Ui.Stride.csproj" />
     <Project Path="src/SimEngine.Game/SimEngine.Game.csproj" />
     <Project Path="src/SimEngine.Networking/SimEngine.Networking.csproj" />
     <Project Path="src/SimEngine.Rendering/SimEngine.Rendering.csproj" />
