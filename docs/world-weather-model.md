@@ -1,0 +1,260 @@
+# World weather: one day at a time
+
+**Use climate normals to describe the season, then generate today's departure
+from it.** Keep enough memory for a storm to persist, a river basin to dry
+out and snow to survive until spring. Do not generate a calendar of disasters
+or run a forecast ahead of the game clock.
+
+The [C# prototype](../src/SimEngine.Game/Weather/EarthWeather.cs) is an
+offline experiment, not enabled in campaigns. It runs five real station
+profiles, not a full Earth dataset. From the repository root with .NET 10:
+
+```sh
+dotnet run -c Release --file tools/WeatherDemo.cs -- 7
+```
+
+The [demo](../tools/WeatherDemo.cs) advances through a synthetic 2024, printing
+the first day of each month and hazard days. Change the seed for a different
+year of weather. The year is a demonstration loop, **not** a forecast: every
+call to `Step()` advances just one date and returns that day's borrowed
+buffer. A caller can stop after any day. For example:
+
+```csharp
+using SimEngine.Game.Weather;
+
+var weather = new EarthWeather(EarthExamples.Regions, new DateOnly(2024, 9, 1), seed: 7);
+var date = weather.NextDate;
+var today = weather.Step();
+var bangkok = today[2];
+Console.WriteLine($"{date}: {bangkok.RainMm10 / 10m} mm rain");
+```
+
+Starting in September with empty snowpack and half-full soil is not equivalent
+to playing through the preceding eight months. History matters.
+
+## What comes from observations?
+
+The [example profiles](../src/SimEngine.Game/Weather/EarthExamples.cs) use the
+Japan Meteorological Agency's [ClimatView 1991–2020 normals](https://www.data.jma.go.jp/tcc/tcc/products/climate/climatview/outline.html).
+Each month supplies a mean air temperature and a **monthly total** of
+precipitation, including snow as liquid water. Sample inputs:
+
+| Station | January °C / mm | September °C / mm | December °C / mm |
+| --- | ---: | ---: | ---: |
+| [Bergen/Florida](https://www.data.jma.go.jp/tcc/tcc/products/climate/climatview/graph_mkhtml.php?n=01317) | 2.6 / 253.0 | 12.6 / 253.3 | 3.1 / 290.0 |
+| [Oslo-Blindern](https://www.data.jma.go.jp/tcc/tcc/products/climate/climatview/graph_mkhtml.php?n=01492) | -2.3 / 57.5 | 12.0 / 80.8 | -1.4 / 53.7 |
+| [Bangkok Metropolis](https://www.data.jma.go.jp/tcc/tcc/products/climate/climatview/graph_mkhtml.php?n=48455) | 27.6 / 24.2 | 28.7 / 343.6 | 27.4 / 13.5 |
+| [Singapore/Changi](https://www.data.jma.go.jp/tcc/tcc/products/climate/climatview/graph_mkhtml.php?n=48698) | 26.8 / 221.0 | 28.0 / 133.4 | 26.8 / 333.1 |
+| [New Orleans/Moisant](https://www.data.jma.go.jp/tcc/tcc/products/climate/climatview/graph_mkhtml.php?n=72231) | 12.2 / 131.6 | 26.9 / 132.4 | 13.5 / 104.0 |
+
+Gulf hurricane probabilities below come from historical tracks. **The other
+coefficients, thresholds and example random draws are game assumptions**,
+not physical constants. Monthly means cannot tell us daily extremes, wet-spell
+lengths or which day a monsoon will arrive. The generated sequence is not a
+reconstruction of the actual year.
+
+## A daily update
+
+Use the calendar date, yesterday's state and seeded random draws. Update the
+few shared regional signals once. Then read every cell from the old buffer,
+write to the other buffer and swap. Oslo never reads Bergen's *new* weather
+just because Bergen came first. No entity lookups, geometry or network calls
+are needed in the inner loop.
+
+The formulas below use physical units for readability. The prototype stores
+tenths of a degree Celsius, tenths of a millimetre, hundredths of a degree for
+ocean deviations and probabilities per thousand. Integer division truncates
+toward zero. `U(a,b)` denotes a uniform draw including both endpoints at the
+indicated precision.
+
+### Temperature, the North Atlantic and mountains
+
+Blend the current month's mean toward the previous or next month, depending
+on which side of midmonth we are on. The adjacent month's weight on day `d`
+of a `D`-day month is `abs(2d - D - 1) / (2D)`. This avoids an abrupt
+temperature jump at midnight on the first.
+
+```text
+transmission = 1 - ridge blockage                 (0 if no upwind link)
+anomaly      = 0.70 × yesterday's local anomaly
+             + 0.15 × transmission × yesterday's upwind anomaly
+             + local noise
+temperature  = seasonal mean + anomaly + exposure × North Atlantic deviation
+```
+
+Noise is ±1.2°C in the two tropical monsoon profiles and ±3.5°C elsewhere.
+For example, an upwind +4°C anomaly contributes +0.6°C across open terrain,
+but only +0.18°C before rounding across a 70% barrier. Bergen is the illustrative
+upwind region for Oslo. The ridge also weakens wet-weather propagation below.
+The *average* rain shadow is already in the station normals: don't subtract
+another 70% of Oslo's rain. This is a fixed prevailing-wind link, not a
+simulation of rotating winds or moisture conservation in the atmosphere.
+
+The [Gulf Stream](https://oceanservice.noaa.gov/facts/gulfstreamspeed.html)
+and its northeastward continuation transport heat into the North Atlantic.
+Ocean heat release, prevailing winds and terrain all matter to Scandinavia.
+Bergen's January normal is **4.9°C warmer** than Oslo's; that difference is
+not a measurement of the current's contribution. Preserve the observed
+baseline and move only *deviations* through two slow reservoirs:
+
+```text
+north today    = north yesterday + (upstream yesterday - north yesterday) / 30
+upstream today = 0.98 × upstream yesterday + U(-0.30, +0.30) °C
+```
+
+If upstream is +0.80°C and north is +0.20°C, north reaches +0.22°C today.
+With illustrative coastal exposure 80% and inland exposure 20%, Bergen
+receives +0.176°C and Oslo +0.044°C before rounding. The lag models memory,
+not the actual ocean transit time. It does not predict changes in Atlantic
+circulation. A hurricane in the Gulf does not cause an immediate cold spell
+in Norway.
+
+### Rainfall and Southeast Asian monsoons
+
+Generate rain in two decisions: **is today wet, and if so, how much falls?**
+[Meteorological Service Singapore](https://www.weather.gov.sg/climate-climate-of-singapore/)
+reports 2,113.3 mm over 171 rain days per year: about 12.4 mm per wet day.
+Use this as a rough starting estimate, *not* a global measured wet-day rate.
+Replace it with regional wet-day counts when available.
+
+```text
+P = local monthly normal (mm); D = actual days in this month
+p = clamp(P / (12.4 × D), 0.01, 0.80)            (no ordinary rain if P = 0)
+q = 0.70 × p + 0.30 × wetYesterday + pulse × min(p, 1 - p)
+if uniform draw in [0,1) < q:
+    precipitation = P / (D × p) × U(0.250, 1.750)
+else:
+    precipitation = 0
+```
+
+`wetYesterday` is 0 or 1. At fixed `p` without a pulse, the long-run wet
+fraction tends to `p` because `0.70p + 0.30p = p`. Using `p`, not today's
+`q`, to set intensity lets wet spells accumulate. The expectation is
+approximately the normal, not a quota the last week must fill.
+
+Two effects contribute to `pulse`:
+
+- Bangkok and Singapore share a wet/dry disturbance:
+  `clamp(0.8 × previous + U(-0.080, +0.080), -0.2, 0.2)`.
+  The local monthly profiles carry seasonality. The pulse makes clusters of
+  rainy days more or less likely without prescribing an onset date.
+- With an upwind link, add `0.25 × transmission × (upwindWetYesterday -
+  upwind p)`. A wet day upwind of a ridge is less influential than on a plain.
+
+**Bangkok in September:** `343.6 / (30 × 12.4) = 0.924`, capped at `p = 0.8`.
+After a wet day with a +0.10 pulse, `q = 0.56 + 0.30 + 0.02 = 0.88`.
+A draw of 0.62 gives rain. At intensity 1.20 the amount is
+`343.6 / (30 × 0.8) × 1.20 = 17.18 mm` (17.1 mm in fixed point).
+January's `p` is only about 0.063. In Singapore, **December** is much wetter
+than February (333.1 vs 104.9 mm), consistent with the wet and dry phases
+of the northeast monsoon. A single Southeast Asia summer multiplier would
+miss this distinction. Seasonal wind reversal is implicit in these normals;
+the prototype does not solve atmospheric pressure or circulation.
+
+### Gulf of Mexico hurricanes
+
+Roll **once for the basin**, not once per coastal cell. Doubling map
+resolution must not double the number of hurricanes.
+
+Derivation from NOAA/NHC [Atlantic HURDAT2](https://www.nhc.noaa.gov/data/#hurdat)
+([file used](https://www.nhc.noaa.gov/data/hurdat/hurdat2-1851-2025-092326.txt)):
+filter 1991–2020 fixes to status `HU` in the inclusive box 22–30°N,
+87–97°W. Group by storm ID, count each storm in the month of its first
+qualifying fix and count distinct UTC dates with qualifying fixes. This box
+approximates part of the Gulf; these are **encounters**, not genesis or
+landfall counts. `HU` means [hurricane strength](https://www.nhc.noaa.gov/climo/),
+at least 64 knots maximum sustained wind.
+
+| First encounter | Jun | Jul | Aug | Sep | Oct | Nov | Other months |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Storms in 30 years | 1 | 7 | 7 | 10 | 6 | 1 | 0 |
+
+On an idle September day, start a regional hurricane with probability
+`10 / (30 years × 30 days) = 1.11%`. Of 32 storms, 14 had one qualifying
+date, 12 had two and 6 had three. On day two roll `18/32` to continue;
+on day three roll `6/18`; then end. The game does not draw tomorrow's
+outcome today. This compresses distinct dates into consecutive days and
+disallows overlapping episodes, slightly reducing simulated counts.
+
+Nine storms also had a qualifying fix in 27–30°N, 89–91°W. At episode start,
+use `9/32` to flag Louisiana exposure for this episode. In that case the
+New Orleans profile receives a minimum 30 mm/day of rain. This deliberately
+adds a small wet bias because the normals already include historical storms.
+It is a gameplay stress case, **not** a city strike probability or wind,
+storm-surge or track model. Coastal exposure could interrupt port operations
+without closing every port on the Gulf.
+
+### Snow, drought, floods and temperature extremes
+
+Use one bucket of soil water and one snowpack per cell. All amounts are mm
+of water equivalent, **not snow depth**. Initial soil is 75 mm; snow is zero.
+
+```text
+at or below 0°C: all precipitation becomes snow; otherwise it becomes rain
+melt      = min(old snowpack, 2 × max(0, temperature °C))
+snowpack  = old snowpack + new snow - melt
+available = old soil + rain + melt
+loss      = min(available, max(0, 1 + 0.1 × temperature °C))
+soil      = min(150, available - loss)
+runoff    = available - loss - soil
+```
+
+For example, with 145 mm soil, 16 mm old snow, +5°C and 20 mm rain,
+10 mm melts. The day ends with 6 mm snow, 150 mm soil, 1.5 mm evaporation
+and 23.5 mm runoff. **Water balances:** `145 + 16 + 20 = 6 + 150 + 1.5 + 23.5`.
+Yesterday's snowfall can therefore cause today's flood risk even if the rain
+alone would have been manageable.
+
+| Game signal | Trigger | Possible game consequence, not applied by the demo |
+| --- | --- | --- |
+| Snowstorm | At least 10 mm new snow water in a day | Slower freight; heavy snowfall proxy, not a wind-based blizzard |
+| Flood risk | At least 20 mm runoff in a day | Check exposed infrastructure and defenses |
+| Agricultural drought | Soil below 30 mm for 14 consecutive days | Crop stress during the growing season |
+| Heatwave / cold snap | Local anomaly at least +5°C / at most -5°C for three days (±2°C for tropical examples) | Cooling or heating demand, worker exposure |
+
+Dry-soil days reset when soil recovers, not automatically on the first rain.
+These thresholds are game signals, not official warnings or drought indices.
+For instance, very dry soil after a normal dry season need not mean famine.
+An eventual crop model should check water demand and irrigation.
+
+## Cost and path to world coverage
+
+At roughly 200 km per side, an equal-area mesh needs about
+`510 million km² / 40,000 km² ≈ 12,750` cells including oceans. Budget
+**1 ms per simulated day** for this kernel on a development desktop and no
+steady-state managed allocations. Work is linear in cell count with one
+upwind link per cell; storage is two daily buffers plus static profiles.
+There is no 30-day future buffer.
+
+The demo warms up for 30 steps and times 365 more with 12,750 repeated
+profiles. A local Release run took about **190 ms for the year** (~0.52 ms/day)
+with 0 managed bytes allocated on the calling thread in the timed loop.
+This is a smoke measurement, not a cross-machine guarantee: profiles are
+shared and cached, and it excludes loading, province aggregation, networking
+and rendering. Repeating stations measures throughput, not global accuracy.
+
+To use this in a campaign:
+
+1. **Prepare data offline.** Aggregate [ERA5](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels-monthly-means?tab=overview)
+   temperature, precipitation and prevailing winds onto an equal-area mesh.
+   Use daily records for wet-day frequencies, extremes and spell lengths.
+   Derive ridge exposure and seasonal upwind links from terrain and winds.
+   Separate ocean from land before using soil or crop rules. Precompute
+   province overlap weights; a political border must not redirect a storm.
+2. **Run once per calendar day** under `SimEngine.Game`, not in the UI.
+   Seed or spin up soil and snow for the chosen starting season. Save the
+   current buffer, date, regional signals, active episode and all three RNG
+   states through the engine's save mechanism. Hash static profiles and their
+   ordering. Today the standalone demo reproduces runs from a seed only.
+3. **Expose consequences.** Aggregate rain, snow and exposed area to provinces.
+   Keep severe local hazards visible even when the provincial average is low.
+   Use daily state for calculations and publish completed changes for news.
+4. **Separate long-term change.** If the emissions model later supplies a
+   regional warming deviation, add only the change relative to the normals'
+   reference period. Don't add historical warming twice or make an individual
+   storm the automatic consequence of one country's emissions.
+5. **Calibrate on many seeds.** Compare monthly totals, wet/dry run lengths,
+   snow persistence and hurricane encounter rates with held-out observations.
+   The [prototype tests](../tests/SimEngine.Tests/Game/EarthWeatherTests.cs)
+   check replay, independence, water balance and broad seasonal behavior;
+   they do not establish predictive skill.

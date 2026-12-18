@@ -85,6 +85,22 @@ Picking is for inspection, not country selection. The globe draws province
 borders, not the [EEZ overlay](../../data/README.md#marine-regions-eez-overlay).
 Use the console to create saves, render PNG maps and run debug steps.
 
+## Weather preview
+
+With Earth in focus, press **W** to cycle through temperature (cold blue to
+hot red), daily precipitation (dark for dry to pink for heavy rain or snow)
+and the normal surface. The legend shows Celsius or millimetres of water.
+Press **F** to focus each station in turn. The gold marker matches the
+highlighted reading. A pink ring in the Gulf of Mexico marks a regional
+hurricane episode, not a predicted track. **Home** restores the default view.
+
+During play the preview follows the session date. In **Preview map** it
+starts on 2024-01-01; press **N** for the next day. The five marked locations
+use the [weather prototype](../../docs/world-weather-model.md) with seed 7,
+not live observations. The rest of the globe uses illustrative seasonal
+colors and moving patterns blended with nearby station values. This local
+preview does not affect the simulation, multiplayer state or saves.
+
 ## Hybrid editor workflow
 
 This project now includes a Stride asset package so you can open and edit a scene in Stride Editor:

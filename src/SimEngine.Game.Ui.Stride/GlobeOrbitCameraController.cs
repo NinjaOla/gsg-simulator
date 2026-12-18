@@ -35,6 +35,14 @@ internal sealed class GlobeOrbitCameraController : SyncScript
         zoom = 1f;
     }
 
+    public void FocusLocation(float longitude, float latitude)
+    {
+        Focus(0);
+        yaw = MathUtil.DegreesToRadians(longitude);
+        pitch = MathUtil.DegreesToRadians(latitude);
+        zoom = 2.5f;
+    }
+
     public override void Update()
     {
         var bounds = Game.Window.ClientBounds;

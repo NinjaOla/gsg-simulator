@@ -11,7 +11,7 @@ internal static class GlobeSurface
     private const int Width = 4096;
     private const int Height = Width / 2;
 
-    public static Texture CreateTexture(GraphicsDevice device, GeoJsonProvinceIndex index)
+    public static Texture CreateTexture(GraphicsDevice device, GeoJsonProvinceIndex index, out Color[] backdrop)
     {
         var pixels = new Color[Width * Height];
         for (var y = 0; y < Height; y++)
@@ -55,6 +55,17 @@ internal static class GlobeSurface
             }
 
             touched.Clear();
+        }
+
+        // Keep a small copy for the weather tint without reading the GPU texture back.
+        const int stride = Width / WeatherOverlay.Width;
+        backdrop = new Color[WeatherOverlay.Width * WeatherOverlay.Height];
+        for (var y = 0; y < WeatherOverlay.Height; y++)
+        {
+            for (var x = 0; x < WeatherOverlay.Width; x++)
+            {
+                backdrop[y * WeatherOverlay.Width + x] = pixels[(y * stride + stride / 2) * Width + x * stride + stride / 2];
+            }
         }
 
         return Texture.New2D(device, Width, Height, PixelFormat.R8G8B8A8_UNorm_SRgb, pixels);

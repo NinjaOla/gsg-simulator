@@ -49,6 +49,7 @@ TextBlock? status = null;
 
 var globes = new List<(Entity Entity, Texture Texture)>();
 GlobeOrbitCameraController? orbit = null;
+WeatherOverlay? weather = null;
 Entity? borderEntity = null;
 StackPanel? overlay = null;
 var globeLabels = new Canvas();
@@ -66,6 +67,7 @@ try
 }
 finally
 {
+    weather?.Dispose();
     foreach (var globe in globes)
         globe.Texture.Dispose();
     starfield?.Dispose();
@@ -228,6 +230,12 @@ void Update(Scene _, GameTime gameTime)
         lobbyIndex = countryIndex = 0;
         if (globes.Count > 0)
         {
+            if (weather is not null)
+            {
+                gameHud.Children.Remove(weather.Panel);
+                weather.Dispose();
+                weather = null;
+            }
             foreach (var globe in globes)
             {
                 activeScene!.Entities.Remove(globe.Entity);
@@ -258,6 +266,11 @@ void Update(Scene _, GameTime gameTime)
         status!.Text = $"Map preview   Esc: main menu\n{CameraHelp}{orbit.TargetHelp}";
     }
 
+    if (weather is not null && orbit is not null)
+    {
+        var date = connection.State is { } state ? DateOnly.FromDateTime(state.CurrentDate.DateTime) : (DateOnly?)null;
+        weather.Update(game.Input, game.GraphicsContext.CommandList, orbit, date);
+    }
 }
 
 static bool IsSessionError(Exception ex) => ex is IOException or SocketException or TimeoutException or InvalidDataException
@@ -401,7 +414,9 @@ void StartGameScene(string geoJsonPath, SpaceMap? space)
 
     var targets = new List<GlobeTarget>();
     var earth = AddGlobe(new GlobeTarget(Vector3.Zero, GlobeRadius, space?.Bodies["earth"]),
-        GlobeSurface.CreateTexture(game.GraphicsDevice, provinceIndex));
+        GlobeSurface.CreateTexture(game.GraphicsDevice, provinceIndex, out var backdrop));
+    weather = new WeatherOverlay(game.GraphicsDevice, earth.Get<ModelComponent>(), backdrop, status!.Font, globeLabels);
+    gameHud.Children.Add(weather.Panel);
     earth.Add(new BackgroundComponent { Texture = starfield, Is2D = false, Intensity = 1f });
     if (space is not null)
     {
