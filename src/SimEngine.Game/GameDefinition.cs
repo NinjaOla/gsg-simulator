@@ -2,6 +2,7 @@ using SimEngine.Game.Narrative;
 using SimEngine.Game.Serialization;
 using SimEngine.Game.Systems;
 using SimEngine.Game.Worlds;
+using SimEngine.Game.Weather;
 using SimEngine.State.Movement;
 using SimEngine.State.Serialization;
 using SimEngine.Systems;
@@ -87,12 +88,13 @@ public sealed class GameDefinition
         string contentHash,
         IReadOnlyList<string>? enabledFeatures = null)
     {
+        var asset = WorldCatalog.Find(scenarioId);
         var manifest = new GameManifest(
             GameId: "simengine.game",
             ScenarioId: scenarioId,
             ContentVersion: contentVersion,
             ContentHash: contentHash,
-            EnabledFeatures: enabledFeatures ?? ["movement"]);
+            EnabledFeatures: enabledFeatures ?? asset?.DefaultFeatures ?? ["movement"]);
 
         // A save's explicit feature list must reproduce its original system RNG keys.
         var systems = new List<ISimulationSystem>
@@ -103,18 +105,17 @@ public sealed class GameDefinition
         };
         if (manifest.EnabledFeatures.Contains("movement"))
         {
-            var space = WorldCatalog.Find(scenarioId) is { } asset ? SpaceMap.Load(asset) : null;
+            var space = asset == null ? null : SpaceMap.Load(asset);
             systems.Add(new MovementSystem(space?.Network));
         }
 
-        return new GameDefinition(
-            manifest,
-            systems,
-            componentCodecs: GameCodecs.All,
-            stateSectionCodecs:
-            [
-                new GameMetadataStateSectionCodec(),
-                new NarrativeCodec(),
-            ]);
+        List<IStateSectionCodec> codecs = [new GameMetadataStateSectionCodec(), new NarrativeCodec()];
+        if (manifest.EnabledFeatures.Contains("environment"))
+        {
+            var map = asset?.LoadEnvironment() ?? throw new InvalidDataException($"{scenarioId}: missing environment profile.");
+            systems.Add(new EnvironmentSystem(map));
+            codecs.Add(new EnvironmentCodec(map));
+        }
+        return new GameDefinition(manifest, systems, GameCodecs.All, codecs);
     }
 }

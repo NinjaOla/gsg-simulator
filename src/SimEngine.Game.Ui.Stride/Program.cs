@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using SimEngine.Client;
 using SimEngine.Contracts;
 using SimEngine.Game.Ui.Stride;
+using SimEngine.Game.Weather;
 using SimEngine.Game.Worlds;
 using SimEngine.Server;
 using SimEngine.Telemetry;
@@ -375,8 +376,18 @@ void UpdateSession(TextBlock text, SessionSetup options)
     }
 
     var news = state.News is { Count: > 0 } headlines ? $"\n{labels.FormatEvent(headlines[^1])}" : "";
+    var readings = "";
+    if (state.Weather is { } summary && connection.ClimateMap is { } map)
+    {
+        var time = new EarthTemperature(state.CurrentDate, state.TickDuration);
+        foreach (var s in summary.Stations)
+        {
+            var temperature = time.TemperatureC10(map.Region(s.CellId), s.TemperatureC10, s.SoilMm10, s.RainMm10 + s.SnowfallMm10 > 0);
+            readings += $"\nCell {s.CellId}: {temperature / 10m:F1} C   rain {s.RainMm10 / 10m:F1} mm   snow {s.SnowfallMm10 / 10m:F1} mm   {s.Hazards}";
+        }
+    }
     text.Text = $"{role}   {state.CurrentDate:yyyy-MM-dd HH:mm}   Tick {state.TickNumber}   {state.Stage}   Speed {state.Speed}\n" +
-        $"Space: pause/resume   Up/Down: speed   Esc: main menu\n{CameraHelp}{orbit?.TargetHelp}{news}{notice}";
+        $"Space: pause/resume   Up/Down: speed   Esc: main menu\n{CameraHelp}{orbit?.TargetHelp}{readings}{news}{notice}";
     if (game.Input.IsKeyPressed(Keys.Space))
     {
         UiTelemetry.RecordAction("stride", "Toggle pause");
@@ -416,8 +427,11 @@ void StartGameScene(string geoJsonPath, SpaceMap? space)
     var targets = new List<GlobeTarget>();
     var earth = AddGlobe(new GlobeTarget(Vector3.Zero, GlobeRadius, space?.Bodies["earth"]),
         GlobeSurface.CreateTexture(game.GraphicsDevice, provinceIndex, out var backdrop));
-    weather = new WeatherOverlay(game.GraphicsDevice, earth.Get<ModelComponent>(), backdrop, status!.Font, globeLabels);
-    gameHud.Children.Add(weather.Panel);
+    if (connection.State?.Weather == null)
+    {
+        weather = new WeatherOverlay(game.GraphicsDevice, earth.Get<ModelComponent>(), backdrop, status!.Font, globeLabels);
+        gameHud.Children.Add(weather.Panel);
+    }
     earth.Add(new BackgroundComponent { Texture = starfield, Is2D = false, Intensity = 1f });
     if (space is not null)
     {

@@ -1,5 +1,6 @@
 using SimEngine.State.Loading;
 using SimEngine.State.Loading.GeoJson;
+using SimEngine.Game.Weather;
 
 namespace SimEngine.Game.Worlds;
 
@@ -11,6 +12,15 @@ namespace SimEngine.Game.Worlds;
 public sealed record WorldAssetInfo(string WorldId, string DisplayName, string ProvinceFileName, string CountryFileName)
 {
     public string? SpacePath { get; init; }
+    public string? EnvironmentPath { get; init; }
+    internal IReadOnlyList<string> DefaultFeatures => EnvironmentPath == null ? ["movement"] : ["movement", "environment"];
+
+    public EnvironmentMap? LoadEnvironment()
+    {
+        if (EnvironmentPath == null) return null;
+        var map = EnvironmentProfile.Load(EnvironmentPath);
+        return map.WorldId == WorldId ? map : throw new InvalidDataException($"{EnvironmentPath}: incorrect worldId.");
+    }
 }
 
 /// <summary>
@@ -25,8 +35,9 @@ public static class WorldCatalog
     public static string ComputeContentHash(WorldAssetInfo asset) =>
         ContentHasher.ComputeFromFiles(
             [ResolvePath(asset), ResolveCountriesPath(asset), SetupPath, .. Narrative.EventCatalog.Files(),
-                .. asset.SpacePath is { } path ? new[] { path } : Array.Empty<string>()],
-            GameContentDefaults.ContentVersion);
+                .. asset.SpacePath is { } path ? new[] { path } : Array.Empty<string>(),
+                .. asset.EnvironmentPath is { } profile ? new[] { profile } : Array.Empty<string>()],
+            GameContentDefaults.ContentVersion, asset.EnvironmentPath == null ? null : asset.DefaultFeatures);
 
     public static WorldLoadResult LoadWorld(WorldAssetInfo asset, out SpaceMap? space)
     {
@@ -44,6 +55,14 @@ public static class WorldCatalog
         new("world_admin1", "World  (Earth, Moon, Mars)", "world_admin1.geojson", "world_admin1.countries.json")
         {
             SpacePath = Path.Combine(AppContext.BaseDirectory, "Worlds", "space.json"),
+        },
+        new("climate", "Grid 4  (carbon and glaciation sandbox)", "grid4.geojson", "grid4.countries.json")
+        {
+            EnvironmentPath = Path.Combine(AppContext.BaseDirectory, "Worlds", "environment", "climate.json"),
+        },
+        new("valleys", "Grid 4  (enchanted valleys sandbox)", "grid4.geojson", "grid4.countries.json")
+        {
+            EnvironmentPath = Path.Combine(AppContext.BaseDirectory, "Worlds", "environment", "valleys.json"),
         },
     ];
 

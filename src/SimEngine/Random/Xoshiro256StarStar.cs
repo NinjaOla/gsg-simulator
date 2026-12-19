@@ -54,6 +54,10 @@ public sealed class Xoshiro256StarStar : IDeterministicRandom
     public uint NextUInt32() => (uint)(NextUInt64() >> 32);
 
     public int NextInt32(int minInclusive, int maxExclusive)
+        => NextInt32(minInclusive, maxExclusive, out _);
+
+    /// <summary>Also returns the low product word for finer thresholds without changing the draw sequence.</summary>
+    public int NextInt32(int minInclusive, int maxExclusive, out uint fraction)
     {
         if (maxExclusive <= minInclusive)
         {
@@ -63,7 +67,7 @@ public sealed class Xoshiro256StarStar : IDeterministicRandom
         }
 
         var range = (uint)((long)maxExclusive - minInclusive);
-        return (int)(minInclusive + NextBoundedUInt32(range));
+        return (int)(minInclusive + NextBoundedUInt32(range, out fraction));
     }
 
     public long NextInt64(long minInclusive, long maxExclusive)
@@ -116,7 +120,7 @@ public sealed class Xoshiro256StarStar : IDeterministicRandom
 
     // --- internals ---------------------------------------------------------
 
-    private uint NextBoundedUInt32(uint range)
+    private uint NextBoundedUInt32(uint range, out uint fraction)
     {
         // Lemire's nearly-division-less bounded generator.
         var x = NextUInt32();
@@ -133,6 +137,7 @@ public sealed class Xoshiro256StarStar : IDeterministicRandom
             }
         }
 
+        fraction = l;
         return (uint)(m >> 32);
     }
 

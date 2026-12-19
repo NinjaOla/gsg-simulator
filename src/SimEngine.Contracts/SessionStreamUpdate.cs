@@ -43,4 +43,5 @@ public sealed record SessionStreamUpdate
 
     /// <summary>Countries whose treasury changed during the step (absolute balances).</summary>
     public CountryTreasuryDelta[] CountryDeltas { get; init; } = [];
+    public WeatherSummary? Weather { get; init; }
 }

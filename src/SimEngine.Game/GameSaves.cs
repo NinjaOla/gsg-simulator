@@ -58,6 +58,10 @@ public static class GameSaves
             && !string.IsNullOrWhiteSpace(featureCsv)
             ? featureCsv.Split(GameManifestMetadata.FeatureSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             : [];
+        if (Worlds.WorldCatalog.Find(scenarioId) is { EnvironmentPath: not null } sandbox &&
+            (string.IsNullOrWhiteSpace(contentHash) || contentHash == LegacyContentHash ||
+             !enabledFeatures.Order(StringComparer.Ordinal).SequenceEqual(sandbox.DefaultFeatures.Order(StringComparer.Ordinal))))
+            throw new InvalidDataException("Environment save requires the installed profile and its enabled features.");
 
         return GameDefinition.CreateDefault(
             scenarioId: scenarioId,

@@ -1,0 +1,305 @@
+using System.Collections.Frozen;
+using System.Collections.Immutable;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace SimEngine.Game.Weather;
+
+[method: JsonConstructor]
+public readonly record struct Intersection(uint ProvinceId, long AreaM2);
+[method: JsonConstructor]
+public readonly record struct Link(uint CellId, long Weight);
+[method: JsonConstructor]
+public readonly record struct Knot(long X, int MC);
+[method: JsonConstructor]
+public readonly record struct Deposit(uint CellId, long Units);
+public sealed record ClimateCell(uint CellId, uint BodyId, string Region, long AreaM2, string Normal,
+    int LatitudeE6, int LongitudeE6, ThermalSurface Surface, ImmutableArray<Intersection> Provinces,
+    ImmutableArray<Link> Neighbors, uint? Upwind = null, int RidgeBlockPercent = 0,
+    int AtlanticExposurePercent = 0, bool Monsoon = false, bool LouisianaCoast = false, int NewWetDayMm10 = 0);
+public sealed record NormalSeries(string Id, ImmutableArray<MonthlyNormal> Months);
+public sealed record InputBinding(string ProducerId, string InputKind, string Scope, string LayerId);
+
+[JsonDerivedType(typeof(PeriodicCurve), "periodicCurve")]
+[JsonDerivedType(typeof(LaggedStock), "laggedStock")]
+[JsonDerivedType(typeof(DecayingField), "decayingField")]
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
+public abstract record EnvironmentLayer
+{
+    public required string Id { get; init; }
+    public required string LabelKey { get; init; }
+    public required int Version { get; init; }
+    public required uint BodyId { get; init; }
+    public required string Cadence { get; init; }
+    public string? Region { get; init; }
+    public int WeightE6 { get; init; } = Climate.One;
+    public bool Hidden { get; init; }
+
+    internal bool Includes(ClimateCell cell) => BodyId == cell.BodyId && (Region == null || Region == cell.Region);
+    internal Climate Weighted(Climate value) => WeightE6 == Climate.One ? value : value.Scale(WeightE6, Climate.One);
+}
+
+public sealed record PeriodicCurve : EnvironmentLayer
+{
+    public required int InitialPhaseYears { get; init; }
+    public required int PeriodYears { get; init; }
+    public required int ReferencePhaseYears { get; init; }
+    public required ImmutableArray<Knot> Knots { get; init; }
+}
+
+public sealed record LaggedStock : EnvironmentLayer
+{
+    public required long ReferenceTonnes { get; init; }
+    public required long InitialTonnes { get; init; }
+    public required int InitialResponseMC { get; init; }
+    public required int ResponseMonths { get; init; }
+    public required long MonthlyUptakeTonnes { get; init; }
+    public required ImmutableArray<Knot> Knots { get; init; }
+}
+
+public sealed record DecayingField : EnvironmentLayer
+{
+    public required long CapacityUnitsPerCell { get; init; }
+    public required int DecayE6 { get; init; }
+    public int SpreadE6 { get; init; }
+    public required Climate AtCapacity { get; init; }
+    public string? BasinAggregation { get; init; }
+    public ImmutableArray<Deposit> Initial { get; init; } = [];
+}
+
+public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableArray<NormalSeries> Normals,
+    ImmutableArray<ClimateCell> Cells, ImmutableArray<EnvironmentLayer> Layers, ImmutableArray<InputBinding> Bindings)
+{
+    public ImmutableArray<uint> Stations { get; init; } = [];
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        RespectNullableAnnotations = true,
+        RespectRequiredConstructorParameters = true,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        AllowDuplicateProperties = false,
+        AllowOutOfOrderMetadataProperties = true,
+        Converters = { new JsonStringEnumConverter<ThermalSurface>(JsonNamingPolicy.CamelCase, false) },
+    };
+
+    public static EnvironmentMap Load(string path)
+    {
+        using var file = File.OpenRead(path);
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(file);
+        }
+        catch (JsonException e)
+        {
+            throw new InvalidDataException($"{path}: {e.Message}", e);
+        }
+        using (document)
+            return Parse(document, path);
+    }
+
+    internal static EnvironmentMap Parse(JsonDocument document, string path)
+    {
+        if (document.RootElement.ValueKind == JsonValueKind.Object &&
+            document.RootElement.TryGetProperty("layers", out var layers) && layers.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var layer in layers.EnumerateArray())
+                if (layer.ValueKind == JsonValueKind.Object && !layer.TryGetProperty("kind", out _))
+                    throw new InvalidDataException($"{path}: layer '{(layer.TryGetProperty("id", out var id) ? id : "?")}' missing kind.");
+        }
+        try
+        {
+            return new EnvironmentMap(document.Deserialize<EnvironmentProfile>(Json)
+                ?? throw new InvalidDataException("Empty profile."), path);
+        }
+        catch (JsonException e)
+        {
+            var id = "";
+            if (e.Path?.StartsWith("$.layers[", StringComparison.Ordinal) == true &&
+                e.Path.IndexOf(']') is var end && end > 9 &&
+                int.TryParse(e.Path.AsSpan(9, end - 9), out var i) &&
+                document.RootElement.GetProperty("layers")[i] is { ValueKind: JsonValueKind.Object } layer &&
+                layer.TryGetProperty("id", out var name))
+                id = name.ToString();
+            throw new InvalidDataException($"{path}: {id} {e.Path}: {e.Message}", e);
+        }
+    }
+}
+
+internal sealed record BodyMap(uint Id, ImmutableArray<ClimateCell> Cells, ImmutableArray<WeatherRegion> Regions,
+    ImmutableArray<EnvironmentLayer> Layers);
+
+/// <summary>Validated, immutable topology shared by simulations and local static views.</summary>
+public sealed class EnvironmentMap
+{
+    public string WorldId { get; }
+    public ImmutableArray<uint> Stations { get; }
+    internal ImmutableArray<BodyMap> Bodies { get; }
+    internal FrozenDictionary<uint, ClimateCell> Cells { get; }
+    internal FrozenDictionary<uint, ImmutableArray<Link>> Provinces { get; }
+    internal FrozenDictionary<(string Producer, string Kind), InputBinding> Bindings { get; }
+    internal FrozenDictionary<string, EnvironmentLayer> Layers { get; }
+    internal FrozenDictionary<uint, (int Body, int Index)> Locations { get; }
+
+    public EnvironmentMap(EnvironmentProfile profile, string file = "environment")
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        void Require(bool ok, string field)
+        {
+            if (!ok) throw new InvalidDataException($"{file}: invalid {field}.");
+        }
+
+        Require(profile.Version == 1 && !string.IsNullOrWhiteSpace(profile.WorldId), "version/worldId");
+        WorldId = profile.WorldId;
+        Require(!profile.Cells.IsDefaultOrEmpty && !profile.Normals.IsDefaultOrEmpty &&
+            !profile.Layers.IsDefault && !profile.Bindings.IsDefault, "cells/normals/layers/bindings");
+        Require(profile.Cells.All(c => c != null) && profile.Layers.All(l => l != null) &&
+            profile.Normals.All(n => n != null) && profile.Bindings.All(b => b != null), "null entry");
+        var normals = new Dictionary<string, ImmutableArray<MonthlyNormal>>(StringComparer.Ordinal);
+        foreach (var n in profile.Normals)
+            Require(!string.IsNullOrWhiteSpace(n.Id) && normals.TryAdd(n.Id, n.Months) && !n.Months.IsDefault && n.Months.Length == 12 &&
+                n.Months.All(m => m.PrecipitationMm10 is >= 0 and <= 100_000 && m.TemperatureC10 is >= -1000 and <= 600),
+                $"normal {n.Id} months");
+
+        Require(profile.Cells.DistinctBy(c => c.CellId).Count() == profile.Cells.Length, "duplicate cellId");
+        Cells = profile.Cells.ToFrozenDictionary(c => c.CellId);
+        Require(profile.Stations.All(Cells.ContainsKey) && profile.Stations.Distinct().Count() == profile.Stations.Length,
+            "stations");
+        Stations = [.. profile.Stations.Order()];
+        var provinces = new Dictionary<uint, List<Link>>();
+        foreach (var cell in profile.Cells.OrderBy(c => c.CellId))
+        {
+            var id = $"cell {cell.CellId}";
+            bool Linked(uint other) => other != cell.CellId && Cells.TryGetValue(other, out var c) && c.BodyId == cell.BodyId;
+            Require(cell.AreaM2 > 0 && !string.IsNullOrWhiteSpace(cell.Region) && normals.ContainsKey(cell.Normal),
+                $"{id} areaM2/region/normal");
+            Require(cell.LatitudeE6 is >= -90_000_000 and <= 90_000_000 && cell.LongitudeE6 is >= -180_000_000 and <= 180_000_000 &&
+                Enum.IsDefined(cell.Surface), $"{id} latitudeE6/longitudeE6/surface");
+            Require(cell.NewWetDayMm10 is >= 0 and <= 100_000 && cell.RidgeBlockPercent is >= 0 and <= 100 &&
+                cell.AtlanticExposurePercent is >= 0 and <= 100, $"{id} newWetDayMm10/ridgeBlockPercent/atlanticExposurePercent");
+            Require(!cell.Neighbors.IsDefault && (cell.Upwind is not { } upwind || Linked(upwind)) && cell.Neighbors.All(n => Linked(n.CellId) && n.Weight > 0)
+                && cell.Neighbors.DistinctBy(n => n.CellId).Count() == cell.Neighbors.Length, $"{id} upwind/neighbors");
+            Require(!cell.Provinces.IsDefaultOrEmpty && cell.Provinces.All(p => p.ProvinceId > 0 && p.AreaM2 > 0) &&
+                cell.Provinces.Sum(p => (decimal)p.AreaM2) <= cell.AreaM2 &&
+                cell.Provinces.DistinctBy(p => p.ProvinceId).Count() == cell.Provinces.Length, $"{id} provinces/areaM2");
+            foreach (var p in cell.Provinces)
+            {
+                if (!provinces.TryGetValue(p.ProvinceId, out var links))
+                    provinces.Add(p.ProvinceId, links = []);
+                Require(links.Count == 0 || Cells[links[0].CellId].BodyId == cell.BodyId, $"{id} province bodyId");
+                links.Add(new(cell.CellId, p.AreaM2));
+            }
+        }
+        Require(profile.Cells.GroupBy(c => c.BodyId).All(b => b.Sum(c => (decimal)c.AreaM2) <= long.MaxValue),
+            "total body areaM2");
+        Provinces = provinces.ToFrozenDictionary(p => p.Key, p => p.Value.ToImmutableArray());
+
+        var layers = new Dictionary<string, EnvironmentLayer>(StringComparer.Ordinal);
+        foreach (var layer in profile.Layers)
+        {
+            var id = $"layer '{layer.Id}'";
+            Require(!string.IsNullOrWhiteSpace(layer.Id) && layers.TryAdd(layer.Id, layer), $"{id} duplicate/blank id");
+            Require(layer.Version == 1 && !string.IsNullOrWhiteSpace(layer.LabelKey), $"{id} version/labelKey");
+            Require(layer.WeightE6 is >= 0 and <= Climate.One && profile.Cells.Any(layer.Includes), $"{id} weightE6/bodyId/region");
+            static bool Curve(ImmutableArray<Knot> knots) => !knots.IsDefaultOrEmpty && knots.Length >= 2 &&
+                knots[0].X >= 0 && knots.Zip(knots.Skip(1)).All(pair => pair.First.X < pair.Second.X);
+            switch (layer)
+            {
+                case PeriodicCurve c:
+                    Require(c.Cadence == "yearly" && c.PeriodYears > 0 && c.ReferencePhaseYears >= 0 &&
+                        c.ReferencePhaseYears < c.PeriodYears, $"{id} cadence/periodYears/referencePhaseYears");
+                    Require(Curve(c.Knots) && c.Knots[0].X == 0 && c.Knots[^1].X == c.PeriodYears &&
+                        c.Knots[0].MC == c.Knots[^1].MC, $"{id} knots");
+                    break;
+                case LaggedStock s:
+                    Require(s.Cadence == "monthly" && s.InitialTonnes > 0 && s.ResponseMonths >= 1 &&
+                        s.MonthlyUptakeTonnes >= 0 && s.MonthlyUptakeTonnes < s.InitialTonnes,
+                        $"{id} cadence/initialTonnes/responseMonths/monthlyUptakeTonnes");
+                    Require(s.ReferenceTonnes is > 0 and <= long.MaxValue / 2 && Curve(s.Knots) && s.Knots[0].X > 0 &&
+                        s.Knots.Contains(new(s.ReferenceTonnes, 0)) && s.Knots.Any(k => k.X == 2 * s.ReferenceTonnes),
+                        $"{id} knots/referenceTonnes");
+                    break;
+                case DecayingField f:
+                    Require(f.Cadence == "daily" && f.CapacityUnitsPerCell > 0 && f.DecayE6 is >= 0 and <= Climate.One &&
+                        f.SpreadE6 is >= 0 and <= Climate.One, $"{id} cadence/capacityUnitsPerCell/decayE6/spreadE6");
+                    Require(f.BasinAggregation is null or "coastalAreaMean" && (f.AtCapacity.StormRiskE6 == 0 ||
+                        (f.BasinAggregation != null && Cells.Values.Any(c => f.Includes(c) && c.LouisianaCoast))),
+                        $"{id} stormRiskE6/basinAggregation");
+                    Require(!f.Initial.IsDefault && f.Initial.All(d => d.Units > 0 && Cells.TryGetValue(d.CellId, out var cell) && f.Includes(cell))
+                        && f.Initial.DistinctBy(d => d.CellId).Count() == f.Initial.Length, $"{id} initial");
+                    break;
+                default:
+                    throw new InvalidDataException($"{file}: {id} unknown kind.");
+            }
+        }
+        Layers = layers.ToFrozenDictionary(StringComparer.Ordinal);
+        var bindings = new Dictionary<(string, string), InputBinding>();
+        foreach (var b in profile.Bindings)
+        {
+            Require(!string.IsNullOrWhiteSpace(b.ProducerId) && b.Scope is "cell" or "province" &&
+                layers.TryGetValue(b.LayerId, out var owner) && (owner, b.InputKind) is
+                    (LaggedStock, "co2.emittedTonnes" or "co2.removedTonnes") or (DecayingField, "corruption.depositedUnits")
+                && bindings.TryAdd((b.ProducerId, b.InputKind), b), $"layer '{b.LayerId}' binding {b.InputKind}/producerId/scope");
+        }
+        Bindings = bindings.ToFrozenDictionary();
+        Bodies = [.. profile.Cells.GroupBy(c => c.BodyId).OrderBy(g => g.Key).Select(group =>
+        {
+            var cells = group.OrderBy(c => c.CellId).ToImmutableArray();
+            var indices = cells.Select((c, i) => (c.CellId, i)).ToDictionary(x => x.CellId, x => x.i);
+            var regions = cells.Select(c => new WeatherRegion($"{file} cell {c.CellId}", normals[c.Normal],
+                c.Upwind is { } u ? indices[u] : -1, c.RidgeBlockPercent, c.AtlanticExposurePercent, c.Monsoon,
+                c.LouisianaCoast, c.LongitudeE6, c.LatitudeE6, c.Surface, c.NewWetDayMm10)).ToImmutableArray();
+            return new BodyMap(group.Key, cells, regions,
+                [.. layers.Values.Where(l => l.BodyId == group.Key).OrderBy(l => l.Id, StringComparer.Ordinal)]);
+        })];
+        Locations = Bodies.SelectMany((b, body) => b.Cells.Select((c, index) => (c.CellId, body, index)))
+            .ToFrozenDictionary(x => x.CellId, x => (x.body, x.index));
+    }
+
+    public string LabelKey(string sourceId) => Layers[sourceId].LabelKey;
+
+    internal InputBinding Validate(EnvironmentalInput line)
+    {
+        if (line.WorldId != WorldId || line.Quantity <= 0 || line.SettlementId <= 0 || line.CompletedAtUtc.Offset != TimeSpan.Zero ||
+            !Bindings.TryGetValue((line.ProducerId, line.InputKind), out var binding))
+            throw new InvalidDataException($"Invalid environmental input: {line}.");
+        var rule = Layers[binding.LayerId];
+        if (binding.Scope == "province"
+            ? !Provinces.TryGetValue(line.ScopeId, out var links) || links.Any(l => !rule.Includes(Cells[l.CellId]))
+            : !Cells.TryGetValue(line.ScopeId, out var cell) || !rule.Includes(cell))
+            throw new InvalidDataException($"{rule.Id}: invalid {binding.Scope} {line.ScopeId}.");
+        return binding;
+    }
+
+    /// <summary>Publish one producer's completed interval. Persist the returned line number with that producer.</summary>
+    public long ReportCompleted(in SimulationContext ctx, string producerId, long lastId,
+        IEnumerable<CompletedAmount> amounts)
+    {
+        ArgumentNullException.ThrowIfNull(amounts);
+        ArgumentOutOfRangeException.ThrowIfNegative(lastId);
+        var totals = new Dictionary<(uint ScopeId, string InputKind), long>();
+        foreach (var amount in amounts)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(amount.Quantity);
+            if (amount.Quantity == 0) continue;
+            var key = (amount.ScopeId, amount.InputKind);
+            totals[key] = checked(totals.GetValueOrDefault(key) + amount.Quantity);
+        }
+        var lines = new List<EnvironmentalInput>(totals.Count);
+        foreach (var (key, total) in totals.OrderBy(p => p.Key.ScopeId).ThenBy(p => p.Key.InputKind, StringComparer.Ordinal))
+        {
+            var line = new EnvironmentalInput(WorldId, producerId, checked(++lastId), key.InputKind, key.ScopeId,
+                ctx.TickEnd.ToUniversalTime(), total);
+            Validate(line);
+            lines.Add(line);
+        }
+        foreach (var line in lines) ctx.Events.Publish(line);
+        return lastId;
+    }
+
+    public WeatherRegion Region(uint cellId)
+    {
+        var (body, index) = Locations[cellId];
+        return Bodies[body].Regions[index];
+    }
+}

@@ -17,6 +17,10 @@
     project (UI, server, tools, tests) so they are not duplicated per project.
   -->
   <ItemGroup>
+    <Content Include="..\..\data\environment\*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>Worlds\environment\%(Filename)%(Extension)</Link>
+    </Content>
     <Content Include="..\..\data\events\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <Link>Worlds\events\%(Filename)%(Extension)</Link>

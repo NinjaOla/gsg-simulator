@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "worldId": "valleys",
+  "stations": [10, 20, 30, 40],
+  "normals": [
+    { "id": "valley", "months": [
+      {"temperatureC10":30,"precipitationMm10":1240}, {"temperatureC10":32,"precipitationMm10":1120},
+      {"temperatureC10":56,"precipitationMm10":980}, {"temperatureC10":93,"precipitationMm10":920},
+      {"temperatureC10":125,"precipitationMm10":840}, {"temperatureC10":158,"precipitationMm10":710},
+      {"temperatureC10":180,"precipitationMm10":440}, {"temperatureC10":167,"precipitationMm10":580},
+      {"temperatureC10":135,"precipitationMm10":860}, {"temperatureC10":98,"precipitationMm10":1120},
+      {"temperatureC10":61,"precipitationMm10":1180}, {"temperatureC10":35,"precipitationMm10":1240}
+    ] }
+  ],
+  "cells": [
+    { "cellId": 10, "bodyId": 0, "region": "west", "normal": "valley", "areaM2": 1000,
+      "latitudeE6": 1500000, "longitudeE6": 500000, "surface": "coast", "atlanticExposurePercent": 80,
+      "provinces": [{"provinceId":1,"areaM2":1000}], "neighbors": [{"cellId":20,"weight":1},{"cellId":30,"weight":1}] },
+    { "cellId": 20, "bodyId": 0, "region": "east", "normal": "valley", "areaM2": 1000,
+      "latitudeE6": 1500000, "longitudeE6": 1500000, "surface": "forest", "upwind": 10,
+      "provinces": [{"provinceId":2,"areaM2":1000}], "neighbors": [{"cellId":40,"weight":1}] },
+    { "cellId": 30, "bodyId": 0, "region": "west", "normal": "valley", "areaM2": 1000,
+      "latitudeE6": 500000, "longitudeE6": 500000, "surface": "grassland",
+      "provinces": [{"provinceId":3,"areaM2":1000}], "neighbors": [{"cellId":40,"weight":1}] },
+    { "cellId": 40, "bodyId": 0, "region": "east", "normal": "valley", "areaM2": 1200,
+      "latitudeE6": 500000, "longitudeE6": 1500000, "surface": "grassland", "upwind": 30,
+      "provinces": [{"provinceId":3,"areaM2":200},{"provinceId":4,"areaM2":1000}], "neighbors": [] }
+  ],
+  "layers": [
+    { "id": "magic.dark_corruption", "labelKey": "environment.residue", "kind": "decayingField", "version": 1,
+      "bodyId": 0, "cadence": "daily", "capacityUnitsPerCell": 1000000, "decayE6": 10000, "spreadE6": 200000,
+      "initial": [{"cellId":10,"units":400000}],
+      "atCapacity": {"meanTemperatureMC":-8000,"wetChanceE6":-100000,"wetIntensityE6":500000,"variabilityE6":800000} },
+    { "id": "magic.concealed", "labelKey": "environment.concealed", "kind": "decayingField", "version": 1,
+      "bodyId": 0, "cadence": "daily", "capacityUnitsPerCell": 1000000, "decayE6": 10000, "hidden": true,
+      "initial": [{"cellId":40,"units":200000}], "atCapacity": {"meanTemperatureMC":-2000} }
+  ],
+  "bindings": [
+    {"producerId":"spell","inputKind":"corruption.depositedUnits","scope":"cell","layerId":"magic.dark_corruption"},
+    {"producerId":"ritual","inputKind":"corruption.depositedUnits","scope":"province","layerId":"magic.dark_corruption"}
+  ]
+}

@@ -27,6 +27,10 @@ public sealed class SimulationEngine
     private long _tickNumber;
 
     public SimulationEngine(SimulationEngineOptions options, IEnumerable<ISimulationSystem> systems)
+        : this(options, systems, null) { }
+
+    internal SimulationEngine(SimulationEngineOptions options, IEnumerable<ISimulationSystem> systems,
+        DateTimeOffset? restoredTime)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(systems);
@@ -67,7 +71,7 @@ public sealed class SimulationEngine
 
         foreach (var system in systemList)
         {
-            system.Initialize(_state, _events);
+            system.Initialize(_state, _events, options, restoredTime ?? options.StartDate);
         }
     }
 

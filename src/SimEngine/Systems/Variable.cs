@@ -57,6 +57,10 @@ public sealed record Modifier<T>(string Source, Variable<T> Amount);
 
 public static class Variable
 {
+    public static Variable<T> FromExtension<TExtension, T>(StateKey key, Func<TExtension, EntityId, T> read)
+        where TExtension : class, new() =>
+        new([key], (state, id) => read(state.GetOrCreateExtension<TExtension>(), id));
+
     public static Variable<T> FromComponent<TComponent, T>(Func<TComponent, T> project)
         where TComponent : struct =>
         new([ComponentStateKeys.Of<TComponent>()],

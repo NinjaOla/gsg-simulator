@@ -81,7 +81,7 @@ internal static class SimulationSaveSerializer
                 SaveMetadata = ToMetadataDictionary(saveFile.SaveMetadata ?? []),
                 InitialState = RestoreState(saveFile.Engine.State, codecs, sectionCodecs),
             },
-            systemList);
+            systemList, saveFile.Engine.CurrentTime);
 
         engine.RestoreRuntime(
             saveFile.Engine.CurrentTime,

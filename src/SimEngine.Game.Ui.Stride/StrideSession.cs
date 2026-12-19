@@ -30,6 +30,7 @@ internal sealed class StrideSession(ILoggerFactory? loggerFactory) : IAsyncDispo
     public SessionStateCache? State => _subscription?.Cache;
     public string? MapPath { get; private set; }
     public SpaceMap? Space { get; private set; }
+    public Weather.EnvironmentMap? ClimateMap { get; private set; }
     public int? HostPort => _server?.Port;
 
     private static IHost BuildHost(ITransportListener listener, bool local, ILoggerFactory? loggerFactory) =>
@@ -127,6 +128,7 @@ internal sealed class StrideSession(ILoggerFactory? loggerFactory) : IAsyncDispo
             Session = joined;
             MapPath = WorldCatalog.ResolvePath(asset);
             Space = world.Space;
+            ClimateMap = world.Environment;
         }
         catch
         {

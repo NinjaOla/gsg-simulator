@@ -49,6 +49,39 @@ public abstract class GatewayTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task EnvironmentReplicatesOnlyPublicReadingsToBothClients()
+    {
+        var world = StaticWorld.Load("valleys");
+        var host = await _harness.ConnectAsync("Host", Ct);
+        var listing = await host.CreateGameAsync(new CreateGameRequest
+        {
+            Name = "weather",
+            WorldId = world.WorldId,
+            StartDate = StartDate,
+            Seed = 9,
+        }, Ct);
+        var session = await host.JoinGameAsync(listing.SessionId, world.ContentHash, Ct);
+        await session.UpdateSettingsAsync(new GameSettings { AllowDebugCommands = true }, Ct);
+        var guest = await _harness.ConnectAsync("guest", Ct);
+        var other = await guest.JoinGameAsync(listing.SessionId, world.ContentHash, Ct);
+        await session.StartGameAsync(paused: true, Ct);
+        await using var first = await session.SubscribeAsync(Ct);
+        await using var second = await other.SubscribeAsync(Ct);
+        Assert.Equal(new DateOnly(2000, 1, 1), first.Cache.Weather!.Date);
+        var tick = await session.DebugStepAsync(25, Ct);
+        Assert.True(first.Cache.WaitForTick(tick.TickNumber, WaitTimeout));
+        Assert.True(second.Cache.WaitForTick(tick.TickNumber, WaitTimeout));
+        var summary = first.Cache.Weather!;
+        Assert.Equal(new DateOnly(2000, 1, 2), summary.Date);
+        Assert.Equal(4, summary.Stations.Length);
+        Assert.All(summary.Stations, s => Assert.Equal("magic.dark_corruption", Assert.Single(s.Sources).SourceId));
+        Assert.NotEqual(0, summary.Stations.Single(s => s.CellId == 40).AppliedShiftMC);
+        static byte[] Encode(WeatherSummary? w) =>
+            WireCodec.Encode(new ServerMessages.StreamUpdatePush(new SessionStreamUpdate { Weather = w }));
+        Assert.Equal(Encode(summary), Encode(second.Cache.Weather));
+    }
+
+    [Fact]
     public async Task Handshake_AssignsPlayerIdFromSanitizedName()
     {
         var client = await _harness.ConnectAsync("Al ice/../", Ct);

@@ -6,6 +6,7 @@ using SimEngine.Game.Components;
 using SimEngine.Game.Events;
 using SimEngine.Game.Narrative;
 using SimEngine.Game.Seeding;
+using SimEngine.Game.Weather;
 using SimEngine.Game.Worlds;
 using SimEngine.Ids;
 using SimEngine.State;
@@ -43,6 +44,8 @@ public sealed class GameSessionActor : ReceiveActor
     private readonly SortedDictionary<string, PlayerInfo> _players = new(StringComparer.Ordinal);
     private readonly List<string> _pendingStreamEvents = [];
     private NarrativeNews[] _lastPublishedNews = [];
+    private IEnvironmentView? _environment;
+    private DateOnly? _lastWeather;
     private readonly List<(string PlayerId, IEntityCommand Command)> _pendingOrders = [];
     private readonly Dictionary<string, long> _lastPublishedFunds = new(StringComparer.Ordinal);
     private readonly Dictionary<IActorRef, SubscriberState> _subscribers = [];
@@ -141,7 +144,7 @@ public sealed class GameSessionActor : ReceiveActor
         _engine = new SimulationEngine(
             new SimulationEngineOptions
             {
-                StartDate = msg.StartDate,
+                StartDate = asset.EnvironmentPath == null ? msg.StartDate : msg.StartDate.ToUniversalTime(),
                 DefaultTickDelta = GameDefinition.DefaultTickDelta,
                 Seed = msg.Seed,
                 InitialState = state,
@@ -729,6 +732,8 @@ public sealed class GameSessionActor : ReceiveActor
         _pendingStreamEvents.Clear();
         _lastPublishedFunds.Clear();
         _lastPublishedNews = [];
+        _environment = null;
+        _lastWeather = null;
         _players.Clear();
         _hostPlayerId = null;
         _engine = null;
@@ -738,6 +743,8 @@ public sealed class GameSessionActor : ReceiveActor
     /// <summary>Starts collecting game events for the per-tick broadcast.</summary>
     private void CompleteInitialization(SimulationEngine engine)
     {
+        if (engine.Options.StateSectionCodecs.Any(c => c is EnvironmentCodec))
+            _environment = EnvironmentState.For(engine.State);
         _rejectionSubscription = engine.Events.Subscribe<EntityCommandRejected>(e =>
         {
             if (_pendingStreamEvents.Count < MaxEventsPerUpdate)
@@ -786,6 +793,7 @@ public sealed class GameSessionActor : ReceiveActor
             Players = [.. _players.Values],
             Events = _pendingStreamEvents.ToArray(),
             News = CollectNews(narrative.News),
+            Weather = CollectWeather(),
             PendingDecisions = ProjectDecisions(narrative),
             CountryDeltas = CollectTreasuryDeltas(),
         };
@@ -885,6 +893,7 @@ public sealed class GameSessionActor : ReceiveActor
             Tick = last.Tick with { TicksExecuted = held.Sum(u => u.Tick.TicksExecuted) },
             Events = [.. events],
             News = held.LastOrDefault(u => u.News is not null)?.News,
+            Weather = held.LastOrDefault(u => u.Weather is not null)?.Weather,
             CountryDeltas = [.. deltas.Values],
         };
     }
@@ -987,6 +996,7 @@ public sealed class GameSessionActor : ReceiveActor
             AdjacencyEdgeCount = engine.State.Adjacency.EdgeCount,
             Countries = [.. countries],
             News = ProjectNews(narrative.News),
+            Weather = _environment == null ? null : WeatherProjection.Project(_environment),
             PendingDecisions = ProjectDecisions(narrative),
             Sequence = _sequence,
             Stage = _stage,
@@ -995,6 +1005,13 @@ public sealed class GameSessionActor : ReceiveActor
             Settings = _settings,
             Players = [.. _players.Values],
         };
+    }
+
+    private WeatherSummary? CollectWeather()
+    {
+        if (_environment == null || _environment.LastSettledDate == _lastWeather) return null;
+        _lastWeather = _environment.LastSettledDate;
+        return WeatherProjection.Project(_environment);
     }
 
     private static PendingDecision[] ProjectDecisions(NarrativeState narrative) =>

@@ -12,6 +12,10 @@ public interface ISimulationSystem
     /// <summary>Attach per-engine event handlers after initial state or save restoration.</summary>
     void Initialize(State.SimulationState state, Events.IEventBus events) { }
 
+    /// <summary>Initialize dated state once, with the restored clock on load.</summary>
+    void Initialize(State.SimulationState state, Events.IEventBus events, SimulationEngineOptions options,
+        DateTimeOffset currentTime) => Initialize(state, events);
+
     /// <summary>
     /// Display name used for diagnostics and batch ordering tiebreaking.
     /// </summary>

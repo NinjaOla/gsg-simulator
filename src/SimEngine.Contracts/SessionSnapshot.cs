@@ -65,4 +65,5 @@ public sealed record SessionSnapshot
     public WorldNews[] News { get; init; } = [];
 
     public PendingDecision[] PendingDecisions { get; init; } = [];
+    public WeatherSummary? Weather { get; init; }
 }

@@ -1,0 +1,50 @@
+using SimEngine.Client;
+using SimEngine.Game.Weather;
+using Spectre.Console;
+
+namespace SimEngine.Game.Ui.Console.Game.Commands;
+
+public sealed class WeatherCommand : ICommand
+{
+    public string Name => "weather";
+    public string[] Aliases => [];
+    public string Description => "Show observed weather and inspect public climate sources.";
+    public string Usage => "weather [cellId]";
+
+    public void Execute(GameSession session, string[] args)
+    {
+        if (session.State.Weather is not { } summary || session.World.Environment is not { } map)
+        {
+            AnsiConsole.WriteLine("Weather is disabled in this world.");
+            return;
+        }
+        uint id = 0;
+        if (args.Length > 1 || (args.Length == 1 && (!uint.TryParse(args[0], out id) || !summary.Stations.Any(s => s.CellId == id))))
+        {
+            AnsiConsole.WriteLine($"Usage: {Usage}. Run weather to list stations.");
+            return;
+        }
+        var time = new EarthTemperature(session.State.CurrentDate, session.State.TickDuration);
+        foreach (var s in summary.Stations)
+        {
+            if (args.Length == 1 && id != s.CellId) continue;
+            var sample = time.TemperatureC10(map.Region(s.CellId), s.TemperatureC10, s.SoilMm10, s.RainMm10 + s.SnowfallMm10 > 0);
+            AnsiConsole.WriteLine($"{summary.Date:yyyy-MM-dd} cell {s.CellId}: {sample / 10m:F1} C (mean {s.TemperatureC10 / 10m:F1}), " +
+                $"rain {s.RainMm10 / 10m:F1}, snow {s.SnowfallMm10 / 10m:F1}, pack {s.SnowpackMm10 / 10m:F1}, " +
+                $"soil {s.SoilMm10 / 10m:F1}, runoff {s.RunoffMm10 / 10m:F1}, evaporation {s.EvaporationMm10 / 10m:F1} mm. Hazards: {s.Hazards}");
+            if (args.Length == 0) continue;
+            foreach (var source in s.Sources)
+            {
+                var label = LocalizationCatalog.Current.Format(map.LabelKey(source.SourceId));
+                AnsiConsole.WriteLine($"  {label} since {source.Effective:yyyy-MM-dd}: {source.Input} {source.Unit}, " +
+                    $"{source.ShiftMC} mC, {source.ChancePointsE6 / 10000m} wet points, intensity {source.IntensityE6 / 10000m}%, " +
+                    $"noise {source.VariabilityE6 / 10000m}%, evaporation {source.EvaporationE6 / 10000m}%, " +
+                    $"storm risk {source.StormRiskE6 / 10000m}%{(source.Saturated ? " (saturated)" : "")}");
+            }
+            AnsiConsole.WriteLine($"  Normal {(s.TemperatureC10 - s.ReferenceDepartureC10) / 10m} C, maritime {s.MaritimeC10 / 10m} C, " +
+                $"applied shift {s.AppliedShiftMC} mC, anomaly {s.AnomalyC10 / 10m} C -> {s.TemperatureC10 / 10m} C.");
+            AnsiConsole.WriteLine($"  Wet odds {s.BaseChanceE6 / 10000m}% -> {s.WetChanceE6 / 10000m}% (draw {s.RollE6 / 10000m}%). " +
+                $"Intensity x{s.IntensityE6 / 1000000m}, noise x{s.VariabilityE6 / 1000000m}, evaporation x{s.EvaporationE6 / 1000000m}.");
+        }
+    }
+}

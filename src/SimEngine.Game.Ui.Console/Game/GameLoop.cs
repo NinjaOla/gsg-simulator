@@ -83,6 +83,7 @@ public static class GameLoop
             new AdjacencyCommand(),
             new EventsCommand(),
             new NewsCommand(),
+            new WeatherCommand(),
             new DecisionsCommand(),
             new ChooseCommand(),
             new MapCommand(),

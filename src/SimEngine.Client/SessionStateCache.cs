@@ -21,6 +21,7 @@ public sealed class SessionStateCache
     private readonly List<string> _events = [];
     private WorldNews[] _news = [];
     private PendingDecision[] _pendingDecisions = [];
+    private WeatherSummary? _weather;
 
     private string _worldName = string.Empty;
     private string _worldId = string.Empty;
@@ -70,6 +71,11 @@ public sealed class SessionStateCache
     public TimeSpan TickDuration
     {
         get { lock (_gate) { return _tickDuration; } }
+    }
+
+    public WeatherSummary? Weather
+    {
+        get { lock (_gate) { return _weather; } }
     }
 
     /// <summary>Number of provinces in the world (static).</summary>
@@ -242,6 +248,7 @@ public sealed class SessionStateCache
             _tickNumber = snapshot.TickNumber;
             _currentDate = snapshot.CurrentDate;
             _tickDuration = snapshot.TickDuration;
+            _weather = snapshot.Weather;
             _provinceCount = snapshot.ProvinceCount;
             _adjacencyEdgeCount = snapshot.AdjacencyEdgeCount;
             _sequence = snapshot.Sequence;
@@ -287,6 +294,7 @@ public sealed class SessionStateCache
             _players = update.Players;
             _tickNumber = update.Tick.TickNumber;
             _currentDate = update.Tick.CurrentDate;
+            _weather = update.Weather ?? _weather;
 
             foreach (var delta in update.CountryDeltas)
             {

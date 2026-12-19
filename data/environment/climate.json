@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "worldId": "climate",
+  "stations": [10, 20, 30, 40],
+  "normals": [
+    { "id": "valley", "months": [
+      {"temperatureC10":30,"precipitationMm10":1240}, {"temperatureC10":32,"precipitationMm10":1120},
+      {"temperatureC10":56,"precipitationMm10":980}, {"temperatureC10":93,"precipitationMm10":920},
+      {"temperatureC10":125,"precipitationMm10":840}, {"temperatureC10":158,"precipitationMm10":710},
+      {"temperatureC10":180,"precipitationMm10":440}, {"temperatureC10":167,"precipitationMm10":580},
+      {"temperatureC10":135,"precipitationMm10":860}, {"temperatureC10":98,"precipitationMm10":1120},
+      {"temperatureC10":61,"precipitationMm10":1180}, {"temperatureC10":35,"precipitationMm10":1240}
+    ] }
+  ],
+  "cells": [
+    { "cellId": 10, "bodyId": 0, "region": "west", "normal": "valley", "areaM2": 1000,
+      "latitudeE6": 1500000, "longitudeE6": 500000, "surface": "coast", "atlanticExposurePercent": 80, "louisianaCoast": true,
+      "provinces": [{"provinceId":1,"areaM2":1000}], "neighbors": [{"cellId":20,"weight":1},{"cellId":30,"weight":1}] },
+    { "cellId": 20, "bodyId": 0, "region": "east", "normal": "valley", "areaM2": 1000,
+      "latitudeE6": 1500000, "longitudeE6": 1500000, "surface": "forest", "upwind": 10,
+      "provinces": [{"provinceId":2,"areaM2":1000}], "neighbors": [{"cellId":40,"weight":1}] },
+    { "cellId": 30, "bodyId": 0, "region": "west", "normal": "valley", "areaM2": 1000,
+      "latitudeE6": 500000, "longitudeE6": 500000, "surface": "grassland",
+      "provinces": [{"provinceId":3,"areaM2":1000}], "neighbors": [{"cellId":40,"weight":1}] },
+    { "cellId": 40, "bodyId": 0, "region": "east", "normal": "valley", "areaM2": 1200,
+      "latitudeE6": 500000, "longitudeE6": 1500000, "surface": "grassland", "upwind": 30,
+      "provinces": [{"provinceId":3,"areaM2":200},{"provinceId":4,"areaM2":1000}], "neighbors": [] }
+  ],
+  "layers": [
+    { "id": "ice", "labelKey": "environment.glacial", "kind": "periodicCurve", "version": 1,
+      "bodyId": 0, "cadence": "yearly", "initialPhaseYears": 60000, "referencePhaseYears": 0, "periodYears": 100000,
+      "knots": [{"x":0,"mc":0},{"x":40000,"mc":-2000},{"x":80000,"mc":-6000},{"x":90000,"mc":-3000},{"x":100000,"mc":0}] },
+    { "id": "atmosphere", "labelKey": "environment.carbon", "kind": "laggedStock", "version": 1,
+      "bodyId": 0, "cadence": "monthly", "initialTonnes": 2000000, "referenceTonnes": 1000000,
+      "monthlyUptakeTonnes": 0, "initialResponseMC": 0, "responseMonths": 120,
+      "knots": [{"x":500000,"mc":-3000},{"x":1000000,"mc":0},{"x":1500000,"mc":1755},{"x":2000000,"mc":3000},{"x":4000000,"mc":6000}] }
+  ],
+  "bindings": [
+    {"producerId":"fuel","inputKind":"co2.emittedTonnes","scope":"province","layerId":"atmosphere"},
+    {"producerId":"capture","inputKind":"co2.removedTonnes","scope":"cell","layerId":"atmosphere"}
+  ]
+}

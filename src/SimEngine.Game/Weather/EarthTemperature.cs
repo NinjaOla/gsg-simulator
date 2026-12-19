@@ -16,15 +16,17 @@ public readonly record struct EarthTemperature
         UtcHour = tickDuration < TimeSpan.FromDays(1) ? utc.Hour : null;
     }
 
-    public int TemperatureC10(WeatherRegion region, in WeatherDay day)
+    public int TemperatureC10(WeatherRegion region, in WeatherDay day) =>
+        TemperatureC10(region, day.TemperatureC10, day.SoilMm10, day.Wet);
+
+    public int TemperatureC10(WeatherRegion region, int dailyMeanC10, int soilMm10, bool wet)
     {
         ArgumentNullException.ThrowIfNull(region);
         if (UtcHour is null)
-            return day.TemperatureC10;
+            return dailyMeanC10;
 
         var band = AtLatitude(region.LatitudeE6 / 1_000_000d);
-        return day.TemperatureC10 + band.Sample(region.LongitudeE6 / 1_000_000d, region.Surface,
-            day.SoilMm10, day.Wet).OffsetC10;
+        return dailyMeanC10 + band.Sample(region.LongitudeE6 / 1_000_000d, region.Surface, soilMm10, wet).OffsetC10;
     }
 
     /// <summary>Reuse the solar geometry across a row of cells at the same latitude.</summary>

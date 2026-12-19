@@ -33,6 +33,7 @@ public sealed class StaticWorld
     public AdjacencyGraph Adjacency { get; }
 
     public SpaceMap? Space { get; private init; }
+    public Weather.EnvironmentMap? Environment { get; private init; }
 
     public bool TryGetProvince(ProvinceId id, out ProvinceSeed province) =>
         _byId.TryGetValue(id, out province);
@@ -51,6 +52,6 @@ public sealed class StaticWorld
         var provinces = result.Provinces.OrderBy(p => p.ProvinceId.Value).ToArray();
         var contentHash = WorldCatalog.ComputeContentHash(asset);
 
-        return new StaticWorld(worldId, contentHash, provinces, adjacency) { Space = space };
+        return new StaticWorld(worldId, contentHash, provinces, adjacency) { Space = space, Environment = asset.LoadEnvironment() };
     }
 }

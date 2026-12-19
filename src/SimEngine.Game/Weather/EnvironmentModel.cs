@@ -1,0 +1,254 @@
+using System.Collections.Immutable;
+using SimEngine.Events;
+
+namespace SimEngine.Game.Weather;
+
+public sealed record SourceReading(string Id, string LabelKey, DateOnly Effective, long Input, string Unit,
+    Climate Contribution, bool Saturated);
+public sealed record ClimateReport(DateOnly Date, uint CellId, WeatherDay Day, WeatherObservation Observation,
+    ImmutableArray<SourceReading> Sources, Climate Raw, WeatherFactors Applied, int ReferenceDepartureC10);
+
+internal sealed class BodyState
+{
+    internal BodyMap Body { get; }
+    internal EarthWeather Weather { get; }
+    internal LayerState[] Layers { get; }
+    private readonly WeatherFactors[] _local;
+    private readonly Dictionary<string, Climate> _regions = new(StringComparer.Ordinal);
+    private readonly Dictionary<int, Climate> _fields = [];
+    private readonly long _coastalArea;
+
+    internal BodyState(BodyMap body, DateOnly start, ulong seed)
+    {
+        Body = body;
+        Weather = new(body.Regions, start, seed ^ body.Id);
+        Layers = [.. body.Layers.Select(rule => new LayerState(rule, body, start))];
+        _local = Layers.Any(l => l.Rule.Region != null || l.Rule is DecayingField) ? new WeatherFactors[body.Cells.Length] : [];
+        _coastalArea = body.Cells.Where(c => c.LouisianaCoast).Sum(c => c.AreaM2);
+    }
+
+    internal void Step(EnvironmentMap map, IEventBus? events)
+    {
+        var global = default(Climate);
+        _regions.Clear();
+        _fields.Clear();
+        long basinRisk = 0;
+        foreach (var layer in Layers)
+        {
+            if (layer.Rule is DecayingField field)
+            {
+                Int128 coastal = 0;
+                foreach (var (id, m) in layer.Field)
+                {
+                    var index = map.Locations[id].Index;
+                    var value = LayerState.Strength(field, m.Units);
+                    _fields[index] = _fields.GetValueOrDefault(index) + value;
+                    if (Body.Cells[index].LouisianaCoast)
+                        coastal += (Int128)value.StormRiskE6 * Body.Cells[index].AreaM2;
+                }
+                if (coastal != 0) basinRisk = checked(basinRisk + Climate.Round(coastal, _coastalArea));
+            }
+            else if (layer.Rule.Region is { } region)
+                _regions[region] = _regions.GetValueOrDefault(region) + layer.Held;
+            else
+                global += layer.Held;
+        }
+        var useLocal = _regions.Count != 0 || _fields.Count != 0;
+        if (useLocal)
+        {
+            for (var i = 0; i < _local.Length; i++)
+            {
+                var sum = global;
+                if (_regions.Count != 0) sum += _regions.GetValueOrDefault(Body.Cells[i].Region);
+                if (_fields.Count != 0) sum += _fields.GetValueOrDefault(i);
+                _local[i] = sum.Resolve();
+            }
+        }
+        var prior = Weather.Today;
+        var date = Weather.NextDate;
+        var today = Weather.Step(global.Resolve(), useLocal ? _local : [], checked(global.StormRiskE6 + basinRisk));
+        if (events == null) return;
+        for (var i = 0; i < today.Length; i++)
+        {
+            var before = prior[i].Hazards;
+            var after = today[i].Hazards;
+            if (before != after) events.Publish(new HazardChange(date, Body.Cells[i].CellId, before, after));
+        }
+    }
+}
+
+public interface IEnvironmentView
+{
+    DateOnly LastSettledDate { get; }
+    ImmutableArray<uint> Stations { get; }
+    WeatherDay Weather(uint cellId);
+    CarbonLedger Ledger(string layerId);
+    ClimateReport Inspect(uint cellId);
+    ProvinceExposure Exposure(uint provinceId);
+}
+
+/// <summary>One world's committed weather. The simulation system owns advancement and ingestion.</summary>
+public sealed class EnvironmentModel : IEnvironmentView
+{
+    internal EnvironmentMap Map { get; }
+    internal DateOnly Start { get; }
+    internal BodyState[] Bodies { get; }
+    internal Dictionary<string, LayerState> Layers { get; }
+    internal SortedDictionary<string, InputQueue> Queues { get; } = new(StringComparer.Ordinal);
+    private readonly InputQueue[] _drainOrder;
+    private readonly Dictionary<string, long> _reserved = new(StringComparer.Ordinal);
+    private readonly List<EnvironmentalInput> _eligible = [];
+    public DateOnly LastSettledDate { get; private set; }
+    public ImmutableArray<uint> Stations => Map.Stations;
+
+    public EnvironmentModel(EnvironmentMap map, DateOnly start, ulong seed) : this(map, start, seed, null) { }
+
+    internal EnvironmentModel(EnvironmentMap map, DateOnly start, ulong seed, EnvironmentSnapshot? saved)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        Map = map;
+        Start = start;
+        LastSettledDate = saved?.LastSettledDate ?? start;
+        Bodies = [.. map.Bodies.Select(body => new BodyState(body, start, seed))];
+        Layers = Bodies.SelectMany(b => b.Layers).ToDictionary(l => l.Rule.Id, StringComparer.Ordinal);
+        foreach (var b in map.Bindings.Values) Queues.TryAdd(b.ProducerId, new());
+        _drainOrder = [.. Queues.Values];
+        if (saved == null)
+        {
+            foreach (var body in Bodies) body.Step(map, null);
+        }
+        else
+            saved.Restore(this);
+    }
+
+    public WeatherDay Weather(uint cellId)
+    {
+        var (body, index) = Map.Locations[cellId];
+        return Bodies[body].Weather.Today[index];
+    }
+
+    public CarbonLedger Ledger(string layerId) => Layers[layerId].Rule is LaggedStock
+        ? Layers[layerId].Carbon : throw new ArgumentException("Not a stock.", nameof(layerId));
+
+    public ClimateReport Inspect(uint cellId)
+    {
+        var (body, index) = Map.Locations[cellId];
+        var state = Bodies[body];
+        var sources = ImmutableArray.CreateBuilder<SourceReading>();
+        var sum = default(Climate);
+        foreach (var l in state.Layers)
+        {
+            var rule = l.Rule;
+            if (!rule.Includes(state.Body.Cells[index])) continue;
+            var input = l.Phase;
+            var value = l.Held;
+            var unit = "years";
+            if (rule is LaggedStock)
+            {
+                input = l.Carbon.ClosingTonnes;
+                unit = "tCO2";
+            }
+            if (rule is DecayingField field)
+            {
+                input = l.Field.GetValueOrDefault(cellId).Units;
+                unit = "units";
+                value = LayerState.Strength(field, input);
+            }
+            sum += value;
+            if (!rule.Hidden)
+                sources.Add(new(rule.Id, rule.LabelKey, l.Effective, input, unit, value,
+                    l.Carbon.Saturated || (rule is DecayingField f && input >= f.CapacityUnitsPerCell)));
+        }
+        var day = state.Weather.Today[index];
+        var observation = state.Weather.Observations[index];
+        return new(LastSettledDate, cellId, day, observation, sources.ToImmutable(), sum, sum.Resolve(),
+            day.TemperatureC10 - observation.NormalC10);
+    }
+
+    public ProvinceExposure Exposure(uint provinceId)
+    {
+        long area = 0;
+        Int128 temperature = 0, rain = 0, snow = 0, runoff = 0, flooded = 0;
+        foreach (var (id, weight) in Map.Provinces[provinceId])
+        {
+            var day = Weather(id);
+            area = checked(area + weight);
+            temperature += (Int128)weight * day.TemperatureC10;
+            rain += (Int128)weight * day.RainMm10;
+            snow += (Int128)weight * day.SnowfallMm10;
+            runoff += (Int128)weight * day.RunoffMm10;
+            if (day.FloodRisk) flooded += weight;
+        }
+        int Mean(Int128 sum) => checked((int)Climate.Round(sum, area));
+        return new(LastSettledDate, Mean(temperature), Mean(rain), Mean(snow), Mean(runoff), Mean(flooded * Climate.One), runoff);
+    }
+
+    internal void Receive(EnvironmentalInput line)
+    {
+        var binding = Map.Validate(line);
+        if (line.InputKind == "co2.removedTonnes")
+        {
+            var rule = Map.Layers[binding.LayerId];
+            var layer = Layers[rule.Id];
+            var total = checked(_reserved.GetValueOrDefault(rule.Id) + line.Quantity);
+            if (rule is LaggedStock s && (Int128)total + layer.Removed + s.MonthlyUptakeTonnes >= layer.Carbon.ClosingTonnes)
+                throw new InvalidDataException($"{rule.Id}: infeasible verified removal.");
+            Queues[line.ProducerId].Enqueue(line);
+            _reserved[rule.Id] = total;
+        }
+        else
+            Queues[line.ProducerId].Enqueue(line);
+    }
+
+    private void Reduce(DateOnly date)
+    {
+        _eligible.Clear();
+        var cutoff = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        foreach (var queue in _drainOrder) queue.Drain(cutoff, _eligible);
+        _eligible.Sort(static (a, b) =>
+        {
+            var order = string.CompareOrdinal(a.ProducerId, b.ProducerId);
+            if (order == 0) order = a.ScopeId.CompareTo(b.ScopeId);
+            if (order == 0) order = a.CompletedAtUtc.CompareTo(b.CompletedAtUtc);
+            return order == 0 ? a.SettlementId.CompareTo(b.SettlementId) : order;
+        });
+        foreach (var line in _eligible)
+        {
+            var binding = Map.Bindings[(line.ProducerId, line.InputKind)];
+            var layer = Layers[binding.LayerId];
+            switch (line.InputKind)
+            {
+                case "co2.emittedTonnes":
+                    layer.Emitted = checked(layer.Emitted + line.Quantity);
+                    break;
+                case "co2.removedTonnes":
+                    layer.Removed = checked(layer.Removed + line.Quantity);
+                    _reserved[binding.LayerId] -= line.Quantity;
+                    break;
+                case "corruption.depositedUnits":
+                    if (binding.Scope == "province")
+                        LayerState.Distribute(layer.Field, Map.Provinces[line.ScopeId], line.Quantity);
+                    else
+                        layer.Deposit(line.ScopeId, line.Quantity);
+                    break;
+            }
+        }
+    }
+
+    public void AdvanceTo(DateOnly date, IEventBus? events = null, Action<EnvironmentModel>? onDay = null)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(date, LastSettledDate);
+        while (LastSettledDate < date)
+        {
+            var next = LastSettledDate.AddDays(1);
+            Reduce(next);
+            foreach (var body in Bodies)
+            {
+                foreach (var layer in body.Layers) layer.Update(next, Start.Year);
+                body.Step(Map, events);
+            }
+            LastSettledDate = next;
+            onDay?.Invoke(this);
+        }
+    }
+}

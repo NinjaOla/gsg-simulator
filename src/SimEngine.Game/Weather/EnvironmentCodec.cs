@@ -1,0 +1,108 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using SimEngine.Random;
+using SimEngine.State;
+using SimEngine.State.Serialization;
+
+namespace SimEngine.Game.Weather;
+
+[method: JsonConstructor]
+internal readonly record struct StreamPosition(ulong A, ulong B, ulong C, ulong D)
+{
+    internal static StreamPosition Capture(IDeterministicRandom rng)
+    {
+        var (a, b, c, d) = rng.SnapshotState();
+        return new(a, b, c, d);
+    }
+
+    internal void Restore(IDeterministicRandom rng)
+    {
+        if ((A | B | C | D) == 0) throw new InvalidDataException("Invalid weather random stream.");
+        rng.RestoreState(A, B, C, D);
+    }
+}
+
+[method: JsonConstructor]
+internal readonly record struct CellSnapshot(uint CellId, WeatherDay Day, WeatherObservation Observation);
+[method: JsonConstructor]
+internal readonly record struct FieldSnapshot(uint CellId, Material Material);
+internal sealed record WeatherSnapshot(uint BodyId, int Upstream, int Atlantic, int Pulse, int Episode, bool Near,
+    StreamPosition Local, StreamPosition Regional, StreamPosition Gulf, CellSnapshot[] Cells);
+internal sealed record LayerSnapshot(string Id, CarbonLedger Carbon, long Emitted, long Removed,
+    FieldSnapshot[] Field);
+internal sealed record QueueSnapshot(string ProducerId, Watermark Last, EnvironmentalInput[] Lines);
+internal sealed record EnvironmentSnapshot(int Version, string WorldId, DateOnly Start, DateOnly LastSettledDate,
+    WeatherSnapshot[] Bodies, LayerSnapshot[] Layers, QueueSnapshot[] Queues)
+{
+    internal static EnvironmentSnapshot Capture(EnvironmentModel model) => new(1, model.Map.WorldId,
+        model.Start, model.LastSettledDate, [.. model.Bodies.Select(b => b.Weather.Capture(b.Body))],
+        [.. model.Layers.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => new LayerSnapshot(p.Key,
+            p.Value.Carbon, p.Value.Emitted, p.Value.Removed,
+            [.. p.Value.Field.OrderBy(m => m.Key).Select(m => new FieldSnapshot(m.Key, m.Value))]))],
+        [.. model.Queues.Select(p => new QueueSnapshot(p.Key, p.Value.Last, [.. p.Value.Lines]))]);
+
+    internal void Restore(EnvironmentModel model)
+    {
+        if (Version != 1 || Start > LastSettledDate || LastSettledDate == DateOnly.MaxValue ||
+            WorldId != model.Map.WorldId || Bodies.Length != model.Bodies.Length ||
+            !Layers.Select(l => l.Id).SequenceEqual(model.Layers.Keys.Order(StringComparer.Ordinal)) ||
+            !Queues.Select(q => q.ProducerId).SequenceEqual(model.Queues.Keys))
+            throw new InvalidDataException("Environment save does not match the profile.");
+        for (var i = 0; i < Bodies.Length; i++)
+            model.Bodies[i].Weather.Restore(model.Bodies[i].Body, Bodies[i], LastSettledDate);
+        foreach (var layer in Layers)
+            model.Layers[layer.Id].Restore(layer, Start, LastSettledDate, model.Map);
+        foreach (var queue in Queues)
+        {
+            if (queue.Last.Id < 0 || queue.Last.CompletedAtUtc.Offset != TimeSpan.Zero ||
+                (queue.Last.Id == 0 && queue.Last.CompletedAtUtc != DateTimeOffset.MinValue) ||
+                (queue.Last.Id > 0 && DateOnly.FromDateTime(queue.Last.CompletedAtUtc.UtcDateTime) >= LastSettledDate))
+                throw new InvalidDataException("Invalid environmental watermark.");
+            model.Queues[queue.ProducerId].Last = queue.Last;
+            foreach (var line in queue.Lines)
+            {
+                if (line == null || line.ProducerId != queue.ProducerId)
+                    throw new InvalidDataException("Invalid environmental line owner.");
+                model.Receive(line);
+            }
+        }
+    }
+}
+
+public sealed class EnvironmentCodec(EnvironmentMap map) : IStateSectionCodec
+{
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        IgnoreReadOnlyProperties = true,
+        RespectRequiredConstructorParameters = true,
+        RespectNullableAnnotations = true,
+        AllowDuplicateProperties = false,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+    };
+    public string SectionType => "SimEngine.Game.Environment.v1";
+    public bool IsRequired => true;
+
+    public JsonElement WriteSection(SimulationState state, JsonSerializerOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return JsonSerializer.SerializeToElement(EnvironmentSnapshot.Capture(state.GetOrCreateExtension<EnvironmentState>().Current), Json);
+    }
+
+    public void ReadSection(SimulationState state, JsonElement payload, JsonSerializerOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        try
+        {
+            var saved = payload.Deserialize<EnvironmentSnapshot>(Json)
+                ?? throw new InvalidDataException("Missing environment section.");
+            if (saved.Layers.Any(l => l == null) || saved.Bodies.Any(b => b == null) || saved.Queues.Any(q => q == null))
+                throw new InvalidDataException("Null environment entry.");
+            state.GetOrCreateExtension<EnvironmentState>().Model = new(map, saved.Start, 0, saved);
+        }
+        catch (JsonException e)
+        {
+            throw new InvalidDataException($"Corrupt environment section at {e.Path}.", e);
+        }
+    }
+}
