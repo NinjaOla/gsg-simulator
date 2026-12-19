@@ -72,6 +72,7 @@ the session ends. The console and Stride must have matching
 - Full world: zoom out or press **0** for a labeled solar system overview. Click a globe to focus it.
 - Press **1** for Earth, **2** for Moon, **3** for Mars, or **Tab** to cycle. Switching fits the target to the window.
 - Home: restore the initial orbit and fit the selected globe to the window
+- **U**: hide or show in-game UI text and weather legends; the date, time and map-mode controls remain visible
 - Drag the window edges or maximize to resize; the camera retains your zoom level
 - Left click: pick globe lon/lat and print inside/nearest province lookup to console
 
@@ -89,14 +90,17 @@ Use the console to create saves, render PNG maps and run debug steps.
 
 With Earth in focus, choose one map mode in the bottom-right panel. Uncheck
 it to restore the normal surface. **Temperature** shows Celsius and **Weather**
-shows daily precipitation (rain plus snow in millimetres of water). Both use
-session station readings where available, with an illustrative background.
+shows daily precipitation (rain plus snow in millimetres of water). In a full
+World session both use the same simulated grid across land and ocean.
+Other scenarios use station readings where available.
 Press **F** to focus each station in turn.
 
 In a full World game, select **Climate** or press **W** to color provinces by
 their dominant [climate region](../SimEngine.Game/data/README.md#earth-climate).
-Click land to see the region and the current month's 1981–2010 averages.
-These are separate from the five simulated station readings on the HUD.
+Open water is colored by polar, temperate, tropical or monsoon climate.
+Click land or water to track the local cell's daily mean air temperature and
+precipitation alongside monthly 1981–2010 averages for the province or sea cell. The five
+named stations remain shortcuts, not the limits of simulation coverage.
 Moon and Mars have no Earth weather.
 
 ### Illustrative preview
@@ -109,7 +113,11 @@ hot red), daily precipitation (dark for dry to pink for heavy rain or snow)
 and the normal surface. The legend shows Celsius or millimetres of water.
 Press **F** to focus each station in turn. The gold marker matches the
 highlighted reading. A pink ring in the Gulf of Mexico marks a regional
-hurricane episode, not a predicted track. **Home** restores the default view.
+hurricane episode, not a predicted track. Only the preview adds illustrative
+spiral bands over water during that episode. The preview
+illustration uses a migrating tropical rain belt, seasonal drift over Asia,
+slower ocean heating, and midlatitude fronts. It does not drive gameplay.
+**Home** restores the default view.
 
 During play the preview follows the session clock. With sub-day ticks,
 temperatures change by UTC hour and the night side is shaded. With daily or

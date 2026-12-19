@@ -90,6 +90,8 @@ public sealed class EarthWeather
         _today = new WeatherDay[regions.Length];
         _next = new WeatherDay[regions.Length];
         Array.Fill(_today, new WeatherDay { SoilMm10 = 750 });
+        for (var i = 0; i < regions.Length; i++)
+            if (regions[i].Surface == ThermalSurface.Ocean) _today[i] = default;
     }
 
     public DateOnly NextDate { get; private set; }
@@ -112,11 +114,13 @@ public sealed class EarthWeather
         {
             var (id, day, observation) = saved.Cells[i];
             if (id != body.Cells[i].CellId || day.SoilMm10 is < 0 or > 1500 || day.RainMm10 < 0 ||
-                day.SnowpackMm10 < day.SnowfallMm10 || day.SnowfallMm10 < 0 ||
+                day.SnowfallMm10 < 0 || (_regions[i].Surface == ThermalSurface.Ocean
+                    ? day.SnowpackMm10 != 0 || day.SoilMm10 != 0 || day.RunoffMm10 != 0 || day.DrySoilDays != 0
+                    : day.SnowpackMm10 < day.SnowfallMm10) ||
                 (day.TemperatureC10 <= 0 ? day.RainMm10 != 0 : day.SnowfallMm10 != 0) ||
                 day.TemperatureC10 is < -2500 or > 2500 || day.AnomalyC10 is < -700 or > 700 ||
                 day.RunoffMm10 < 0 || day.EvaporationMm10 < 0 || day.DrySoilDays < 0 ||
-                day.HurricaneExposure != (saved.Near && _regions[i].LouisianaCoast) ||
+                day.HurricaneExposure != IsExposed(_regions[i], saved.Episode, saved.Near) ||
                 observation.WetChanceE6 is < 0 or > Climate.One || observation.RollE6 is < 0 or >= Climate.One)
                 throw new InvalidDataException($"Invalid saved weather cell {id}.");
             _today[i] = day;
@@ -156,7 +160,7 @@ public sealed class EarthWeather
             ref readonly var prior = ref _today[i];
             var transfer = region.UpwindIndex < 0 ? 0 :
                 _today[region.UpwindIndex].AnomalyC10 * (100 - region.RidgeBlockPercent) / 100;
-            var noise = region.Monsoon ? 12 : 35;
+            var noise = region.Monsoon || region.Surface == ThermalSurface.Ocean ? 12 : 35;
             var innovation = WeatherFactors.Adjust(_local.NextInt32(-noise, noise + 1), factors.VariabilityE6);
             var anomaly = (70 * prior.AnomalyC10 + 15 * transfer) / 100 + innovation;
             var seasonal = normal.TemperatureC10 +
@@ -166,19 +170,28 @@ public sealed class EarthWeather
             if (factors.ShiftMC != 0)
                 temperature = WeatherFactors.Round(temperature * 100 + factors.ShiftMC, 100);
             var precipitation = Precipitation(region, month, days, prior.Wet, in factors, seasonal, maritime, out _observations[i]);
-            var exposed = region.LouisianaCoast && _nearLouisiana;
+            var exposed = IsExposed(region, GulfHurricaneDay, _nearLouisiana);
             if (exposed)
             {
-                precipitation = Math.Max(precipitation, 300);
+                // Moisture capacity proxy for storm rain, not a change in encounter frequency.
+                var moistureE6 = Climate.One + 70 * Math.Clamp(factors.ShiftMC, -5_000, 5_000);
+                precipitation = Math.Max(precipitation, WeatherFactors.Adjust(300, moistureE6));
             }
 
-            _next[i] = SettleWater(in prior, temperature, anomaly, precipitation, exposed, region.Monsoon ? 20 : 50,
-                factors.EvaporationE6);
+            _next[i] = region.Surface == ThermalSurface.Ocean
+                ? new WeatherDay(temperature, anomaly, temperature > 0 ? precipitation : 0,
+                    temperature <= 0 ? precipitation : 0, 0, 0, 0, 0, 0, 0, exposed)
+                : SettleWater(in prior, temperature, anomaly, precipitation, exposed, region.Monsoon ? 20 : 50,
+                    factors.EvaporationE6);
         }
 
         (_today, _next) = (_next, _today);
         return _today;
     }
+
+    private static bool IsExposed(WeatherRegion region, int episode, bool nearLouisiana) =>
+        (nearLouisiana && region.LouisianaCoast) || (episode > 0 && region.Surface == ThermalSurface.Ocean &&
+        region.LatitudeE6 is >= 22_000_000 and <= 30_000_000 && region.LongitudeE6 is >= -97_000_000 and <= -87_000_000);
 
     private void UpdateRegionalPatterns(int month, int days, long riskE6)
     {
@@ -219,7 +232,9 @@ public sealed class EarthWeather
         static int WetRate(int total, int days) => total == 0 ? 0 : Math.Clamp(total * 1_000 / (124 * days), 10, 800);
         var total = region.Months[month].PrecipitationMm10;
         var baseline = WetRate(total, days);
-        var chance = (7 * baseline + (wasWet ? 3_000 : 0)) / 10;
+        // Longer active/break spells in the local monsoon season, not a second rainfall multiplier.
+        var persistence = region.Monsoon ? 300 + baseline / 4 : 300;
+        var chance = ((1_000 - persistence) * baseline + (wasWet ? persistence * 1_000 : 0)) / 1_000;
         var pulse = region.Monsoon ? _monsoonPulse : 0;
         if (region.UpwindIndex >= 0)
         {

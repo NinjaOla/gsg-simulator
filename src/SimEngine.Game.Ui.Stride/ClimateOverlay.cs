@@ -1,3 +1,4 @@
+using SimEngine.Contracts;
 using SimEngine.Game.Weather;
 using Stride.Engine;
 using Stride.Graphics;
@@ -17,14 +18,28 @@ internal sealed class ClimateOverlay(GraphicsDevice device, ModelComponent earth
         earth.Materials[0] = _material;
     }
 
-    public string Readings(DateOnly date)
+    public string Readings(WeatherSummary summary)
     {
-        if (picker.SelectedProvince is not { } province)
-            return "\nClick land for monthly normals";
+        if (picker.SelectedLocation is not { } location)
+            return "\nClick land or ocean to track weather and monthly normals";
 
-        var normal = map.ProvinceNormal(province.Id, date.Month);
-        return $"\n{province.Name}: {map.ProvinceRegions[province.Id]}\n" +
-            $"{date:MMM} normal (1981-2010): {normal.TemperatureC10 / 10m:F1} C   {normal.PrecipitationMm10 / 10m:F1} mm";
+        var date = summary.Date;
+        var i = map.WeatherCellIndex(location.Longitude, location.Latitude);
+        var region = map.Region(map.WeatherCells[i]);
+        var label = region.Name;
+        var normal = region.Months[date.Month - 1];
+        if (picker.SelectedProvince is { } province)
+        {
+            label = $"{province.Name}: {map.ProvinceRegions[province.Id]}";
+            normal = map.ProvinceNormal(province.Id, date.Month);
+        }
+        var local = "";
+        if (summary.Grid is { } grid)
+        {
+            local = $"\nCell {map.WeatherCells[i]} daily mean {grid.TemperatureC10[i] / 10m:F1} C   precipitation {grid.PrecipitationMm10[i] / 10m:F1} mm";
+        }
+        return $"\n{label}\n" +
+            $"{date:MMM} normal (1981-2010): {normal.TemperatureC10 / 10m:F1} C   {normal.PrecipitationMm10 / 10m:F1} mm" + local;
     }
 
     public void Dispose() => _texture?.Dispose();

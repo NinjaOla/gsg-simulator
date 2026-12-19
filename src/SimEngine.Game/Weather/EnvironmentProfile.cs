@@ -136,6 +136,9 @@ public sealed class EnvironmentMap
 {
     public string WorldId { get; }
     public ImmutableArray<uint> Stations { get; }
+    public ImmutableArray<uint> WeatherCells { get; }
+    private readonly double[] _southwardEdges = [];
+    private const int EarthColumns = 192;
     public IReadOnlyDictionary<uint, string> ProvinceRegions { get; }
     internal ImmutableArray<uint> DisabledProvinces { get; }
     internal ImmutableArray<BodyMap> Bodies { get; }
@@ -167,6 +170,17 @@ public sealed class EnvironmentMap
 
         Require(profile.Cells.DistinctBy(c => c.CellId).Count() == profile.Cells.Length, "duplicate cellId");
         Cells = profile.Cells.ToFrozenDictionary(c => c.CellId);
+        WeatherCells = WorldId == "world_admin1" ? [.. Cells.Keys.Order()] : [];
+        if (!WeatherCells.IsEmpty)
+        {
+            // The builder numbers the Gaussian grid north to south, starting at Greenwich.
+            Require(WeatherCells.Length == 94 * EarthColumns && WeatherCells.Select((id, i) =>
+                id == 100_000 + i / EarthColumns * 1_000 + i % EarthColumns).All(valid => valid), "Earth grid");
+            _southwardEdges = new double[WeatherCells.Length / EarthColumns - 1];
+            for (var row = 0; row < _southwardEdges.Length; row++)
+                _southwardEdges[row] = -(Cells[WeatherCells[row * EarthColumns]].LatitudeE6 +
+                    Cells[WeatherCells[(row + 1) * EarthColumns]].LatitudeE6) / 2e6;
+        }
         Require(profile.Stations.All(Cells.ContainsKey) && profile.Stations.Distinct().Count() == profile.Stations.Length,
             "stations");
         Stations = [.. profile.Stations.Order()];
@@ -183,7 +197,8 @@ public sealed class EnvironmentMap
                 cell.AtlanticExposurePercent is >= 0 and <= 100, $"{id} newWetDayMm10/ridgeBlockPercent/atlanticExposurePercent");
             Require(!cell.Neighbors.IsDefault && (cell.Upwind is not { } upwind || Linked(upwind)) && cell.Neighbors.All(n => Linked(n.CellId) && n.Weight > 0)
                 && cell.Neighbors.DistinctBy(n => n.CellId).Count() == cell.Neighbors.Length, $"{id} upwind/neighbors");
-            Require(!cell.Provinces.IsDefaultOrEmpty && cell.Provinces.All(p => p.ProvinceId > 0 && p.AreaM2 > 0) &&
+            Require(!cell.Provinces.IsDefault && (!cell.Provinces.IsEmpty || cell.Surface == ThermalSurface.Ocean) &&
+                cell.Provinces.All(p => p.ProvinceId > 0 && p.AreaM2 > 0) &&
                 cell.Provinces.Sum(p => (decimal)p.AreaM2) <= cell.AreaM2 &&
                 cell.Provinces.DistinctBy(p => p.ProvinceId).Count() == cell.Provinces.Length, $"{id} provinces/areaM2");
             foreach (var p in cell.Provinces)
@@ -324,6 +339,15 @@ public sealed class EnvironmentMap
         }
         foreach (var line in lines) ctx.Events.Publish(line);
         return lastId;
+    }
+
+    public int WeatherCellIndex(double longitude, double latitude)
+    {
+        if (WeatherCells.IsEmpty) throw new InvalidOperationException("No global weather grid.");
+        var row = Array.BinarySearch(_southwardEdges, -latitude);
+        if (row < 0) row = ~row;
+        var column = (int)Math.Floor((longitude % 360 + 360) * EarthColumns / 360 + 0.5) % EarthColumns;
+        return row * EarthColumns + column;
     }
 
     public WeatherRegion Region(uint cellId)

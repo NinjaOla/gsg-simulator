@@ -25,6 +25,17 @@ internal static class GlobeSurface
             var polar = MathF.Abs(2f * y / Height - 1f);
             var water = Color.Lerp(new Color(20, 91, 137), new Color(13, 45, 83), polar);
             pixels.AsSpan(y * Width, Width).Fill(water);
+            if (climate != null)
+            {
+                var lat = 90 - (y + 0.5) * 180 / Height;
+                for (var x = 0; x < Width; x += stride)
+                {
+                    var cell = climate.WeatherCells[climate.WeatherCellIndex((x + stride / 2.0) * 360 / Width, lat)];
+                    var region = climate.Region(cell);
+                    if (region.Surface == ThermalSurface.Ocean)
+                        pixels.AsSpan(y * Width + x, stride).Fill(ClimateTint(region.Name));
+                }
+            }
             if (y % stride == stride / 2)
                 backdrop.AsSpan(y / stride * WeatherOverlay.Width, WeatherOverlay.Width).Fill(new(water, ThermalSurface.Ocean));
         }
@@ -152,6 +163,10 @@ internal static class GlobeSurface
 
     private static Color ClimateTint(string region) => region switch
     {
+        "Polar ocean" => new(115, 168, 206),
+        "Temperate ocean" => new(33, 78, 143),
+        "Tropical ocean" => new(12, 125, 167),
+        "Monsoon ocean" => new(45, 66, 127),
         "Ice cap" => new(237, 246, 255),
         "Tundra" => new(173, 184, 209),
         "Subarctic" => new(104, 145, 163),

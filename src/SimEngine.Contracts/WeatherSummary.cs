@@ -1,6 +1,13 @@
 namespace SimEngine.Contracts;
 
-public sealed record WeatherSummary(DateOnly Date, StationReading[] Stations);
+public sealed record WeatherSummary(DateOnly Date, StationReading[] Stations)
+{
+    public int GulfHurricaneDay { get; init; }
+    public WeatherGrid? Grid { get; init; }
+}
+
+/// <summary>Daily readings in ascending cell ID order. Geometry stays in the shared world pack.</summary>
+public sealed record WeatherGrid(int[] TemperatureC10, int[] PrecipitationMm10, int[] SoilMm10);
 
 public sealed record StationReading(uint CellId, int TemperatureC10, int AnomalyC10, int ReferenceDepartureC10,
     int MaritimeC10, int RainMm10, int SnowfallMm10, int SnowpackMm10, int SoilMm10, int RunoffMm10,

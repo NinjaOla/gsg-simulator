@@ -8,7 +8,24 @@ public static class WeatherProjection
     public static WeatherSummary Project(IEnvironmentView model)
     {
         ArgumentNullException.ThrowIfNull(model);
-        return new(model.LastSettledDate, [.. model.Stations.Select(id => Project(model.Inspect(id)))]);
+        var cells = model.WeatherCells;
+        WeatherGrid? grid = null;
+        if (!cells.IsEmpty)
+        {
+            grid = new(new int[cells.Length], new int[cells.Length], new int[cells.Length]);
+            for (var i = 0; i < cells.Length; i++)
+            {
+                var day = model.Weather(cells[i]);
+                grid.TemperatureC10[i] = day.TemperatureC10;
+                grid.PrecipitationMm10[i] = day.RainMm10 + day.SnowfallMm10;
+                grid.SoilMm10[i] = day.SoilMm10;
+            }
+        }
+        return new(model.LastSettledDate, [.. model.Stations.Select(id => Project(model.Inspect(id)))])
+        {
+            GulfHurricaneDay = model.GulfHurricaneDay,
+            Grid = grid,
+        };
     }
 
     private static StationReading Project(ClimateReport report)

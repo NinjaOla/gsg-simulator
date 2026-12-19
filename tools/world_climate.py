@@ -105,11 +105,9 @@ def intersections(latitudes, longitudes):
                 for i in tree.query(box):
                     areas[ids[i]] += box.intersection(parts[i]).area
             areas = {key: value for key, value in areas.items() if value >= 1}
-            if not areas:
-                continue
             area = round((y[row] - y[row + 1]) * RADIUS_M * np.deg2rad(2 * half))
             # Normalize overlapping border slivers before quantizing to square metres.
-            scale = min(1, area / sum(areas.values()))
+            scale = area / max(area, sum(areas.values()))
             links = [{"provinceId": key, "areaM2": int(value * scale)} for key, value in sorted(areas.items())
                      if value * scale >= 1]
             mapped.update(p["provinceId"] for p in links)
@@ -141,6 +139,17 @@ def build(directory):
         coast = sum(link["areaM2"] for link in links) < area * 0.5
         surface = "coast" if coast else "desert" if zone == "Desert" else (
             "forest" if zone in ("Tropical rainforest", "Tropical monsoon", "Subarctic") else "grassland")
+        monsoon = zone in ("Tropical monsoon", "Dry winter")
+        if not links:
+            surface = "ocean"
+            if max(t) < 10:
+                zone = "Polar ocean"
+            elif min(t) < 18:
+                zone = "Temperate ocean"
+            elif monsoon:
+                zone = "Monsoon ocean"
+            else:
+                zone = "Tropical ocean"
         normals.append(dict(id=str(key), months=[
             dict(temperatureC10=round(a * 10), precipitationMm10=round(b * 10)) for a, b in zip(t, p)]))
         cell = dict(cellId=key, bodyId=0, region=zone, areaM2=area, normal=str(key),
@@ -148,7 +157,7 @@ def build(directory):
                     surface=surface, provinces=links, neighbors=[])
         if key in stations:
             cell["stationName"] = stations[key]
-        if zone in ("Tropical monsoon", "Dry winter"):
+        if monsoon:
             cell["monsoon"] = True
         if gulf_coast:
             cell["louisianaCoast"] = True

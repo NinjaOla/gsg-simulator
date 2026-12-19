@@ -120,6 +120,59 @@ public sealed class EarthWeatherTests
     }
 
     [Fact]
+    public void RainMapShiftsNorthInSummerAndKeepsStormRainLocal()
+    {
+        static float Rain(int month) => Enumerable.Range(1, 30).Sum(day =>
+            new EarthRainfall(new DateOnly(2024, month, day), 0).Sample(102, 15, ThermalSurface.Forest));
+
+        Assert.True(Rain(7) > 3 * Rain(1));
+        var date = new DateOnly(2024, 9, 10);
+        var storm = new EarthRainfall(date, 1);
+        var quiet = new EarthRainfall(date, 0);
+        Assert.True(storm.Sample(-92, 27, ThermalSurface.Ocean) > quiet.Sample(268, 27, ThermalSurface.Ocean) + 30);
+        Assert.Equal(quiet.Sample(110, 12, ThermalSurface.Ocean), storm.Sample(110, 12, ThermalSurface.Ocean));
+    }
+
+    [Fact]
+    public void OpenWaterReceivesStormRainAndSnowWithoutLandStorage()
+    {
+        var gulf = EarthExamples.Regions[4] with
+        {
+            Surface = ThermalSurface.Ocean, LatitudeE6 = 26_000_000, LouisianaCoast = false,
+        };
+        var polar = gulf with
+        {
+            LatitudeE6 = 85_000_000, Months = [.. Enumerable.Repeat(new MonthlyNormal(-300, 2000), 12)],
+        };
+        var weather = new EarthWeather([gulf, polar], new DateOnly(2024, 9, 1), 7);
+        var days = weather.Step(new Climate(WetChanceE6: 1_000_000, StormRiskE6: 100_000_000));
+        Assert.True(days[0].HurricaneExposure);
+        Assert.True(days[0].RainMm10 >= 300);
+        Assert.False(days[1].HurricaneExposure);
+        Assert.True(days[1].SnowfallMm10 > 0);
+        foreach (var day in days)
+            Assert.Equal((0, 0, 0, 0), (day.SoilMm10, day.RunoffMm10, day.DrySoilDays, day.SnowpackMm10));
+    }
+
+    [Fact]
+    public void WarmerCoastGetsMoreStormRainWithoutExtraEncounters()
+    {
+        var start = new DateOnly(1991, 1, 1);
+        var control = new EarthWeather(EarthExamples.Regions, start, 91);
+        var warm = new EarthWeather(EarthExamples.Regions, start, 91);
+        var increased = false;
+        while (control.NextDate.Year <= 2020)
+        {
+            var reference = control.Step()[4];
+            var changed = warm.Step(new Climate(MeanTemperatureMC: 2_000))[4];
+            Assert.Equal(control.GulfHurricaneDay, warm.GulfHurricaneDay);
+            if (reference.HurricaneExposure && changed.RainMm10 > reference.RainMm10)
+                increased = true;
+        }
+        Assert.True(increased);
+    }
+
+    [Fact]
     public void RegionalSeasonsAndHurricanesEmergeWithoutAnnualQuotas()
     {
         var weather = new EarthWeather(EarthExamples.Regions, new DateOnly(1991, 1, 1), 91);

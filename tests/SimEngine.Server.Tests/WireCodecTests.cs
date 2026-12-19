@@ -1,12 +1,43 @@
 using SimEngine.Client;
 using SimEngine.Contracts;
 using SimEngine.Contracts.Wire;
+using SimEngine.Game.Weather;
+using SimEngine.Game.Worlds;
 using Xunit;
 
 namespace SimEngine.Server.Tests;
 
 public sealed class WireCodecTests
 {
+    [Fact]
+    public void FullWorldStreamsWeatherBeyondNamedStations()
+    {
+        var map = Assert.IsType<EnvironmentMap>(StaticWorld.Load("world_admin1").Environment);
+        var model = new EnvironmentModel(map, new DateOnly(2024, 7, 1), 42);
+        var update = new SessionStreamUpdate { Weather = WeatherProjection.Project(model) };
+        var encoded = WireCodec.Encode(new ServerMessages.StreamUpdatePush(update));
+        var received = Assert.IsType<ServerMessages.StreamUpdatePush>(WireCodec.DecodeServer(encoded));
+        var grid = Assert.IsType<WeatherGrid>(received.Update.Weather!.Grid);
+        Assert.True(map.WeatherCells.Length > map.Stations.Length);
+        Assert.Equal(map.WeatherCells.Length, grid.TemperatureC10.Length);
+        var west = map.WeatherCellIndex(-69, -4);
+        var east = map.WeatherCellIndex(-60, -3);
+        Assert.NotEqual(west, east);
+        Assert.DoesNotContain(map.WeatherCells[west], map.Stations);
+        Assert.Equal(west, map.WeatherCellIndex(291, -4));
+        Assert.Equal(map.WeatherCellIndex(180, 0), map.WeatherCellIndex(-180, 0));
+        Assert.Equal(ThermalSurface.Ocean, map.Region(map.WeatherCells[map.WeatherCellIndex(-150, 0)]).Surface);
+        for (var i = 0; i < map.WeatherCells.Length; i++)
+        {
+            var day = model.Weather(map.WeatherCells[i]);
+            var region = map.Region(map.WeatherCells[i]);
+            Assert.Equal(i, map.WeatherCellIndex(region.LongitudeE6 / 1e6, region.LatitudeE6 / 1e6));
+            Assert.Equal(day.TemperatureC10, grid.TemperatureC10[i]);
+            Assert.Equal(day.RainMm10 + day.SnowfallMm10, grid.PrecipitationMm10[i]);
+            Assert.Equal(day.SoilMm10, grid.SoilMm10[i]);
+        }
+    }
+
     [Fact]
     public void Narrative_RoundTripsAndSurvivesEventFloodAndResyncWithoutDuplicates()
     {

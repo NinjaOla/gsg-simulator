@@ -47,6 +47,8 @@ int lobbyIndex = 0;
 int countryIndex = 0;
 CountryState[] countries = [];
 TextBlock? status = null;
+TextBlock? date = null;
+bool showUiText = true;
 
 var globes = new List<(Entity Entity, Texture Texture)>();
 GlobeOrbitCameraController? orbit = null;
@@ -55,13 +57,14 @@ ClimateOverlay? climate = null;
 Entity? borderEntity = null;
 StackPanel? overlay = null;
 var globeLabels = new Canvas();
+var stationMarkers = new Canvas();
 var gameHud = new UniformGrid();
 Scene? activeScene = null;
 Entity? activeCameraEntity = null;
 bool inMainMenu = true;
 Texture? starfield = null;
 const float GlobeRadius = 4.5f;
-const string CameraHelp = "Wheel: zoom   Right drag: orbit   Home: reset";
+const string CameraHelp = "Wheel: zoom   Right drag: orbit   Home: reset   U: toggle UI text";
 
 try
 {
@@ -98,9 +101,17 @@ void Start(Scene rootScene)
     };
 
     status = new TextBlock { TextSize = 22f, TextColor = new Color(210, 219, 230), Font = menuFont };
+    date = new TextBlock
+    {
+        TextSize = 22f, TextColor = new Color(210, 219, 230), Font = menuFont,
+        HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
+        Margin = new Thickness(0, 20, 20, 0), Visibility = Visibility.Collapsed,
+    };
     overlay.Children.Add(status);
     gameHud.Children.Add(overlay);
+    gameHud.Children.Add(date);
     gameHud.Children.Add(globeLabels);
+    gameHud.Children.Add(stationMarkers);
     menu = new StrideMainMenu(menuFont, selection.WorldId, playerName, address,
         BeginSession, game.Exit, selection.IsPreview ? Preview : null);
     page.RootElement = menu.Root;
@@ -211,6 +222,8 @@ void Update(Scene _, GameTime gameTime)
     if (closing is null && game.Input.IsKeyPressed(Keys.Escape))
     {
         UiTelemetry.RecordAction("stride", "Leave session");
+        overlay!.Visibility = Visibility.Visible;
+        date!.Visibility = Visibility.Collapsed;
         status!.Text = "Leaving session...";
         closing = CloseSession();
     }
@@ -249,6 +262,7 @@ void Update(Scene _, GameTime gameTime)
             }
             globes.Clear();
             globeLabels.Children.Clear();
+            stationMarkers.Children.Clear();
             activeScene!.Entities.Remove(borderEntity!);
             borderEntity = null;
             orbit = null;
@@ -256,12 +270,21 @@ void Update(Scene _, GameTime gameTime)
             activeCameraEntity?.Remove<GlobePickScript>();
         }
 
-        overlay!.VerticalAlignment = VerticalAlignment.Center;
+        showUiText = true;
+        globeLabels.Visibility = Visibility.Visible;
+        overlay!.Visibility = Visibility.Visible;
+        date!.Visibility = Visibility.Collapsed;
+        overlay.VerticalAlignment = VerticalAlignment.Center;
         menu!.ShowMain();
         page.RootElement = menu.Root;
         inMainMenu = true;
         return;
     }
+
+    if (orbit is not null && game.Input.IsKeyPressed(Keys.U))
+        showUiText = !showUiText;
+    globeLabels.Visibility = showUiText ? Visibility.Visible : Visibility.Collapsed;
+    overlay!.Visibility = Visibility.Visible;
 
     if (setup is not null)
     {
@@ -269,14 +292,25 @@ void Update(Scene _, GameTime gameTime)
     }
     else if (orbit is not null)
     {
+        overlay.Visibility = showUiText ? Visibility.Visible : Visibility.Collapsed;
         status!.Text = $"Map preview   Esc: main menu\n{CameraHelp}{orbit.TargetHelp}";
+    }
+
+    if (orbit is not null && connection.State is { } clock)
+    {
+        date!.Text = $"{clock.CurrentDate:yyyy-MM-dd HH:mm}";
+        date.Visibility = Visibility.Visible;
+    }
+    else
+    {
+        date!.Visibility = Visibility.Collapsed;
     }
 
     if (weather is not null && orbit is not null)
     {
         var state = connection.State;
         weather.Update(game.Input, game.GraphicsContext.CommandList, orbit, state?.CurrentDate,
-            state?.TickDuration ?? TimeSpan.FromHours(1), state?.Weather);
+            state?.TickDuration ?? TimeSpan.FromHours(1), state?.Weather, showUiText);
     }
 }
 
@@ -386,7 +420,7 @@ void UpdateSession(TextBlock text, SessionSetup options)
         orbit is { InOverview: false } && orbit.Target.Body is not { Id: not "earth" })
     {
         if (climate != null)
-            readings = climate.Readings(summary.Date);
+            readings = climate.Readings(summary);
         var time = new EarthTemperature(state.CurrentDate, state.TickDuration);
         foreach (var s in summary.Stations)
         {
@@ -395,7 +429,8 @@ void UpdateSession(TextBlock text, SessionSetup options)
             readings += $"\n{station.Name} [{s.CellId}]: {temperature / 10m:F1} C   rain {s.RainMm10 / 10m:F1} mm   snow {s.SnowfallMm10 / 10m:F1} mm   {s.Hazards}";
         }
     }
-    text.Text = $"{role}   {state.CurrentDate:yyyy-MM-dd HH:mm}   Tick {state.TickNumber}   {state.Stage}   Speed {state.Speed}\n" +
+    overlay!.Visibility = showUiText || error is not null ? Visibility.Visible : Visibility.Collapsed;
+    text.Text = $"{role}   Tick {state.TickNumber}   {state.Stage}   Speed {state.Speed}\n" +
         $"Space: pause/resume   Up/Down: speed   Esc: main menu\n{CameraHelp}{orbit?.TargetHelp}{readings}{news}{notice}";
     if (game.Input.IsKeyPressed(Keys.Space))
     {
@@ -495,7 +530,7 @@ void StartGameScene(string geoJsonPath, SpaceMap? space)
         if (connection.State?.WorldId == "world_admin1" && connection.ClimateMap is { } map)
             climate = new ClimateOverlay(game.GraphicsDevice, earth.Get<ModelComponent>(), picker, map);
         weather = new WeatherOverlay(game.GraphicsDevice, earth.Get<ModelComponent>(), backdrop, status!.Font,
-            globeLabels, climate, connection.ClimateMap);
+            stationMarkers, climate, connection.ClimateMap);
         picker.MapModes = weather.Modes.Panel;
         gameHud.Children.Add(weather.Panel);
         gameHud.Children.Add(weather.Modes.Panel);

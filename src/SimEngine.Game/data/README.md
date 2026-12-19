@@ -119,7 +119,14 @@ There is no additional greenhouse or glacial shift in this scenario.
 - Cell edges are midpoints between samples. The builder intersects the
   Natural Earth polygons with those cells in a spherical equal-area projection,
   joining both halves of the date-line cell. All 4,596 land provinces overlap
-  at least one of 7,833 cells. Moon and Mars are explicitly disabled.
+  at least one of 7,833 land or coastal cells. The other 10,215 cells are
+  open water with no province links. Moon and Mars are explicitly disabled.
+- Open water uses the same air temperature and precipitation data, not sea
+  surface temperature. A warmest month below 10 C gives polar ocean; otherwise
+  a coldest month below 18 C gives temperate ocean. Warmer water cells use
+  tropical or monsoon classes according to the seasonal rainfall rules.
+  Upwind links cross coastlines. Marine rain and snow do not accumulate
+  as soil water, runoff or snowpack. Mixed cells retain the land water balance.
 - Thirteen broad climate classes use temperature extremes, rainfall and
   hemisphere-aware seasonality. These are gameplay approximations, not a
   published Köppen map. A province label is its largest class by area;

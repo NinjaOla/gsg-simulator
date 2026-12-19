@@ -177,7 +177,8 @@ Replace it with regional wet-day counts when available.
 ```text
 P = local monthly normal (mm); D = actual days in this month
 p = clamp(P / (12.4 × D), 0.01, 0.80)            (no ordinary rain if P = 0)
-q = 0.70 × p + 0.30 × wetYesterday + pulse × min(p, 1 - p)
+memory = 0.30 (0.30 + p / 4 for monsoon stations)
+q = (1 - memory) × p + memory × wetYesterday + pulse × min(p, 1 - p)
 if uniform draw in [0,1) < q:
     precipitation = P / (D × p) × U(0.250, 1.750)
 else:
@@ -185,7 +186,8 @@ else:
 ```
 
 `wetYesterday` is 0 or 1. At fixed `p` without a pulse, the long-run wet
-fraction tends to `p` because `0.70p + 0.30p = p`. Using `p`, not today's
+fraction tends to `p` because both terms average to `p` before weighting.
+This lengthens wet spells and breaks most in locally wet months. Using `p`, not today's
 `q`, to set intensity lets wet spells accumulate. The expectation is
 approximately the normal, not a quota the last week must fill.
 
@@ -199,7 +201,7 @@ Two effects contribute to `pulse`:
   upwind p)`. A wet day upwind of a ridge is less influential than on a plain.
 
 **Bangkok in September:** `343.6 / (30 × 12.4) = 0.924`, capped at `p = 0.8`.
-After a wet day with a +0.10 pulse, `q = 0.56 + 0.30 + 0.02 = 0.88`.
+After a wet day with a +0.10 pulse, `q = 0.40 + 0.50 + 0.02 = 0.92`.
 A draw of 0.62 gives rain. At intensity 1.20 the amount is
 `343.6 / (30 × 0.8) × 1.20 = 17.18 mm` (17.1 mm in fixed point).
 January's `p` is only about 0.063. In Singapore, **December** is much wetter
@@ -233,9 +235,15 @@ on day three roll `6/18`; then end. The game does not draw tomorrow's
 outcome today. This compresses distinct dates into consecutive days and
 disallows overlapping episodes, slightly reducing simulated counts.
 
+In the full Earth grid, open-water cells inside the encounter box receive
+the storm rainfall floor throughout the episode. This is regional exposure,
+not a storm track. Coastal cells use the separate Louisiana draw below.
+
 Nine storms also had a qualifying fix in 27–30°N, 89–91°W. At episode start,
 use `9/32` to flag Louisiana exposure for this episode. In that case the
-New Orleans profile receives a minimum 30 mm/day of rain. This deliberately
+New Orleans profile receives a baseline minimum 30 mm/day of rain. The floor
+changes by 7% per degree of local climate shift (limited to ±5°C), a rough
+moisture proxy, not a prediction of intensification. This deliberately
 adds a small wet bias because the normals already include historical storms.
 It is a gameplay stress case, **not** a city strike probability or wind,
 storm-surge or track model. Coastal exposure could interrupt port operations

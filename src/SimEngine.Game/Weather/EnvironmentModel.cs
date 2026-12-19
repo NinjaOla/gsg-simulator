@@ -17,6 +17,7 @@ internal sealed class BodyState
     private readonly Dictionary<string, Climate> _regions = new(StringComparer.Ordinal);
     private readonly Dictionary<int, Climate> _fields = [];
     private readonly long _coastalArea;
+    internal int GulfHurricaneDay => _coastalArea > 0 ? Weather.GulfHurricaneDay : 0;
 
     internal BodyState(BodyMap body, DateOnly start, ulong seed)
     {
@@ -79,6 +80,8 @@ internal sealed class BodyState
 
 public interface IEnvironmentView
 {
+    int GulfHurricaneDay => 0;
+    ImmutableArray<uint> WeatherCells => [];
     DateOnly LastSettledDate { get; }
     ImmutableArray<uint> Stations { get; }
     WeatherDay Weather(uint cellId);
@@ -100,6 +103,8 @@ public sealed class EnvironmentModel : IEnvironmentView
     private readonly List<EnvironmentalInput> _eligible = [];
     public DateOnly LastSettledDate { get; private set; }
     public ImmutableArray<uint> Stations => Map.Stations;
+    public ImmutableArray<uint> WeatherCells => Map.WeatherCells;
+    public int GulfHurricaneDay => Bodies.Max(body => body.GulfHurricaneDay);
 
     public EnvironmentModel(EnvironmentMap map, DateOnly start, ulong seed) : this(map, start, seed, null) { }
 

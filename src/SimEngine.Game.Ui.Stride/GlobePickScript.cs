@@ -14,6 +14,7 @@ internal sealed class GlobePickScript : SyncScript
     public required GlobeOrbitCameraController Orbit { get; init; }
     public UIElement? MapModes { get; set; }
     public (uint Id, string Name)? SelectedProvince { get; private set; }
+    public (double Longitude, double Latitude)? SelectedLocation { get; private set; }
 
     public override void Update()
     {
@@ -56,6 +57,7 @@ internal sealed class GlobePickScript : SyncScript
             return;
         }
         var result = ProvinceIndex.Lookup(lon, lat);
+        SelectedLocation = (lon, lat);
         SelectedProvince = result.IsInside && uint.TryParse(result.Id, out var id) ? (id, result.Name) : null;
 
         var mode = result.IsInside ? "inside" : "nearest";
