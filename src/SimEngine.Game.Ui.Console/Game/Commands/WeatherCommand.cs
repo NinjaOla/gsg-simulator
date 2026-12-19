@@ -59,7 +59,7 @@ public sealed class WeatherCommand : ICommand
             if (args.Length == 0) continue;
             foreach (var source in s.Sources)
             {
-                var label = LocalizationCatalog.Current.Format(map.LabelKey(source.SourceId));
+                var label = session.State.Labels.Format(map.LabelKey(source.SourceId));
                 AnsiConsole.WriteLine($"  {label} since {source.Effective:yyyy-MM-dd}: {source.Input} {source.Unit}, " +
                     $"{source.ShiftMC} mC, {source.ChancePointsE6 / 10000m} wet points, intensity {source.IntensityE6 / 10000m}%, " +
                     $"noise {source.VariabilityE6 / 10000m}%, evaporation {source.EvaporationE6 / 10000m}%, " +

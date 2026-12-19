@@ -20,7 +20,7 @@ map renderer gets GeoJSON rather than an LFS pointer.
 
 ```sh
 git lfs install --local
-git lfs pull --include="data/full-world/marineregions/world_eez.geojson"
+git lfs pull --include="src/SimEngine.Game/data/packs/earth/worlds/world_admin1/marineregions/world_eez.geojson"
 dotnet run --project src/SimEngine.Game.Ui.Console
 ```
 
@@ -48,7 +48,7 @@ See the [Stride guide](src/SimEngine.Game.Ui.Stride/README.md) for lobby,
 camera and multiplayer controls.
 
 New games start on **January 1, 2000** unless the host chooses another date.
-On **World (Earth, Moon, Mars)**, Earth uses [1981–2010 climate normals](data/README.md#earth-climate).
+On **World (Earth, Moon, Mars)**, Earth uses [1981–2010 climate normals](src/SimEngine.Game/data/README.md#earth-climate).
 Use `weather` for simulated station readings or `weather province Oslo` for
 the province's climate zone and monthly averages. In Stride, press **W** to
 show climate regions and click a province to inspect it.
@@ -137,9 +137,9 @@ only to loopback. Without `--host` or `--listen`, the server listens on
 
 ## Worlds and saves
 
-The [data guide](data/README.md) lists the four shipped worlds, starting
+The [data guide](src/SimEngine.Game/data/README.md) lists the four shipped worlds, starting
 values, country definitions and marine data. Edit
-[`data/setup/defaults.json`](data/setup/defaults.json) and rebuild to change
+[`defaults.json`](src/SimEngine.Game/data/packs/core/setup/defaults.json) and rebuild to change
 new-game defaults. Both clients let the host override the starting date.
 
 Clients load static content locally. The server checks a hash of the chosen
@@ -348,12 +348,12 @@ when done. Do not rely on delivery order between parallel systems.
 
 ### Narrative events
 
-Every two years a random country hosts the [Olympics](data/events/olympics.json)
+In scenarios using the [Olympics pack](src/SimEngine.Game/data/packs/olympics/events/olympics.json), every two years a random country hosts the Olympics
 and pays 500 treasury units. All countries see the announcement. From the
 default 2000 start, the first Winter Games are in 2002, then Summer in 2004.
 Use `news` to see recent headlines, `decisions` to list pending choices and
 `choose <instanceId> <optionId>` to respond. See the
-[event pack guide](data/events/README.md) for modding and examples.
+[event pack guide](src/SimEngine.Game/data/events/README.md) for modding and examples.
 
 ### Adding features
 

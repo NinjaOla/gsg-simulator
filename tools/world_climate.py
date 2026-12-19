@@ -1,4 +1,4 @@
-"""Offline builder for the world_admin1 environment. See data/README.md."""
+"""Offline builder for the world_admin1 environment. See src/SimEngine.Game/data/README.md."""
 
 from argparse import ArgumentParser
 from collections import Counter, defaultdict
@@ -13,7 +13,8 @@ import shapely as geo
 from shapely.geometry import shape
 
 
-ROOT = Path(__file__).resolve().parents[1] / "data"
+ROOT = Path(__file__).resolve().parents[1] / "src" / "SimEngine.Game" / "data"
+WORLD = ROOT / "packs/earth/worlds/world_admin1"
 SOURCE = "https://psl.noaa.gov/thredds/fileServer/Datasets/ncep.reanalysis.derived/surface_gauss/"
 RADIUS_M = 6_371_000
 MONTH_DAYS = [31, 28 + 7 / 30, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
@@ -77,7 +78,7 @@ def equal_area(points):
 
 
 def intersections(latitudes, longitudes):
-    features = json.loads((ROOT / "full-world/states/world_admin1.geojson").read_bytes())["features"]
+    features = json.loads((WORLD / "states/world_admin1.geojson").read_bytes())["features"]
     ids, parts = [], []
     louisiana = next(f["properties"]["province_id"] for f in features if f["properties"]["iso_3166_2"] == "US-LA")
     for feature in features:
@@ -163,11 +164,11 @@ def build(directory):
             cell["upwind"] = upwind
     if not stations.keys() <= cells.keys():
         raise ValueError("Station outside mapped cells")
-    bodies = json.loads((ROOT / "full-world/space.json").read_bytes())["bodies"]
+    bodies = json.loads((WORLD / "space.json").read_bytes())["bodies"]
     profile = dict(version=1, worldId="world_admin1", stations=sorted(stations),
                    disabledProvinces=sorted(body["gateway"] for body in bodies if body["id"] != "earth"),
                    layers=[], bindings=[], normals=normals, cells=list(cells.values()))
-    output = ROOT / "environment/world_admin1.json"
+    output = WORLD / "environment/world_admin1.json"
     with output.open("w", encoding="utf8", newline="\n") as file:
         # One line per spatial record keeps regenerated diffs local.
         encoder = json.JSONEncoder(separators=(",", ":"))

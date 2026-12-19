@@ -147,12 +147,16 @@ internal sealed class StrideMainMenu
         var name = host ? Field("Player name", _name, 24) : null;
         var port = host ? Field("TCP port", ServerProcess.DefaultPort.ToString(CultureInfo.InvariantCulture), 5) : null;
         var world = Label($"World: {WorldCatalog.All[_world].DisplayName}", 21, Color.White);
+        string DefaultDate() => (WorldCatalog.All[_world].StartDate ?? setup.StartDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        EditText? dateField = null;
         AddButton(world, () =>
         {
+            var previousDate = DefaultDate();
             _world = (_world + 1) % WorldCatalog.All.Count;
             world.Text = $"World: {WorldCatalog.All[_world].DisplayName}";
+            if (dateField?.Text == previousDate) dateField.Text = DefaultDate();
         }, "Cycle world");
-        var date = Field("Start date (yyyy-MM-dd)", setup.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), 10);
+        var date = dateField = Field("Start date (yyyy-MM-dd)", DefaultDate(), 10);
         var seed = Field("Seed (0 = random)", "0", 20);
         FinishForm(host ? "Host game" : "Open lobby", () =>
         {

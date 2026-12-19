@@ -130,7 +130,7 @@ public static class LobbyScreen
             }
 
             var country = state.GetControlledCountry(player.Id);
-            var labels = LocalizationCatalog.Current;
+            var labels = lobby.State.Labels;
             players.AddRow(name, role, Markup.Escape(country == null ? labels.Format("ui.lobby.spectator")
                 : labels.Country(country.Tag, country.DisplayName)));
         }
@@ -168,7 +168,7 @@ public static class LobbyScreen
             .Select(p => p.ControlledEntityId).ToHashSet();
         var choices = lobby.State.Countries
             .Where(c => c.ControllableEntityId is not null && !taken.Contains(c.ControllableEntityId))
-            .Select(c => (Id: c.ControllableEntityId, Label: $"{c.Tag} - {LocalizationCatalog.Current.Country(c.Tag, c.DisplayName)}"))
+            .Select(c => (Id: c.ControllableEntityId, Label: $"{c.Tag} - {lobby.State.Labels.Country(c.Tag, c.DisplayName)}"))
             .Append((Id: (uint?)null, Label: "Spectate"));
         var choice = AnsiConsole.Prompt(new SelectionPrompt<(uint? Id, string Label)>()
             .Title("Choose a country or spectate")

@@ -6,6 +6,8 @@
   "required": ["schemaVersion", "events"],
   "properties": {
     "schemaVersion": { "const": 1 },
+    "replace": { "type": "array", "items": { "$ref": "#/$defs/story" } },
+    "disable": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/text" } },
     "events": { "type": "array", "items": { "$ref": "#/$defs/story" } }
   },
   "$defs": {

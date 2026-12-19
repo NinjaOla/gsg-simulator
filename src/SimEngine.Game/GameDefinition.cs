@@ -16,6 +16,8 @@ public sealed record GameManifest(
     string ContentHash,
     IReadOnlyList<string> EnabledFeatures)
 {
+    public IReadOnlyList<string> PackVersions { get; init; } = [];
+
     internal IReadOnlyDictionary<string, string> ToSaveMetadata()
     {
         if (string.IsNullOrWhiteSpace(GameId))
@@ -38,7 +40,7 @@ public sealed record GameManifest(
             throw new ArgumentException("ContentHash cannot be blank.", nameof(ContentHash));
         }
 
-        return new Dictionary<string, string>(StringComparer.Ordinal)
+        var metadata = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             [GameManifestMetadata.GameIdKey] = GameId,
             [GameManifestMetadata.ScenarioIdKey] = ScenarioId,
@@ -48,6 +50,8 @@ public sealed record GameManifest(
                 GameManifestMetadata.FeatureSeparator,
                 EnabledFeatures.OrderBy(feature => feature, StringComparer.Ordinal)),
         };
+        if (PackVersions.Count != 0) metadata[GameManifestMetadata.PacksKey] = string.Join(',', PackVersions);
+        return metadata;
     }
 }
 
@@ -94,14 +98,17 @@ public sealed class GameDefinition
             ScenarioId: scenarioId,
             ContentVersion: contentVersion,
             ContentHash: contentHash,
-            EnabledFeatures: enabledFeatures ?? asset?.DefaultFeatures ?? ["movement"]);
+            EnabledFeatures: enabledFeatures ?? asset?.DefaultFeatures ?? ["movement"])
+        {
+            PackVersions = asset?.PackVersions ?? [],
+        };
 
         // A save's explicit feature list must reproduce its original system RNG keys.
         var systems = new List<ISimulationSystem>
         {
             new PopulationSystem(),
             new EconomySystem(),
-            new NarrativeSystem(EventCatalog.Load(EventCatalog.Files())),
+            new NarrativeSystem(EventCatalog.Load(asset?.EventFiles ?? [])),
         };
         if (manifest.EnabledFeatures.Contains("movement"))
         {

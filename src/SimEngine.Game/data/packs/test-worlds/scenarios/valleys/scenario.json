@@ -1,0 +1,5 @@
+{
+  "id": "valleys", "name": "Grid 4  (enchanted valleys sandbox)", "order": 5,
+  "world": "test-worlds:grid4", "countries": "scenarios/grid4/grid4.countries.json",
+  "environment": "scenarios/valleys/valleys.json"
+}

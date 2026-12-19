@@ -19,14 +19,7 @@ public sealed class ContentHashGateTests : IAsyncLifetime
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(1);
 
     // The hash a compatible client computes locally from the same world content.
-    private static readonly string MatchingHash = ContentHasher.ComputeFromFiles(
-        [
-            WorldCatalog.ResolvePath(WorldCatalog.Find(WorldId)!),
-            WorldCatalog.ResolveCountriesPath(WorldCatalog.Find(WorldId)!),
-            WorldCatalog.SetupPath,
-            .. Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Worlds", "events"), "*.json"),
-        ],
-        GameContentDefaults.ContentVersion);
+    private static readonly string MatchingHash = StaticWorld.Load(WorldId).ContentHash;
 
     private ServerTestHarness _harness = null!;
 

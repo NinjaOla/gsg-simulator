@@ -21,7 +21,9 @@ public sealed partial class LocalizationCatalog
 
     private LocalizationCatalog(CultureInfo culture) => _culture = culture;
 
-    public static LocalizationCatalog Load(string language, string? root = null)
+    public static LocalizationCatalog Load(string language, string? root = null) => Load(language, root, []);
+
+    public static LocalizationCatalog Load(string language, string? root, IReadOnlyList<string> overlays)
     {
         root ??= Path.Combine(AppContext.BaseDirectory, "localization");
         var culture = CultureInfo.GetCultureInfo(string.IsNullOrEmpty(language) ? "en" : language);
@@ -35,9 +37,10 @@ public sealed partial class LocalizationCatalog
         languages.Push("en");
         var entries = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var name in languages)
+        foreach (var source in new[] { root }.Concat(overlays))
         {
-            var directory = Path.Combine(root, name);
-            if (name != "en" && !Directory.Exists(directory))
+            var directory = Path.Combine(source, name);
+            if ((name != "en" || source != root) && !Directory.Exists(directory))
             {
                 continue;
             }

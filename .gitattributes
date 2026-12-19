@@ -1,1 +1,1 @@
-data/full-world/marineregions/world_eez.geojson filter=lfs diff=lfs merge=lfs -text
+src/SimEngine.Game/data/packs/earth/worlds/world_admin1/marineregions/world_eez.geojson filter=lfs diff=lfs merge=lfs -text

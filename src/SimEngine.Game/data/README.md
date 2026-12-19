@@ -1,6 +1,7 @@
 # World data and game setup
 
-[`WorldCatalog`](../src/SimEngine.Game/Worlds/WorldCatalog.cs) lists the
+Content lives in `src/SimEngine.Game/data/` under the game project.
+[`WorldCatalog`](../Worlds/WorldCatalog.cs) lists the
 playable worlds. Land geometry comes from Natural Earth or the synthetic
 test grid. Country ownership, capitals and starting values are game data.
 The [marine overlay](#marine-regions-eez-overlay) is a separate dataset.
@@ -9,21 +10,80 @@ The [marine overlay](#marine-regions-eez-overlay) is a separate dataset.
 
 | Catalog ID | Source directory | Provinces | Countries |
 | --- | --- | ---: | ---: |
-| `grid4` | `custom-test/` | 4 | 2 |
-| `germany_admin1` | `germany-test/` | 16 | 1 |
-| `europe_west_admin1` | `europe-west/` | 216 | 10 |
-| `world_admin1` | `full-world/` | 4,596 | 251 |
+| `grid4`, `climate`, `valleys` | `packs/test-worlds/worlds/grid4/` | 4 | 2 |
+| `germany_admin1` | `packs/earth/worlds/germany_admin1/` | 16 | 1 |
+| `europe_west_admin1` | `packs/earth/worlds/europe_west_admin1/` | 216 | 10 |
+| `world_admin1` | `packs/earth/worlds/world_admin1/` | 4,596 | 251 |
 
-Each world pairs `<id>.geojson` with `<id>.countries.json`. The full world
-keeps these in `states/` and `countries/` respectively. All worlds share
-[`setup/defaults.json`](setup/defaults.json).
+## Making a mod
+
+Built-in packs and enabled mods use the same JSON format. To try the included
+[quiet-summer](mods/quiet-summer/pack.json) example, put `["quiet-summer"]` in
+[mods/enabled.json](mods/enabled.json), rebuild and restart both client and server.
+It disables just the summer Olympics on Grid 4 and the full Earth. Restore `[]`
+to turn it off. For an installed game, edit `Worlds/mods/` beside the executable
+instead. Clean stale output after deleting or renaming content.
+
+For a new fantasy world, create this tree and enable `realms`:
+
+```text
+mods/realms/
+  pack.json
+  worlds/eldoria/world.json
+  worlds/eldoria/provinces.geojson
+  scenarios/kings/scenario.json
+  scenarios/kings/countries.json
+  scenarios/kings/events/          optional scenario-only event files
+  localization/en/                 optional JSON labels
+```
+
+**pack.json** (ID must match the directory; use letters, digits, `_` and `-`):
+
+```json
+{ "id": "realms", "version": "1.0.0" }
+```
+
+**world.json** (paths relative to this map; `space`, `environment` and `marine` are optional):
+
+```json
+{ "provinces": "provinces.geojson" }
+```
+
+**scenario.json** (globally unique scenario ID, also used as the network and save world ID):
+
+```json
+{
+  "id": "realms-kings", "name": "Age of Kings", "world": "realms:eldoria",
+  "countries": "scenarios/kings/countries.json", "startDate": "1200-01-01"
+}
+```
+
+Start with the grid's [map](packs/test-worlds/worlds/grid4/grid4.geojson) and
+[countries](packs/test-worlds/scenarios/grid4/grid4.countries.json). Scenario paths
+are pack-relative; use `/` and no parent segments. Another scenario can reuse
+the map and supply different countries, `startDate`, `environment` and events.
+An environment profile's `worldId` must match the scenario ID. `order` controls
+menu position (default 100, then ID). The host can change the start date.
+
+Core loads first. A scenario and its pack may list pack IDs in `requires`;
+dependencies load before the pack that needs them. Reference maps as `pack:folder`.
+Then scenario events load, followed by enabled mods whose `targets` include this
+scenario ID, in enabled-list order. A mod without targets can provide its own
+scenarios or be an explicit dependency. Enable mod dependencies too. Missing or
+cyclic dependencies and duplicate IDs are errors. See the [event guide](events/README.md).
+For each language, active packs can override [shared labels](localization/README.md)
+in load order. Localization files and marine geometry are presentation-only.
+
+Saves record the ordered pack versions. Active manifests, defaults, simulation
+assets and event files enter the content hash, not unrelated mods. Start a new
+game after migrating from the old flat layout; old hashes will not match.
 
 Projects copy these into their build output (`Worlds/` for `WorldCatalog`,
 `TestAssets/` for unit-test path constants) via `<Content Include>` links.
 
 ## New-game setup
 
-Edit `setup/defaults.json` and rebuild to copy it to `Worlds/setup/defaults.json`.
+Edit [defaults.json](packs/core/setup/defaults.json) and rebuild to copy it to `Worlds/packs/core/setup/defaults.json`.
 `SimEngine.Game` reads these settings for new games. All fields are required;
 unknown fields are rejected. Use integers for fixed-point values.
 
@@ -45,7 +105,7 @@ files in their hash are incompatible with current clients.
 
 ## Earth climate
 
-[World's environment profile](environment/world_admin1.json) uses 1981–2010
+[World's environment profile](packs/earth/worlds/world_admin1/environment/world_admin1.json) uses 1981–2010
 monthly means from the NCEP/NCAR Reanalysis 1. Data provided by the
 [NOAA Physical Sciences Laboratory, Boulder, Colorado, USA](https://psl.noaa.gov/):
 [2 m air temperature](https://psl.noaa.gov/thredds/fileServer/Datasets/ncep.reanalysis.derived/surface_gauss/air.2m.mon.ltm.1981-2010.nc)
@@ -81,28 +141,6 @@ The builder downloads the two NetCDF files if absent and verifies their
 SHA-256 checksums. Rebuild the game after regeneration. Both the profile
 and the shared new-game setup are part of the content hash.
 
-### Suggested scenario layout (not loaded yet)
-
-Keep geography shared across start dates. Add a folder per scenario only when
-the same map needs multiple starting states:
-
-```text
-data/
-  setup/defaults.json
-  full-world/
-    states/world_admin1.geojson
-    countries/world_admin1.countries.json
-    scenarios/
-      2000/
-        scenario.json     # scenario ID, display name, start date, world ID
-        countries.json    # overrides keyed by country tag
-        provinces.json    # overrides keyed by stable province_id
-```
-
-Apply shared defaults first, authored world data second, and scenario overrides
-last. Keep scenario files sparse, reject unknown identifiers, and hash only
-the selected scenario's files alongside its world and defaults.
-
 ## `grid4.geojson`
 
 Handcrafted 2x2 grid of unit squares, four features (`A`, `B`, `C`, `D`).
@@ -130,7 +168,7 @@ Each feature now includes:
 ## Countries files
 
 `GameWorldSeeder` creates a controllable country with a treasury for each
-entry. For example, [`grid4.countries.json`](custom-test/grid4.countries.json)
+entry. For example, [`grid4.countries.json`](packs/test-worlds/scenarios/grid4/grid4.countries.json)
 assigns provinces 1 and 2 to Alpha, province 3 to Beta and leaves 4 unowned.
 
 ```json
@@ -144,14 +182,14 @@ not this file.
 
 ## Marine regions (EEZ overlay)
 
-`full-world/marineregions/world_eez.geojson` is a **271,896,521-byte Git LFS
+`packs/earth/worlds/world_admin1/marineregions/world_eez.geojson` is a **271,896,521-byte Git LFS
 object**. If the file begins with `version https://git-lfs.github.com/spec/v1`,
 you have the pointer, not the geometry. Install [Git LFS](https://git-lfs.com/)
 and run from the repository root:
 
 ```sh
 git lfs install --local
-git lfs pull --include="data/full-world/marineregions/world_eez.geojson"
+git lfs pull --include="src/SimEngine.Game/data/packs/earth/worlds/world_admin1/marineregions/world_eez.geojson"
 dotnet build src/SimEngine.Game.Ui.Console
 ```
 
@@ -197,7 +235,7 @@ Regenerated by an offline C# tool (streams the ~100 MB upstream file with
 root:
 
 ```powershell
-dotnet run --project tools/SimEngine.WorldGen -- data/europe-west
+dotnet run --project tools/SimEngine.WorldGen -- europe-staging
 ```
 
 The tool downloads `ne_10m_admin_1_states_provinces.geojson` into the output
@@ -211,7 +249,7 @@ edit `curatedCountryNames` in `tools/SimEngine.WorldGen/Program.cs`.
 ### Reproduction (world_admin1)
 
 Generate both files in a staging directory, then review them before copying
-the GeoJSON to `full-world/states/` and the country file to `full-world/countries/`:
+the GeoJSON to `packs/earth/worlds/world_admin1/states/` and the country file to `packs/earth/scenarios/modern/`:
 
 ```sh
 dotnet run --project tools/SimEngine.WorldGen -- --all world-staging

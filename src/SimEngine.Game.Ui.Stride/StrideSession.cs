@@ -120,7 +120,7 @@ internal sealed class StrideSession(ILoggerFactory? loggerFactory) : IAsyncDispo
             {
                 Name = $"{setup.PlayerName}'s game",
                 WorldId = asset.WorldId,
-                StartDate = new DateTimeOffset((setup.StartDate ?? GameSetup.Load().StartDate).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
+                StartDate = new DateTimeOffset((setup.StartDate ?? asset.StartDate ?? GameSetup.Load().StartDate).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
                 Seed = setup.Seed == 0 ? (ulong)DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() : setup.Seed,
             }, ct);
             joined = await client.JoinGameAsync(listing.SessionId, world.ContentHash, ct);

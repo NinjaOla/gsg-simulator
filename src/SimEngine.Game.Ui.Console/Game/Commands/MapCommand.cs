@@ -53,7 +53,7 @@ public sealed class MapCommand : ICommand
         var outputPath = GameTempDirectory.GetPath(
             $"map-{worldId}-{DateTime.Now:yyyyMMdd-HHmmss}.png");
 
-        var marineRegionsPath = WorldCatalog.ResolveMarineRegionsPath();
+        var marineRegionsPath = asset.MarinePath;
         var marineOverlay = File.Exists(marineRegionsPath) ? marineRegionsPath : null;
 
         try

@@ -7,7 +7,7 @@ using SimEngine.Ids;
 
 namespace SimEngine.Game.Narrative;
 
-internal sealed record EventPack(int SchemaVersion, EventSpec[] Events);
+internal sealed record EventPack(int SchemaVersion, EventSpec[] Events, EventSpec[]? Replace = null, string[]? Disable = null);
 internal sealed record TriggerSpec(string Type, int Interval = 1, int Offset = 0, decimal Chance = 1);
 internal sealed record OptionSpec(string Id, string Text, JsonElement[] Effects, int AiWeight = 1);
 internal sealed record EventSpec(string Id, TriggerSpec Trigger, string Scope = "country",
@@ -30,14 +30,10 @@ internal sealed class EventCatalog
     public GameplayRegistry Registry { get; } = new();
     public SortedDictionary<string, Story> Stories { get; } = new(StringComparer.Ordinal);
 
-    public static string[] Files() =>
-        Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Worlds", "events"), "*.json")
-            .Order(StringComparer.Ordinal).ToArray();
-
     public static EventCatalog Load(IEnumerable<string> files)
     {
         var catalog = new EventCatalog();
-        var packs = new List<(string File, EventPack Pack)>();
+        var resolved = new Dictionary<string, (string File, EventSpec Spec)>(StringComparer.Ordinal);
         foreach (var file in files)
         {
             try
@@ -48,7 +44,31 @@ internal sealed class EventCatalog
                     throw new InvalidDataException("Expected event schemaVersion 1.");
                 }
 
-                packs.Add((file, pack));
+                var edited = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var spec in pack.Events)
+                {
+                    ArgumentNullException.ThrowIfNull(spec);
+                    if (!resolved.TryAdd(spec.Id, (file, spec)))
+                        throw new InvalidDataException($"Duplicate event '{spec.Id}' from '{resolved[spec.Id].File}'.");
+                    edited.Add(spec.Id);
+                }
+                foreach (var spec in pack.Replace ?? [])
+                {
+                    ArgumentNullException.ThrowIfNull(spec);
+                    CheckTarget(spec.Id);
+                    resolved[spec.Id] = (file, spec);
+                }
+                foreach (var id in pack.Disable ?? [])
+                {
+                    CheckTarget(id);
+                    resolved.Remove(id);
+                }
+
+                void CheckTarget(string id)
+                {
+                    if (!resolved.ContainsKey(id) || !edited.Add(id))
+                        throw new InvalidDataException($"Unknown or repeated override target '{id}'.");
+                }
             }
             catch (Exception ex) when (ex is JsonException or ArgumentException or InvalidDataException)
             {
@@ -56,20 +76,16 @@ internal sealed class EventCatalog
             }
         }
 
-        foreach (var (file, pack) in packs)
+        foreach (var (file, spec) in resolved.Values)
         {
-            foreach (var spec in pack.Events)
+            try
             {
-                try
-                {
-                    ArgumentNullException.ThrowIfNull(spec);
-                    catalog.Add(spec);
-                }
-                catch (Exception ex) when (ex is ArgumentException or InvalidDataException
-                    or InvalidOperationException or KeyNotFoundException or FormatException)
-                {
-                    throw new InvalidDataException($"Invalid event '{spec?.Id}' in '{file}': {ex.Message}", ex);
-                }
+                catalog.Add(spec);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidDataException
+                or InvalidOperationException or KeyNotFoundException or FormatException)
+            {
+                throw new InvalidDataException($"Invalid event '{spec.Id}' in '{file}': {ex.Message}", ex);
             }
         }
 

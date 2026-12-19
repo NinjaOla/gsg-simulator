@@ -5,7 +5,7 @@ from it.** Keep enough memory for a storm to persist, a river basin to dry
 out and snow to survive until spring. Do not generate a calendar of disasters
 or run a forecast ahead of the game clock.
 
-The [World campaign](../data/README.md#earth-climate) uses 1981–2010 monthly
+The [World campaign](../src/SimEngine.Game/data/README.md#earth-climate) uses 1981–2010 monthly
 normals for Earth's land provinces. The [environmental layers specification](environmental-layers-spec.md)
 describes how two Grid 4 sandboxes change those inputs over time.
 

@@ -44,6 +44,8 @@ public sealed class SessionStateCache
         ApplySnapshot(snapshot);
     }
 
+    public LocalizationCatalog Labels { get; private set; } = LocalizationCatalog.Current;
+
     /// <summary>Display name of the loaded world.</summary>
     public string WorldName
     {
@@ -244,7 +246,14 @@ public sealed class SessionStateCache
         lock (_gate)
         {
             _worldName = snapshot.WorldName;
-            _worldId = snapshot.WorldId;
+            if (_worldId != snapshot.WorldId)
+            {
+                var roots = SimEngine.Game.Worlds.WorldCatalog.Find(snapshot.WorldId)?.LocalizationRoots;
+                Labels = roots is { Count: > 0 }
+                    ? LocalizationCatalog.Load(Environment.GetEnvironmentVariable("GSG_LANGUAGE") ?? System.Globalization.CultureInfo.CurrentUICulture.Name, null, roots)
+                    : LocalizationCatalog.Current;
+                _worldId = snapshot.WorldId;
+            }
             _tickNumber = snapshot.TickNumber;
             _currentDate = snapshot.CurrentDate;
             _tickDuration = snapshot.TickDuration;
@@ -318,7 +327,7 @@ public sealed class SessionStateCache
             // A resync or a merged update may overlap the previous window.
             foreach (var item in news.Except(_news))
             {
-                _events.Add(LocalizationCatalog.Current.FormatEvent(item));
+                _events.Add(Labels.FormatEvent(item));
             }
 
             _news = news;

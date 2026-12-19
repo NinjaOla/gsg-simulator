@@ -18,7 +18,7 @@ public sealed class NarrativeTests
     [Fact]
     public void OlympicsAlternateAndOnlyTheAnnouncedHostPaysAcrossSaveLoad()
     {
-        var definition = GameDefinition.CreateDefault("test", "dev", "test");
+        var definition = GameDefinition.CreateDefault("grid4", "dev", "test");
         var engine = Create(definition.Systems);
         var a = Country(engine, "Alpha");
         var b = Country(engine, "Beta");

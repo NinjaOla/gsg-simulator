@@ -27,7 +27,7 @@ public sealed class CountryCommand : ICommand
             return;
         }
 
-        var labels = LocalizationCatalog.Current;
+        var labels = session.State.Labels;
         var title = labels.Country(country.Tag, country.DisplayName);
         var tree = new Tree($"[bold]{Markup.Escape(title)}[/]  [dim][[{Markup.Escape(country.Tag)}]][/]");
         tree.AddNode($"Provinces owned: [yellow]{country.ProvinceCount}[/]");
@@ -43,7 +43,7 @@ public sealed class CountryCommand : ICommand
         session.State.Countries.FirstOrDefault(c =>
             string.Equals(c.Tag, tag, StringComparison.OrdinalIgnoreCase)
             || c.DisplayName.Contains(tag, StringComparison.OrdinalIgnoreCase)
-            || LocalizationCatalog.Current.Country(c.Tag, c.DisplayName).Contains(tag, StringComparison.OrdinalIgnoreCase));
+            || session.State.Labels.Country(c.Tag, c.DisplayName).Contains(tag, StringComparison.OrdinalIgnoreCase));
 }
 
 public sealed class CountriesCommand : ICommand
@@ -57,15 +57,15 @@ public sealed class CountriesCommand : ICommand
     {
         var table = new Table().Border(TableBorder.Minimal);
         table.AddColumns("[bold]Tag[/]", "[bold]Name[/]", "[bold]Provinces[/]",
-            $"[bold]{Markup.Escape(LocalizationCatalog.Current.Format("common.treasury"))}[/]");
+            $"[bold]{Markup.Escape(session.State.Labels.Format("common.treasury"))}[/]");
 
         foreach (var country in session.State.Countries)
         {
             table.AddRow(
                 Markup.Escape(country.Tag),
-                Markup.Escape(LocalizationCatalog.Current.Country(country.Tag, country.DisplayName)),
+                Markup.Escape(session.State.Labels.Country(country.Tag, country.DisplayName)),
                 country.ProvinceCount.ToString(System.Globalization.CultureInfo.CurrentCulture),
-                LocalizationCatalog.Current.Funds(country.FundsE2));
+                session.State.Labels.Funds(country.FundsE2));
         }
 
         AnsiConsole.Write(table);

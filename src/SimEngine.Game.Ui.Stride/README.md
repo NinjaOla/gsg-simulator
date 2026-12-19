@@ -13,7 +13,7 @@ For headless Linux UI debugging with Docker, see the
 Use the [.NET 10 SDK](../../global.json) on Windows. Single-player starts
 an in-process server. The default is the full world; use `--grid` for the
 small test map. New sessions use the date in
-[`data/setup/defaults.json`](../../data/setup/defaults.json).
+[`defaults.json`](../SimEngine.Game/data/packs/core/setup/defaults.json).
 
 ```powershell
 dotnet run --project src/SimEngine.Game.Ui.Stride -- --grid
@@ -63,7 +63,7 @@ dotnet run --project src/SimEngine.Game.Ui.Stride -- --connect=127.0.0.1:8110 --
 Only one player may claim a country. The lobby shows the current owner of
 the highlighted choice. Selection locks at game start. If the host exits,
 the session ends. The console and Stride must have matching
-[world and setup files](../../data/README.md#new-game-setup).
+[world and setup files](../SimEngine.Game/data/README.md#new-game-setup).
 
 ## Camera controls
 
@@ -82,7 +82,7 @@ Colors vary by latitude, not actual terrain or political ownership.
 Only the globe view shows the starfield. It follows camera rotation but stays at a fixed scale when zooming.
 The map uses fixed exposure without bloom to keep borders and HUD text crisp.
 Picking is for inspection, not country selection. The globe draws province
-borders, not the [EEZ overlay](../../data/README.md#marine-regions-eez-overlay).
+borders, not the [EEZ overlay](../SimEngine.Game/data/README.md#marine-regions-eez-overlay).
 Use the console to create saves, render PNG maps and run debug steps.
 
 ## Climate and weather
@@ -94,7 +94,7 @@ session station readings where available, with an illustrative background.
 Press **F** to focus each station in turn.
 
 In a full World game, select **Climate** or press **W** to color provinces by
-their dominant [climate region](../../data/README.md#earth-climate).
+their dominant [climate region](../SimEngine.Game/data/README.md#earth-climate).
 Click land to see the region and the current month's 1981–2010 averages.
 These are separate from the five simulated station readings on the HUD.
 Moon and Mars have no Earth weather.
@@ -143,5 +143,5 @@ An explicit GeoJSON file adds **Preview map** to the main menu. It opens
 the map without creating or joining a session.
 
 ```powershell
-dotnet run --project src/SimEngine.Game.Ui.Stride -- --geojson data\europe-west\europe_west_admin1.geojson
+dotnet run --project src/SimEngine.Game.Ui.Stride -- --geojson src\SimEngine.Game\data\packs\earth\worlds\europe_west_admin1\europe_west_admin1.geojson
 ```

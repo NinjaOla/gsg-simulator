@@ -1,15 +1,25 @@
 # Narrative event packs
 
-Add a uniquely named `.json` file here and rebuild, or install it directly
-in `Worlds/events/` beside the executable. Every file in that directory is
-active. Remove obsolete copies from the output before starting a new game.
+Put `.json` files directly in a [pack or scenario](../README.md#making-a-mod)'s
+`events/` folder. Files load in ordinal filename order within each layer.
+Remove obsolete copies from the output before starting a new game.
 All participants need identical files; event packs are part of the world hash.
 Use a new game after changing packs. Saves from before the narrative system
 have a different set of deterministic random streams.
 
-Associate `data/events/*.json` with the [JSON Schema](../schemas/events.schema.json)
+Associate `**/events/*.json` (except localization) with the [JSON Schema](../schemas/events.schema.json)
 in your editor. The game also checks references, identifiers, timing and action
-parameters at startup. Event IDs must be unique across packs.
+parameters at startup. `events` adds new IDs; duplicates fail. `replace` takes
+complete definitions with existing IDs. `disable` takes existing IDs. No field
+merging occurs. Later replacements win; follow-ups must still resolve.
+
+```json
+{
+  "schemaVersion": 1, "events": [], "disable": ["olympics.winter"],
+  "replace": [{"id":"olympics.summer", "trigger":{"type":"yearly"},
+    "scope":"random_country", "effects":[{"type":"event.publish_news","text":"olympics.summer"}]}]
+}
+```
 
 ## Localization
 
@@ -34,7 +44,7 @@ See [localization](../localization/README.md) for language selection and fallbac
 
 ## Automatic events and news
 
-[olympics.json](olympics.json) defines two independent four-year schedules
+[olympics.json](../packs/olympics/events/olympics.json) defines two independent four-year schedules
 offset by two years. On January 1, each checks `year % interval == offset`.
 `monthly` uses `year * 12 + month - 1` instead. The default interval is 1,
 offset 0. Use `chance` from 0 to 1 for a random roll at each opportunity.
@@ -96,9 +106,9 @@ income fact on the following tick, for that country.
 ## Extending the game
 
 An **action** requests a change; a **trigger** observes a completed fact.
-Follow [EconomyActions](../../src/SimEngine.Game/Economy/EconomyActions.cs)
+Follow [EconomyActions](../../Economy/EconomyActions.cs)
 to register typed feature handlers at catalog construction. Declare state
 dependencies, validate parameters when loading and stage mutations in
 `ActionBatch` rather than modifying state while preparing effects. Update
-the schema and [narrative tests](../../tests/SimEngine.Tests/Game/NarrativeTests.cs).
+the schema and [narrative tests](../../../../tests/SimEngine.Tests/Game/NarrativeTests.cs).
 JSON cannot invoke arbitrary methods or actions the game hasn't registered.

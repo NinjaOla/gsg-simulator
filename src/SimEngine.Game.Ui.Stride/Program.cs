@@ -124,7 +124,7 @@ void Start(Scene rootScene)
         page.RootElement = gameHud;
         overlay.VerticalAlignment = VerticalAlignment.Top;
         var path = selection.ResolvePath();
-        var asset = WorldCatalog.All.FirstOrDefault(a => a.ProvinceFileName == Path.GetFileName(path));
+        var asset = WorldCatalog.All.FirstOrDefault(a => WorldCatalog.ResolvePath(a) == Path.GetFullPath(path));
         StartGameScene(path, asset is null ? null : SpaceMap.Load(asset));
     }
 
@@ -342,7 +342,7 @@ void UpdateSession(TextBlock text, SessionSetup options)
     }
 
     var controlled = state.GetControlledCountry(session.PlayerId);
-    var labels = LocalizationCatalog.Current;
+    var labels = state.Labels;
     var role = controlled == null ? labels.Format("ui.lobby.spectator") : labels.Country(controlled.Tag, controlled.DisplayName);
     if (state.Stage == SessionStage.Lobby)
     {

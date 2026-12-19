@@ -27,15 +27,15 @@ calls the other's `Execute`.
 
 ## Connect a narrative event
 
-For content-only changes, follow the [pack guide](../../../data/events/README.md)
-and [Olympics example](../../../data/events/olympics.json). Prefer existing
+For content-only changes, follow the [pack guide](../../../src/SimEngine.Game/data/events/README.md)
+and [Olympics example](../../../src/SimEngine.Game/data/packs/olympics/events/olympics.json). Prefer existing
 actions over adding a new scheduled system. Scope selects who acts or pays;
 `event.publish_news` reaches everyone regardless of scope.
 
 For a new capability, follow [EconomyActions](../../../src/SimEngine.Game/Economy/EconomyActions.cs).
 Register an action to request a change, a comparison to read a variable, or
 a trigger to observe a completed fact. Bind parameters at load time and stage
-effects through `ActionBatch`. Add the capability to the [schema](../../../data/schemas/events.schema.json)
+effects through `ActionBatch`. Add the capability to the [schema](../../../src/SimEngine.Game/data/schemas/events.schema.json)
 and exercise it through a JSON pack in [NarrativeTests](../../../tests/SimEngine.Tests/Game/NarrativeTests.cs).
 
 ## Wire the rule

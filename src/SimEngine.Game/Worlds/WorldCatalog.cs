@@ -12,6 +12,13 @@ namespace SimEngine.Game.Worlds;
 public sealed record WorldAssetInfo(string WorldId, string DisplayName, string ProvinceFileName, string CountryFileName)
 {
     public string? SpacePath { get; init; }
+    public string? MarinePath { get; init; }
+    public DateOnly? StartDate { get; init; }
+    public IReadOnlyList<string> PackVersions { get; init; } = [];
+    public IReadOnlyList<string> LocalizationRoots { get; init; } = [];
+    internal IReadOnlyList<string> EventFiles { get; init; } = [];
+    internal IReadOnlyList<string> ManifestFiles { get; init; } = [];
+    internal string? DefaultsPath { get; init; }
     public string? EnvironmentPath { get; init; }
     internal IReadOnlyList<string> DefaultFeatures => EnvironmentPath == null ? ["movement"] : ["movement", "environment"];
 
@@ -30,14 +37,15 @@ public sealed record WorldAssetInfo(string WorldId, string DisplayName, string P
 /// </summary>
 public static class WorldCatalog
 {
-    public static string SetupPath => Path.Combine(AppContext.BaseDirectory, "Worlds", "setup", "defaults.json");
+    private static string Root => Path.Combine(AppContext.BaseDirectory, "Worlds");
+    public static string SetupPath => Path.Combine(Root, "packs", "core", "setup", "defaults.json");
 
     public static string ComputeContentHash(WorldAssetInfo asset) =>
         ContentHasher.ComputeFromFiles(
-            [ResolvePath(asset), ResolveCountriesPath(asset), SetupPath, .. Narrative.EventCatalog.Files(),
+            [ResolvePath(asset), ResolveCountriesPath(asset), asset.DefaultsPath ?? SetupPath, .. asset.EventFiles, .. asset.ManifestFiles,
                 .. asset.SpacePath is { } path ? new[] { path } : Array.Empty<string>(),
                 .. asset.EnvironmentPath is { } profile ? new[] { profile } : Array.Empty<string>()],
-            GameContentDefaults.ContentVersion, asset.EnvironmentPath == null ? null : asset.DefaultFeatures);
+            $"{GameContentDefaults.ContentVersion}:{asset.WorldId}:{string.Join(',', asset.PackVersions)}", asset.DefaultFeatures);
 
     public static WorldLoadResult LoadWorld(WorldAssetInfo asset, out SpaceMap? space)
     {
@@ -47,25 +55,8 @@ public static class WorldCatalog
         return space?.AddSurfaces(surface) ?? surface;
     }
 
-    public static IReadOnlyList<WorldAssetInfo> All { get; } =
-    [
-        new("grid4", "Grid 4  (2x2 synthetic)", "grid4.geojson", "grid4.countries.json"),
-        new("germany_admin1", "Germany  (16 Bundeslander)", "germany_admin1.geojson", "germany_admin1.countries.json"),
-        new("europe_west_admin1", "Western Europe  (Germany + neighbors)", "europe_west_admin1.geojson", "europe_west_admin1.countries.json"),
-        new("world_admin1", "World  (Earth, Moon, Mars)", "world_admin1.geojson", "world_admin1.countries.json")
-        {
-            SpacePath = Path.Combine(AppContext.BaseDirectory, "Worlds", "space.json"),
-            EnvironmentPath = Path.Combine(AppContext.BaseDirectory, "Worlds", "environment", "world_admin1.json"),
-        },
-        new("climate", "Grid 4  (carbon and glaciation sandbox)", "grid4.geojson", "grid4.countries.json")
-        {
-            EnvironmentPath = Path.Combine(AppContext.BaseDirectory, "Worlds", "environment", "climate.json"),
-        },
-        new("valleys", "Grid 4  (enchanted valleys sandbox)", "grid4.geojson", "grid4.countries.json")
-        {
-            EnvironmentPath = Path.Combine(AppContext.BaseDirectory, "Worlds", "environment", "valleys.json"),
-        },
-    ];
+    private static readonly Lazy<IReadOnlyList<WorldAssetInfo>> Catalog = new(() => ContentPacks.Discover(Root));
+    public static IReadOnlyList<WorldAssetInfo> All => Catalog.Value;
 
     /// <summary>Finds a world by its stable id, or null if unknown.</summary>
     public static WorldAssetInfo? Find(string worldId) =>
@@ -85,10 +76,7 @@ public static class WorldCatalog
         return Path.Combine(AppContext.BaseDirectory, "Worlds", asset.CountryFileName);
     }
 
-    /// <summary>
-    /// Resolves the on-disk marine-region (EEZ) GeoJSON path. This is a single
-    /// global dataset shared by all worlds, used only to draw marine borders.
-    /// </summary>
+    /// <summary>Legacy Earth overlay. New callers should use the selected asset's MarinePath.</summary>
     public static string ResolveMarineRegionsPath() =>
-        Path.Combine(AppContext.BaseDirectory, "Worlds", "marineregions", "world_eez.geojson");
+        Find("world_admin1")?.MarinePath ?? throw new InvalidDataException("Earth marine overlay is not installed.");
 }

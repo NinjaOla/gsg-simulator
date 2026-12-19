@@ -1,0 +1,5 @@
+{
+  "id": "climate", "name": "Grid 4  (carbon and glaciation sandbox)", "order": 4,
+  "world": "test-worlds:grid4", "countries": "scenarios/grid4/grid4.countries.json",
+  "environment": "scenarios/climate/climate.json", "requires": ["olympics"]
+}

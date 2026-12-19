@@ -1,0 +1,4 @@
+{
+  "id": "germany_admin1", "name": "Germany  (16 Bundeslander)", "order": 1,
+  "world": "earth:germany_admin1", "countries": "scenarios/germany/germany_admin1.countries.json"
+}

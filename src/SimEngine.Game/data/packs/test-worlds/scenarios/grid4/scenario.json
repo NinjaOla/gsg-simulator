@@ -1,0 +1,5 @@
+{
+  "id": "grid4", "name": "Grid 4  (2x2 synthetic)", "order": 0,
+  "world": "test-worlds:grid4", "countries": "scenarios/grid4/grid4.countries.json",
+  "requires": ["olympics"]
+}

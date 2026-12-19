@@ -47,7 +47,7 @@ internal static class NewGamePrompt
 
         var startDateStr = AnsiConsole.Prompt(
             new TextPrompt<string>("Start date [dim](yyyy-MM-dd)[/]:")
-                .DefaultValue(setup.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
+                .DefaultValue((world.StartDate ?? setup.StartDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
                 .Validate(s =>
                     DateTimeOffset.TryParseExact(s, "yyyy-MM-dd",
                         CultureInfo.InvariantCulture, DateTimeStyles.None, out _)

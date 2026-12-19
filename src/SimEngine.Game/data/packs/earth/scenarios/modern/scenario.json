@@ -1,0 +1,4 @@
+{
+  "id": "world_admin1", "name": "World  (Earth, Moon, Mars)", "order": 3,
+  "world": "earth:world_admin1", "countries": "scenarios/modern/world_admin1.countries.json"
+}
