@@ -70,8 +70,10 @@ Engine/
 Events/DeferredEventBusTests.cs
 Game/
  ContentHasherTests.cs
+ ContentPackTests.cs
  EarthWeatherTests.cs
  EconomySystemTests.cs
+ EnvironmentTests.cs
  FeatureContractTests.cs
  GameSaveLoadTests.cs
  GameWorldSeederTests.cs

@@ -156,6 +156,6 @@ public sealed class LobbyActorTests : IAsyncLifetime
         var worlds = await _harness.Client.ListWorldsAsync(TestContext.Current.CancellationToken);
 
         Assert.Contains(worlds, w => w.WorldId == "grid4");
-        Assert.Contains(worlds, w => w.WorldId == "germany_admin1");
+        Assert.Contains(worlds, w => w.WorldId == "world_admin1");
     }
 }

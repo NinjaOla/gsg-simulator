@@ -14,6 +14,10 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="..\Fixtures\packs\test-worlds\scenarios\valleys\*.json"
+             TargetPath="Worlds\packs\test-worlds\scenarios\valleys\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\SimEngine.Contracts\SimEngine.Contracts.csproj" />
     <ProjectReference Include="..\..\src\SimEngine.Server\SimEngine.Server.csproj" />
     <ProjectReference Include="..\..\src\SimEngine.Client\SimEngine.Client.csproj" />

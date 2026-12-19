@@ -1,4 +1,0 @@
-{
-  "id": "europe_west_admin1", "name": "Western Europe  (Germany + neighbors)", "order": 2,
-  "world": "earth:europe_west_admin1", "countries": "scenarios/europe-west/europe_west_admin1.countries.json"
-}

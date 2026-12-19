@@ -10,10 +10,11 @@ The [marine overlay](#marine-regions-eez-overlay) is a separate dataset.
 
 | Catalog ID | Source directory | Provinces | Countries |
 | --- | --- | ---: | ---: |
-| `grid4`, `climate`, `valleys` | `packs/test-worlds/worlds/grid4/` | 4 | 2 |
-| `germany_admin1` | `packs/earth/worlds/germany_admin1/` | 16 | 1 |
-| `europe_west_admin1` | `packs/earth/worlds/europe_west_admin1/` | 216 | 10 |
-| `world_admin1` | `packs/earth/worlds/world_admin1/` | 4,596 | 251 |
+| [Modern World](packs/earth/scenarios/modern/scenario.json) (`world_admin1`) | `packs/earth/worlds/world_admin1/` | 4,596 | 251 |
+| [Grid 4](packs/test-worlds/scenarios/grid4/scenario.json) (`grid4`) | `packs/test-worlds/worlds/grid4/` | 4 | 2 |
+
+Germany, Climate and Valleys live in [test fixtures](../../../tests/Fixtures/packs/)
+and are not included in the game catalog.
 
 ## Making a mod
 
@@ -218,7 +219,7 @@ The current loader creates land provinces. A `terrain` property for sea
 provinces and land-sea adjacency is [proposed](../docs/ocean-geometry-plan.md),
 not implemented by the EEZ overlay.
 
-## `europe_west_admin1.geojson`
+## Optional Western Europe subset (not shipped)
 
 Germany plus its immediate neighbors (DEU, FRA, POL, CZE, AUT, CHE, NLD,
 BEL, DNK, LUX) at admin-1, derived from
@@ -249,7 +250,7 @@ The tool downloads `ne_10m_admin_1_states_provinces.geojson` into the output
 directory when absent, filters to the country set, sorts features by
 `adm1_code`, and assigns `province_id` sequentially. IDs are reproducible
 for a fixed input, but adding or removing features can renumber provinces.
-Review ownership and capitals before replacing shipped files. Delete the downloaded upstream file
+Review ownership and capitals before using the generated files. Delete the downloaded upstream file
 afterwards; it is intentionally not committed. To change the country set,
 edit `curatedCountryNames` in `tools/SimEngine.WorldGen/Program.cs`.
 

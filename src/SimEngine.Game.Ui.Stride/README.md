@@ -151,5 +151,5 @@ An explicit GeoJSON file adds **Preview map** to the main menu. It opens
 the map without creating or joining a session.
 
 ```powershell
-dotnet run --project src/SimEngine.Game.Ui.Stride -- --geojson src\SimEngine.Game\data\packs\earth\worlds\europe_west_admin1\europe_west_admin1.geojson
+dotnet run --project src/SimEngine.Game.Ui.Stride -- --geojson src\SimEngine.Game\data\packs\earth\worlds\world_admin1\states\world_admin1.geojson
 ```

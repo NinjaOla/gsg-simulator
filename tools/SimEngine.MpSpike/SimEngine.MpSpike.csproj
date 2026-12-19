@@ -16,6 +16,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="..\..\tests\Fixtures\packs\earth\**\*.json;..\..\tests\Fixtures\packs\earth\**\*.geojson"
+             TargetPath="Worlds\packs\earth\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\SimEngine\SimEngine.csproj" />
     <ProjectReference Include="..\..\src\SimEngine.Game\SimEngine.Game.csproj" />
     <ProjectReference Include="..\..\src\SimEngine.Contracts\SimEngine.Contracts.csproj" />
