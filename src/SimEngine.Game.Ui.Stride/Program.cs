@@ -238,6 +238,7 @@ void Update(Scene _, GameTime gameTime)
             if (weather is not null)
             {
                 gameHud.Children.Remove(weather.Panel);
+                gameHud.Children.Remove(weather.Modes.Panel);
                 weather.Dispose();
                 weather = null;
             }
@@ -275,7 +276,7 @@ void Update(Scene _, GameTime gameTime)
     {
         var state = connection.State;
         weather.Update(game.Input, game.GraphicsContext.CommandList, orbit, state?.CurrentDate,
-            state?.TickDuration ?? TimeSpan.FromHours(1));
+            state?.TickDuration ?? TimeSpan.FromHours(1), state?.Weather);
     }
 }
 
@@ -385,7 +386,7 @@ void UpdateSession(TextBlock text, SessionSetup options)
         orbit is { InOverview: false } && orbit.Target.Body is not { Id: not "earth" })
     {
         if (climate != null)
-            readings = climate.Update(game.Input, summary.Date);
+            readings = climate.Readings(summary.Date);
         var time = new EarthTemperature(state.CurrentDate, state.TickDuration);
         foreach (var s in summary.Stations)
         {
@@ -435,11 +436,6 @@ void StartGameScene(string geoJsonPath, SpaceMap? space)
     var targets = new List<GlobeTarget>();
     var earth = AddGlobe(new GlobeTarget(Vector3.Zero, GlobeRadius, space?.Bodies["earth"]),
         GlobeSurface.CreateTexture(game.GraphicsDevice, provinceIndex, out var backdrop));
-    if (connection.State?.Weather == null)
-    {
-        weather = new WeatherOverlay(game.GraphicsDevice, earth.Get<ModelComponent>(), backdrop, status!.Font, globeLabels);
-        gameHud.Children.Add(weather.Panel);
-    }
     earth.Add(new BackgroundComponent { Texture = starfield, Is2D = false, Intensity = 1f });
     if (space is not null)
     {
@@ -498,6 +494,11 @@ void StartGameScene(string geoJsonPath, SpaceMap? space)
         activeCameraEntity.Add(picker);
         if (connection.State?.WorldId == "world_admin1" && connection.ClimateMap is { } map)
             climate = new ClimateOverlay(game.GraphicsDevice, earth.Get<ModelComponent>(), picker, map);
+        weather = new WeatherOverlay(game.GraphicsDevice, earth.Get<ModelComponent>(), backdrop, status!.Font,
+            globeLabels, climate, connection.ClimateMap);
+        picker.MapModes = weather.Modes.Panel;
+        gameHud.Children.Add(weather.Panel);
+        gameHud.Children.Add(weather.Modes.Panel);
     }
 
     global::System.Console.WriteLine(

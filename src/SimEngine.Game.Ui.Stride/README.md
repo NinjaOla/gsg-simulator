@@ -87,7 +87,13 @@ Use the console to create saves, render PNG maps and run debug steps.
 
 ## Climate and weather
 
-In a full World game, focus Earth and press **W** to color provinces by
+With Earth in focus, choose one map mode in the bottom-right panel. Uncheck
+it to restore the normal surface. **Temperature** shows Celsius and **Weather**
+shows daily precipitation (rain plus snow in millimetres of water). Both use
+session station readings where available, with an illustrative background.
+Press **F** to focus each station in turn.
+
+In a full World game, select **Climate** or press **W** to color provinces by
 their dominant [climate region](../../data/README.md#earth-climate).
 Click land to see the region and the current month's 1981–2010 averages.
 These are separate from the five simulated station readings on the HUD.

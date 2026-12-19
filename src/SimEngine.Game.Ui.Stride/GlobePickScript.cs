@@ -3,6 +3,7 @@ using Stride.CommunityToolkit.Engine;
 using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Input;
+using Stride.UI;
 
 namespace SimEngine.Game.Ui.Stride;
 
@@ -11,11 +12,13 @@ internal sealed class GlobePickScript : SyncScript
     public required CameraComponent Camera { get; init; }
     public required GeoJsonProvinceIndex ProvinceIndex { get; init; }
     public required GlobeOrbitCameraController Orbit { get; init; }
+    public UIElement? MapModes { get; set; }
     public (uint Id, string Name)? SelectedProvince { get; private set; }
 
     public override void Update()
     {
-        if (Input is null || !Input.IsMouseButtonPressed(MouseButton.Left))
+        if (Input is null || !Input.IsMouseButtonPressed(MouseButton.Left) ||
+            MapModes is { Visibility: Visibility.Visible, MouseOverState: not MouseOverState.MouseOverNone })
         {
             return;
         }
