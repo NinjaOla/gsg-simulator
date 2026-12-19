@@ -22,6 +22,12 @@ using Stride.UI.Controls;
 using Stride.UI.Panels;
 using System.Net.Sockets;
 
+if (args is ["--editor", .. var editorArgs])
+{
+    WorldEditorScene.Run(editorArgs);
+    return;
+}
+
 using var telemetry = TelemetryHost.Start();
 var loggerFactory = telemetry?.Services.GetRequiredService<ILoggerFactory>();
 
@@ -527,13 +533,16 @@ void StartGameScene(string geoJsonPath, SpaceMap? space)
             Orbit = orbit,
         };
         activeCameraEntity.Add(picker);
-        if (connection.State?.WorldId == "world_admin1" && connection.ClimateMap is { } map)
+        if (connection.ClimateMap is { WeatherCells.IsEmpty: false } map)
             climate = new ClimateOverlay(game.GraphicsDevice, earth.Get<ModelComponent>(), picker, map);
-        weather = new WeatherOverlay(game.GraphicsDevice, earth.Get<ModelComponent>(), backdrop, status!.Font,
-            stationMarkers, climate, connection.ClimateMap);
-        picker.MapModes = weather.Modes.Panel;
-        gameHud.Children.Add(weather.Panel);
-        gameHud.Children.Add(weather.Modes.Panel);
+        if (connection.ClimateMap != null || selection.IsPreview || connection.State?.WorldId == "grid4")
+        {
+            weather = new WeatherOverlay(game.GraphicsDevice, earth.Get<ModelComponent>(), backdrop, status!.Font,
+                stationMarkers, climate, connection.ClimateMap);
+            picker.MapModes = weather.Modes.Panel;
+            gameHud.Children.Add(weather.Panel);
+            gameHud.Children.Add(weather.Modes.Panel);
+        }
     }
 
     global::System.Console.WriteLine(

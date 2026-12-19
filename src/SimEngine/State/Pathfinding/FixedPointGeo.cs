@@ -11,7 +11,6 @@ internal static class FixedPointGeo
     private const int FullLongitudeSpanE6 = 360 * MicrodegreesPerDegree;
     private const long FixedScale = 1_000_000_000;
     private const int DeltaBucketSizeE6 = 1_000;
-    private const int EarthRadiusKilometers = 6_371;
     private static readonly long[] SinSquaredByDelta = BuildSinSquaredByDelta();
 
     public static FrozenDictionary<ProvinceId, ProvinceGeoPoint> CreateProvinceLookup(SimulationState state)
@@ -38,18 +37,18 @@ internal static class FixedPointGeo
         return points.ToFrozenDictionary();
     }
 
-    public static int EstimateLowerBoundKilometers(ProvinceGeoPoint from, ProvinceGeoPoint to)
+    public static int EstimateLowerBoundKilometers(ProvinceGeoPoint from, ProvinceGeoPoint to, int radiusKm = SimulationState.DefaultRadiusKm)
     {
         var aLower = HaversineLower(from, to);
         var sqrtFixed = IntegerSquareRoot(aLower * FixedScale);
-        var distanceKilometers = FloorDivide(2L * EarthRadiusKilometers * sqrtFixed, FixedScale);
+        var distanceKilometers = FloorDivide(2L * radiusKm * sqrtFixed, FixedScale);
         return distanceKilometers >= int.MaxValue ? int.MaxValue : (int)distanceKilometers;
     }
 
-    public static int SurfaceKilometers(ProvinceGeoPoint from, ProvinceGeoPoint to)
+    public static int SurfaceKilometers(ProvinceGeoPoint from, ProvinceGeoPoint to, int radiusKm = SimulationState.DefaultRadiusKm)
     {
         var sine = Math.Sqrt((double)HaversineLower(from, to) / FixedScale);
-        return Math.Max(1, (int)Math.Round(2 * EarthRadiusKilometers * Math.Asin(Math.Min(1, sine))));
+        return Math.Max(1, checked((int)Math.Round(2d * radiusKm * Math.Asin(Math.Min(1, sine)))));
     }
 
     private static long HaversineLower(ProvinceGeoPoint from, ProvinceGeoPoint to)

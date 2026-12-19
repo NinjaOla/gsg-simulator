@@ -64,6 +64,8 @@ public static class WorldLoaders
             }
         }
 
-        return builder.Build();
+        var state = builder.Build();
+        state.RadiusKm = result.RadiusKm;
+        return state;
     }
 }

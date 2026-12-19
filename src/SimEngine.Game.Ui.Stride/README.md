@@ -1,11 +1,15 @@
 # SimEngine.Game.Ui.Stride
 
-Windows Stride client. The globe uses local world files; session state and commands
+Stride client and [world editor](../../docs/world-editor-plan.md). The globe uses local world files; session state and commands
 use the same `GameClient` gateway as the [console](../../README.md).
 The HUD shows the assigned country or spectator status, simulation date,
 tick, session stage and speed from the server's updates.
 
 ## Run from the repository root
+
+Pass `--editor` instead of `--grid` to launch the separate authoring scene
+without starting a session. See [creating and publishing a globe](../../docs/world-editor-plan.md#run-and-make-a-first-island)
+for Windows, Linux/Vulkan and headless usage.
 
 For headless Linux UI debugging with Docker, see the
 [Stride devbox guide](../../setup-stride-devbox.md).

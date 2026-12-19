@@ -28,7 +28,7 @@ internal sealed class ClimateOverlay(GraphicsDevice device, ModelComponent earth
         var region = map.Region(map.WeatherCells[i]);
         var label = region.Name;
         var normal = region.Months[date.Month - 1];
-        if (picker.SelectedProvince is { } province)
+        if (picker.SelectedProvince is { } province && map.ProvinceRegions.ContainsKey(province.Id))
         {
             label = $"{province.Name}: {map.ProvinceRegions[province.Id]}";
             normal = map.ProvinceNormal(province.Id, date.Month);
@@ -38,8 +38,9 @@ internal sealed class ClimateOverlay(GraphicsDevice device, ModelComponent earth
         {
             local = $"\nCell {map.WeatherCells[i]} daily mean {grid.TemperatureC10[i] / 10m:F1} C   precipitation {grid.PrecipitationMm10[i] / 10m:F1} mm";
         }
+        var period = map.WorldId == "world_admin1" ? " (1981-2010)" : "";
         return $"\n{label}\n" +
-            $"{date:MMM} normal (1981-2010): {normal.TemperatureC10 / 10m:F1} C   {normal.PrecipitationMm10 / 10m:F1} mm" + local;
+            $"{date:MMM} normal{period}: {normal.TemperatureC10 / 10m:F1} C   {normal.PrecipitationMm10 / 10m:F1} mm" + local;
     }
 
     public void Dispose() => _texture?.Dispose();

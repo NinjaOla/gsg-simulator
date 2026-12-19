@@ -3,10 +3,18 @@ using SimEngine.Time;
 
 namespace SimEngine.State.Movement;
 
-public sealed class MovementSystem(MovementNetwork? space = null) : ISimulationSystem
+public sealed class MovementSystem(MovementNetwork? space = null, int? radiusKm = null) : ISimulationSystem
 {
-    public void Initialize(SimulationState state, Events.IEventBus events) =>
+    public void Initialize(SimulationState state, Events.IEventBus events)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        if (radiusKm is { } radius)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(radius);
+            state.RadiusKm = radius;
+        }
         state.GetOrCreateExtension<MovementNetworks>().Initialize(state, space);
+    }
 
     public string Name => "Movement";
     public string Key => "engine.movement.v1";

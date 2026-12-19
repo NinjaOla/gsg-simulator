@@ -26,6 +26,14 @@ internal static class CentroidQuantizer
 
         var lat = centroid.Y;
         var lon = NormalizeLongitude(centroid.X);
+        // A brush crossing the date line is stored as two clipped polygons.
+        // Average their longitudes on the same side of the seam, not at Greenwich.
+        if (geometry is MultiPolygon parts && parts.EnvelopeInternal.Width >= 359.999999 &&
+            parts.Geometries.All(p => p.EnvelopeInternal.MinX > 90 || p.EnvelopeInternal.MaxX < -90))
+        {
+            var westernArea = parts.Geometries.Where(p => p.EnvelopeInternal.MaxX < 0).Sum(p => p.Area);
+            lon = NormalizeLongitude(lon + 360 * westernArea / parts.Area);
+        }
 
         var latE6 = (int)Math.Round(lat * MicrodegreeScale, MidpointRounding.ToEven);
         var lonE6 = (int)Math.Round(lon * MicrodegreeScale, MidpointRounding.ToEven);

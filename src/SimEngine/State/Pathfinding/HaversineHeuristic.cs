@@ -20,6 +20,7 @@ public static class HaversineHeuristic
         }
 
         var provinces = FixedPointGeo.CreateProvinceLookup(state);
+        var radiusKm = state.RadiusKm;
 
         return (node, goal) =>
         {
@@ -33,7 +34,7 @@ public static class HaversineHeuristic
                 throw new InvalidOperationException($"Province {goal} is missing centroid data.");
             }
 
-            var distanceKilometers = FixedPointGeo.EstimateLowerBoundKilometers(from, to);
+            var distanceKilometers = FixedPointGeo.EstimateLowerBoundKilometers(from, to, radiusKm);
             return FixedPointGeo.ScaleKilometersToCost(distanceKilometers, minimumCostPerKilometer);
         };
     }

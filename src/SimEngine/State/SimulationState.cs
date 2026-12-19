@@ -11,6 +11,9 @@ namespace SimEngine.State;
 /// </summary>
 public sealed class SimulationState
 {
+    public const int DefaultRadiusKm = 6_371;
+    public int RadiusKm { get; internal set; } = DefaultRadiusKm;
+
     private readonly System.Collections.Concurrent.ConcurrentDictionary<Type, object> _extensions = new();
 
     /// <summary>Per-world feature state. Register a state section codec for persistent data.</summary>

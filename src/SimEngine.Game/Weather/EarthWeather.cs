@@ -53,6 +53,7 @@ public sealed class EarthWeather
     private readonly Xoshiro256StarStar _local;
     private readonly IDeterministicRandom _regional;
     private readonly Xoshiro256StarStar _gulf;
+    private readonly bool _hasGulf;
     private readonly WeatherObservation[] _observations;
     private WeatherDay[] _today;
     private WeatherDay[] _next;
@@ -60,7 +61,7 @@ public sealed class EarthWeather
     private int _monsoonPulse;
     private bool _nearLouisiana;
 
-    public EarthWeather(ImmutableArray<WeatherRegion> regions, DateOnly start, ulong seed)
+    public EarthWeather(ImmutableArray<WeatherRegion> regions, DateOnly start, ulong seed, bool hasGulf = true)
     {
         if (regions.IsDefaultOrEmpty)
         {
@@ -82,6 +83,7 @@ public sealed class EarthWeather
         }
 
         _regions = regions;
+        _hasGulf = hasGulf;
         _local = new Xoshiro256StarStar(seed);
         _regional = _local.Fork(1);
         _gulf = (Xoshiro256StarStar)_local.Fork(2);
@@ -200,6 +202,7 @@ public sealed class EarthWeather
         _upstreamC100 = 98 * _upstreamC100 / 100 + _regional.NextInt32(-30, 31);
         _monsoonPulse = Math.Clamp(4 * _monsoonPulse / 5 + _regional.NextInt32(-80, 81), -200, 200);
 
+        if (!_hasGulf) return;
         // HURDAT2, 1991-2020: first hurricane encounter per storm in the Gulf box.
         ReadOnlySpan<int> encounters = [0, 0, 0, 0, 0, 1, 7, 7, 10, 6, 1, 0];
         if (GulfHurricaneDay == 0)

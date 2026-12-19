@@ -29,7 +29,7 @@ public sealed class MovementNetwork
     {
         ArgumentNullException.ThrowIfNull(state);
         var points = FixedPointGeo.CreateProvinceLookup(state);
-        return FromSurface(state, domain, (a, b) => FixedPointGeo.SurfaceKilometers(points[a], points[b]));
+        return FromSurface(state, domain, (a, b) => FixedPointGeo.SurfaceKilometers(points[a], points[b], state.RadiusKm));
     }
 
     public MovementNetwork(MovementDomain domain, IEnumerable<TravelLink> links)

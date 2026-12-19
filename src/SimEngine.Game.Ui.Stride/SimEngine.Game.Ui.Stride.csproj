@@ -20,6 +20,7 @@
         <ProjectReference Include="..\SimEngine.Server\SimEngine.Server.csproj" />
         <ProjectReference Include="..\SimEngine.Contracts\SimEngine.Contracts.csproj" />
         <ProjectReference Include="..\SimEngine.Telemetry\SimEngine.Telemetry.csproj" />
+        <ProjectReference Include="..\..\tools\SimEngine.WorldEditor\SimEngine.WorldEditor.csproj" />
     </ItemGroup>
 
 </Project>

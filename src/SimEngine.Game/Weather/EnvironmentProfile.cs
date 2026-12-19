@@ -33,10 +33,12 @@ public abstract record EnvironmentLayer
     public required uint BodyId { get; init; }
     public required string Cadence { get; init; }
     public string? Region { get; init; }
+    public ImmutableArray<uint>? CellIds { get; init; }
     public int WeightE6 { get; init; } = Climate.One;
     public bool Hidden { get; init; }
 
-    internal bool Includes(ClimateCell cell) => BodyId == cell.BodyId && (Region == null || Region == cell.Region);
+    internal bool Includes(ClimateCell cell) => BodyId == cell.BodyId && (Region == null || Region == cell.Region)
+        && (CellIds is not { } mask || mask.BinarySearch(cell.CellId) >= 0);
     internal Climate Weighted(Climate value) => WeightE6 == Climate.One ? value : value.Scale(WeightE6, Climate.One);
 }
 
@@ -73,6 +75,7 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
 {
     public ImmutableArray<uint> Stations { get; init; } = [];
     public ImmutableArray<uint> DisabledProvinces { get; init; } = [];
+    public int? GridColumns { get; init; }
     private static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -129,7 +132,7 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
 }
 
 internal sealed record BodyMap(uint Id, ImmutableArray<ClimateCell> Cells, ImmutableArray<WeatherRegion> Regions,
-    ImmutableArray<EnvironmentLayer> Layers);
+    ImmutableArray<EnvironmentLayer> Layers, bool HasGulf);
 
 /// <summary>Validated, immutable topology shared by simulations and local static views.</summary>
 public sealed class EnvironmentMap
@@ -138,7 +141,8 @@ public sealed class EnvironmentMap
     public ImmutableArray<uint> Stations { get; }
     public ImmutableArray<uint> WeatherCells { get; }
     private readonly double[] _southwardEdges = [];
-    private const int EarthColumns = 192;
+    private readonly int _columns;
+    private readonly double _firstLongitude;
     public IReadOnlyDictionary<uint, string> ProvinceRegions { get; }
     internal ImmutableArray<uint> DisabledProvinces { get; }
     internal ImmutableArray<BodyMap> Bodies { get; }
@@ -170,16 +174,30 @@ public sealed class EnvironmentMap
 
         Require(profile.Cells.DistinctBy(c => c.CellId).Count() == profile.Cells.Length, "duplicate cellId");
         Cells = profile.Cells.ToFrozenDictionary(c => c.CellId);
-        WeatherCells = WorldId == "world_admin1" ? [.. Cells.Keys.Order()] : [];
+        var earth = WorldId == "world_admin1";
+        _columns = earth ? 192 : profile.GridColumns ?? 0;
+        Require(profile.GridColumns is null or >= 3 && (!earth || profile.GridColumns is null or 192), "gridColumns");
+        WeatherCells = _columns > 0 ? [.. Cells.Keys.Order()] : [];
         if (!WeatherCells.IsEmpty)
         {
-            // The builder numbers the Gaussian grid north to south, starting at Greenwich.
-            Require(WeatherCells.Length == 94 * EarthColumns && WeatherCells.Select((id, i) =>
-                id == 100_000 + i / EarthColumns * 1_000 + i % EarthColumns).All(valid => valid), "Earth grid");
-            _southwardEdges = new double[WeatherCells.Length / EarthColumns - 1];
+            Require(!earth || WeatherCells.Length == 94 * _columns && WeatherCells.Select((id, i) =>
+                id == 100_000 + i / _columns * 1_000 + i % _columns).All(valid => valid), "Earth grid");
+            Require(WeatherCells.Length % _columns == 0 && WeatherCells.Length <= 65_536, "grid size");
+            var first = Cells[WeatherCells[0]];
+            _firstLongitude = first.LongitudeE6 / 1e6;
+            for (var i = 0; i < WeatherCells.Length; i++)
+            {
+                var c = Cells[WeatherCells[i]];
+                var col = i % _columns;
+                var expected = _firstLongitude + col * 360d / _columns;
+                Require(c.BodyId == first.BodyId && c.LatitudeE6 == Cells[WeatherCells[i - col]].LatitudeE6 &&
+                    (i < _columns || c.LatitudeE6 < Cells[WeatherCells[i - _columns]].LatitudeE6) &&
+                    Math.Abs(Math.IEEERemainder(c.LongitudeE6 / 1e6 - expected, 360)) < 0.000002, $"grid cell {c.CellId}");
+            }
+            _southwardEdges = new double[WeatherCells.Length / _columns - 1];
             for (var row = 0; row < _southwardEdges.Length; row++)
-                _southwardEdges[row] = -(Cells[WeatherCells[row * EarthColumns]].LatitudeE6 +
-                    Cells[WeatherCells[(row + 1) * EarthColumns]].LatitudeE6) / 2e6;
+                _southwardEdges[row] = -(Cells[WeatherCells[row * _columns]].LatitudeE6 +
+                    Cells[WeatherCells[(row + 1) * _columns]].LatitudeE6) / 2e6;
         }
         Require(profile.Stations.All(Cells.ContainsKey) && profile.Stations.Distinct().Count() == profile.Stations.Length,
             "stations");
@@ -227,6 +245,9 @@ public sealed class EnvironmentMap
             var id = $"layer '{layer.Id}'";
             Require(!string.IsNullOrWhiteSpace(layer.Id) && layers.TryAdd(layer.Id, layer), $"{id} duplicate/blank id");
             Require(layer.Version == 1 && !string.IsNullOrWhiteSpace(layer.LabelKey), $"{id} version/labelKey");
+            if (layer.CellIds is { } mask)
+                Require(!mask.IsDefaultOrEmpty && mask.SequenceEqual(mask.Distinct().Order()) &&
+                    mask.All(key => Cells.TryGetValue(key, out var cell) && layer.Includes(cell)), $"{id} cellIds");
             Require(layer.WeightE6 is >= 0 and <= Climate.One && profile.Cells.Any(layer.Includes), $"{id} weightE6/bodyId/region");
             static bool Curve(ImmutableArray<Knot> knots) => !knots.IsDefaultOrEmpty && knots.Length >= 2 &&
                 knots[0].X >= 0 && knots.Zip(knots.Skip(1)).All(pair => pair.First.X < pair.Second.X);
@@ -277,7 +298,8 @@ public sealed class EnvironmentMap
                 c.Upwind is { } u ? indices[u] : -1, c.RidgeBlockPercent, c.AtlanticExposurePercent, c.Monsoon,
                 c.LouisianaCoast, c.LongitudeE6, c.LatitudeE6, c.Surface, c.NewWetDayMm10)).ToImmutableArray();
             return new BodyMap(group.Key, cells, regions,
-                [.. layers.Values.Where(l => l.BodyId == group.Key).OrderBy(l => l.Id, StringComparer.Ordinal)]);
+                [.. layers.Values.Where(l => l.BodyId == group.Key).OrderBy(l => l.Id, StringComparer.Ordinal)],
+                profile.GridColumns == null || cells.Any(c => c.LouisianaCoast));
         })];
         Locations = Bodies.SelectMany((b, body) => b.Cells.Select((c, index) => (c.CellId, body, index)))
             .ToFrozenDictionary(x => x.CellId, x => (x.body, x.index));
@@ -346,8 +368,8 @@ public sealed class EnvironmentMap
         if (WeatherCells.IsEmpty) throw new InvalidOperationException("No global weather grid.");
         var row = Array.BinarySearch(_southwardEdges, -latitude);
         if (row < 0) row = ~row;
-        var column = (int)Math.Floor((longitude % 360 + 360) * EarthColumns / 360 + 0.5) % EarthColumns;
-        return row * EarthColumns + column;
+        var column = (int)Math.Floor(((longitude - _firstLongitude) % 360 + 360) * _columns / 360 + 0.5) % _columns;
+        return row * _columns + column;
     }
 
     public WeatherRegion Region(uint cellId)

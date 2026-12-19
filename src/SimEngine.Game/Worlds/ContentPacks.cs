@@ -5,7 +5,8 @@ using System.Text.Json.Serialization.Metadata;
 namespace SimEngine.Game.Worlds;
 
 internal sealed record PackSpec(string Id, string Version, string[]? Requires = null, string[]? Targets = null);
-internal sealed record MapSpec(string Provinces, string? Space = null, string? Environment = null, string? Marine = null);
+internal sealed record MapSpec(string Provinces, string? Space = null, string? Environment = null, string? Marine = null,
+    int RadiusKm = State.SimulationState.DefaultRadiusKm);
 internal sealed record ScenarioSpec(string Id, string Name, string World, string Countries,
     string[]? Requires = null, string? Environment = null, DateOnly? StartDate = null, int Order = 100);
 
@@ -22,13 +23,15 @@ internal static class ContentPacks
 {
     private sealed record Pack(string Root, PackSpec Spec);
 
-    public static IReadOnlyList<WorldAssetInfo> Discover(string root)
+    public static IReadOnlyList<WorldAssetInfo> Discover(string root, string? stagedPack = null)
     {
         var packs = new Dictionary<string, Pack>(StringComparer.Ordinal);
         var enabled = Path.Combine(root, "mods", "enabled.json");
         var mods = File.Exists(enabled) ? Read(enabled, PackJson.Default.StringArray) : [];
+        var stagedId = Path.GetFileName(stagedPack);
+        if (stagedId != null && !mods.Contains(stagedId)) mods = [.. mods, stagedId];
         var folders = Directories(Path.Combine(root, "packs"))
-            .Concat(mods.Select(id => Path.Combine(root, "mods", Identifier(id))));
+            .Concat(mods.Select(id => id == stagedId ? stagedPack! : Path.Combine(root, "mods", Identifier(id))));
         foreach (var folder in folders)
         {
             var spec = Read(Path.Combine(folder, "pack.json"), PackJson.Default.PackSpec);
@@ -70,11 +73,14 @@ internal static class ContentPacks
         var mapRoot = Path.Combine(source.Root, "worlds", Identifier(reference[1]));
         var mapPath = Path.Combine(mapRoot, "world.json");
         var map = Read(mapPath, PackJson.Default.MapSpec);
+        if (map.RadiusKm is < 1 or > 800_000)
+            throw new InvalidDataException($"{mapPath}: radiusKm must be 1..800000 to fit surface areas in square metres.");
         foreach (var id in mods)
             if (packs[id].Spec.Targets?.Contains(scenario.Id) == true) Include(id);
 
         return new WorldAssetInfo(scenario.Id, scenario.Name, Asset(mapRoot, map.Provinces), Asset(owner.Root, scenario.Countries))
         {
+            RadiusKm = map.RadiusKm,
             SpacePath = map.Space is null ? null : Asset(mapRoot, map.Space),
             MarinePath = map.Marine is null ? null : Asset(mapRoot, map.Marine),
             EnvironmentPath = scenario.Environment is not null ? Asset(owner.Root, scenario.Environment)

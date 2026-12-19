@@ -44,7 +44,8 @@ internal static class GlobeSurface
         var touched = new List<int>();
         foreach (var (id, polygon) in index.Polygons)
         {
-            var tint = climate == null ? (Color?)null : ClimateTint(climate.ProvinceRegions[uint.Parse(id, System.Globalization.CultureInfo.InvariantCulture)]);
+            var tint = climate != null && climate.ProvinceRegions.TryGetValue(uint.Parse(id, System.Globalization.CultureInfo.InvariantCulture), out var regionName)
+                ? ClimateTint(regionName) : (Color?)null;
             AddRing(polygon.Exterior);
             foreach (var hole in polygon.Holes)
             {
@@ -161,7 +162,7 @@ internal static class GlobeSurface
         return Texture.New2D(device, width, height, PixelFormat.R8G8B8A8_UNorm_SRgb, pixels);
     }
 
-    private static Color ClimateTint(string region) => region switch
+    internal static Color ClimateTint(string region) => region switch
     {
         "Polar ocean" => new(115, 168, 206),
         "Temperate ocean" => new(33, 78, 143),
@@ -180,8 +181,16 @@ internal static class GlobeSurface
         "Tropical savanna" => new(99, 151, 66),
         "Tropical monsoon" => new(38, 146, 91),
         "Tropical rainforest" => new(21, 100, 71),
-        _ => throw new InvalidDataException($"Unknown Earth climate region '{region}'."),
+        _ => CustomTint(region),
     };
+
+    private static Color CustomTint(string region)
+    {
+        // Unlike string.GetHashCode, keep user-defined classes the same color across launches.
+        var hash = 0u;
+        foreach (var ch in region) hash = unchecked(hash * 31 + ch);
+        return new Color(80 + (int)(hash % 150), 90 + (int)(hash / 151 % 140), 95 + (int)(hash / 21101 % 135));
+    }
 
     public static Material CreateMaterial(GraphicsDevice device, Texture texture) =>
         Material.New(device, new MaterialDescriptor

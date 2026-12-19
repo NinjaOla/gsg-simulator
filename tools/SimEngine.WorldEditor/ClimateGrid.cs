@@ -1,0 +1,164 @@
+using System.Collections.Immutable;
+using NetTopologySuite.Geometries;
+using NetTopologySuite.Geometries.Utilities;
+using NetTopologySuite.Index.Strtree;
+using SimEngine.Game.Weather;
+using Intersection = SimEngine.Game.Weather.Intersection;
+
+namespace SimEngine.WorldEditor;
+
+public static class ClimateGrid
+{
+    private const double Rad = Math.PI / 180;
+
+    public static EnvironmentProfile Create(string id, int columns)
+    {
+        if (columns is < 4 or > 360 || columns % 2 != 0)
+            throw new ArgumentException("Use an even grid width of 4..360.", nameof(columns));
+        var cells = ImmutableArray.CreateBuilder<ClimateCell>(columns * columns / 2);
+        var step = 360d / columns;
+        uint Key(int row, int col) => (uint)(1 + row * columns + (col + columns) % columns);
+        for (var row = 0; row < columns / 2; row++)
+        for (var col = 0; col < columns; col++)
+        {
+            var lat = 90 - (row + 0.5) * step;
+            var lon = -180 + (col + 0.5) * step;
+            List<Link> neighbors = [new(Key(row, col - 1), 1), new(Key(row, col + 1), 1)];
+            if (row > 0) neighbors.Add(new(Key(row - 1, col), 1));
+            if (row + 1 < columns / 2) neighbors.Add(new(Key(row + 1, col), 1));
+            cells.Add(new(Key(row, col), 0, "Oceanic", 0, "Oceanic", (int)Math.Round(lat * 1e6),
+                (int)Math.Round(lon * 1e6), ThermalSurface.Grassland, [], [.. neighbors.OrderBy(n => n.CellId)],
+                Key(row, col - 1)));
+        }
+        return new(1, id, [Preset("Oceanic", 15, 80), Preset("Desert", 29, 5),
+            Preset("Tropical rainforest", 27, 240), Preset("Tundra", -4, 25)], cells.MoveToImmutable(), [], [])
+        { GridColumns = columns };
+    }
+
+    public static NormalSeries Preset(string id, int celsius, int mm) =>
+        new(id, [.. Enumerable.Repeat(new MonthlyNormal(celsius * 10, mm * 10), 12)]);
+
+    public static EnvironmentProfile? Resolve(WorldProject project, Scenario scenario)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(scenario);
+        var profile = scenario.Environment;
+        if (profile == null || !project.RebuildGrid) return profile;
+        if (profile.GridColumns is not { } columns)
+            throw new InvalidDataException("This fixture has authored intersections. Choose a global grid before editing land.");
+        if (columns < 3 || profile.Cells.Length % columns != 0)
+            throw new InvalidDataException("Invalid grid dimensions.");
+
+        // Equal-area cylindrical projection, matching tools/world_climate.py.
+        var index = new STRtree<(uint Id, Geometry Shape)>();
+        foreach (var state in project.States)
+        {
+            if (state.Shape == null) continue;
+            var shape = state.Shape.Copy();
+            shape.Apply(Projection.Instance);
+            shape.GeometryChanged();
+            if (!shape.IsValid) shape = GeometryFixer.Fix(shape);
+            for (var i = 0; i < shape.NumGeometries; i++)
+            {
+                var part = shape.GetGeometryN(i);
+                index.Insert(part.EnvelopeInternal, (state.Id, part));
+            }
+        }
+        index.Build();
+        var radius = 1000d * project.RadiusKm;
+        var cells = profile.Cells.ToBuilder();
+        var half = 180d / columns;
+        double Edge(int i) => Math.Sin((cells[i].LatitudeE6 + cells[i + columns].LatitudeE6) / 2e6 * Rad);
+        for (var i = 0; i < cells.Count; i++)
+        {
+            var c = cells[i];
+            var north = i < columns ? 1 : Edge(i - columns);
+            var south = i >= cells.Count - columns ? -1 : Edge(i);
+            var lon = cells[0].LongitudeE6 / 1e6 + (i % columns) * 2 * half;
+            lon -= 360 * Math.Floor((lon + 180) / 360);
+            var area = (long)Math.Round(radius * radius * 2 * half * Rad * (north - south));
+            var areas = new Dictionary<uint, double>();
+            Intersect(Math.Max(-180, lon - half), Math.Min(180, lon + half));
+            if (lon - half < -180) Intersect(lon - half + 360, 180);
+            if (lon + half > 180) Intersect(-180, lon + half - 360);
+            void Intersect(double west, double east)
+            {
+                var bounds = new Envelope(west * Rad, east * Rad, south, north);
+                var box = GeometryFactory.Default.ToGeometry(bounds);
+                foreach (var (key, shape) in index.Query(bounds))
+                {
+                    var overlap = bounds.Contains(shape.EnvelopeInternal) ? shape.Area : shape.Intersection(box).Area;
+                    areas[key] = areas.GetValueOrDefault(key) + overlap * radius * radius;
+                }
+            }
+            var scale = area / Math.Max(area, areas.Values.Sum());
+            ImmutableArray<Intersection> links = [.. areas.OrderBy(a => a.Key)
+                .Select(a => new Intersection(a.Key, (long)(a.Value * scale))).Where(a => a.AreaM2 > 0)];
+            var surface = links.IsEmpty ? ThermalSurface.Ocean :
+                links.Sum(a => a.AreaM2) < area / 2 ? ThermalSurface.Coast :
+                c.Surface is ThermalSurface.Ocean or ThermalSurface.Coast ? ThermalSurface.Grassland : c.Surface;
+            cells[i] = c with { AreaM2 = area, Provinces = links, Surface = surface };
+        }
+        return profile with { Cells = cells.MoveToImmutable() };
+    }
+
+    private sealed class Projection : ICoordinateSequenceFilter
+    {
+        public static readonly Projection Instance = new();
+        public bool Done => false;
+        public bool GeometryChanged => true;
+        public void Filter(CoordinateSequence seq, int i)
+        {
+            seq.SetX(i, seq.GetX(i) * Rad);
+            seq.SetY(i, Math.Sin(seq.GetY(i) * Rad));
+        }
+    }
+
+    // Sample horizontal slices of a spherical cap, then split it at the date line.
+    public static Geometry Brush(double longitude, double latitude, double radiusDegrees)
+    {
+        if (radiusDegrees is <= 0 or > 90 || Math.Abs(latitude) > 90 || Math.Abs(longitude) > 180)
+            throw new ArgumentOutOfRangeException(nameof(radiusDegrees));
+        var north = Math.Min(90, latitude + radiusDegrees);
+        var south = Math.Max(-90, latitude - radiusDegrees);
+        var points = new List<Coordinate>();
+        var lat = latitude * Rad;
+        for (var i = 0; i <= 32; i++)
+        {
+            var y = south + (north - south) * (1 - Math.Cos(Math.PI * i / 32)) / 2;
+            var cosine = (Math.Cos(radiusDegrees * Rad) - Math.Sin(lat) * Math.Sin(y * Rad)) /
+                (Math.Cos(lat) * Math.Cos(y * Rad));
+            var dx = Math.Abs(latitude) == 90 ? 180 : Math.Acos(Math.Clamp(cosine, -1, 1)) / Rad;
+            points.Insert(0, new(longitude - dx, y));
+            points.Add(new(longitude + dx, y));
+        }
+        points.Add(points[0]);
+        return Wrap(GeometryFactory.Default.CreatePolygon(points.ToArray()));
+    }
+
+    public static Geometry Outline(IReadOnlyList<Coordinate> vertices)
+    {
+        ArgumentNullException.ThrowIfNull(vertices);
+        if (vertices.Count < 3) throw new InvalidDataException("Add at least three points.");
+        var ring = new Coordinate[vertices.Count + 1];
+        ring[0] = vertices[0];
+        for (var i = 1; i < vertices.Count; i++)
+        {
+            var previous = ring[i - 1].X;
+            ring[i] = new(previous + Math.IEEERemainder(vertices[i].X - previous, 360), vertices[i].Y);
+        }
+        ring[^1] = ring[0];
+        var polygon = GeometryFactory.Default.CreatePolygon(ring);
+        if (!polygon.IsValid || polygon.EnvelopeInternal.Width >= 180)
+            throw new InvalidDataException("Use a simple polygon less than half a globe wide.");
+        return Wrap(polygon);
+    }
+
+    private static Geometry Wrap(Polygon polygon)
+    {
+        var box = GeometryFactory.Default.ToGeometry(new Envelope(-180, 180, -90, 90));
+        if (box.EnvelopeInternal.Contains(polygon.EnvelopeInternal)) return polygon;
+        var shift = AffineTransformation.TranslationInstance(polygon.EnvelopeInternal.MinX < -180 ? 360 : -360, 0);
+        return polygon.Intersection(box).Union(shift.Transform(polygon).Intersection(box));
+    }
+}

@@ -1,6 +1,7 @@
 using SimEngine.State.Loading;
 using SimEngine.State.Loading.GeoJson;
 using SimEngine.Game.Weather;
+using SimEngine.Game.Seeding;
 
 namespace SimEngine.Game.Worlds;
 
@@ -11,6 +12,7 @@ namespace SimEngine.Game.Worlds;
 /// </summary>
 public sealed record WorldAssetInfo(string WorldId, string DisplayName, string ProvinceFileName, string CountryFileName)
 {
+    public int RadiusKm { get; init; } = State.SimulationState.DefaultRadiusKm;
     public string? SpacePath { get; init; }
     public string? MarinePath { get; init; }
     public DateOnly? StartDate { get; init; }
@@ -52,11 +54,22 @@ public static class WorldCatalog
         using var stream = File.OpenRead(ResolvePath(asset));
         var surface = new GeoJsonWorldLoader().Load(stream);
         space = SpaceMap.Load(asset);
-        return space?.AddSurfaces(surface) ?? surface;
+        return (space?.AddSurfaces(surface) ?? surface) with { RadiusKm = asset.RadiusKm };
     }
 
     private static readonly Lazy<IReadOnlyList<WorldAssetInfo>> Catalog = new(() => ContentPacks.Discover(Root));
     public static IReadOnlyList<WorldAssetInfo> All => Catalog.Value;
+
+    public static WorldAssetInfo ValidateStagedPack(string folder, string scenarioId, string? installedRoot = null)
+    {
+        var asset = ContentPacks.Discover(installedRoot ?? Root, folder).Single(a => a.WorldId == scenarioId);
+        var world = LoadWorld(asset, out _);
+        GameWorldSeeder.Seed(WorldLoaders.LoadIntoState(world), world, ResolveCountriesPath(asset), GameSetup.Load(asset.DefaultsPath!));
+        if (asset.LoadEnvironment() is { } map &&
+            !world.Provinces.Select(p => p.ProvinceId.Value).ToHashSet().SetEquals(map.Provinces.Keys.Concat(map.DisabledProvinces)))
+            throw new InvalidDataException($"{scenarioId}: missing or unknown province in environment grid.");
+        return asset;
+    }
 
     /// <summary>Finds a world by its stable id, or null if unknown.</summary>
     public static WorldAssetInfo? Find(string worldId) =>

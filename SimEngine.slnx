@@ -42,6 +42,7 @@
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/SimEngine.MpSpike/SimEngine.MpSpike.csproj" />
+    <Project Path="tools/SimEngine.WorldEditor/SimEngine.WorldEditor.csproj" />
     <Project Path="tools/SimEngine.WorldGen/SimEngine.WorldGen.csproj" />
   </Folder>
 </Solution>

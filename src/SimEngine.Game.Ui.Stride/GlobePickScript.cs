@@ -67,7 +67,7 @@ internal sealed class GlobePickScript : SyncScript
         Console.WriteLine(message);
     }
 
-    private static bool TryIntersectSphere(Ray ray, Vector3 center, float radius, out Vector3 hitPoint)
+    internal static bool TryIntersectSphere(Ray ray, Vector3 center, float radius, out Vector3 hitPoint)
     {
         var m = ray.Position - center;
         var b = Vector3.Dot(m, ray.Direction);

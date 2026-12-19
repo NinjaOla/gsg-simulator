@@ -34,4 +34,7 @@ public readonly record struct ProvinceSeed(
 /// </summary>
 public sealed record WorldLoadResult(
     IReadOnlyList<ProvinceSeed> Provinces,
-    AdjacencyGraph Adjacency);
+    AdjacencyGraph Adjacency)
+{
+    public int RadiusKm { get; init; } = SimulationState.DefaultRadiusKm;
+}

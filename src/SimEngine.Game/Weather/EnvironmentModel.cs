@@ -22,9 +22,10 @@ internal sealed class BodyState
     internal BodyState(BodyMap body, DateOnly start, ulong seed)
     {
         Body = body;
-        Weather = new(body.Regions, start, seed ^ body.Id);
+        Weather = new(body.Regions, start, seed ^ body.Id, body.HasGulf);
         Layers = [.. body.Layers.Select(rule => new LayerState(rule, body, start))];
-        _local = Layers.Any(l => l.Rule.Region != null || l.Rule is DecayingField) ? new WeatherFactors[body.Cells.Length] : [];
+        _local = Layers.Any(l => l.Rule.Region != null || l.Rule.CellIds != null || l.Rule is DecayingField)
+            ? new WeatherFactors[body.Cells.Length] : [];
         _coastalArea = body.Cells.Where(c => c.LouisianaCoast).Sum(c => c.AreaM2);
     }
 
@@ -48,6 +49,14 @@ internal sealed class BodyState
                         coastal += (Int128)value.StormRiskE6 * Body.Cells[index].AreaM2;
                 }
                 if (coastal != 0) basinRisk = checked(basinRisk + Climate.Round(coastal, _coastalArea));
+            }
+            else if (layer.Rule.CellIds is { } mask)
+            {
+                foreach (var id in mask)
+                {
+                    var index = map.Locations[id].Index;
+                    _fields[index] = _fields.GetValueOrDefault(index) + layer.Held;
+                }
             }
             else if (layer.Rule.Region is { } region)
                 _regions[region] = _regions.GetValueOrDefault(region) + layer.Held;
