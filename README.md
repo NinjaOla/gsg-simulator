@@ -47,6 +47,12 @@ For the graphical client on Windows, run
 See the [Stride guide](src/SimEngine.Game.Ui.Stride/README.md) for lobby,
 camera and multiplayer controls.
 
+New games start on **January 1, 2000** unless the host chooses another date.
+On **World (Earth, Moon, Mars)**, Earth uses [1981–2010 climate normals](data/README.md#earth-climate).
+Use `weather` for simulated station readings or `weather province Oslo` for
+the province's climate zone and monthly averages. In Stride, press **W** to
+show climate regions and click a province to inspect it.
+
 ## Aspire dashboard and telemetry
 
 Install the [Aspire CLI](https://aspire.dev/get-started/install-cli/), version
@@ -344,7 +350,7 @@ when done. Do not rely on delivery order between parallel systems.
 
 Every two years a random country hosts the [Olympics](data/events/olympics.json)
 and pays 500 treasury units. All countries see the announcement. From the
-default 1836 start, the first Winter Games are in 1838, then Summer in 1840.
+default 2000 start, the first Winter Games are in 2002, then Summer in 2004.
 Use `news` to see recent headlines, `decisions` to list pending choices and
 `choose <instanceId> <optionId>` to respond. See the
 [event pack guide](data/events/README.md) for modding and examples.

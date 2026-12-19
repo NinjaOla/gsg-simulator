@@ -1,5 +1,6 @@
 using System.Text.Json;
 using SimEngine.Game;
+using SimEngine.Game.Seeding;
 using SimEngine.Game.Weather;
 using SimEngine.Game.Worlds;
 using SimEngine.Ids;
@@ -33,6 +34,44 @@ public sealed class EnvironmentTests
         engine.Save(stream);
         stream.Position = 0;
         return SimulationEngine.Load(stream, game.Systems, game.ComponentCodecs, game.StateSectionCodecs, game.SaveMetadata);
+    }
+
+    [Fact]
+    public void WorldRegionsCoverLandButNotSpaceAndFollowLocalSeasons()
+    {
+        var world = StaticWorld.Load("world_admin1");
+        var map = Assert.IsType<EnvironmentMap>(world.Environment);
+        var space = Assert.IsType<SpaceMap>(world.Space);
+        foreach (var province in world.Provinces)
+        {
+            var id = province.ProvinceId;
+            Assert.Equal(space.BodyOf(id) == "earth", map.ProvinceRegions.ContainsKey(id.Value));
+        }
+        Assert.Equal("Tropical rainforest", map.ProvinceRegions[472]); // Amazonas
+        Assert.Equal("Ice cap", map.ProvinceRegions[148]); // Antarctica
+        Assert.True(map.ProvinceNormal(2981, 1).TemperatureC10 < 0); // Oslo
+        Assert.True(map.ProvinceNormal(2981, 7).TemperatureC10 > 100);
+        Assert.True(map.ProvinceNormal(168, 1).TemperatureC10 > map.ProvinceNormal(168, 7).TemperatureC10); // NSW
+        Assert.True(map.ProvinceNormal(472, 1).PrecipitationMm10 > 1_000);
+
+        var definition = GameDefinition.CreateDefault(world.WorldId, GameContentDefaults.ContentVersion, world.ContentHash);
+        var start = GameSetup.Load().StartDate;
+        var engine = new SimulationEngine(new SimulationEngineOptions
+        {
+            StartDate = new DateTimeOffset(start.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
+            Seed = 42,
+            ComponentCodecs = definition.ComponentCodecs,
+            StateSectionCodecs = definition.StateSectionCodecs,
+            SaveMetadata = definition.SaveMetadata,
+        }, definition.Systems);
+        var view = EnvironmentState.For(engine.State);
+        Assert.Equal(start, view.LastSettledDate);
+        Assert.Contains(view.Stations, id => map.Region(id).Name == "Manaus");
+        var resumed = Reload(engine, definition);
+        engine.Step();
+        resumed.Step();
+        Assert.Equal(view.Exposure(168), EnvironmentState.For(resumed.State).Exposure(168));
+        Assert.Equal(start.AddDays(1), view.Exposure(168).Date);
     }
 
     [Fact]

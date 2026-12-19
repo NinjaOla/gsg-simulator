@@ -8,7 +8,8 @@ internal sealed class GeoJsonProvinceIndex
     private readonly List<ProvinceFeature> features;
     public static GeoJsonProvinceIndex Empty { get; } = new([]);
     public int FeatureCount => features.Count;
-    public IEnumerable<GeoPolygon> Polygons => features.SelectMany(static feature => feature.Polygons);
+    public IEnumerable<(string Id, GeoPolygon Polygon)> Polygons =>
+        features.SelectMany(static feature => feature.Polygons, static (feature, polygon) => (feature.Id, polygon));
 
     private GeoJsonProvinceIndex(List<ProvinceFeature> features)
     {

@@ -76,6 +76,8 @@ public sealed class ProvinceCommand : ICommand
 
         var tree = new Tree($"[bold]{Markup.Escape(comp.Name)}[/]  [dim]P#{pid.Value}[/]");
         tree.AddNode($"Terrain: [yellow]{comp.Terrain}[/]");
+        if (session.World.Environment?.ProvinceRegions.TryGetValue(pid.Value, out var climate) == true)
+            tree.AddNode($"Climate: [yellow]{Markup.Escape(climate)}[/]  [dim]weather province {pid.Value}[/]");
         tree.AddNode($"Centroid: {lat:F4} lat, {lon:F4} lon");
 
         var neighborsNode = tree.AddNode($"Neighbors ({neighbors.Length})");

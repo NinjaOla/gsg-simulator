@@ -1,7 +1,9 @@
 # Environmental layers: climate, weather and feedback
 
-**Status: implemented for two opt-in Grid 4 sandboxes.** Real-world campaigns
-remain disabled. Numerical tuning values are examples unless identified as data.
+**Status: enabled for Earth in `world_admin1` and two Grid 4 sandboxes.**
+The [Earth grid](../data/README.md#earth-climate) uses 1981–2010 monthly normals
+without extra forcing. Moon and Mars are explicitly excluded. Numerical
+tuning values are examples unless identified as data.
 
 Select **carbon and glaciation** (`climate`) or **enchanted valleys** (`valleys`)
 in the new-game menu. The console command `weather` lists observed stations;
@@ -508,12 +510,11 @@ proposed targets, not measurements or a commitment to a grid resolution.
 | Persistence and replay | Save mid-episode and mid-recovery; restored state, subsequent outputs and random streams match an uninterrupted run with parallel batches on or off. |
 | Multiplayer and inspection | Two authorized clients see matching public results. A hidden source stays hidden. Opening a tooltip, changing camera or switching client cannot change the next day. |
 
-### Decisions still needed before enabling real worlds
+### Decisions still needed before adding real-world feedback
 
-- Which reference period, carbon stock, uptake and response calibration belong
-  to each Earth scenario? The 1991–2020 example normals do not describe 1836.
-- Which grid and province intersection dataset meet accuracy, licensing,
-  memory and performance requirements? Five stations cannot answer this.
+- Which carbon stock, uptake and response calibration belong to the
+  reference period of each Earth scenario?
+- Where do the coarse land intersections need higher-resolution normals?
 - Which impacts are public, delayed or secret, and which gameplay feature
   will first consume exposure? Until decided, keep the sandbox opt-in and
   report measured quantities rather than inventing economic penalties.

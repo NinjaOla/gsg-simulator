@@ -54,7 +54,8 @@ internal static class NewGamePrompt
                         ? ValidationResult.Success()
                         : ValidationResult.Error("[red]Enter a date in yyyy-MM-dd format[/]")));
 
-        var startDate = DateTimeOffset.ParseExact(startDateStr, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var startDate = DateTimeOffset.ParseExact(startDateStr, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
 
         var seedStr = AnsiConsole.Prompt(
             new TextPrompt<string>("PRNG seed [dim](0 = random)[/]:")

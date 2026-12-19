@@ -16,7 +16,8 @@ public readonly record struct Deposit(uint CellId, long Units);
 public sealed record ClimateCell(uint CellId, uint BodyId, string Region, long AreaM2, string Normal,
     int LatitudeE6, int LongitudeE6, ThermalSurface Surface, ImmutableArray<Intersection> Provinces,
     ImmutableArray<Link> Neighbors, uint? Upwind = null, int RidgeBlockPercent = 0,
-    int AtlanticExposurePercent = 0, bool Monsoon = false, bool LouisianaCoast = false, int NewWetDayMm10 = 0);
+    int AtlanticExposurePercent = 0, bool Monsoon = false, bool LouisianaCoast = false, int NewWetDayMm10 = 0,
+    string? StationName = null);
 public sealed record NormalSeries(string Id, ImmutableArray<MonthlyNormal> Months);
 public sealed record InputBinding(string ProducerId, string InputKind, string Scope, string LayerId);
 
@@ -71,6 +72,7 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
     ImmutableArray<ClimateCell> Cells, ImmutableArray<EnvironmentLayer> Layers, ImmutableArray<InputBinding> Bindings)
 {
     public ImmutableArray<uint> Stations { get; init; } = [];
+    public ImmutableArray<uint> DisabledProvinces { get; init; } = [];
     private static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -134,6 +136,8 @@ public sealed class EnvironmentMap
 {
     public string WorldId { get; }
     public ImmutableArray<uint> Stations { get; }
+    public IReadOnlyDictionary<uint, string> ProvinceRegions { get; }
+    internal ImmutableArray<uint> DisabledProvinces { get; }
     internal ImmutableArray<BodyMap> Bodies { get; }
     internal FrozenDictionary<uint, ClimateCell> Cells { get; }
     internal FrozenDictionary<uint, ImmutableArray<Link>> Provinces { get; }
@@ -193,6 +197,14 @@ public sealed class EnvironmentMap
         Require(profile.Cells.GroupBy(c => c.BodyId).All(b => b.Sum(c => (decimal)c.AreaM2) <= long.MaxValue),
             "total body areaM2");
         Provinces = provinces.ToFrozenDictionary(p => p.Key, p => p.Value.ToImmutableArray());
+        Require(profile.DisabledProvinces.All(id => id > 0 && !Provinces.ContainsKey(id)) &&
+            profile.DisabledProvinces.Distinct().Count() == profile.DisabledProvinces.Length, "disabledProvinces");
+        DisabledProvinces = profile.DisabledProvinces;
+        // A display label only. Weather and exposure still use every intersecting cell.
+        ProvinceRegions = Provinces.ToFrozenDictionary(p => p.Key, p => p.Value
+            .GroupBy(link => Cells[link.CellId].Region, StringComparer.Ordinal)
+            .OrderByDescending(group => group.Sum(link => link.Weight))
+            .ThenBy(group => group.Key, StringComparer.Ordinal).First().Key);
 
         var layers = new Dictionary<string, EnvironmentLayer>(StringComparer.Ordinal);
         foreach (var layer in profile.Layers)
@@ -246,7 +258,7 @@ public sealed class EnvironmentMap
         {
             var cells = group.OrderBy(c => c.CellId).ToImmutableArray();
             var indices = cells.Select((c, i) => (c.CellId, i)).ToDictionary(x => x.CellId, x => x.i);
-            var regions = cells.Select(c => new WeatherRegion($"{file} cell {c.CellId}", normals[c.Normal],
+            var regions = cells.Select(c => new WeatherRegion(c.StationName ?? c.Region, normals[c.Normal],
                 c.Upwind is { } u ? indices[u] : -1, c.RidgeBlockPercent, c.AtlanticExposurePercent, c.Monsoon,
                 c.LouisianaCoast, c.LongitudeE6, c.LatitudeE6, c.Surface, c.NewWetDayMm10)).ToImmutableArray();
             return new BodyMap(group.Key, cells, regions,
@@ -257,6 +269,23 @@ public sealed class EnvironmentMap
     }
 
     public string LabelKey(string sourceId) => Layers[sourceId].LabelKey;
+
+    /// <summary>Area-weighted normal, not a weather observation. January is month 1.</summary>
+    public MonthlyNormal ProvinceNormal(uint provinceId, int month)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(month, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(month, 12);
+        long area = 0;
+        Int128 heat = 0, precipitation = 0;
+        foreach (var (cell, weight) in Provinces[provinceId])
+        {
+            var normal = Region(cell).Months[month - 1];
+            area += weight;
+            heat += (Int128)normal.TemperatureC10 * weight;
+            precipitation += (Int128)normal.PrecipitationMm10 * weight;
+        }
+        return new((int)Climate.Round(heat, area), (int)Climate.Round(precipitation, area));
+    }
 
     internal InputBinding Validate(EnvironmentalInput line)
     {

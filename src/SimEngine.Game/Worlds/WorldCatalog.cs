@@ -55,6 +55,7 @@ public static class WorldCatalog
         new("world_admin1", "World  (Earth, Moon, Mars)", "world_admin1.geojson", "world_admin1.countries.json")
         {
             SpacePath = Path.Combine(AppContext.BaseDirectory, "Worlds", "space.json"),
+            EnvironmentPath = Path.Combine(AppContext.BaseDirectory, "Worlds", "environment", "world_admin1.json"),
         },
         new("climate", "Grid 4  (carbon and glaciation sandbox)", "grid4.geojson", "grid4.countries.json")
         {

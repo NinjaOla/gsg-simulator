@@ -14,7 +14,8 @@ internal static class GlobeSurface
 
     internal readonly record struct BackdropPixel(Color Tint, ThermalSurface Surface);
 
-    public static Texture CreateTexture(GraphicsDevice device, GeoJsonProvinceIndex index, out BackdropPixel[] backdrop)
+    public static Texture CreateTexture(GraphicsDevice device, GeoJsonProvinceIndex index, out BackdropPixel[] backdrop,
+        EnvironmentMap? climate = null)
     {
         const int stride = Width / WeatherOverlay.Width;
         backdrop = new BackdropPixel[WeatherOverlay.Width * WeatherOverlay.Height];
@@ -30,8 +31,9 @@ internal static class GlobeSurface
 
         var rows = new List<float>[Height];
         var touched = new List<int>();
-        foreach (var polygon in index.Polygons)
+        foreach (var (id, polygon) in index.Polygons)
         {
+            var tint = climate == null ? (Color?)null : ClimateTint(climate.ProvinceRegions[uint.Parse(id, System.Globalization.CultureInfo.InvariantCulture)]);
             AddRing(polygon.Exterior);
             foreach (var hole in polygon.Holes)
             {
@@ -62,7 +64,7 @@ internal static class GlobeSurface
                     {
                         // Stride's sphere starts U at Greenwich, increasing eastward.
                         var wrapped = (x % Width + Width) % Width;
-                        pixels[y * Width + wrapped] = land;
+                        pixels[y * Width + wrapped] = tint ?? land;
                         if (y % stride == stride / 2 && wrapped % stride == stride / 2)
                             backdrop[y / stride * WeatherOverlay.Width + wrapped / stride] = new(land, surface);
                     }
@@ -147,6 +149,24 @@ internal static class GlobeSurface
         }
         return Texture.New2D(device, width, height, PixelFormat.R8G8B8A8_UNorm_SRgb, pixels);
     }
+
+    private static Color ClimateTint(string region) => region switch
+    {
+        "Ice cap" => new(237, 246, 255),
+        "Tundra" => new(173, 184, 209),
+        "Subarctic" => new(104, 145, 163),
+        "Continental" => new(158, 181, 124),
+        "Oceanic" => new(75, 165, 152),
+        "Mediterranean" => new(215, 183, 111),
+        "Humid subtropical" => new(131, 191, 91),
+        "Dry winter" => new(181, 198, 74),
+        "Desert" => new(227, 149, 80),
+        "Steppe" => new(226, 204, 135),
+        "Tropical savanna" => new(99, 151, 66),
+        "Tropical monsoon" => new(38, 146, 91),
+        "Tropical rainforest" => new(21, 100, 71),
+        _ => throw new InvalidDataException($"Unknown Earth climate region '{region}'."),
+    };
 
     public static Material CreateMaterial(GraphicsDevice device, Texture texture) =>
         Material.New(device, new MaterialDescriptor

@@ -41,7 +41,7 @@ public sealed class EnvironmentSystem(EnvironmentMap map) : ISimulationSystem
         if (options.StartDate.Offset != TimeSpan.Zero || currentTime.Offset != TimeSpan.Zero)
             throw new InvalidDataException("Environment requires a UTC clock.");
         var provinces = state.Entities.Query<ProvinceComponent>().Select(e => e.Id.Value).ToHashSet();
-        if (provinces.Count != 0 && !provinces.SetEquals(map.Provinces.Keys))
+        if (provinces.Count != 0 && !provinces.SetEquals(map.Provinces.Keys.Concat(map.DisabledProvinces)))
             throw new InvalidDataException($"{map.WorldId}: missing or unknown province in environment grid.");
         var start = DateOnly.FromDateTime(options.StartDate.UtcDateTime);
         var extension = state.GetOrCreateExtension<EnvironmentState>();

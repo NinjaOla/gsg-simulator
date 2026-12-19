@@ -5,8 +5,9 @@ from it.** Keep enough memory for a storm to persist, a river basin to dry
 out and snow to survive until spring. Do not generate a calendar of disasters
 or run a forecast ahead of the game clock.
 
-The [environmental layers specification](environmental-layers-spec.md)
-describes how two opt-in Grid 4 sandboxes change these conditions over time.
+The [World campaign](../data/README.md#earth-climate) uses 1981–2010 monthly
+normals for Earth's land provinces. The [environmental layers specification](environmental-layers-spec.md)
+describes how two Grid 4 sandboxes change those inputs over time.
 
 The standalone [weather model](../src/SimEngine.Game/Weather/EarthWeather.cs)
 demo uses five real station profiles, not a full Earth dataset.

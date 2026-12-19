@@ -85,7 +85,18 @@ Picking is for inspection, not country selection. The globe draws province
 borders, not the [EEZ overlay](../../data/README.md#marine-regions-eez-overlay).
 Use the console to create saves, render PNG maps and run debug steps.
 
-## Weather preview
+## Climate and weather
+
+In a full World game, focus Earth and press **W** to color provinces by
+their dominant [climate region](../../data/README.md#earth-climate).
+Click land to see the region and the current month's 1981–2010 averages.
+These are separate from the five simulated station readings on the HUD.
+Moon and Mars have no Earth weather.
+
+### Illustrative preview
+
+The following controls apply only to standalone previews and games
+without a simulated environment.
 
 With Earth in focus, press **W** to cycle through temperature (cold blue to
 hot red), daily precipitation (dark for dry to pink for heavy rain or snow)

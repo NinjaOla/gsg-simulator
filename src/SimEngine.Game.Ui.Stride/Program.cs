@@ -51,6 +51,7 @@ TextBlock? status = null;
 var globes = new List<(Entity Entity, Texture Texture)>();
 GlobeOrbitCameraController? orbit = null;
 WeatherOverlay? weather = null;
+ClimateOverlay? climate = null;
 Entity? borderEntity = null;
 StackPanel? overlay = null;
 var globeLabels = new Canvas();
@@ -69,6 +70,7 @@ try
 finally
 {
     weather?.Dispose();
+    climate?.Dispose();
     foreach (var globe in globes)
         globe.Texture.Dispose();
     starfield?.Dispose();
@@ -231,6 +233,8 @@ void Update(Scene _, GameTime gameTime)
         lobbyIndex = countryIndex = 0;
         if (globes.Count > 0)
         {
+            climate?.Dispose();
+            climate = null;
             if (weather is not null)
             {
                 gameHud.Children.Remove(weather.Panel);
@@ -377,13 +381,17 @@ void UpdateSession(TextBlock text, SessionSetup options)
 
     var news = state.News is { Count: > 0 } headlines ? $"\n{labels.FormatEvent(headlines[^1])}" : "";
     var readings = "";
-    if (state.Weather is { } summary && connection.ClimateMap is { } map)
+    if (state.Weather is { } summary && connection.ClimateMap is { } map &&
+        orbit is { InOverview: false } && orbit.Target.Body is not { Id: not "earth" })
     {
+        if (climate != null)
+            readings = climate.Update(game.Input, summary.Date);
         var time = new EarthTemperature(state.CurrentDate, state.TickDuration);
         foreach (var s in summary.Stations)
         {
-            var temperature = time.TemperatureC10(map.Region(s.CellId), s.TemperatureC10, s.SoilMm10, s.RainMm10 + s.SnowfallMm10 > 0);
-            readings += $"\nCell {s.CellId}: {temperature / 10m:F1} C   rain {s.RainMm10 / 10m:F1} mm   snow {s.SnowfallMm10 / 10m:F1} mm   {s.Hazards}";
+            var station = map.Region(s.CellId);
+            var temperature = time.TemperatureC10(station, s.TemperatureC10, s.SoilMm10, s.RainMm10 + s.SnowfallMm10 > 0);
+            readings += $"\n{station.Name} [{s.CellId}]: {temperature / 10m:F1} C   rain {s.RainMm10 / 10m:F1} mm   snow {s.SnowfallMm10 / 10m:F1} mm   {s.Hazards}";
         }
     }
     text.Text = $"{role}   {state.CurrentDate:yyyy-MM-dd HH:mm}   Tick {state.TickNumber}   {state.Stage}   Speed {state.Speed}\n" +
@@ -481,12 +489,15 @@ void StartGameScene(string geoJsonPath, SpaceMap? space)
         cameraComponent.NearClipPlane = 0.01f;
         orbit = new GlobeOrbitCameraController { Camera = cameraComponent, Targets = targets };
         activeCameraEntity.Add(orbit);
-        activeCameraEntity.Add(new GlobePickScript
+        var picker = new GlobePickScript
         {
             Camera = cameraComponent,
             ProvinceIndex = provinceIndex,
             Orbit = orbit,
-        });
+        };
+        activeCameraEntity.Add(picker);
+        if (connection.State?.WorldId == "world_admin1" && connection.ClimateMap is { } map)
+            climate = new ClimateOverlay(game.GraphicsDevice, earth.Get<ModelComponent>(), picker, map);
     }
 
     global::System.Console.WriteLine(

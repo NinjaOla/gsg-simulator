@@ -43,6 +43,44 @@ servers need matching files, including when joining a restored session.
 therefore change the hash. Saves made with only the province and country
 files in their hash are incompatible with current clients.
 
+## Earth climate
+
+[World's environment profile](environment/world_admin1.json) uses 1981–2010
+monthly means from the NCEP/NCAR Reanalysis 1. Data provided by the
+[NOAA Physical Sciences Laboratory, Boulder, Colorado, USA](https://psl.noaa.gov/):
+[2 m air temperature](https://psl.noaa.gov/thredds/fileServer/Datasets/ncep.reanalysis.derived/surface_gauss/air.2m.mon.ltm.1981-2010.nc)
+and [surface precipitation rate](https://psl.noaa.gov/thredds/fileServer/Datasets/ncep.reanalysis.derived/surface_gauss/prate.sfc.mon.ltm.1981-2010.nc).
+The model generates daily weather, not a replay of historical observations.
+There is no additional greenhouse or glacial shift in this scenario.
+
+- The offline builder uses the native 192 × 94 Gaussian grid. It converts
+  kelvin to tenths of a degree Celsius, and kg/m²/s to tenths of a millimetre
+  per month using the mean calendar month lengths for those 30 years.
+- Cell edges are midpoints between samples. The builder intersects the
+  Natural Earth polygons with those cells in a spherical equal-area projection,
+  joining both halves of the date-line cell. All 4,596 land provinces overlap
+  at least one of 7,833 cells. Moon and Mars are explicitly disabled.
+- Thirteen broad climate classes use temperature extremes, rainfall and
+  hemisphere-aware seasonality. These are gameplay approximations, not a
+  published Köppen map. A province label is its largest class by area;
+  normals and daily exposure include **all** intersecting cells.
+- Coast, surface response, monsoon influence, prevailing wind and Louisiana
+  hurricane exposure are approximations. The grid is coarse, especially on
+  mountains and small islands. Named stations represent the nearby grid cell,
+  not individual instrument records. Only five station results are broadcast.
+
+The checked-in profile works offline. To regenerate it from the repository
+root, use Python 3.12 in a virtual environment:
+
+```sh
+python -m pip install numpy==2.2.6 netCDF4==1.7.2 shapely==2.1.2
+python tools/world_climate.py /path/to/noaa-cache
+```
+
+The builder downloads the two NetCDF files if absent and verifies their
+SHA-256 checksums. Rebuild the game after regeneration. Both the profile
+and the shared new-game setup are part of the content hash.
+
 ### Suggested scenario layout (not loaded yet)
 
 Keep geography shared across start dates. Add a folder per scenario only when
@@ -55,7 +93,7 @@ data/
     states/world_admin1.geojson
     countries/world_admin1.countries.json
     scenarios/
-      1836/
+      2000/
         scenario.json     # scenario ID, display name, start date, world ID
         countries.json    # overrides keyed by country tag
         provinces.json    # overrides keyed by stable province_id

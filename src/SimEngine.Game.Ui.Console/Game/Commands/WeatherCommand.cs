@@ -8,8 +8,8 @@ public sealed class WeatherCommand : ICommand
 {
     public string Name => "weather";
     public string[] Aliases => [];
-    public string Description => "Show observed weather and inspect public climate sources.";
-    public string Usage => "weather [cellId]";
+    public string Description => "Show station weather or a province's climate and monthly normals.";
+    public string Usage => "weather [cellId] | weather province <id|name>";
 
     public void Execute(GameSession session, string[] args)
     {
@@ -18,8 +18,31 @@ public sealed class WeatherCommand : ICommand
             AnsiConsole.WriteLine("Weather is disabled in this world.");
             return;
         }
-        uint id = 0;
-        if (args.Length > 1 || (args.Length == 1 && (!uint.TryParse(args[0], out id) || !summary.Stations.Any(s => s.CellId == id))))
+        if (args.Length > 1 && args[0].Equals("province", StringComparison.OrdinalIgnoreCase))
+        {
+            var query = string.Join(' ', args[1..]);
+            if (ProvinceCommand.FindProvince(session, query) is not { } found)
+            {
+                AnsiConsole.WriteLine($"No province found: {query}");
+                return;
+            }
+            var (id, province) = found;
+            if (!map.ProvinceRegions.TryGetValue(id.Value, out var region))
+            {
+                AnsiConsole.WriteLine($"Weather is disabled for {province.Name}.");
+                return;
+            }
+            AnsiConsole.WriteLine($"{province.Name}: {region}. Monthly normals (mean C, precipitation mm):");
+            for (var month = 1; month <= 12; month++)
+            {
+                var normal = map.ProvinceNormal(id.Value, month);
+                var name = System.Globalization.DateTimeFormatInfo.CurrentInfo.GetAbbreviatedMonthName(month);
+                AnsiConsole.WriteLine($"{name}  {normal.TemperatureC10 / 10m,6:F1}  {normal.PrecipitationMm10 / 10m,7:F1}");
+            }
+            return;
+        }
+        uint cellId = 0;
+        if (args.Length > 1 || (args.Length == 1 && (!uint.TryParse(args[0], out cellId) || !summary.Stations.Any(s => s.CellId == cellId))))
         {
             AnsiConsole.WriteLine($"Usage: {Usage}. Run weather to list stations.");
             return;
@@ -27,9 +50,10 @@ public sealed class WeatherCommand : ICommand
         var time = new EarthTemperature(session.State.CurrentDate, session.State.TickDuration);
         foreach (var s in summary.Stations)
         {
-            if (args.Length == 1 && id != s.CellId) continue;
-            var sample = time.TemperatureC10(map.Region(s.CellId), s.TemperatureC10, s.SoilMm10, s.RainMm10 + s.SnowfallMm10 > 0);
-            AnsiConsole.WriteLine($"{summary.Date:yyyy-MM-dd} cell {s.CellId}: {sample / 10m:F1} C (mean {s.TemperatureC10 / 10m:F1}), " +
+            if (args.Length == 1 && cellId != s.CellId) continue;
+            var station = map.Region(s.CellId);
+            var sample = time.TemperatureC10(station, s.TemperatureC10, s.SoilMm10, s.RainMm10 + s.SnowfallMm10 > 0);
+            AnsiConsole.WriteLine($"{summary.Date:yyyy-MM-dd} {station.Name} (cell {s.CellId}): {sample / 10m:F1} C (mean {s.TemperatureC10 / 10m:F1}), " +
                 $"rain {s.RainMm10 / 10m:F1}, snow {s.SnowfallMm10 / 10m:F1}, pack {s.SnowpackMm10 / 10m:F1}, " +
                 $"soil {s.SoilMm10 / 10m:F1}, runoff {s.RunoffMm10 / 10m:F1}, evaporation {s.EvaporationMm10 / 10m:F1} mm. Hazards: {s.Hazards}");
             if (args.Length == 0) continue;
