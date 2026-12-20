@@ -1,0 +1,504 @@
+# Regional climate simulation for Earth and fantasy worlds
+
+**Status: proposed, opt-in.** Simulate how mountain ranges, continents and
+oceans shape regional climate, not the weather in every valley. Author the
+geography and materials; let the solver determine winds, currents and rain.
+Earth and a fictional map run as separate scenarios using the same code.
+
+**Ready to start:** measure the existing model (Phase 0), then separate
+physical geography from province coverage and historical data (Phase 1A).
+Wind and ocean circulation are experiments, not prerequisites for those steps.
+
+## What the first release should demonstrate
+
+1. Sketch a continent, a plateau and a mountain range in the editor. Run it
+   with an Earth-like preset, no heightmap and no historical climate data.
+2. Reverse moist flow across the range in a controlled experiment. The wet
+   side changes without repainting a rain shadow. The plateau stays cooler
+   than comparable lowlands even where there is no ridge.
+3. Generate broad ocean circulation from wind, rotation and coastlines using
+   one water material. No current routes or ocean depth map are supplied.
+4. Inspect why a cell changed, save, reload and continue with identical results.
+5. Run one daily settlement within a measured game-speed budget. No campaign
+   startup should have to simulate centuries of climate.
+
+**Outside this release:** terraforming, simultaneous planetary grids, changing
+shorelines, local slopes and valleys, detailed bathymetry, river routing,
+groundwater and dedicated lake or inland-sea systems. Do not require a 3D
+atmosphere, deep ocean, resolved hurricane cores or an ENSO cycle.
+
+## Starting point and compatibility
+
+The [current model](world-weather-model.md) already has daily double buffers,
+area-weighted vapour transfers, ridge crossings, soil, snow, seeded replay and
+optional moisture diagnostics. Keep those invariants. The [environmental
+layers](environmental-layers-spec.md) already separate completed gameplay inputs
+from their delayed effects.
+
+| Today | Proposed change |
+| --- | --- |
+| Earth runs climate baseline and physics-first side by side; baseline owns gameplay. | Evolve physics-first behind an opt-in profile version. Compare offline, not by adding a third live model. |
+| `EnvironmentMap` supports a single displayed grid. | Keep one grid per scenario. Use the existing custom grid dimensions and neighbour links for fantasy maps. No changes to space maps or gateways. |
+| Every cell requires twelve monthly normals, including in physics-first mode. | Make normals optional for the new solver. Missing reference values are unavailable, not zero. Keep normals for Earth evaluation only. |
+| The Earth builder uses coarse NOAA elevations to derive crossings, then discards the heights. | Retain regional land elevation and preserve manual crossings. Natural Earth supplies land geometry, not elevation. |
+
+Introduce a new profile version and a separate experimental scenario. Do not
+rewrite the shipped Earth pack, change v1 defaults, reinterpret old saves or
+alter their random draw order. The new solver must not read `HasGulf`,
+`LouisianaCoast`, `Monsoon`, `AtlanticExposurePercent` or authored `Upwind`.
+Keep legacy hurricane events in the legacy model only.
+
+### Phase 1A: separate the physical map from gameplay and reference data
+
+**Physical geography drives weather. Province intersections translate weather
+into gameplay exposure. Historical observations measure the result.** Neither
+province boundaries nor the presence of a reference dataset should change the
+physical result for fixed geography, materials, forcing and seed.
+
+| Input | Responsibility in the new profile | What must change |
+| --- | --- | --- |
+| Physical mask | Supplies land fraction, open-water connectivity and coastal thermal and evaporation weights. | [ClimateGrid](../tools/SimEngine.WorldEditor/ClimateGrid.cs) currently treats cells without province links as ocean. Compile the mask independently. In [physics](../src/SimEngine.Game/Weather/EarthWeather.Physics.cs), stop inferring water percentage from uncovered province area. |
+| Province intersections | Weight cell observations for each province. Unmapped land still participates in heat, wind and water exchange. | Allow land cells without province links in [EnvironmentMap](../src/SimEngine.Game/Weather/EnvironmentProfile.cs). Keep the requirement that each gameplay province is covered or explicitly disabled. |
+| Surface materials | Supply physical properties independently of reference temperatures and rain. | The [Earth builder](../tools/world_climate.py) currently assigns desert and forest from those same normals. Start the experimental export with generic land and open ocean. Add independent land-cover data or explicit material overrides later; record the source. |
+| Historical normals | Optional reference for reports and offline evaluation, never initial conditions or solver inputs. | For the first new profile, accept either a complete reference grid or none. Reject partial or malformed series. Keep the legacy baseline's twelve-month requirement. |
+
+For the first Earth export, derive a fixed physical mask once from the union of
+land geometry, before assigning province IDs. For mixed cells, retain fractions
+for local exchange; initially restrict current transport to adjacent open-ocean
+cells. Inspect narrow waterways lost at this resolution before adding complexity.
+
+**No-normal path, end to end:**
+
+1. Let the editor create, paint, save, reopen and preview a physics-only map
+   without generating placeholder monthly presets. Validate the profile in
+   both `WorldProject` and the game loader. Reject selection of the baseline
+   when the profile has no normals.
+2. Remove unconditional month indexing from the new solver's construction,
+   observations, `Inspect`, province lookups and `WeatherProbe`. Keep a
+   simulated anomaly distinct from departure against an observed reference.
+3. Carry explicit reference availability through `WeatherProjection` and
+   `StationReading` without changing v1 interpretation. Console `weather`,
+   province reports and Stride's `ClimateOverlay` must still show live weather
+   without inventing a zero normal or hiding the entire overlay.
+4. Run the same fixture with and without normals, then split a province and
+   leave one land cell unmapped. Compare physical fields per cell over a year
+   and across save/load. Only reference diagnostics and exposure aggregation
+   may differ. Also test a genuine 0 C / 0 mm normal to distinguish it from
+   missing data.
+
+## 1. Author regional geography
+
+The minimum input is a land/water map. Default to sea-level land, a generic
+land material, open ocean and Earth-like planetary settings. A modder can add
+regional variation with a few brush strokes. Proposed **editor input**, not a
+file accepted by the current loader:
+
+```json
+{
+  "preset": "earthLike",
+  "landMask": "continents.png",
+  "planet": { "dayHours": 30, "yearDays": 400, "axialTilt": 32 },
+  "ranges": [
+    {
+      "name": "Western Divide",
+      "pathLonLatDeg": [[-30, 10], [-28, 25], [-35, 40]],
+      "crestM": 2800,
+      "blockPercent": 60
+    }
+  ]
+}
+```
+
+| Layer | What the modder specifies | What the solver derives |
+| --- | --- | --- |
+| Land and water | Coastline or mask | Land fraction, connected water neighbours and blocked coast edges |
+| Regional elevation | Broad areas painted in metres, e.g. a plateau | Altitude cooling and pressure correction |
+| Mountain ranges | Lines or bands with effective crest height and blocking percentage | Directional uplift, wind attenuation and rain shadows |
+| Surface materials | Presets or overrides for albedo, heat capacity, roughness, soil capacity and root access | Heat storage, drag, evaporation and runoff |
+| Modifier layers | Scoped changes with a strength, duration or decay rule | Temporary changes to material properties and external heat or water flows |
+| Live fields | Inspect only | Temperature, wind, currents, moisture, precipitation, snow and hazards |
+
+Authorable layers support **generated**, **generated with overrides** and
+**manual** values. Store sparse overrides separately from the generated base.
+Show source, units, effective value and a reset-to-generated action. Regeneration
+must not erase hand-drawn ranges. Report overrides whose edges no longer exist.
+
+### Climate cells, ground materials and climate zones
+
+A **cell** is the area being simulated. Its **surface material** is a physical
+input: forest cover can increase drag and root access, while bare sand can
+reflect more sunlight and store less water. Snowpack changes the effective
+albedo without replacing the underlying ground. The first fixture needs only
+generic land and open ocean; additional materials are optional presets.
+
+A **climate zone** describes long-term conditions, not a weather instruction.
+The existing [Earth classifier](../tools/world_climate.py) uses historical
+monthly temperature and precipitation to label tropical rainforest, desert,
+tundra, ice cap and other zones. For the new solver, an optional editor report
+could classify simulated seasons after spin-up. Do not make a desert label
+suppress rain, a rainforest label create it, or an Arctic location force ice.
+No automatic vegetation changes are required.
+
+### Moddable materials and modifier layers
+
+**A material describes what the ground is. A layer describes what is acting
+on it.** A crystal forest that always emits heat is a material. A spell that
+makes any ground emit heat is a layer. Both use the same `heatFluxWm2` channel.
+Neither requires a custom C# class or a branch on a material's name.
+
+For the new profile, resolve stable material IDs from a JSON library supplied
+by the base pack and enabled mods. The editor exposes the library as a paint
+palette. Keep the v1 `ThermalSurface` interpretation unchanged. Ship generic
+land and open ocean first; grassland, forest, rainforest canopy, sand, bare
+rock, wetland, ice and volcanic rock can be presets in the same format.
+Painting a ground material never changes the land/water mask.
+
+Proposed mod material and an **independent** effect on an existing
+`decayingField` layer (illustrative values, not current loader syntax):
+
+```json
+{
+  "id": "arcane.crystal_forest",
+  "labelKey": "material.crystal_forest",
+  "albedo": 0.65,
+  "heatCapacityJm2K": 2500000,
+  "evaporationFactor": 0.3,
+  "windDrag": 0.85,
+  "soilCapacityMm": 200,
+  "rootAccessFactor": 0.5,
+  "effects": { "heatFluxWm2": 10 }
+}
+```
+
+```json
+{
+  "id": "arcane.corruption",
+  "kind": "decayingField",
+  "effectsAtCapacity": {
+    "albedoAdd": -0.15,
+    "evaporationMultiplier": 0.4,
+    "heatFluxWm2": 25
+  }
+}
+```
+
+The second example shows only the effect fields. Reuse the [environmental
+layer rules](environmental-layers-spec.md) for scope, timing, strength, deposits,
+spread and decay. Extend their supported channels rather than introducing a
+second effect engine or executable mod scripts.
+
+| Channel family | Examples | Accounting |
+| --- | --- | --- |
+| Surface properties | Albedo, heat capacity, wind drag, evaporation and root access | Modify coefficients, not stored energy or water. Evaporation remains limited by available water and energy. |
+| Radiation | Solar transmission, e.g. ash or magical darkness | Attenuate incoming sunlight only; no cooling from blocked sunlight at night. |
+| Heat sources and sinks | Surface or atmospheric heat flux in W/m² | Apply signed flux to the named heat store over elapsed seconds. Report external energy separately from exchanges between stores. |
+| Water sources and sinks | Water added to or removed from soil or vapour in mm/day | Identify the receiving or donating store, limit withdrawals to available water and record actual external volume by cell area. |
+
+Resolve the base material plus all active contributions before each affected
+physics pass. Sum additive changes and relative deltas at their current
+strength, then bound once per channel. A multiplier of `0.4` means a delta of
+`-0.6` at full strength. Report saturation. On the example forest, full
+corruption gives albedo `0.50`, evaporation factor `0.12` and external surface
+heat `35 W/m²`. When it expires, the original coefficients and `10 W/m²`
+return; heat and water already exchanged are not undone.
+
+Validate IDs, references, units, finite values and supported ranges at load
+time. Reject duplicates and unknown channels with pack, record and field names.
+Include definitions in the content hash. Compile IDs to numeric indices and
+cache effective coefficients. Recompute only for changed materials or layer
+strengths, but apply persistent fluxes every step. Keep JSON, string lookups
+and per-cell modifier allocations out of the daily loop.
+
+### Compile once in the editor
+
+1. **Earth:** reuse the [builder's NOAA grid](../tools/world_climate.py),
+   192 x 94 cells, roughly 210 km across at the equator. Keep the existing
+   500 m neighbour-difference rule as a first estimate of relief. Review major
+   ranges that coarse averages miss. Preserve manually authored edge values.
+2. **Fantasy:** paint elevation zones and draw ranges directly. A heightmap is
+   an optional import shortcut: reduce it to regional means and candidate
+   barriers, preview the result and discard the raster from runtime inputs.
+   Do not subdivide cells to resolve peaks, slopes, valleys or individual passes.
+3. **Crossings:** extend the [editor's edge brushes](../tools/SimEngine.WorldEditor/ScenarioPainting.cs)
+   to rasterize range lines onto crossed neighbour links. Preview the affected
+   links. Resolve one barrier per edge, with explicit edits taking precedence
+   over generated relief. Do not apply a cell-wide penalty to wind along a ridge.
+4. **Direction:** for a new crest-based crossing from A to B, use
+   `max(0, crestM - elevationA)` for ascent. Reverse flow uses B's elevation.
+   Keep v1 `LiftMetres` as relative lift, not absolute crest height. A flat
+   high plateau needs no barrier between equal-height cells.
+5. Export compact cell and edge arrays, geometry, material coefficients and a
+   versioned content hash. Runtime needs neither image sampling nor vector
+   intersection. Recompile affected links when editing the map.
+
+## 2. Planet settings and time
+
+Use a **24-hour day and a 365-day year** for the Earth-like preset. Keep
+Earth's Gregorian leap years: seasonal calculations use the current year's
+365 or 366 days, so seasons stay aligned with the campaign calendar. The
+preset also supplies `axialTilt` (23.44 degrees), `solarIrradiance` (1,361 W/m²
+at the top of the atmosphere), `radiusKm` (6,371), reference pressure and a
+bulk greenhouse response. Modders need not specify orbital elements.
+
+Keep `EnvironmentSystem` on its UTC daily cadence. Planet settings affect the
+climate clock, not the campaign calendar or the seconds per settlement:
+
+- Earth uses Gregorian day of year. A fictional world with a custom cycle
+  uses elapsed hours from the scenario epoch. One local day is `dayHours`
+  hours and one seasonal cycle is `yearDays` local days. The 30-hour, 400-day
+  example above repeats after 12,000 hours, independent of Gregorian leap days.
+- Use the same positive `dayHours` for the solar cycle and as an approximation
+  for rotation: `signedRotationRate = direction * 2 * pi / (dayHours * 3600)`
+  in radians per second. Direction defaults to prograde (+1); retrograde (-1)
+  reverses the turn, not the passage of time. No separate sidereal clock.
+
+Reuse the solar geometry in [EarthTemperature](../src/SimEngine.Game/Weather/EarthTemperature.cs)
+with configurable parameters. Cache latitude terms and calculate daily mean
+insolation by row. Hourly display samples a local cycle without advancing
+physics. Reject rotation periods outside the daily approximation's supported
+range rather than silently assuming a 24-hour cycle.
+
+## 3. Daily physical update
+
+Keep one owner in `SimEngine.Game/Weather`. Read a consistent opening state,
+accumulate signed transfers, then commit. Each pass either reads the old buffer
+or a completed earlier pass. No cell reads a neighbour halfway through a write.
+
+| Pass | Calculation and limits |
+| --- | --- |
+| 1. Inputs | Settle eligible inputs, update due layers and refresh affected material coefficients. Record external heat and water contributions in the receiving passes. |
+| 2. Sun and surface | Compute sunlight from orbit, latitude and tilt. Snow, ice and material albedo reflect only available light. Update stored heat using absorbed sunlight, outgoing longwave radiation, greenhouse response and surface/air exchange. |
+| 3. Air | Diagnose pressure anomalies, update horizontal wind with pressure gradients, rotation, surface drag and a simplified atmospheric return flow. Use one active air layer initially. |
+| 4. Transport | Move heat and vapour along signed neighbour fluxes. Apply directional ridge lift and windward condensation. Allow moist air to reach inland cells. |
+| 5. Water | Compute evaporation from available water, wind, humidity deficit and energy. Condense against temperature- and pressure-dependent capacity over land **and sea**. Settle rain, snow, melt, soil and runoff. |
+| 6. Ocean | Apply wind stress, pressure from water displacement, rotation and drag on connected open-water cells. Exchange heat conservatively. The resulting ocean affects the next air update. |
+| 7. Commit | Close budgets, swap buffers, publish exposures and hazard changes once, and record optional diagnostics. Never publish intermediate substeps. |
+
+### Heat and air
+
+Use `deltaT = netFluxWm2 * elapsedSeconds / heatCapacityJm2K`. Keep land,
+mixed-layer water and air heat stores distinct. Evaluate radiation in kelvin.
+Limit surface exchange by the energy available in both stores. Charge evaporation
+and melting for latent heat, return it on condensation and freezing, and expose
+any approximated or external terms in the budget. Do not subtract a fixed snow
+cooling amount in polar night.
+
+Use the preset's greenhouse response in outgoing radiation and correct
+reference pressure for regional altitude. Separate weather pressure gradients
+from the static hydrostatic drop over high terrain;
+mountains must not continuously suck in air. Couple altitude to air temperature
+once, not again after every uphill step.
+
+**Phase 3A decision: how much circulation can one air layer reproduce?**
+Before coupling wind to rainfall, specify the pressure anomaly calculation,
+force units, drag timescale by material and stable integration method. Start
+with the following horizontal momentum balance, not a daily Euler step:
+
+```text
+f = 2 * signedRotationRate * sin(latitude)
+du/dt = -eastPressureGradient  / airDensity + f*v - u/dragTime + returnEast
+dv/dt = -northPressureGradient / airDensity - f*u - v/dragTime + returnNorth
+```
+
+Here `u` is eastward and `v` northward in m/s. Use anomaly gradients in Pa/m,
+density in kg/m³, time in seconds and return accelerations in m/s². Test first
+with zero return acceleration. If large-scale circulation is missing, compare
+a weak return flow derived from regional heating contrasts. Document its
+equation and coefficients before adopting it. Do not prescribe wind belts or
+apply Coriolis twice.
+
+Check a resting uniform atmosphere, pressure-driven acceleration, opposite
+turning in each hemisphere and decay under drag. Compare daily transport
+against a shorter-step reference: stable end velocities alone do not prove
+that the air moved the right distance. Select the simplest bounded method
+that passes these checks within the performance budget.
+
+Reuse the [existing flux accounting](../src/SimEngine.Game/Weather/EarthWeather.Physics.cs):
+exchange the same volume at both ends of a link, retain fractional remainders
+and bound total exports by the donor's inventory. Use signed energy transfers
+as well. Replace Earth-specific temperature, soil and vapour limits in the new
+path with validated material and atmosphere ranges. Do not create moisture
+through interpolation or silently discard excess through clamps.
+
+### One ocean material, no bathymetry
+
+**Phase 4A: thermal ocean.** Start with **open ocean only**. Use a uniform effective mixed-layer depth
+(initial tuning value: 50 m) to calculate thermal capacity, not the actual
+distance to the seabed. Only add a **shallow water** material if measurements
+show a need for faster coastal heating or higher drag. It would change those
+coefficients, not introduce another solver or require a new map.
+
+Derive water connectivity from the fixed land/water mask. No separate ocean
+basin layer, shelf categories, depth contours or authored circulation vectors.
+Large enclosed water areas use the same rules if present on the grid, with
+no exchange through land. Smaller lakes and rivers need no representation.
+
+Run local solar heating, heat exchange and evaporation with no horizontal
+water movement. Keep this configuration as the control for measuring the
+benefit and cost of currents. It can progress alongside Phase 2; couple its
+evaporation to atmospheric moisture in Phase 3B.
+
+**Phase 4B: circulation prototype.** Add east and north current and a signed
+water-height anomaly to the surface temperature already stored per ocean
+cell. The anomaly represents temporary displacement, not
+sea level or flooding. With four 32-bit values on Earth's 10,215 open-water
+cells this is about 160 KiB before working buffers, links and remainders.
+
+1. Wind stress transfers momentum to surface water. Calculate fluxes across
+   open faces; blocked faces have zero normal flow, not an extra source of water.
+2. Net inflow changes local height. The height gradient opposes further pileup.
+   Latitude-dependent rotation, basin shape and drag steer the flow. Transport
+   heat with the same water flux. Preserve total water and heat in a closed,
+   unforced basin.
+3. Prototype on a small idealised basin before coupling to the world. A daily
+   explicit shallow-water step is not a safe assumption. Compare a damped,
+   slow-response approximation with bounded internal steps using actual cell
+   widths and wave speeds. If neither meets the budget, try a quasi-steady
+   wind-driven circulation solve with conservative face fluxes. Do not hide
+   instability behind speed clamps or substitute painted current routes.
+4. Measure circulation, stronger boundary flow and poleward heat transport.
+   Compare two static maps with different coastlines. At Earth resolution target broad
+   gyres, not narrow jets. Reversing rotation with the **same imposed test
+   wind stress** isolates the rotation effect; a coupled atmosphere may also
+   reorganise. A full Atlantic overturning circulation is out of scope.
+
+Compare 4A and 4B with identical geography, initial heat, atmospheric forcing
+and seed. Report heat transported across latitudes, coastal temperature and
+rainfall changes, drift, internal step count and p95 cost. If no method meets
+the stability and performance gates, retain 4A for development and report 4B
+as unresolved. Do not substitute scripted currents or claim circulation works.
+
+### Hydrology stops at runoff
+
+Keep the existing soil, snowpack, melt, evaporation and `RunoffMm10` outputs.
+Report runoff to province exposure, but do not route it between cells or feed
+it into a river network. Treat runoff as a land-budget export and marine
+precipitation and evaporation as exchanges with an external water reservoir.
+They do not alter the current displacement field. Check atmospheric and land
+budgets separately; do not claim a closed global water cycle.
+
+## 4. First end-to-end scenario: a fictional continent
+
+Build a small, longitude-wrapped map with ocean on both sides of a continent,
+a north-south mountain range and an inland plateau. Use one land material and
+one ocean material so differences are attributable to geography. No climate
+normals, region-specific rules, initial currents or painted wind directions.
+
+| Experiment | Expected result |
+| --- | --- |
+| Compare equal-latitude land and water through a year | Water responds more slowly to seasonal heating. |
+| Compare the plateau with a lowland at the same latitude | The plateau is cooler without repeated uplift on its interior edges. |
+| Run with and without the range, then reverse moist flow in a test fixture | Blocking reduces cross-range transport. Windward precipitation follows flow, not a named region. |
+| Compare identical coastlines with and without wind stress | Surface circulation develops under forcing; an initially still, uniform ocean stays still without forcing. |
+| Rename the continent and range, keeping IDs and seed fixed | Weather and water transfers remain identical. |
+
+Controlled wind inputs belong to isolated tests, not the playable scenario.
+Use the same editor export, solver, save path and diagnostics for Earth and
+the fictional map.
+
+## 5. Persistence, UI and cost
+
+- **Replay:** extend [EnvironmentCodec](../src/SimEngine.Game/Weather/EnvironmentCodec.cs)
+  with a versioned solver payload. Save applied layer state, heat, wind,
+  currents, displacement, water stores, fractional
+  remainders, queues, time origin and independent random streams. Rebuild
+  derived caches on load. Reject incompatible solver versions, hashes, cell
+  IDs, dimensions and invalid volumes.
+- **Authority:** the session engine owns weather. Keep static maps and presets
+  local and content-hashed. Extend `WeatherProjection` and the client cache
+  only for requested dynamic overlays. Preserve existing Earth
+  consumers. Do not broadcast every internal field or give clients engine access.
+- **Inspection:** show authored value, active modifiers, immediate fluxes and
+  closing value separately. For a painted cell, show the base material, each
+  contributing layer and the resulting coefficients, including any saturation.
+  A ridge tooltip should show incoming wind, effective
+  ascent, blocked fraction and precipitation due to lift. An ocean tooltip
+  should distinguish wind stress, current velocity and transported heat.
+- **Spin-up:** let the editor run the same solver offline. Compare successive
+  seasonal-cycle means for heat, storage and circulation; stop at a declared
+  tolerance or report non-convergence at the run limit. Export a versioned
+  initial state tied to the profile, phase and seed. A campaign loads it once;
+  save restoration never repeats spin-up.
+- **Cost:** target linear work in cells plus links per bounded pass. Reuse
+  arrays, cache geometry and coefficients, skip dry ocean passes and collect
+  detailed budgets only on request. No allocation per cell per day. Start with
+  deterministic serial passes; profile before adding parallelism.
+
+Measure Release builds on the same hardware, warmed up, with matching seeds,
+grids and logging settings. Record median and p95 settlement time, simulated
+days/second, allocations, peak working memory, save size and snapshot bytes for
+Earth and the fantasy fixture. Measure the incremental cost of ocean dynamics
+by comparing the same map with and without current transport. Compare against
+physics-first alone and the shipped dual mode separately. **Proposed performance
+gate:** the new solver alone should fit within today's dual-mode Earth p95
+settlement time on the 18,048-cell grid. Profile the ocean step before adding
+more material types or increasing the update frequency.
+
+## 6. Implementation order and release gates
+
+Each phase ends with a runnable fixture. Keep unfinished physics out of
+authoritative campaigns until the final gate. Phase 4A starts alongside Phase 2;
+4B requires the wind prototype and the thermal control.
+
+| Phase | Deliverable | Exit criterion |
+| --- | --- | --- |
+| 0. Baseline | Extend the standalone [weather probe](../src/SimEngine.Game.Ui.Console/WeatherProbe.cs) with temperature, elapsed time and annual aggregates. | Capture Earth climate and cost. Preserve v1 sequences and save round trips. |
+| 1A. Physical map | Independent land mask, JSON material library, editor palette and no-normal path through editor, solver and UI. | A map with a mod-defined material and no normals round-trips. Changing province coverage or reference data leaves cell physics unchanged. |
+| 1B. Regional relief | Elevation zones, range brush and compiled crossings. | Export the fictional continent without a heightmap. Preserve overrides and verify directional ascent on both sides. |
+| 2. Land and air heat | Solar balance, altitude correction, material heat storage and shared heat and radiation channels. | Opposite seasons, polar night and cooler plateaus. External energy balances through layer activation and decay. |
+| 3A. Wind | Specify and prototype pressure, rotation, drag and return flow independently of rain. | Pass resting, turning, decay and shorter-step transport checks. Record the chosen equations and coefficients. |
+| 3B. Moisture | Couple wind and 4A evaporation to conservative transport, lift, condensation, snow, unrouted runoff and explicit water sources and sinks. | Reverse-flow and dry controls pass. Account for transfers and external volumes across unequal cells and saves. |
+| 4A. Thermal ocean | One water material, local heat storage and surface exchange, no currents. | Water heats and cools more slowly than land. Capture a reproducible no-current control. |
+| 4B. Ocean circulation | Test an isolated wind-driven ocean before coupling it to the atmosphere. | No drift at rest, no cross-land flux, bounded motion, gyre response and measured cost versus 4A. |
+| 5. Rollout | Editor spin-up, cause overlays, Earth comparison and opt-in scenarios. | Same content and seed reproduce the run in both hosting modes. Publish climate errors, performance and limitations before changing defaults. |
+
+### Calibration and regression checks
+
+- **Earth:** replay seed 42 from 2023-12-31, warm up through 2024, then compare
+  2025-2034 monthly means with the [1981-2010 reference](../src/SimEngine.Game/data/README.md#earth-climate).
+  Record area-weighted absolute errors for temperature and monthly rain plus
+  snow by land, ocean and latitude. Repeat with additional seeds and held-out
+  regions before accepting tuning. A baseline driven by normals is not an
+  independent forecast benchmark.
+- **Controls:** track coastal/inland India, the Sahara (`134005`) and Norway
+  ridge pairs from the [probe guide](../.github/skills/verify-weather-cells/SKILL.md).
+  The ocean reference is **2 m air temperature**, not sea temperature. Separate
+  changes caused by the new land materials from changes to the equations by
+  holding materials fixed when comparing solver revisions.
+- **Synthetic worlds:** supplement the fictional continent with a flat dry
+  grid, zero tilt, reversed rotation and a dateline crossing. Verify conservation
+  including remainders, external exchanges and phase-change energy. Diagnose
+  residuals rather than hiding them in caps.
+- **Clock:** check Earth's seasonal phase across February 29 and New Year.
+  On the fictional map, check that local solar time repeats after 30 hours
+  and the season after 500 UTC days, including across a save/load boundary.
+- **Modded surface:** in a separate fixture, paint crystal forest, apply
+  corruption and save halfway through decay. Verify the same effective
+  properties and budgets after reload and with reversed layer registration
+  order. Expiry must reveal the original material without resetting weather.
+  Track external heat and water separately so unexplained residuals still fail.
+
+### Provisional climate targets and required invariants
+
+For each cell and calendar month, compare the ten-year simulated mean with
+the reference, take the absolute difference, then average by cell area and
+equally across months. Reproduce the original physics-first measurements in
+Phase 0. The first four targets are provisional for that seed and time window,
+not per-location rules. Report misses and check other seeds before rollout.
+
+| Metric | Original physics-first | Initial target |
+| --- | ---: | ---: |
+| Global monthly air temperature mean absolute error | 4.89 C | < 3 C |
+| Global monthly precipitation mean absolute error | 64.45 mm/month | < 45 mm/month |
+| Himalayan cell `131045` mean January air temperature | +15.0 C | < 0 C (reference -19.4 C) |
+| Offshore Mumbai `137038`, Julys with zero precipitation | 10 of 10 | 0 of 10 (reference 504.4 mm/month) |
+
+**Required regardless of climate accuracy:** zero atmospheric water residual
+including area-weighted remainders, identical continuation after save/load,
+unchanged v1 behaviour and p95 daily cost no higher than the measured shipped
+dual-mode Earth control. No special cases keyed to names or coordinates.
+
+**First implementation slice:** capture Phase 0 measurements, then export
+and reload a tiny fictional grid with no normals and one unassigned land cell.
+Prove the physical map survives a province edit before adding range brushes,
+new wind equations or ocean currents.

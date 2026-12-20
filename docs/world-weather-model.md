@@ -1,5 +1,8 @@
 # World weather: one day at a time
 
+For regional elevation, drawable mountain ranges and simulated ocean currents
+on Earth and fantasy maps, see the [regional climate plan](planetary-climate-plan.md).
+
 ## Scenario simulation settings
 
 The environment profile can include `"simulation": { "climateBaseline": true, "physicsFirst": true }`.
