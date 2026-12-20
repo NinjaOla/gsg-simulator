@@ -202,10 +202,10 @@ and run from the repository root:
 ```sh
 git lfs install --local
 git lfs pull --include="src/SimEngine.Game/data/packs/earth/worlds/world_admin1/marineregions/world_eez.geojson"
-dotnet build src/SimEngine.Game.Ui.Console
+dotnet build src/SimEngine.Game.Ui.Console -p:EnablePngRendering=true
 ```
 
-The console `map` command draws EEZ outlines over the selected map when
+The optional console `map` command draws EEZ outlines over the selected map when
 the file is present. Stride draws province borders only. The overlay is not
 part of the content hash, entity store, ownership graph or pathfinding.
 

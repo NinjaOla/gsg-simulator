@@ -276,7 +276,7 @@ SP uses the same path with the in-process transport, so SP and MP stay pure wiri
 - **Liveness:** no Ping/Pong messages. A zero-length frame is a heartbeat; both sides send one every 5 s and close after 15 s without receiving anything (`TcpTransportOptions`). Empty data messages are therefore rejected by `TcpTransport.TrySend`.
 - **Close:** disposing a TCP connection flushes queued frames (up to 2 s) before closing, so a final `Disconnecting` reaches the peer.
 - **`READY` line:** `READY <endpoint> [<endpoint>...]`, one entry per `--listen`.
-- **Watchdog:** `ParentProcessWatchdog` lives in `SimEngine.Server` so it is testable without the console (which can't build without the Six Labors license). The test uses a short-lived process instead of spawning the console server.
+- **Watchdog:** `ParentProcessWatchdog` lives in `SimEngine.Server` so it is testable without the console. The test uses a short-lived process instead of spawning the console server.
 - **Gateway actor names** get a counter suffix so one server can listen on several endpoints of the same scheme.
 - `Akka.Remote` is no longer referenced by the console or the spike (`Akka.Cluster` still pulls it in for future server clustering). The spike's external client and broadcast measurements now go through the TCP gateway and `GameClient`.
 

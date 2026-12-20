@@ -7,20 +7,16 @@ protocol. Neither client runs its own copy of the simulation.
 
 You can play as a country or spectate, run the clock, and watch population
 and national treasuries change monthly. The console also supports province
-inspection, pathfinding, PNG maps and save/load. Country selection establishes
-who may issue future orders. **Country-specific actions and AI controllers
-are not implemented yet.**
+inspection, pathfinding, optional PNG maps and save/load. Country selection
+establishes who may issue future orders. **Country-specific actions and AI
+controllers are not implemented yet.**
 
 ## Quick start
 
 Install the [.NET 10 SDK](global.json) (10.0.400 feature band or later in
-10.0) and [Git LFS](https://git-lfs.com/). Run these commands from the
-repository root. Fetch the marine overlay before building so the console
-map renderer gets GeoJSON rather than an LFS pointer.
+10.0). Run from the repository root:
 
 ```sh
-git lfs install --local
-git lfs pull --include="src/SimEngine.Game/data/packs/earth/worlds/world_admin1/marineregions/world_eez.geojson"
 dotnet run --project src/SimEngine.Game.Ui.Console
 ```
 
@@ -39,8 +35,15 @@ In the running console, **Space** toggles pause, **+ / -** changes speed and
 | `province 1`, `adjacency 1`, `path 1 4` | Inspect the local map and find a route between provinces. |
 | `step 24` or `step day` | Advance one day in a new game while paused, if debug commands are enabled. |
 | `events` | Read recent simulation events, including income collection. |
-| `map 1600` | Render a PNG and open it in the system image viewer. |
+| `map 1600` | Render and open a PNG (requires PNG rendering enabled). |
 | `save demo`, `load demo` | Save or reopen a game through the server. Loading returns to a lobby. |
+
+PNG rendering is off by default. To enable `map` (`m`), configure the
+[Six Labors license](src/SimEngine.Rendering/SimEngine.Rendering.csproj) and run
+`dotnet run --project src/SimEngine.Game.Ui.Console -p:EnablePngRendering=true`.
+For Earth maps, fetch the [marine overlay](src/SimEngine.Game/data/README.md#marine-regions-eez-overlay)
+before building. The renderer and its tests (`dotnet test tests/SimEngine.Rendering.Tests`)
+still require the license, including when building the full solution.
 
 For the graphical client on Windows, run
 `dotnet run --project src/SimEngine.Game.Ui.Stride -- --grid`.

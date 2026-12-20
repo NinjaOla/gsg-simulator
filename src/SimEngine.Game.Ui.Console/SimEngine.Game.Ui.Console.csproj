@@ -5,6 +5,7 @@
     <InvariantGlobalization>false</InvariantGlobalization>
     <RootNamespace>SimEngine.Game.Ui.Console</RootNamespace>
     <AssemblyName>SimEngine.Game.Ui.Console</AssemblyName>
+    <DefineConstants Condition="'$(EnablePngRendering)' == 'true'">$(DefineConstants);PNG_RENDERING</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
@@ -13,7 +14,8 @@
     <ProjectReference Include="..\SimEngine.Contracts\SimEngine.Contracts.csproj" />
     <ProjectReference Include="..\SimEngine.Server\SimEngine.Server.csproj" />
     <ProjectReference Include="..\SimEngine.Client\SimEngine.Client.csproj" />
-    <ProjectReference Include="..\SimEngine.Rendering\SimEngine.Rendering.csproj" />
+    <ProjectReference Include="..\SimEngine.Rendering\SimEngine.Rendering.csproj" Condition="'$(EnablePngRendering)' == 'true'" />
+    <Compile Remove="Game\Commands\MapCommand.cs" Condition="'$(EnablePngRendering)' != 'true'" />
     <ProjectReference Include="..\SimEngine.Telemetry\SimEngine.Telemetry.csproj" />
   </ItemGroup>
 

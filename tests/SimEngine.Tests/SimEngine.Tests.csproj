@@ -24,7 +24,6 @@
     <ProjectReference Include="..\..\src\SimEngine\SimEngine.csproj" />
     <ProjectReference Include="..\..\src\SimEngine.Game.Ui.Console\SimEngine.Game.Ui.Console.csproj" />
     <ProjectReference Include="..\..\src\SimEngine.Game\SimEngine.Game.csproj" />
-    <ProjectReference Include="..\..\src\SimEngine.Rendering\SimEngine.Rendering.csproj" />
     <ProjectReference Include="..\..\tools\SimEngine.WorldEditor\SimEngine.WorldEditor.csproj" />
   </ItemGroup>
   <ItemGroup>

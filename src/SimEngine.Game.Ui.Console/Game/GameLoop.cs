@@ -86,7 +86,9 @@ public static class GameLoop
             new WeatherCommand(),
             new DecisionsCommand(),
             new ChooseCommand(),
+#if PNG_RENDERING
             new MapCommand(),
+#endif
             new SaveCommand(),
             new LoadCommand(),
             new QuitCommand(),

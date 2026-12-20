@@ -37,6 +37,7 @@
     <Project Path="src/SimEngine/SimEngine.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/SimEngine.Rendering.Tests/SimEngine.Rendering.Tests.csproj" />
     <Project Path="tests/SimEngine.Server.Tests/SimEngine.Server.Tests.csproj" />
     <Project Path="tests/SimEngine.Tests/SimEngine.Tests.csproj" />
   </Folder>

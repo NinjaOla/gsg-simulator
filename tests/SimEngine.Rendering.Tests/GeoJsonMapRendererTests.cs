@@ -2,7 +2,7 @@ using SimEngine;
 using SimEngine.Rendering;
 using Xunit;
 
-namespace SimEngine.Tests.Rendering;
+namespace SimEngine.Rendering.Tests;
 
 public sealed class GeoJsonMapRendererTests : IDisposable
 {

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SimEngine\SimEngine.csproj" />
+    <ProjectReference Include="..\..\src\SimEngine.Rendering\SimEngine.Rendering.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="..\Fixtures\packs\earth\worlds\germany_admin1\germany_admin1.geojson" Link="TestAssets\germany_admin1.geojson" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+</Project>
