@@ -79,6 +79,7 @@ Game/
  GameWorldSeederTests.cs
  NarrativeTests.cs
  PopulationSystemTests.cs
+ WorldEditorTests.cs
 GameUiConsole/SaveGamePathsTests.cs
 Ids/StronglyTypedIdTests.cs
 obj/Debug/net10.0/
@@ -128,16 +129,18 @@ Microsoft.NETCore.App.Ref/System.Text.Json.SourceGeneration.dll
 Microsoft.NETCore.App.Ref/System.Text.RegularExpressions.Generator.dll
 
 [metadataReferences]
-../../src/
- SimEngine.Client/obj/Debug/net10.0/ref/SimEngine.Client.dll
- SimEngine.Contracts/obj/Debug/net10.0/ref/SimEngine.Contracts.dll
- SimEngine.Game.Ui.Console/obj/Debug/net10.0/ref/SimEngine.Game.Ui.Console.dll
- SimEngine.Game/obj/Debug/net10.0/ref/SimEngine.Game.dll
- SimEngine.Networking/obj/Debug/net10.0/ref/SimEngine.Networking.dll
- SimEngine.Rendering/obj/Debug/net10.0/ref/SimEngine.Rendering.dll
- SimEngine.Server/obj/Debug/net10.0/ref/SimEngine.Server.dll
- SimEngine.Telemetry/obj/Debug/net10.0/ref/SimEngine.Telemetry.dll
- SimEngine/obj/Debug/net10.0/ref/SimEngine.dll
+../../
+ src/
+  SimEngine.Client/obj/Debug/net10.0/ref/SimEngine.Client.dll
+  SimEngine.Contracts/obj/Debug/net10.0/ref/SimEngine.Contracts.dll
+  SimEngine.Game.Ui.Console/obj/Debug/net10.0/ref/SimEngine.Game.Ui.Console.dll
+  SimEngine.Game/obj/Debug/net10.0/ref/SimEngine.Game.dll
+  SimEngine.Networking/obj/Debug/net10.0/ref/SimEngine.Networking.dll
+  SimEngine.Rendering/obj/Debug/net10.0/ref/SimEngine.Rendering.dll
+  SimEngine.Server/obj/Debug/net10.0/ref/SimEngine.Server.dll
+  SimEngine.Telemetry/obj/Debug/net10.0/ref/SimEngine.Telemetry.dll
+  SimEngine/obj/Debug/net10.0/ref/SimEngine.dll
+ tools/SimEngine.WorldEditor/obj/Debug/net10.0/ref/SimEngine.WorldEditor.dll
 <NUGET>/
  akka.cluster.hosting/1.5.44/lib/net6.0/Akka.Cluster.Hosting.dll
  akka.cluster.sharding/1.5.44/lib/net6.0/Akka.Cluster.Sharding.dll
@@ -265,16 +268,18 @@ Microsoft.NET.Sdk/codestyle/cs|AnalysisLevelSuffix=recommended
 obj/Debug/net10.0/SimEngine.Tests.GeneratedMSBuildEditorConfig.editorconfig
 
 [projectReferences]
-../../src/
- SimEngine.Client/SimEngine.Client.csproj
- SimEngine.Contracts/SimEngine.Contracts.csproj
- SimEngine.Game.Ui.Console/SimEngine.Game.Ui.Console.csproj
- SimEngine.Game/SimEngine.Game.csproj
- SimEngine.Networking/SimEngine.Networking.csproj
- SimEngine.Rendering/SimEngine.Rendering.csproj
- SimEngine.Server/SimEngine.Server.csproj
- SimEngine.Telemetry/SimEngine.Telemetry.csproj
- SimEngine/SimEngine.csproj
+../../
+ src/
+  SimEngine.Client/SimEngine.Client.csproj
+  SimEngine.Contracts/SimEngine.Contracts.csproj
+  SimEngine.Game.Ui.Console/SimEngine.Game.Ui.Console.csproj
+  SimEngine.Game/SimEngine.Game.csproj
+  SimEngine.Networking/SimEngine.Networking.csproj
+  SimEngine.Rendering/SimEngine.Rendering.csproj
+  SimEngine.Server/SimEngine.Server.csproj
+  SimEngine.Telemetry/SimEngine.Telemetry.csproj
+  SimEngine/SimEngine.csproj
+ tools/SimEngine.WorldEditor/SimEngine.WorldEditor.csproj
 
 [capabilities]
 CrossPlatformExecutable

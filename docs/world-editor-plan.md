@@ -36,7 +36,7 @@ captures the flat editor without keeping a container running.
    scenario's climate, stations and rules; undo if needed.
 2. Select **Land** and drag on the globe. The first land belongs to the
    Island state, already Alpha's capital. **Ocean** cuts lakes or coastlines.
-   Right-drag to orbit, wheel to zoom. **Draw polygon** accepts corners in
+   Right-drag to orbit or pan the flat map, wheel to zoom. **Draw polygon** accepts corners in
    either view, **Back one** removes a point, **Fill** commits, Esc cancels.
 3. **States → Add state** then paint over part of the island. Shift-click
    picks a state. **Countries** assigns whole states; enter a unique tag and
@@ -71,17 +71,40 @@ dotnet run --project tools/SimEngine.WorldEditor -- new terra 5000 72 terra.worl
 installation. The CLI `new` project starts with an empty state: paint it
 before exporting.
 
+## Layers, borders and previews
+
+**Layers** opens the controls without changing tools. Use **Hide / Show**,
+**Lock / Unlock** and the percentage button on each row. The percentage
+cycles through 100, 75, 50 and 25. Land and states are shared; ownership,
+climate, weather, stations and individual effects belong to the current
+scenario. Use **World → Next scenario** to reach a lock in another scenario.
+Settings are saved in the project, not the published pack. Undo and redo
+respect current locks and don't change these settings.
+
+Choose **Vertices** and zoom in. Hover to see the incident state IDs,
+click an edge to insert, drag a point to move it or select it and press
+Delete. Hold left Alt to bypass snapping. Esc cancels a drag. Lock **Land**
+to refine an inland border without moving the coast. On a `grid4` fork,
+try the edge between A and B and then the junction of all four states.
+In the flat view, zoom near 1° E, 1° N. Handles and the proposed outline
+come from the polygons, so they can show detail smaller than an atlas pixel.
+
+The status line reports pending work, rebuilt cells, redrawn tiles and
+elapsed time. **Preview → Rebuild all** discards interactive caches. A
+requested weather preview reruns from the start date and seed after input
+changes. Publishing still uses a clean rebuild and the production loaders.
+
 ## Design and remaining work
 
-See the [next three editor milestones](#next-three-editor-milestones) for
-layer locks, vertex editing and incremental Earth-scale rebuilding.
+See the [three editor milestones](#next-three-editor-milestones) for
+implementation notes and [measurements](#rebuild-measurements).
 
 The sections below describe the target design. The current editor assigns
-land directly to states, uses one active layer at a time, and stores resolved
-cell assignments rather than editable zone stacks. Direct vertex editing,
-named landmass groups, layer locks/opacity, resampling on grid replacement,
-click-to-focus diagnostics and incremental intersection rebuilds are future
-work. Rebuilding an edited Earth grid or previewing many years is synchronous.
+land directly to states, displays one tool-specific overlay over the base
+layers, and stores resolved cell assignments rather than editable zone
+stacks. Named landmass groups, resampling on grid replacement and
+click-to-focus diagnostics are future work. Opening, saving, validating
+geometry on release and publishing are still synchronous.
 The three rule templates expose strength and scope; advanced curve parameters
 and producer bindings are still project JSON edits. There are no new producers.
 
@@ -274,9 +297,16 @@ Do not make Earth-scale editing a prerequisite for the first playable island.
 
 ## Next three editor milestones
 
-**Status: planned.** Build these in order. A border drag needs to know
-whether it is allowed before it starts, and exactly what changed when it
-ends. Use the same information to decide what to redraw and recompute.
+**Status: implemented in the standalone editor.** The following criteria
+describe the three milestones. The editor uses
+[WorldEdits](../tools/SimEngine.WorldEditor/WorldEdits.cs) for permissions,
+change lists and history, [VertexIndex](../tools/SimEngine.WorldEditor/VertexIndex.cs)
+for local ring and junction queries, and
+[GridCache](../tools/SimEngine.WorldEditor/GridCache.cs) with a
+[single preview worker](../tools/SimEngine.WorldEditor/PreviewBuilder.cs).
+Shared segments are indexed on demand; the authoritative adjacency graph
+is still built by the production loader, not maintained as a second graph.
+The cache compares snapshots if rapid edits skip intermediate revisions.
 
 ### Shared foundation: describe an edit once
 
@@ -394,3 +424,33 @@ a clean rebuild: identical cell links, areas, surfaces, adjacency, seeded
 weather and exported bytes. Verify a fast second edit cannot be overwritten
 by the first one's delayed result. Report before/after timings on the same
 machine and retain **Rebuild all** as a diagnostic action.
+
+### Rebuild measurements
+
+Single Debug runs on the same Linux machine, milliseconds, including the
+edit and grid resolution but excluding file loading, rendering and weather.
+Grid 4 used a new 72-column grid; Earth used its 192 × 94 layout. Start with
+a clean resolution, cut a 0.15° ocean brush at (5.3, 60.4) on Earth or
+(0, 1.5) on Grid 4, add a 0.2° island to state 1 at (180, -25), then set
+the radius to 7,000 km. Each row builds on the previous one.
+
+| Operation | Grid 4 before → after | Earth before → after | Cells rebuilt, Grid 4 / Earth |
+| --- | ---: | ---: | ---: |
+| Cold full grid | 51 → 62 | 35,950 → 37,057 | 2,592 / 18,048 |
+| Cut coast | 11 → 18 | 35,239 → 74 | 2 / 1 |
+| Date-line island | 10 → 7 | 35,158 → 19 | 4 / 1 |
+| Resize | 5 → 6 | 35,218 → 35,618 | 2,592 / 18,048 |
+
+Peak process working set was 65 → 66 MiB for Grid 4 and 469 → 480 MiB for
+Earth. The cache trades some cold-build cost for local edits. The Norway
+and island edits each reprojected one state. After both, all 18,048 Earth
+cells matched a clean resolve, including links, areas, surfaces and weather
+after three days at seed 7.
+
+Separate 1280 × 720 Linux/Vulkan devbox samples: a flat Grid 4 junction drag
+without climate averaged 3.7 ms/frame, 14 ms release-to-ready and four of
+648 atlas tiles. A short ocean stroke near Bergen with a warm grid averaged
+4.3 ms/frame, 85 ms release-to-ready, one cell and one tile. These are
+observations, not performance thresholds. The
+[editor tests](../tests/SimEngine.Tests/Game/WorldEditorTests.cs) check work
+counts, cache isolation, history and clean-build equivalence.

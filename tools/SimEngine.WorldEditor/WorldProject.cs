@@ -13,15 +13,22 @@ namespace SimEngine.WorldEditor;
 public sealed record StateShape(uint Id, string Name, long Population, Geometry? Shape);
 public sealed record Nation(string Tag, string Name, uint Capital, ImmutableArray<uint> Owns);
 public sealed record Scenario(string Id, string Name, DateOnly StartDate, ImmutableArray<Nation> Countries,
-    EnvironmentProfile? Environment);
+    EnvironmentProfile? Environment)
+{
+    public bool RebuildGrid { get; init; }
+    [JsonIgnore] internal int GridRevision { get; init; }
+}
 
-public sealed record WorldProject(int Version, string Id, int RadiusKm, uint NextId,
+public sealed partial record WorldProject(int Version, string Id, int RadiusKm, uint NextId,
     ImmutableArray<StateShape> States, ImmutableArray<Scenario> Scenarios)
 {
     public string? Source { get; init; }
     public string[] Requires { get; init; } = [];
     public JsonElement? Space { get; init; }
     public bool RebuildGrid { get; init; }
+    public ImmutableArray<LayerSetting> Layers { get; init; } = [];
+
+    public LayerSetting Display(EditLayer layer) => Layers.FirstOrDefault(s => s.Layer == layer) ?? new(layer);
 
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -91,7 +98,9 @@ public sealed record WorldProject(int Version, string Id, int RadiusKm, uint Nex
             project.States.Any(s => s == null || s.Id == 0 || s.Shape is not (null or Polygon or MultiPolygon)) ||
             project.States.DistinctBy(s => s.Id).Count() != project.States.Length ||
             project.NextId <= project.States.Max(s => s.Id) || project.RadiusKm is < 1 or > 800_000 ||
-            project.Scenarios.Any(s => s == null || s.Countries.IsDefaultOrEmpty))
+            project.Scenarios.Any(s => s == null || s.Countries.IsDefaultOrEmpty) ||
+            project.Layers.IsDefault || project.Layers.Any(s => s == null || s.Opacity is < 0 or > 100) ||
+            project.Layers.DistinctBy(s => s.Layer).Count() != project.Layers.Length)
             throw new InvalidDataException($"{path}: invalid project version, states, scenario or radius.");
         foreach (var scenario in project.Scenarios)
         {
@@ -122,6 +131,7 @@ public sealed record WorldProject(int Version, string Id, int RadiusKm, uint Nex
     public WorldProject ReplaceGrid(int index, int columns)
     {
         var current = Scenarios[index];
+        foreach (var layer in EditLayer.Grid(current)) WorldEdits.Require(this, layer, "replace grid");
         var profile = columns == 0 ? null : ClimateGrid.Create(current.Id, columns);
         if (profile != null && Space is { } space)
             profile = profile with
@@ -129,12 +139,16 @@ public sealed record WorldProject(int Version, string Id, int RadiusKm, uint Nex
                 DisabledProvinces = [.. space.GetProperty("bodies").EnumerateArray()
                     .Where(b => b.GetProperty("id").GetString() != "earth").Select(b => b.GetProperty("gateway").GetUInt32())],
             };
-        return SetScenario(index, current with { Environment = profile }) with { RebuildGrid = true };
+        return SetScenario(index, current with
+        {
+            Environment = profile, RebuildGrid = true, GridRevision = current.GridRevision + 1,
+        });
     }
 
     public WorldProject Assign(int scenario, uint state, int country, bool capital)
     {
         var current = Scenarios[scenario];
+        WorldEdits.Require(this, new(LayerKind.Ownership, current.Id), "assign state");
         var nations = current.Countries.Select((n, i) => n with
         {
             Owns = i == country ? [.. n.Owns.Append(state).Distinct().Order()] : n.Owns.Remove(state),
@@ -146,6 +160,7 @@ public sealed record WorldProject(int Version, string Id, int RadiusKm, uint Nex
     public WorldProject Paint(Geometry stroke, uint? stateId, bool landOnly = false)
     {
         ArgumentNullException.ThrowIfNull(stroke);
+        WorldEdits.CheckGeography(this, !landOnly);
         var states = States.ToBuilder();
         var target = -1;
         for (var i = 0; i < states.Count; i++)

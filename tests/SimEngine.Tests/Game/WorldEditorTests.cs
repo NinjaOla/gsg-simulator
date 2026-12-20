@@ -1,3 +1,4 @@
+using NetTopologySuite.Geometries;
 using SimEngine.Game.Weather;
 using SimEngine.Game.Worlds;
 using SimEngine.Ids;
@@ -138,5 +139,213 @@ public sealed class WorldEditorTests : IDisposable
         Assert.Throws<InvalidDataException>(() => PackExporter.Export(fork.SetScenario(0,
             fork.Scenarios[0] with { Id = "grid4" }), _temp.FullName));
         Assert.Empty(_temp.EnumerateFileSystemInfos());
+    }
+
+    [Fact]
+    public void LayerSettingsAreLocalAndRejectedHistoryIsAtomic()
+    {
+        var original = WorldProject.Fork("grid4", "locks").ReplaceGrid(0, 12);
+        var edits = new WorldEdits(original);
+        var stations = new EditLayer(LayerKind.Stations, "locks");
+        edits.Apply(original.ReplaceGrid(0, 24));
+        edits.SetDisplay(new(stations, Locked: true, Opacity: 50));
+        var locked = edits.Current;
+        Assert.Throws<InvalidDataException>(() => edits.Undo());
+        Assert.Throws<InvalidDataException>(() => locked.ReplaceGrid(0, 12));
+        Assert.Same(locked, edits.Current);
+        Assert.Equal(1, edits.Revision);
+        edits.SetDisplay(new(stations, Visible: false));
+        Assert.Throws<InvalidDataException>(() => edits.Undo());
+        edits.SetDisplay(new(stations, Opacity: 75));
+        Assert.True(edits.Undo());
+        Assert.Equal(75, edits.Current.Display(stations).Opacity);
+        edits.SetDisplay(new(stations, Locked: true));
+        Assert.Throws<InvalidDataException>(() => edits.Redo());
+        var path = Path.Combine(_temp.FullName, "settings.json");
+        edits.Current.Save(path);
+        var reopened = WorldProject.Load(path);
+        Assert.True(reopened.Display(stations).Locked);
+        var first = PackExporter.Export(original, _temp.FullName);
+        var second = PackExporter.Export(reopened, Path.Combine(_temp.FullName, "settings"));
+        foreach (var file in Directory.EnumerateFiles(first, "*", SearchOption.AllDirectories))
+            Assert.Equal(File.ReadAllBytes(file), File.ReadAllBytes(Path.Combine(second, Path.GetRelativePath(first, file))));
+    }
+
+    [Fact]
+    public void SharedVertexAndJunctionKeepLandAndLoaderAdjacency()
+    {
+        var initial = WorldProject.Fork("grid4", "borders");
+        var edits = new WorldEdits(initial);
+        edits.SetDisplay(new(new(LayerKind.Land), Locked: true));
+        var index = new VertexIndex(initial);
+        void Move(double x, double y, double lon, double lat)
+        {
+            index.Refresh(edits.Current, edits.LastChange);
+            edits.Apply(index.Edit(edits.Current, index.Select(new(x, y)), new(lon, lat)));
+        }
+        Move(1, 1.5, 1, 1.5);
+        var inserted = edits.Current;
+        Move(1, 1.5, 1.2, 1.6);
+        Assert.Equal(2, edits.LastChange!.Geometry.Length);
+        Assert.True(edits.Undo());
+        Assert.Equal(inserted, edits.Current);
+        Assert.True(edits.Redo());
+        Move(1, 1, 0.9, 0.8);
+        Assert.Equal(4, edits.LastChange!.Geometry.Length);
+        var before = edits.Current;
+        Assert.Throws<InvalidDataException>(() => Move(1, 2, 1, 2.2));
+        Assert.Same(before, edits.Current);
+        Assert.Equal(4, before.States.Sum(s => s.Shape!.Area), 9);
+        var world = WorldCatalog.LoadWorld(WorldCatalog.ValidateStagedPack(
+            PackExporter.Export(before, _temp.FullName), before.Id), out _);
+        var original = StaticWorld.Load("grid4");
+        foreach (var state in world.Provinces)
+            Assert.Equal<ProvinceId>(original.Adjacency.NeighborsOf(state.ProvinceId), world.Adjacency.NeighborsOf(state.ProvinceId));
+    }
+
+    [Fact]
+    public void UnequalSegmentsAreSplitAtTheThreeStateJunction()
+    {
+        var project = WorldProject.Fork("grid4", "tee");
+        var states = project.States;
+        var left = ClimateGrid.Outline([new(0, 0), new(1, 0), new(1, 2), new(0, 2)]);
+        project = project with { States = [states[0] with { Shape = left }, states[1], states[3]] };
+        var index = new VertexIndex(project);
+        var tee = index.Select(new(1, 1));
+        Assert.False(tee.Coastal);
+        var next = index.Edit(project, tee, new(0.8, 1.2));
+        Assert.All(next.States, s => Assert.Contains(s.Shape!.Coordinates, v => v.Equals2D(new(0.8, 1.2))));
+        Assert.Equal(4, next.States.Sum(s => s.Shape!.Area), 9);
+        Assert.Throws<InvalidDataException>(() => index.Edit(project, tee, new(3, 1)));
+    }
+
+    [Fact]
+    public void HolesIslandsAndPairedSeamVerticesStayValid()
+    {
+        var project = WorldProject.Create("lake")
+            .Paint(ClimateGrid.Outline([new(170, 0), new(-170, 0), new(-170, 8), new(170, 8)]), 1)
+            .Paint(ClimateGrid.Outline([new(172, 2), new(175, 2), new(175, 5), new(172, 5)]), null);
+        var index = new VertexIndex(project);
+        var lake = index.Select(new(172, 2));
+        Assert.All(lake.Segments, s => Assert.Equal(0, s.Ring.Hole));
+        Assert.Throws<InvalidDataException>(() => index.Edit(project, lake, new(165, 0)));
+        project = index.Edit(project, lake, null);
+        index = new(project);
+        var seam = index.Select(new(180, 8));
+        project = index.Edit(project, seam, new(180, 9));
+        var result = project.States[0].Shape!;
+        Assert.True(result.IsValid);
+        Assert.Contains(result.Coordinates, c => c.Equals2D(new(180, 9)));
+        Assert.Contains(result.Coordinates, c => c.Equals2D(new(-180, 9)));
+        index.Refresh(project);
+        var across = index.Edit(project, index.Select(new(180, 9)), new(-179, 10)).States[0].Shape!;
+        Assert.True(across.IsValid);
+        Assert.All(across.Coordinates, c => Assert.InRange(c.X, -180, 180));
+        Assert.Contains(across.Coordinates, c => c.Equals2D(new(-179, 10)));
+    }
+
+    [Fact]
+    public void LockedRegionAndOtherScenarioOwnershipBlockIndirectEdits()
+    {
+        var project = WorldProject.Create("primary", columns: 8).Paint(ClimateGrid.Brush(0, 0, 2), 1);
+        var scenario = project.Scenarios[0];
+        var profile = scenario.Environment! with { Layers = [new PeriodicCurve
+        {
+            Id = "ice", Region = "Oceanic", LabelKey = "ice", Version = 1, BodyId = 0, Cadence = "yearly",
+            InitialPhaseYears = 1, ReferencePhaseYears = 0, PeriodYears = 2, Knots = [new(0, 0), new(2, 0)],
+        }] };
+        var edits = new WorldEdits(project with { Scenarios = [scenario with { Environment = profile }, scenario with { Id = "other" }] });
+        edits.SetDisplay(new(new(LayerKind.Ownership, "other"), Locked: true));
+        edits.SetDisplay(new(new(LayerKind.Effect, "primary", "ice"), Locked: true));
+        var locked = edits.Current;
+        Assert.Throws<InvalidDataException>(() => edits.Apply(locked.PaintClimate(0, [0], 1)));
+        Assert.Throws<InvalidDataException>(() => edits.Apply(locked.Paint(ClimateGrid.Brush(0, 0, 3), null)));
+        Assert.Same(locked, edits.Current);
+        Assert.False(edits.Undo());
+    }
+
+    [Fact]
+    public void SharedLayoutReusesIntersectionsWithoutSharingWeatherOrResettingOtherScenarios()
+    {
+        var project = WorldProject.Create("south", columns: 18).Paint(ClimateGrid.Brush(45, -25, 9), 1);
+        var scenario = project.Scenarios[0];
+        var second = scenario with { Id = "north", Environment = scenario.Environment! with { WorldId = "north" } };
+        var edits = new WorldEdits(project with { Scenarios = [scenario, second] });
+        var cache = new GridCache();
+        var original = cache.Resolve(edits.Current, scenario)!;
+        edits.Apply(edits.Current.PaintWeather(1, [0], WindInput.Monsoon));
+        var other = cache.Resolve(edits.Current, edits.Current.Scenarios[1], edits.LastChange)!;
+        Assert.Equal(0, cache.RebuiltCells);
+        Assert.Equal(0, cache.ProjectedStates);
+        Assert.True(other.Cells[0].Monsoon);
+        Assert.False(original.Cells[0].Monsoon);
+        Assert.Same(original.Cells[1], other.Cells[1]);
+        edits.SetDisplay(new(new(LayerKind.Stations, "south"), Locked: true));
+        edits.Apply(edits.Current.ReplaceGrid(1, 12));
+        var unchanged = cache.Resolve(edits.Current, edits.Current.Scenarios[0], edits.LastChange)!;
+        Assert.Equal(0, cache.RebuiltCells);
+        Assert.False(unchanged.Cells[0].Monsoon);
+        Assert.Same(original.Cells[1], unchanged.Cells[1]);
+    }
+
+    [Fact]
+    public void IncrementalCellsMatchCleanBuildAfterRemovalUndoAndReopen()
+    {
+        var project = WorldProject.Create("island", columns: 36).Paint(ClimateGrid.Brush(180, -25, 12), 1)
+            .AddState("Far", 10).Paint(ClimateGrid.Brush(130, -25, 8), 2);
+        var cache = new GridCache();
+        var edits = new WorldEdits(project);
+        void Compare(WorldProject p)
+        {
+            var scenario = p.Scenarios[0];
+            var full = ClimateGrid.Resolve(p, scenario)!;
+            var local = cache.Resolve(p, scenario)!;
+            for (var i = 0; i < full.Cells.Length; i++)
+            {
+                Assert.Equal(full.Cells[i].Provinces.AsSpan(), local.Cells[i].Provinces.AsSpan());
+                Assert.Equal(full.Cells[i] with { Provinces = local.Cells[i].Provinces }, local.Cells[i]);
+            }
+            var a = new EnvironmentModel(new EnvironmentMap(full), scenario.StartDate, 7);
+            var b = new EnvironmentModel(new EnvironmentMap(local), scenario.StartDate, 7);
+            a.AdvanceTo(scenario.StartDate.AddDays(4));
+            b.AdvanceTo(scenario.StartDate.AddDays(4));
+            foreach (var cell in full.Cells) Assert.Equal(a.Weather(cell.CellId), b.Weather(cell.CellId));
+        }
+        Compare(project);
+        edits.Apply(project.Paint(ClimateGrid.Brush(180, -25, 6), null));
+        Compare(edits.Current);
+        Assert.Equal(1, cache.ProjectedStates);
+        Assert.InRange(cache.RebuiltCells, 1, 16);
+        Assert.True(edits.Undo());
+        Compare(edits.Current);
+        Assert.True(edits.Redo());
+        Compare(edits.Current);
+        var path = Path.Combine(_temp.FullName, "incremental.json");
+        edits.Current.Save(path);
+        Compare(WorldProject.Load(path));
+        Compare(edits.Current with { RadiusKm = 8000 });
+        Assert.Equal(project.Scenarios[0].Environment!.Cells.Length, cache.RebuiltCells);
+    }
+
+    [Fact]
+    public async Task SupersededPreviewCannotPublishAnOldResult()
+    {
+        using var builder = new PreviewBuilder();
+        var project = WorldProject.Create("async", columns: 12).Paint(ClimateGrid.Brush(10, 10, 6), 1);
+        var scenario = project.Scenarios[0];
+        builder.Schedule(project, scenario, new(1, 100, true));
+        Assert.Null(builder.Poll());
+        builder.Schedule(project, scenario, new(2, 3, false));
+        PreviewResult? latest = null;
+        while (builder.Busy)
+        {
+            if (builder.Poll() is { } result)
+            {
+                Assert.Null(latest);
+                latest = result;
+            }
+            await Task.Yield();
+        }
+        Assert.Equal(scenario.StartDate.AddDays(3), latest!.Model!.LastSettledDate);
     }
 }

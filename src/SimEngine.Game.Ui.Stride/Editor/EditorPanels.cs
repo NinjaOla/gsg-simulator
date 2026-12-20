@@ -17,6 +17,9 @@ internal sealed partial class WorldEditorScene
     private static readonly Color Ink = new(12, 26, 43, 247);
     private static readonly string[] Winds = ["From west", "From east", "Monsoon", "Rain shadow"];
     private string _output = "exports";
+    private bool _showLayers;
+    private int _layerPage;
+    private readonly TextBlock _progress = new();
 
     private void Layout()
     {
@@ -26,15 +29,23 @@ internal sealed partial class WorldEditorScene
         {
             old.Children.Remove(_inspect);
             old.Children.Remove(_message);
+            old.Children.Remove(_progress);
+            old.Children.Remove(_handles);
         }
         var root = new UniformGrid();
         _globe.Enabled = !_flat;
-        if (_flat) root.Children.Add(new ImageElement
+        if (_flat)
         {
-            Source = new SpriteFromTexture { Texture = _atlas.Texture },
-            Width = 740, Height = 370, VerticalAlignment = VerticalAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Center,
-        });
+            _mapSprite = new Sprite(_atlas.Texture);
+            SetMapRegion();
+            root.Children.Add(new ImageElement
+            {
+                Source = new SpriteFromSheet { Sheet = new SpriteSheet { Sprites = { _mapSprite } } },
+                Width = 740, Height = 370, VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center,
+            });
+        }
+        if (_tool == PaintTool.Vertices) root.Children.Add(_handles);
         var left = Panel(HorizontalAlignment.Left, 224);
         var right = Panel(HorizontalAlignment.Right, 264);
         Label(left, "WORLD EDITOR", 22);
@@ -42,14 +53,16 @@ internal sealed partial class WorldEditorScene
             Button(left, tool.ToString(), () =>
             {
                 _tool = tool;
+                _showLayers = false;
                 _erase = _polygon = false;
-                _vertices.Clear();
+                CancelGesture();
                 _refresh = true;
             }, tool == _tool);
         Label(left, $"Brush   {_brush * Math.PI / 180 * _world.RadiusKm:N1} km");
         Pair(left, "Smaller", () => Resize(0.65f), "Larger", () => Resize(1.54f));
-        Pair(left, "Undo", () => History(_undo, _redo), "Redo", () => History(_redo, _undo));
-        Button(left, _flat ? "Show globe" : "Flat map", () => { _flat = !_flat; _refresh = true; });
+        Pair(left, "Undo", () => History(true), "Redo", () => History(false));
+        Pair(left, _flat ? "Show globe" : "Flat map", () => { _flat = !_flat; _refresh = true; },
+            _showLayers ? "Inspector" : "Layers", () => { _showLayers = !_showLayers; _refresh = true; });
         Button(left, "Save project", Save);
         Button(left, "Validate and export", () =>
         {
@@ -72,12 +85,17 @@ internal sealed partial class WorldEditorScene
                     _dirty = true;
                 }, "Fill", FinishPolygon);
         }
-        Label(right, _tool.ToString(), 22);
-        switch (_tool)
+        Label(right, _showLayers ? "Layers" : _tool.ToString(), 22);
+        if (_showLayers) LayersPanel(right);
+        else switch (_tool)
         {
             case PaintTool.World: WorldPanel(right); break;
             case PaintTool.Land or PaintTool.Ocean or PaintTool.States: StatesPanel(right); break;
             case PaintTool.Countries: CountriesPanel(right); break;
+            case PaintTool.Vertices:
+                Label(right, "Drag a vertex. Click an edge to insert. Select a vertex and press Delete to remove. Esc cancels.");
+                Label(right, "Zoom in for small borders. Hold Alt to disable snapping. A shared edit moves all highlighted states.");
+                break;
             case PaintTool.Preview: PreviewPanel(right); break;
             case PaintTool.Effects when Current.Environment != null: EffectsPanel(right); break;
             default:
@@ -103,6 +121,13 @@ internal sealed partial class WorldEditorScene
             Text = $"{Current.Name}   /   {_world.RadiusKm:N0} km radius   /   {_world.States.Length} states   /   {Current.Environment?.Cells.Length ?? 0:N0} cells",
         };
         root.Children.Add(title);
+        _progress.Font = _font;
+        _progress.TextColor = Color.White;
+        _progress.TextSize = 15;
+        _progress.TextAlignment = TextAlignment.Center;
+        _progress.VerticalAlignment = VerticalAlignment.Top;
+        _progress.Margin = new Thickness(0, 35, 0, 0);
+        root.Children.Add(_progress);
         _inspect.VerticalAlignment = VerticalAlignment.Bottom;
         _inspect.Margin = new Thickness(0, 0, 0, 48);
         _message.VerticalAlignment = VerticalAlignment.Bottom;
@@ -130,6 +155,35 @@ internal sealed partial class WorldEditorScene
         void Resize(float factor)
         {
             _brush = Math.Clamp(_brush * factor, 0.1f, 40);
+            _refresh = true;
+        }
+    }
+
+    private void LayersPanel(StackPanel panel)
+    {
+        Label(panel, $"World and scenario: {Current.Id}");
+        EditLayer[] layers = [new(LayerKind.Land), new(LayerKind.States), new(LayerKind.Ownership, Current.Id),
+            .. EditLayer.Grid(Current)];
+        const int size = 8;
+        _layerPage = Math.Min(_layerPage, (layers.Length - 1) / size);
+        foreach (var layer in layers.Skip(_layerPage * size).Take(size))
+        {
+            var setting = _world.Display(layer);
+            Label(panel, layer.Effect ?? layer.Kind.ToString());
+            var row = new UniformGrid { Columns = 3, Rows = 1 };
+            Button(row, setting.Visible ? "Hide" : "Show", () => Set(setting with { Visible = !setting.Visible }), setting.Visible);
+            Button(row, setting.Locked ? "Unlock" : "Lock", () => Set(setting with { Locked = !setting.Locked }), setting.Locked);
+            Button(row, $"{setting.Opacity}%", () => Set(setting with { Opacity = setting.Opacity <= 25 ? 100 : setting.Opacity - 25 }));
+            row.Children[1].SetGridColumn(1);
+            row.Children[2].SetGridColumn(2);
+            panel.Children.Add(row);
+        }
+        if (layers.Length > size)
+            Button(panel, "More layers", () => { _layerPage = (_layerPage + 1) % ((layers.Length + size - 1) / size); _refresh = true; });
+        Label(panel, "Click % to cycle opacity. Locked layers can still be inspected. Show a hidden layer before painting.");
+        void Set(LayerSetting value)
+        {
+            _edits.SetDisplay(value);
             _refresh = true;
         }
     }
@@ -178,13 +232,14 @@ internal sealed partial class WorldEditorScene
         Pair(p, "Next scenario", () =>
         {
             _scenario = (_scenario + 1) % _world.Scenarios.Length;
-            SetWorld(_world);
+            SetWorld();
         }, "Clone as ID", () =>
         {
             var clone = Current with { Id = id.Text, Name = id.Text,
                 Environment = Current.Environment is { } e ? e with { WorldId = id.Text } : null };
-            _scenario = _world.Scenarios.Length;
-            Edit(_world with { Scenarios = _world.Scenarios.Add(clone) });
+            _edits.Apply(_world with { Scenarios = _world.Scenarios.Add(clone) });
+            _scenario = _world.Scenarios.Length - 1;
+            SetWorld();
         });
 
         void New(WorldProject project)
@@ -199,11 +254,13 @@ internal sealed partial class WorldEditorScene
         void Open(WorldProject project, string path)
         {
             Recover();
-            _undo.Clear();
-            _redo.Clear();
+            _edits = new(project);
+            _options = null;
             _state = _country = _scenario = _normal = _layer = 0;
+            _mapZoom = 1;
+            _mapCenter = Vector2.Zero;
             _path = path;
-            SetWorld(project);
+            SetWorld(true);
             _backedUp = File.Exists(path) ? project : null;
             if (project.Source == "grid4") _orbit.FocusLocation(1, 1);
             _message.Text = $"Editing {path}";
@@ -224,8 +281,8 @@ internal sealed partial class WorldEditorScene
         });
         Button(p, "Add state", () =>
         {
-            _state = _world.States.Length;
             Edit(_world.AddState($"State {_world.NextId}", 0));
+            _state = _world.States.Length - 1;
         });
         if (state.Shape == null && _world.States.Length > 1)
             Button(p, "Remove empty state", () =>
@@ -265,8 +322,8 @@ internal sealed partial class WorldEditorScene
         {
             if (Current.Countries.Any(n => n.Tag.Equals(tag.Text, StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidDataException("Enter a new tag first.");
-            _country = Current.Countries.Length;
             Edit(_world.SetScenario(_scenario, Current with { Countries = Current.Countries.Add(new(tag.Text, name.Text, 0, [])) }));
+            _country = Current.Countries.Length - 1;
         });
         Button(p, _erase ? "Mode: unassign" : "Mode: assign", () => { _erase = !_erase; _refresh = true; });
         Label(p, $"Selected: {state.Name}");
@@ -284,8 +341,8 @@ internal sealed partial class WorldEditorScene
         Button(p, "Duplicate as new preset", () =>
         {
             if (Profile.Normals.Any(n => n.Id == label.Text)) throw new InvalidDataException("Choose a unique preset name.");
-            _normal = Profile.Normals.Length;
             Change(Profile with { Normals = Profile.Normals.Add(normal with { Id = label.Text }) });
+            _normal = Profile.Normals.Length - 1;
         });
         Label(p, CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(_month + 1));
         Pair(p, "Previous", () => Month(11), "Next", () => Month(1));
@@ -353,25 +410,24 @@ internal sealed partial class WorldEditorScene
         }
         void Add(EnvironmentLayer rule)
         {
-            _layer = Profile.Layers.Length;
             Change(Profile with { Layers = Profile.Layers.Add(rule) });
+            _layer = Profile.Layers.Length - 1;
         }
     }
 
     private void PreviewPanel(StackPanel p)
     {
-        var seed = Field(p, "Seed", "7");
-        var days = Field(p, "Days after start", "365");
+        var seed = Field(p, "Seed", (_options?.Seed ?? 7).ToString(CultureInfo.InvariantCulture));
+        var days = Field(p, "Days after start", (_options?.Days ?? 365).ToString(CultureInfo.InvariantCulture));
         Pair(p, "With effects", () => Preview(true), "Without", () => Preview(false));
+        Button(p, "Rebuild all", () => { _atlas.Invalidate(); SetWorld(true); });
         Label(p, "Cold to hot. Hover to inspect simulated conditions. A preview never changes the project.");
         void Preview(bool effects)
         {
-            var profile = ClimateGrid.Resolve(_world, Current) ?? throw new InvalidDataException("Create a climate grid first.");
-            if (!effects) profile = profile with { Layers = [], Bindings = [] };
-            var model = new EnvironmentModel(new EnvironmentMap(profile), Current.StartDate, ulong.Parse(seed.Text, CultureInfo.InvariantCulture));
-            model.AdvanceTo(Current.StartDate.AddDays(Number(days, 0, 3660)));
-            _preview = model;
-            _message.Text = $"{model.LastSettledDate:yyyy-MM-dd} / {profile.Layers.Length} effects";
+            if (Current.Environment == null) throw new InvalidDataException("Create a climate grid first.");
+            _options = new(ulong.Parse(seed.Text, CultureInfo.InvariantCulture), Number(days, 0, 3660), effects);
+            _preview = null;
+            ScheduleBuild();
             _dirty = true;
         }
     }

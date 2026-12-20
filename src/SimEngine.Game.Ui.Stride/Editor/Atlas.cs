@@ -7,7 +7,7 @@ using Stride.Graphics;
 
 namespace SimEngine.Game.Ui.Stride;
 
-internal enum PaintTool { World, Land, Ocean, States, Countries, Climate, Weather, Effects, Stations, Preview }
+internal enum PaintTool { World, Land, Ocean, States, Vertices, Countries, Climate, Weather, Effects, Stations, Preview }
 
 internal sealed class Atlas : IDisposable
 {
@@ -19,6 +19,15 @@ internal sealed class Atlas : IDisposable
     private readonly List<double>[] _rows = Enumerable.Range(0, Height).Select(_ => new List<double>()).ToArray();
     private readonly List<int> _touched = [];
     private ImmutableArray<StateShape> _lastStates;
+    private const int Tile = 40;
+    private const int Across = Width / Tile;
+    private const int TileCount = Across * (Height / Tile);
+    private readonly HashSet<int> _damage = [], _upload = [], _temporary = [];
+    private readonly Color[] _tilePixels = new Color[Tile * Tile];
+    private EnvironmentProfile? _layout;
+    private Color[] _colors = [], _tints = [];
+    private (PaintTool Tool, int State, bool Flat, float Land, float Borders, float Overlay) _view;
+    public int RedrawnTiles { get; private set; }
     private static readonly Color Water = new(20, 57, 93);
     private static readonly Color[] Palette =
     [
@@ -32,6 +41,56 @@ internal sealed class Atlas : IDisposable
 
     public void Dispose() => Texture.Dispose();
 
+    public void Invalidate() => _lastStates = default;
+
+    private static int TileAt(int i) => i / Width / Tile * Across + i % Width / Tile;
+
+    private static IEnumerable<int> Tiles(Envelope box)
+    {
+        var left = (int)Math.Floor((box.MinX * 4 - 1) / Tile);
+        var right = (int)Math.Floor((box.MaxX * 4 + 1) / Tile);
+        var top = Math.Max(0, (int)((90 - box.MaxY) * 4 - 1) / Tile);
+        var bottom = Math.Min(Height / Tile - 1, (int)((90 - box.MinY) * 4 + 1) / Tile);
+        for (var y = top; y <= bottom; y++)
+        for (var x = left; x <= right; x++)
+            yield return y * Across + (x + Across) % Across;
+    }
+
+    private void Geography(ImmutableArray<StateShape> states, EditChanges? edit)
+    {
+        if (_lastStates == states) return;
+        var full = _lastStates.IsDefault || states.Length < _lastStates.Length ||
+            !_lastStates.Select(s => s.Id).SequenceEqual(states.Take(_lastStates.Length).Select(s => s.Id));
+        if (full) _damage.UnionWith(Enumerable.Range(0, TileCount));
+        else
+            foreach (var change in EditChanges.Shapes(_lastStates, states, edit))
+                foreach (var box in change.Footprints) _damage.UnionWith(Tiles(box));
+        _lastStates = states;
+        if (_damage.Count == 0) return;
+        foreach (var tile in _damage)
+            for (var y = 0; y < Tile; y++)
+                Array.Fill(_states, -1, (tile / Across * Tile + y) * Width + tile % Across * Tile, Tile);
+        for (var i = 0; i < states.Length; i++)
+        {
+            if (states[i].Shape is not { } shape) continue;
+            for (var p = 0; p < shape.NumGeometries; p++)
+            {
+                var part = shape.GetGeometryN(p);
+                if (!full && !Tiles(part.EnvelopeInternal).Any(_damage.Contains)) continue;
+                Rasterize(part, (start, count) =>
+                {
+                    var end = start + count;
+                    while (start < end)
+                    {
+                        var length = Math.Min(Tile - start % Tile, end - start);
+                        if (full || _damage.Contains(TileAt(start))) Array.Fill(_states, i, start, length);
+                        start += length;
+                    }
+                });
+            }
+        }
+    }
+
     public static int Pixel(double lon, double lat) =>
         Math.Clamp((int)((90 - lat) * Height / 180), 0, Height - 1) * Width +
         (int)((lon + 360) * Width / 360) % Width;
@@ -40,27 +99,49 @@ internal sealed class Atlas : IDisposable
     public int CellAt(double lon, double lat) => _cells[Pixel(lon, lat)];
 
     public void Redraw(WorldProject project, Scenario scenario, PaintTool tool, int selected,
-        int layer, EnvironmentModel? preview, bool flat)
+        int layer, EnvironmentModel? preview, bool flat, EditChanges? edit)
     {
-        if (project.States != _lastStates)
+        var initial = _lastStates.IsDefault;
+        Geography(project.States, edit);
+        _damage.UnionWith(_temporary);
+        _temporary.Clear();
+        float Opacity(EditLayer key)
         {
-            Array.Fill(_states, -1);
-            for (var i = 0; i < project.States.Length; i++)
-                if (project.States[i].Shape is { } shape)
-                    Rasterize(shape, (start, count) => Array.Fill(_states, i, start, count));
-            _lastStates = project.States;
+            var value = project.Display(key);
+            return value.Visible ? value.Opacity / 100f : 0;
         }
-        Array.Fill(_cells, -1);
-        var colors = project.States.Select(s => Palette[(s.Id - 1) % Palette.Length]).ToArray();
+        var land = Opacity(new(LayerKind.Land));
+        var borders = Opacity(new(LayerKind.States));
+        var landColor = new Color(108, 145, 113);
+        var colors = project.States.Select(s => Color.Lerp(Water,
+            Color.Lerp(landColor, Palette[(s.Id - 1) % Palette.Length], borders), land)).ToArray();
         if (tool == PaintTool.Countries)
         {
             var owners = scenario.Countries.SelectMany((n, i) => n.Owns.Select(id => (id, i)))
                 .ToDictionary(x => x.id, x => Palette[x.i % Palette.Length]);
-            colors = [.. project.States.Select(s => owners.GetValueOrDefault(s.Id, Color.Gray))];
+            var amount = Opacity(new(LayerKind.Ownership, scenario.Id));
+            for (var i = 0; i < colors.Length; i++)
+                colors[i] = Color.Lerp(colors[i], owners.GetValueOrDefault(project.States[i].Id, Color.Gray), amount);
         }
         var profile = scenario.Environment;
+        var overlay = tool switch
+        {
+            PaintTool.Climate => Opacity(new(LayerKind.Climate, scenario.Id)),
+            PaintTool.Weather => Opacity(new(LayerKind.Weather, scenario.Id)),
+            PaintTool.Stations => Opacity(new(LayerKind.Stations, scenario.Id)),
+            PaintTool.Effects => Opacity(new(LayerKind.Effect, scenario.Id, profile?.Layers.ElementAtOrDefault(layer)?.Id)),
+            PaintTool.Preview when preview != null => 1f,
+            _ => 0f,
+        };
+        var view = (tool, selected, flat, land, borders, overlay);
+        var layoutChanged = initial || (_layout == null || profile == null
+            ? _layout != profile : !EditChanges.SameLayout(_layout, profile));
+        if (layoutChanged || _view != view) _damage.UnionWith(Enumerable.Range(0, TileCount));
+        _view = view;
+        _layout = profile;
+        if (layoutChanged) Array.Fill(_cells, -1);
         Color[] tints = [];
-        if (profile?.GridColumns is { } columns)
+        if (layoutChanged && profile?.GridColumns is { } columns)
         {
             var cells = profile.Cells;
             var step = 360d / columns;
@@ -74,16 +155,20 @@ internal sealed class Atlas : IDisposable
                 for (var x = 0; x < Width; x++)
                     _cells[y * Width + x] = row + (int)Math.Floor(((x + 0.5) * 360 / Width - west + 360) / step) % columns;
             }
+        }
+        if (overlay > 0 && profile?.GridColumns != null)
+        {
             var effect = profile.Layers.ElementAtOrDefault(layer);
+            var stations = profile.Stations.ToHashSet();
             var deposits = effect is DecayingField f
                 ? f.Initial.Select(d => d.CellId).ToHashSet() : [];
             var mask = effect?.CellIds?.ToHashSet();
-            tints = [.. cells.Select(c => tool switch
+            tints = [.. profile.Cells.Select(c => tool switch
             {
                 PaintTool.Climate => GlobeSurface.ClimateTint(c.Region),
                 PaintTool.Weather => c.Monsoon ? new Color(73, 197, 188) : c.RidgeBlockPercent > 0 ?
                     new Color(195, 141, 104) : c.Upwind > c.CellId ? new Color(123, 116, 202) : new Color(82, 139, 186),
-                PaintTool.Stations => profile.Stations.Contains(c.CellId) ? Color.Gold : Water,
+                PaintTool.Stations => stations.Contains(c.CellId) ? Color.Gold : Water,
                 PaintTool.Effects => deposits.Contains(c.CellId) ? new Color(201, 125, 228) :
                     mask?.Contains(c.CellId) == true ? new Color(98, 190, 193) : Water,
                 PaintTool.Preview when preview != null => Color.Lerp(new(72, 142, 212), new(234, 115, 70),
@@ -91,21 +176,42 @@ internal sealed class Atlas : IDisposable
                 _ => Water,
             })];
         }
-        for (var i = 0; i < _pixels.Length; i++)
+        if (_damage.Count < TileCount && (!_colors.AsSpan().SequenceEqual(colors) || !_tints.AsSpan().SequenceEqual(tints)))
         {
+            for (var i = 0; i < _pixels.Length; i++)
+            {
+                var s = _states[i];
+                var c = _cells[i];
+                if (s >= 0 && (s >= _colors.Length || colors[s] != _colors[s]) ||
+                    c >= 0 && overlay > 0 && (c >= _tints.Length || tints[c] != _tints[c]))
+                    _damage.Add(TileAt(i));
+            }
+        }
+        _colors = colors;
+        _tints = tints;
+        RedrawnTiles = _damage.Count;
+        foreach (var tile in _damage)
+        for (var y = 0; y < Tile; y++)
+        for (var x = 0; x < Tile; x++)
+        {
+            var i = (tile / Across * Tile + y) * Width + tile % Across * Tile + x;
+            var left = i % Width == 0 ? i + Width - 1 : i - 1;
+            var above = i < Width ? i : i - Width;
             var state = _states[i];
             var color = state < 0 ? Water : colors[state];
-            if (tool >= PaintTool.Climate && _cells[i] >= 0)
+            if (overlay > 0 && _cells[i] >= 0)
             {
-                color = Color.Lerp(color, tints[_cells[i]], state < 0 ? 0.6f : 0.86f);
-                if ((i >= Width && _cells[i] != _cells[i - Width]) || (i > 0 && _cells[i] != _cells[i - 1]))
-                    color = Color.Lerp(color, Color.Black, 0.23f);
+                color = Color.Lerp(color, tints[_cells[i]], overlay * (state < 0 ? 0.6f : 0.86f));
+                if (_cells[i] != _cells[above] || _cells[i] != _cells[left])
+                    color = Color.Lerp(color, Color.Black, 0.23f * overlay);
             }
-            if (i >= Width && (_states[i - Width] != state || _states[i - 1] != state))
-                color = state == selected || _states[i - Width] == selected || _states[i - 1] == selected
-                    ? Color.Gold : new(208, 227, 221);
+            if (_states[above] != state || _states[left] != state)
+                color = Color.Lerp(color, state == selected || _states[above] == selected || _states[left] == selected
+                    ? Color.Gold : new(208, 227, 221), borders);
             _pixels[DisplayIndex(i, flat)] = color;
         }
+        _upload.UnionWith(_damage);
+        _damage.Clear();
     }
 
     private static int DisplayIndex(int i, bool flat) => !flat ? i :
@@ -113,8 +219,15 @@ internal sealed class Atlas : IDisposable
 
     public void Highlight(Geometry stroke, bool flat) => Rasterize(stroke, (start, count) =>
     {
-        for (var i = start; i < start + count; i++) _pixels[DisplayIndex(i, flat)] = Color.Gold;
+        for (var i = start; i < start + count; i++) Mark(i, flat);
     });
+
+    private void Mark(int i, bool flat)
+    {
+        _pixels[DisplayIndex(i, flat)] = Color.Gold;
+        _temporary.Add(TileAt(i));
+        _upload.Add(TileAt(i));
+    }
 
     public void Outline(IReadOnlyList<Coordinate> points, bool flat)
     {
@@ -126,12 +239,24 @@ internal sealed class Atlas : IDisposable
             var dy = b.Y - a.Y;
             var steps = 1 + (int)(Math.Max(Math.Abs(dx), Math.Abs(dy)) * Width / 360);
             for (var j = 0; j < steps; j++)
-                _pixels[DisplayIndex(Pixel(a.X + dx * j / steps, a.Y + dy * j / steps), flat)] = Color.Gold;
+                Mark(Pixel(a.X + dx * j / steps, a.Y + dy * j / steps), flat);
             Highlight(ClimateGrid.Brush(a.X, a.Y, 0.7), flat);
         }
     }
 
-    public void Upload(CommandList commands) => Texture.SetData(commands, _pixels);
+    public void Upload(CommandList commands)
+    {
+        if (_upload.Count > 32) Texture.SetData(commands, _pixels);
+        else foreach (var tile in _upload)
+        {
+            var x = (tile % Across * Tile + (_view.Flat ? Width / 2 : 0)) % Width;
+            var y = tile / Across * Tile;
+            for (var row = 0; row < Tile; row++)
+                Array.Copy(_pixels, (y + row) * Width + x, _tilePixels, row * Tile, Tile);
+            Texture.SetData(commands, _tilePixels, 0, 0, new ResourceRegion(x, y, 0, x + Tile, y + Tile, 1));
+        }
+        _upload.Clear();
+    }
 
     private void Rasterize(Geometry geometry, Action<int, int> span)
     {

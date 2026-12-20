@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using NetTopologySuite.Geometries;
 using NetTopologySuite.Geometries.Utilities;
-using NetTopologySuite.Index.Strtree;
+using NetTopologySuite.Index.Quadtree;
 using SimEngine.Game.Weather;
 using Intersection = SimEngine.Game.Weather.Intersection;
 
@@ -42,36 +42,39 @@ public static class ClimateGrid
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(scenario);
-        var profile = scenario.Environment;
-        if (profile == null || !project.RebuildGrid) return profile;
-        if (profile.GridColumns is not { } columns)
-            throw new InvalidDataException("This fixture has authored intersections. Choose a global grid before editing land.");
-        if (columns < 3 || profile.Cells.Length % columns != 0)
-            throw new InvalidDataException("Invalid grid dimensions.");
+        return new GridCache().Resolve(project, scenario);
+    }
 
+    internal sealed record Part(uint Id, int Number, Geometry Shape);
+
+    internal static IEnumerable<Part> Project(uint id, Geometry source)
+    {
         // Equal-area cylindrical projection, matching tools/world_climate.py.
-        var index = new STRtree<(uint Id, Geometry Shape)>();
-        foreach (var state in project.States)
-        {
-            if (state.Shape == null) continue;
-            var shape = state.Shape.Copy();
-            shape.Apply(Projection.Instance);
-            shape.GeometryChanged();
-            if (!shape.IsValid) shape = GeometryFixer.Fix(shape);
-            for (var i = 0; i < shape.NumGeometries; i++)
-            {
-                var part = shape.GetGeometryN(i);
-                index.Insert(part.EnvelopeInternal, (state.Id, part));
-            }
-        }
-        index.Build();
-        var radius = 1000d * project.RadiusKm;
+        var shape = source.Copy();
+        shape.Apply(Projection.Instance);
+        shape.GeometryChanged();
+        if (!shape.IsValid) shape = GeometryFixer.Fix(shape);
+        for (var i = 0; i < shape.NumGeometries; i++)
+            yield return new(id, i, shape.GetGeometryN(i));
+    }
+
+    internal static EnvironmentProfile Compute(EnvironmentProfile profile, int columns, int radiusKm,
+        Quadtree<Part> index, EnvironmentProfile source, EnvironmentProfile? previous, HashSet<int> dirty, CancellationToken token)
+    {
+        var radius = 1000d * radiusKm;
         var cells = profile.Cells.ToBuilder();
         var half = 180d / columns;
         double Edge(int i) => Math.Sin((cells[i].LatitudeE6 + cells[i + columns].LatitudeE6) / 2e6 * Rad);
         for (var i = 0; i < cells.Count; i++)
         {
             var c = cells[i];
+            token.ThrowIfCancellationRequested();
+            if (previous != null && !dirty.Contains(i))
+            {
+                var cached = previous.Cells[i];
+                cells[i] = ReferenceEquals(c, source.Cells[i]) ? cached : Combine(c, cached.AreaM2, cached.Provinces);
+                continue;
+            }
             var north = i < columns ? 1 : Edge(i - columns);
             var south = i >= cells.Count - columns ? -1 : Edge(i);
             var lon = cells[0].LongitudeE6 / 1e6 + (i % columns) * 2 * half;
@@ -85,7 +88,8 @@ public static class ClimateGrid
             {
                 var bounds = new Envelope(west * Rad, east * Rad, south, north);
                 var box = GeometryFactory.Default.ToGeometry(bounds);
-                foreach (var (key, shape) in index.Query(bounds))
+                foreach (var (key, _, shape) in index.Query(bounds).Where(p => p.Shape.EnvelopeInternal.Intersects(bounds))
+                    .OrderBy(p => p.Id).ThenBy(p => p.Number))
                 {
                     var overlap = bounds.Contains(shape.EnvelopeInternal) ? shape.Area : shape.Intersection(box).Area;
                     areas[key] = areas.GetValueOrDefault(key) + overlap * radius * radius;
@@ -94,10 +98,15 @@ public static class ClimateGrid
             var scale = area / Math.Max(area, areas.Values.Sum());
             ImmutableArray<Intersection> links = [.. areas.OrderBy(a => a.Key)
                 .Select(a => new Intersection(a.Key, (long)(a.Value * scale))).Where(a => a.AreaM2 > 0)];
+            cells[i] = Combine(c, area, links);
+        }
+
+        static ClimateCell Combine(ClimateCell c, long area, ImmutableArray<Intersection> links)
+        {
             var surface = links.IsEmpty ? ThermalSurface.Ocean :
                 links.Sum(a => a.AreaM2) < area / 2 ? ThermalSurface.Coast :
                 c.Surface is ThermalSurface.Ocean or ThermalSurface.Coast ? ThermalSurface.Grassland : c.Surface;
-            cells[i] = c with { AreaM2 = area, Provinces = links, Surface = surface };
+            return c with { AreaM2 = area, Provinces = links, Surface = surface };
         }
         return profile with { Cells = cells.MoveToImmutable() };
     }
@@ -154,7 +163,7 @@ public static class ClimateGrid
         return Wrap(polygon);
     }
 
-    private static Geometry Wrap(Polygon polygon)
+    internal static Geometry Wrap(Polygon polygon)
     {
         var box = GeometryFactory.Default.ToGeometry(new Envelope(-180, 180, -90, 90));
         if (box.EnvelopeInternal.Contains(polygon.EnvelopeInternal)) return polygon;

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using NetTopologySuite.Geometries;
 using NetTopologySuite.Operation.Union;
@@ -22,8 +23,14 @@ internal sealed partial class WorldEditorScene : IDisposable
 {
     private readonly global::Stride.Engine.Game _game = new();
     private readonly UIPage _page = new();
-    private readonly Stack<WorldProject> _undo = [];
-    private readonly Stack<WorldProject> _redo = [];
+    private readonly PreviewBuilder _builds = new();
+    private PreviewOptions? _options;
+    private long _buildStart;
+    private long _release;
+    private int _dragFrames;
+    private double _dragMs;
+    private int? _buildTiles;
+    private Scenario? _requested;
     private readonly List<Geometry> _stroke = [];
     private readonly HashSet<int> _cells = [];
     private readonly List<Coordinate> _vertices = [];
@@ -36,7 +43,8 @@ internal sealed partial class WorldEditorScene : IDisposable
     private ModelComponent _globe = null!;
     private GlobeOrbitCameraController _orbit = null!;
     private SpriteFont _font = null!;
-    private WorldProject _world = WorldProject.Create("isles");
+    private WorldEdits _edits = new(WorldProject.Create("isles"));
+    private WorldProject _world => _edits.Current;
     private WorldProject? _backedUp;
     private TimeSpan _backupDue;
     private string _path = "isles.world.json";
@@ -54,7 +62,7 @@ internal sealed partial class WorldEditorScene : IDisposable
         using var editor = new WorldEditorScene();
         if (args.Length > 1) throw new ArgumentException("Use --editor [project.world.json].", nameof(args));
         if (args.Length == 1) editor._path = args[0];
-        if (File.Exists(editor._path)) editor._world = WorldProject.Load(editor._path);
+        if (File.Exists(editor._path)) editor._edits = new(WorldProject.Load(editor._path));
         editor._backedUp = editor._world;
         editor._game.Run(start: editor.Start, update: editor.Update);
         editor.Recover();
@@ -62,6 +70,7 @@ internal sealed partial class WorldEditorScene : IDisposable
 
     public void Dispose()
     {
+        _builds.Dispose();
         _atlas?.Dispose();
         _game.Dispose();
     }
@@ -88,6 +97,8 @@ internal sealed partial class WorldEditorScene : IDisposable
         _inspect.TextColor = Color.White;
         _message.TextColor = Gold;
         _message.Text = "Start with Land. Drag to paint; right drag to orbit; wheel to zoom.";
+        if (_world.Source == "grid4") _orbit.FocusLocation(1, 1);
+        ScheduleBuild();
         scene.Entities.Add(new Entity("Editor") { new UIComponent
         {
             IsFullScreen = true, Page = _page, Resolution = new Vector3(1280, 720, 1000),
@@ -99,9 +110,8 @@ internal sealed partial class WorldEditorScene : IDisposable
 
     private void Edit(WorldProject value)
     {
-        _undo.Push(_world);
-        _redo.Clear();
-        SetWorld(value);
+        _edits.Apply(value);
+        SetWorld();
     }
 
     private void Recover()
@@ -111,26 +121,53 @@ internal sealed partial class WorldEditorScene : IDisposable
         _backedUp = _world;
     }
 
-    private void SetWorld(WorldProject value)
+    private void SetWorld(bool rebuild = false)
     {
-        _world = value;
+        CancelGesture();
+        if (rebuild) _index = null;
+        else _index?.Refresh(_world, _edits.LastChange);
         _state = Math.Min(_state, _world.States.Length - 1);
         _scenario = Math.Min(_scenario, _world.Scenarios.Length - 1);
         _country = Math.Min(_country, Current.Countries.Length - 1);
         _normal = Math.Min(_normal, (Current.Environment?.Normals.Length ?? 1) - 1);
         _layer = Math.Max(0, Math.Min(_layer, (Current.Environment?.Layers.Length ?? 0) - 1));
-        _preview = null;
+        if (rebuild || _requested?.Id != Current.Id || _requested.StartDate != Current.StartDate ||
+            !ReferenceEquals(_requested.Environment, Current.Environment) ||
+            _edits.LastChange is { RadiusChanged: true } or { Geometry.IsEmpty: false })
+        {
+            _preview = null;
+            if (Current.Environment == null) _options = null;
+            ScheduleBuild(rebuild);
+        }
         _dirty = _refresh = true;
+    }
+
+    private void ScheduleBuild(bool rebuild = false)
+    {
+        _buildStart = _release == 0 ? Stopwatch.GetTimestamp() : _release;
+        _requested = Current;
+        _buildTiles = null;
+        _builds.Schedule(_world, Current, _options, rebuild, _edits.LastChange);
     }
 
     private void Change(EnvironmentProfile profile) =>
         Edit(_world.SetScenario(_scenario, Current with { Environment = profile }));
 
-    private void History(Stack<WorldProject> from, Stack<WorldProject> to)
+    private void History(bool undo)
     {
-        if (!from.TryPop(out var previous)) return;
-        to.Push(_world);
-        SetWorld(previous);
+        if (undo ? _edits.Undo() : _edits.Redo()) SetWorld();
+    }
+
+    private void CancelGesture()
+    {
+        _stroke.Clear();
+        _cells.Clear();
+        _vertices.Clear();
+        _last = null;
+        _selection = null;
+        _drag = null;
+        _inspect.Text = "";
+        _dirty = true;
     }
 
     private void Perform(Action action)
@@ -150,6 +187,41 @@ internal sealed partial class WorldEditorScene : IDisposable
 
     private void Update(Scene scene, GameTime time)
     {
+        var input = _game.Input;
+        _release = 0;
+        if (_last != null || _drag != null)
+        {
+            _dragFrames++;
+            _dragMs += time.Elapsed.TotalMilliseconds;
+            if (!input.IsMouseButtonDown(MouseButton.Left)) _release = Stopwatch.GetTimestamp();
+        }
+        else if (input.IsMouseButtonPressed(MouseButton.Left))
+        {
+            _dragFrames = 0;
+            _dragMs = 0;
+        }
+        if (_builds.Busy)
+        {
+            try
+            {
+                if (_builds.Poll() is { } result)
+                {
+                    _preview = result.Model;
+                    _dirty |= _preview != null;
+                    var elapsed = Stopwatch.GetElapsedTime(_buildStart).TotalMilliseconds;
+                    _progress.Text = $"{(_preview == null ? "Ready" : $"Preview {_preview.LastSettledDate:yyyy-MM-dd}")}" +
+                        $" / cells: {result.RebuiltCells:N0} / tiles: {_buildTiles ?? 0} / {elapsed:N0} ms";
+                    if (_dragFrames > 0) _progress.Text += $" / drag {_dragMs / _dragFrames:F1} ms per frame";
+                }
+                else _progress.Text = _options == null ? "Rebuilding grid..." : "Preview pending...";
+            }
+            catch (Exception ex) when (ex is InvalidDataException or ArgumentException or TopologyException or OverflowException)
+            {
+                _progress.Text = "Build failed";
+                _message.Text = ex.Message;
+                Console.Error.WriteLine(ex);
+            }
+        }
         if (time.Total >= _backupDue)
         {
             _backupDue = time.Total.Add(TimeSpan.FromMinutes(1));
@@ -161,22 +233,24 @@ internal sealed partial class WorldEditorScene : IDisposable
             _dirty = true;
             Layout();
         }
-        var input = _game.Input;
-        if (input.IsKeyPressed(Keys.Escape)) { _stroke.Clear(); _cells.Clear(); _vertices.Clear(); _last = null; _dirty = true; }
+        if (input.IsKeyPressed(Keys.Escape)) CancelGesture();
         if (_fields.All(f => !f.IsSelectionActive) && input.IsKeyDown(Keys.LeftCtrl))
         {
-            if (input.IsKeyPressed(Keys.Z)) History(_undo, _redo);
-            if (input.IsKeyPressed(Keys.Y)) History(_redo, _undo);
+            if (input.IsKeyPressed(Keys.Z)) Perform(() => History(true));
+            if (input.IsKeyPressed(Keys.Y)) Perform(() => History(false));
             if (input.IsKeyPressed(Keys.S)) Perform(Save);
         }
         var upload = _dirty;
         if (_dirty)
         {
-            _atlas.Redraw(_world, Current, _tool, _state, _layer, _preview, _flat);
+            _atlas.Redraw(_world, Current, _tool, _state, _layer, _preview, _flat, _edits.LastChange);
+            _buildTiles ??= _atlas.RedrawnTiles;
             _atlas.Outline(_vertices, _flat);
             _dirty = false;
         }
-        if (Pick(input.MousePosition) is { } location)
+        if (_flat) NavigateMap();
+        var hit = Pick(input.MousePosition);
+        if (hit is { } location)
         {
             var (lon, lat) = location;
             var state = _atlas.StateAt(lon, lat);
@@ -211,26 +285,30 @@ internal sealed partial class WorldEditorScene : IDisposable
                     _refresh = true;
                 }
                 else if (_tool == PaintTool.Countries && state >= 0)
-                    Edit(_world.Assign(_scenario, _world.States[state].Id, _erase ? -1 : _country, false));
+                    Perform(() => Edit(_world.Assign(_scenario, _world.States[state].Id, _erase ? -1 : _country, false)));
                 else if (_tool == PaintTool.Stations && cell >= 0)
                 {
                     var id = Profile.Cells[cell].CellId;
-                    Change(Profile with { Stations = Profile.Stations.Contains(id) ? Profile.Stations.Remove(id) : Profile.Stations.Add(id) });
+                    Perform(() => Edit(_world.ToggleStation(_scenario, id)));
                 }
                 else if (_tool is PaintTool.Land or PaintTool.Ocean or PaintTool.States ||
                     (cell >= 0 && _tool is PaintTool.Climate or PaintTool.Weather or PaintTool.Effects))
                 {
-                    if (_polygon)
+                    Perform(() =>
                     {
-                        _vertices.Add(new(lon, lat));
-                        _dirty = true;
-                    }
-                    else
-                    {
-                        _last = GeoProjection.ToUnitSphere(lon, lat);
-                        Stamp(_last.Value);
-                        upload = true;
-                    }
+                        CheckPaint();
+                        if (_polygon)
+                        {
+                            _vertices.Add(new(lon, lat));
+                            _dirty = true;
+                        }
+                        else
+                        {
+                            _last = GeoProjection.ToUnitSphere(lon, lat);
+                            Stamp(_last.Value);
+                            upload = true;
+                        }
+                    });
                 }
             }
             else if (_last is { } last && input.IsMouseButtonDown(MouseButton.Left))
@@ -246,6 +324,7 @@ internal sealed partial class WorldEditorScene : IDisposable
                 }
             }
         }
+        if (_tool == PaintTool.Vertices) UpdateVertices(hit);
         if (_last != null && !input.IsMouseButtonDown(MouseButton.Left))
         {
             Perform(CommitStroke);
@@ -264,7 +343,7 @@ internal sealed partial class WorldEditorScene : IDisposable
         if (x is < 230 or > 1010 || y is < 42 or > 635) return null;
         if (_flat)
             return x is >= 270 and <= 1010 && y is >= 175 and <= 545
-                ? ((x - 640) * 360 / 740, (360 - y) * 180 / 370) : null;
+                ? (_mapCenter.X + (x - 640) * 360 / 740 / _mapZoom, _mapCenter.Y + (360 - y) * 180 / 370 / _mapZoom) : null;
         return GlobePickScript.TryIntersectSphere(_camera.GetPickRay(position), Vector3.Zero, 4.5f, out var hit) &&
             float.IsFinite(hit.LengthSquared()) && hit.LengthSquared() > 0
             ? GeoProjection.ToLonLat(hit) : null;
@@ -291,6 +370,7 @@ internal sealed partial class WorldEditorScene : IDisposable
 
     private void FinishPolygon()
     {
+        CheckPaint();
         var shape = ClimateGrid.Outline(_vertices);
         if (_tool < PaintTool.Climate)
             Edit(_world.Paint(shape, _tool == PaintTool.Ocean ? null : _world.States[_state].Id, _tool == PaintTool.States));
@@ -311,6 +391,22 @@ internal sealed partial class WorldEditorScene : IDisposable
         _vertices.Clear();
     }
 
+    private void CheckPaint()
+    {
+        if (_tool < PaintTool.Climate) WorldEdits.CheckGeography(_world, _tool != PaintTool.States);
+        else
+        {
+            var layer = _tool switch
+            {
+                PaintTool.Climate => new EditLayer(LayerKind.Climate, Current.Id),
+                PaintTool.Weather => new EditLayer(LayerKind.Weather, Current.Id),
+                _ => new EditLayer(LayerKind.Effect, Current.Id, Profile.Layers.ElementAtOrDefault(_layer)?.Id
+                    ?? throw new InvalidDataException("Add a layer first.")),
+            };
+            WorldEdits.Require(_world, layer, "paint");
+        }
+    }
+
     private void CommitStroke()
     {
         if (_stroke.Count > 0)
@@ -319,56 +415,12 @@ internal sealed partial class WorldEditorScene : IDisposable
                 _tool == PaintTool.States));
             return;
         }
-        if (_tool == PaintTool.Effects)
+        Edit(_tool switch
         {
-            var rule = Profile.Layers.ElementAtOrDefault(_layer) ?? throw new InvalidDataException("Add a layer first.");
-            if (_mask || rule is not DecayingField field)
-            {
-                var ids = rule.CellIds?.ToHashSet() ?? [];
-                foreach (var i in _cells)
-                {
-                    var cell = Profile.Cells[i];
-                    if (rule.Region != null && cell.Region != rule.Region)
-                        throw new InvalidDataException($"Paint inside {rule.Region} or clear the layer's region.");
-                    if (_erase) ids.Remove(cell.CellId);
-                    else ids.Add(cell.CellId);
-                }
-                if (ids.Count == 0) throw new InvalidDataException("Use Clear mask to return to the full scope.");
-                Change(Profile with { Layers = Profile.Layers.SetItem(_layer, rule with { CellIds = [.. ids.Order()] }) });
-                return;
-            }
-            var deposits = field.Initial.ToDictionary(d => d.CellId);
-            foreach (var i in _cells)
-            {
-                var id = Profile.Cells[i].CellId;
-                if (!_erase && field.CellIds is { } mask && !mask.Contains(id))
-                    throw new InvalidDataException("Paint deposits within the layer mask.");
-                if (_erase) deposits.Remove(id);
-                else deposits[id] = new(id, field.CapacityUnitsPerCell);
-            }
-            Change(Profile with { Layers = Profile.Layers.SetItem(_layer, field with
-                { Initial = [.. deposits.Values.OrderBy(d => d.CellId)] }) });
-            return;
-        }
-        var cells = Profile.Cells.ToBuilder();
-        var preset = Profile.Normals[_normal].Id;
-        var region = Profile.Cells.FirstOrDefault(sample => sample.Normal == preset)?.Region ?? preset;
-        foreach (var i in _cells)
-        {
-            var c = cells[i];
-            var columns = Profile.GridColumns!.Value;
-            var wind = i - i % columns + (i % columns + columns + (_wind == 1 ? 1 : -1)) % columns;
-            cells[i] = _tool == PaintTool.Climate ? c with
-            {
-                Normal = preset, Region = region,
-                Surface = region switch { "Desert" => ThermalSurface.Desert, "Tropical rainforest" => ThermalSurface.Forest,
-                    _ => ThermalSurface.Grassland },
-            } : c with { Monsoon = _wind == 2, RidgeBlockPercent = _wind == 3 ? 85 : 0, Upwind = cells[wind].CellId };
-        }
-        var profile = Profile with { Cells = cells.MoveToImmutable() };
-        Edit(_world.SetScenario(_scenario, Current with { Environment = profile }) with
-        {
-            RebuildGrid = _world.RebuildGrid || _tool == PaintTool.Climate,
+            PaintTool.Climate => _world.PaintClimate(_scenario, _cells, _normal),
+            PaintTool.Weather => _world.PaintWeather(_scenario, _cells, (WindInput)_wind),
+            PaintTool.Effects => _world.PaintEffect(_scenario, _cells, _layer, _mask, _erase),
+            _ => throw new InvalidDataException("Choose a paint tool."),
         });
     }
 }
