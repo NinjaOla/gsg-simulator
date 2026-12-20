@@ -112,6 +112,43 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void TransportConservesVolumeAcrossUnequalAreasAndRestoresFractionalDepths()
+    {
+        var normal = new NormalSeries("flat", [.. Enumerable.Repeat(new MonthlyNormal(200, 0), 12)]);
+        var profile = new EnvironmentProfile(1, "transport", [normal],
+            [new(1, 0, "sea", 101, normal.Id, 15000000, 0, ThermalSurface.Ocean, [], [new(2, 1)]),
+             new(2, 0, "coast", 307, normal.Id, 15000000, 1000000, ThermalSurface.Coast,
+                 [new(1, 100)], [new(1, 1), new(3, 1)], 1),
+             new(3, 0, "forest", 211, normal.Id, 15000000, 2000000, ThermalSurface.Forest,
+                 [new(2, 211)], [new(2, 1)], 2)], [], [])
+        {
+            Crossings = [new(2, 3, 20, 1000)],
+        };
+        var body = Assert.Single(new EnvironmentMap(profile).Bodies);
+        var weather = EarthWeather.CreatePhysics(body, Start, 42);
+        long Volume(WeatherSnapshot state) => body.Cells.Select((cell, i) =>
+            cell.AreaM2 * state.VapourMm10![i] + state.VapourRemainder![i]).Sum();
+        var expected = Volume(weather.Capture(body));
+        for (var day = 0; day < 90; day++)
+        {
+            var today = weather.Step();
+            for (var i = 0; i < today.Length; i++)
+            {
+                var net = today[i].EvaporationMm10 - today[i].RainMm10 - today[i].SnowfallMm10;
+                expected += net * body.Cells[i].AreaM2;
+            }
+            Assert.Equal(expected, Volume(weather.Capture(body)));
+        }
+        var snapshot = weather.Capture(body);
+        Assert.Contains(snapshot.VapourRemainder!, r => r > 0);
+        var restored = EarthWeather.CreatePhysics(body, Start, 42);
+        restored.Restore(body, snapshot, weather.NextDate.AddDays(-1));
+        for (var day = 0; day < 30; day++)
+            Assert.Equal(weather.Step().ToArray(), restored.Step().ToArray());
+        Assert.Equal(Volume(weather.Capture(body)), Volume(restored.Capture(body)));
+    }
+
+    [Fact]
     public void PhysicsSeparatesSummerCoastalRainFromDryInteriors()
     {
         var map = WorldCatalog.Find("world_admin1")!.LoadEnvironment()!;
@@ -120,12 +157,24 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
         var coast = map.WeatherCellIndex(73.125, 18.095);
         var desert = map.WeatherCellIndex(9.375, 23.809);
         var inland = map.WeatherCells.IndexOf(136041u);
+        uint[] controls = [136041, 137040, 131041, 148160, 147013, 126141, 120010, 134005];
+        var indices = controls.Select(id => map.WeatherCells.IndexOf(id)).ToArray();
+        var precipitation = new int[controls.Length];
         var inlandJuly = 0;
         int january = 0, july = 0, sahara = 0, wetDays = 0;
-        while (run.Weather.NextDate.Year <= 2024)
+        while (run.Weather.NextDate.Year <= 2026)
         {
             var date = run.Weather.NextDate;
             var today = run.Weather.Step();
+            if (date.Year > 2024)
+            {
+                for (var i = 0; i < indices.Length; i++)
+                {
+                    var sample = today[indices[i]];
+                    precipitation[i] += sample.RainMm10 + sample.SnowfallMm10;
+                }
+                continue;
+            }
             if (date.Year != 2024) continue;
             if (date.Month == 1) january += today[coast].RainMm10;
             if (date.Month == 7)
@@ -138,9 +187,17 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
         }
         var totals = $"Mumbai Jan {january / 10m} mm, Jul {july / 10m} mm ({wetDays} wet days); Sahara {sahara / 10m} mm/year";
         output.WriteLine($"{totals}; inland July {inlandJuly / 10m} mm");
-        Assert.True(inlandJuly > 0, "Onshore moisture should reach inland Maharashtra.");
+        Assert.True(inlandJuly >= 750, "Onshore moisture should reach inland Maharashtra.");
         Assert.True(july > 2 * january && wetDays >= 10, totals);
         Assert.True(sahara < 1000, totals);
+        for (var i = 0; i < controls.Length; i++)
+        {
+            var yearly = precipitation[i] / 20d;
+            var normal = map.Region(controls[i]).Months.Sum(m => m.PrecipitationMm10) / 10d;
+            output.WriteLine($"{controls[i]}: 2025-26 mean {yearly} mm/year; normal {normal}");
+            if (indices[i] == desert) Assert.InRange(yearly, 0, 100);
+            else Assert.InRange(yearly, normal * 0.4, normal * 2.5);
+        }
     }
 
     [Fact]

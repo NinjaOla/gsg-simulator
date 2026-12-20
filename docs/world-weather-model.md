@@ -9,37 +9,44 @@ province exposure, hazard events and station reports. Physics-first supplies the
 instead when running alone. Both runs persist across saves.
 
 The experimental physics-first model uses latitude and season for an approximate
-solar heat balance, with slower ocean temperature changes, prevailing upwind mixing,
-ridge attenuation, evaporation and a temperature-dependent vapour capacity.
-When the land heating target exceeds yesterday's nearby ocean temperature,
-onshore mixing gradually replaces the prevailing flow and increases condensation.
-The heating contrast uses a nearby ocean source, but air and moisture travel
-only one neighbour per day. Routes extend up to four links inland, weakening
-with distance. Shortest routes win, then highest link weight and lowest cell ID.
-Full ridge blocking interrupts the route. This reach depends on grid resolution.
-This is a coastal breeze approximation, not a continent-wide monsoon circulation.
-Desert surfaces start with drier air and soil. The experimental ventilation rule
-removes 4% of remaining atmospheric moisture over land, tapering to 1% at full
-onshore strength. Desert loss stays at 20%; ocean loss is zero. The weather probe
-reports these losses and signed mixing separately in `PhysicsMoisture` logs.
-Monthly normals are retained for inspection, not used to drive this calculation.
-Local moisture limits precipitation. Neighbour mixing does not debit the source,
-so a closed cell budget does not demonstrate global water conservation. The model
-does not yet simulate ocean currents, storm episodes or adaptive cells.
+solar heat balance, with slower ocean temperature changes. Monthly normals are
+retained for inspection, not used to drive the calculation.
+
+At initialization a breadth-first traversal measures distance from open water
+around fully blocked edges. Each shared boundary is cached once. In summer the
+estimated land-sea heating contrast weakens prevailing winds and can reverse
+them in favour of onshore flow. This breeze splits across inland neighbours
+and weakens with distance, without a hard cutoff. Pressure drift and turbulent
+exchange supplement it. Water moves one link per day from yesterday's columns,
+not directly from a distant ocean. This is still grid-resolution dependent.
+
+Each transfer debits and credits the same volume using the smaller cell area.
+Sub-tenth-mm remainders persist across days and saves. There is no permanent
+ventilation sink: precipitation removes atmospheric water, evaporation returns
+it, and columns above 200 mm shed the excess as precipitation. The probe's
+signed contributions are rounded to cell depths; global conservation requires
+including the saved remainders. Ocean exchange and runoff are external to the
+atmospheric budget, not a closed ocean model.
+
+Convergence and warm surface heating favour convection. Desert cells start
+drier and resist convection. Forest roots access 300 mm of soil storage versus
+150 mm elsewhere. Soil availability, sunlight and vegetation limit evaporation.
+Mixed cells use the area outside province intersections for marine evaporation;
+only the land component draws on soil. No separate cloud layer is simulated.
 
 ### Physics-first: mountain crossings
 
 `crossings` is an optional array of undirected neighbour pairs. For example,
 `{"a":115003,"b":115004,"blockPercent":45,"liftMetres":1200}` represents
 one illustrative Scandinavian crossing. Each pair must be unique and linked in
-both directions. Blocking (0-100%) attenuates incoming mixing only across the
+both directions. Blocking (0-100%) attenuates transport only across the
 specified edge. Lift (0-9000 m) lowers the estimated crest temperature by
 9.8 C/km, without permanently cooling the destination. The net flow determines
 the windward cell. Half of the moving fraction's excess vapour above estimated
 crest capacity can precipitate there, capped by available moisture. This is a
 condensation approximation, not a vertical atmospheric column. The Earth pack
-includes example segments in Norway, the Western Ghats and the Himalayas, not a
-surveyed topography. Baseline ignores these edges.
+combines manually specified crossings in Norway, the Western Ghats and the
+Himalayas with coarse NOAA grid relief. Baseline ignores these edges.
 
 ### Physics-first: thermal pressure and wind
 
@@ -49,10 +56,10 @@ balance. Each degree of warming lowers estimated pressure by 0.7 hPa relative
 to 1013.3 hPa, limited to +/-35 hPa. Neighbour gradients use approximate Earth
 distances with longitude wrapping. A 1 hPa drop per 100 km produces a nominal
 5 m/s response before friction and turning right in the north or left in the south.
-The strongest incoming direction exchanges heat and moisture for an effective
-six hours, capped at half a column per day and attenuated by crossings. This
-supplements prevailing and onshore flow. No future weather or extra RNG draws
-are needed. See the [probe instructions](../.github/skills/verify-weather-cells/SKILL.md).
+The strongest incoming direction provides a drift signal based on six hours
+of wind. The solver limits the pressure contribution to 10% of the column
+across outgoing links, before ridge attenuation. Net wind carries heat and
+moisture. See the [probe instructions](../.github/skills/verify-weather-cells/SKILL.md).
 
 ## Climate baseline
 

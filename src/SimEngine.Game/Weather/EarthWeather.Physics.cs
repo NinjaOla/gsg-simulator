@@ -7,62 +7,153 @@ public readonly record struct MoistureBudget(int OpeningMm10, int PrevailingMm10
 public sealed partial class EarthWeather
 {
     private MoistureBudget[]? _budgets;
-    internal void EnableBudgets() => _budgets ??= new MoistureBudget[_regions.Length];
+    internal void EnableBudgets()
+    {
+        _budgets ??= new MoistureBudget[_regions.Length];
+        _components ??= new (Int128 Prevailing, Int128 Maritime)[_regions.Length];
+    }
     internal MoistureBudget Budget(int index) => (_budgets ?? throw new InvalidOperationException("Enable moisture tracking first."))[index];
     private int[]? _vapour;
-    private int[]? _nextVapour;
-    private readonly record struct SeaRoute(int Source, int Neighbor, int Distance);
-    private SeaRoute[]? _routes;
-    private readonly record struct Flow(int Upstream, int Prevailing, int Maritime);
-    private Flow[]? _flows;
-    private int[]? _uplift;
-    private readonly record struct Crossing(int A, int B, int Block, int CoolingC10);
-    private Crossing[] _crossings = [];
+    private int[] _nextVapour = [];
+    private int[] _waterPercent = [];
+    private int[] _balance = [];
+    private int[] _onshore = [];
+    private long[] _area = [];
+    private long[] _remainder = [];
+    private Transport[] _transport = [];
+    private (Int128 Prevailing, Int128 Maritime)[]? _components;
+    private Boundary[] _boundaries = [];
+
+    private struct Transport
+    {
+        public Int128 Net;
+        public int Convergence, Uplift, Heat, Inflow;
+    }
+
+    private readonly record struct Boundary(int A, int B, long Area, int Prevailing, int Maritime,
+        int Mixing, int CoolingC10)
+    {
+        // A flux in thousandths of a tenth of a millimetre over the shared area.
+        public Int128 Volume(int flux) => Area <= long.MaxValue / 2_000_000
+            ? flux * Area / 1000 : (Int128)flux * Area / 1000;
+    }
 
     internal static EarthWeather CreatePhysics(BodyMap body, DateOnly start, ulong seed)
     {
         var regions = body.Regions;
+        var count = regions.Length;
         var indices = body.Cells.Select((cell, i) => (cell.CellId, i)).ToDictionary(x => x.CellId, x => x.i);
         var weather = new EarthWeather(regions, start, seed, false)
         {
-            _vapour = new int[regions.Length],
-            _nextVapour = new int[regions.Length],
-            _routes = new SeaRoute[regions.Length],
-            _flows = new Flow[regions.Length],
-            _uplift = new int[regions.Length],
-            _crossings = [.. body.Crossings.Select(e => new Crossing(indices[e.A], indices[e.B], e.BlockPercent,
-                WeatherFactors.Round(98 * e.LiftMetres, 1000)))],
+            _vapour = new int[count],
+            _nextVapour = new int[count],
+            _area = [.. body.Cells.Select(c => c.AreaM2)],
+            _remainder = new long[count],
+            _transport = new Transport[count],
+            _waterPercent = new int[count],
+            _balance = new int[count],
+            _onshore = new int[count],
         };
-        for (var i = 0; i < regions.Length; i++)
+        var season = Season(start);
+        for (var i = 0; i < count; i++)
         {
             var surface = regions[i].Surface;
-            weather._routes[i] = new(i, i, surface == ThermalSurface.Ocean ? 0 : -1);
-            var temperature = SolarBalanceC10(regions[i], start);
+            var cell = body.Cells[i];
+            weather._waterPercent[i] = surface == ThermalSurface.Ocean ? 100 :
+                100 - (int)Climate.Round((Int128)cell.Provinces.Sum(p => p.AreaM2) * 100, cell.AreaM2);
+            var temperature = SolarBalanceC10(regions[i], season);
             var dry = surface == ThermalSurface.Desert;
             weather._today[i] = weather._today[i] with
             {
                 TemperatureC10 = temperature,
-                SoilMm10 = dry ? 50 : weather._today[i].SoilMm10,
+                SoilMm10 = dry ? 50 : surface == ThermalSurface.Ocean ? 0 : SoilCapacity(surface) / 2,
             };
             weather._vapour[i] = CapacityMm10(temperature) * (dry ? 25 : surface == ThermalSurface.Ocean ? 80 : 55) / 100;
         }
-        // Build coastward routes in distance bands so cell order cannot shorten the journey.
-        var routes = weather._routes;
-        for (var distance = 1; distance <= 4; distance++)
-        {
-            for (var i = 0; i < regions.Length; i++)
-            {
-                if (routes[i].Distance >= 0 || regions[i].RidgeBlockPercent == 100) continue;
-                var neighbor = body.Cells[i].Neighbors
-                    .Where(link => routes[indices[link.CellId]].Distance == distance - 1)
-                    .OrderByDescending(link => link.Weight).ThenBy(link => link.CellId)
-                    .Select(link => indices[link.CellId]).FirstOrDefault(-1);
-                if (neighbor >= 0) routes[i] = new(routes[neighbor].Source, neighbor, distance);
-            }
-        }
         weather.InitializeAirLinks(body, indices);
+        weather.InitializeBoundaries(body, indices);
         return weather;
     }
+
+    private void InitializeBoundaries(BodyMap body, Dictionary<uint, int> indices)
+    {
+        static (int, int) Pair(int a, int b) => a < b ? (a, b) : (b, a);
+        var ridges = body.Crossings.ToDictionary(e => Pair(indices[e.A], indices[e.B]));
+        var count = _regions.Length;
+        var neighbors = new List<int>[count];
+        var edges = new HashSet<(int, int)>();
+        for (var i = 0; i < count; i++)
+        {
+            neighbors[i] = [];
+            foreach (var link in body.Cells[i].Neighbors) edges.Add(Pair(i, indices[link.CellId]));
+            if (_regions[i].UpwindIndex >= 0) edges.Add(Pair(i, _regions[i].UpwindIndex));
+        }
+        foreach (var (a, b) in edges.Order())
+        {
+            if (ridges.GetValueOrDefault((a, b))?.BlockPercent == 100 ||
+                _regions[a].RidgeBlockPercent == 100 || _regions[b].RidgeBlockPercent == 100) continue;
+            neighbors[a].Add(b);
+            neighbors[b].Add(a);
+        }
+
+        // Distance gives the direction of the sea breeze, not a teleport to a remote ocean.
+        var distance = new int[count];
+        Array.Fill(distance, -1);
+        var queue = new Queue<int>();
+        for (var i = 0; i < count; i++)
+        {
+            if (_regions[i].Surface != ThermalSurface.Ocean) continue;
+            distance[i] = 0;
+            queue.Enqueue(i);
+        }
+        while (queue.TryDequeue(out var here))
+        {
+            foreach (var there in neighbors[here])
+            {
+                if (distance[there] >= 0) continue;
+                distance[there] = distance[here] + 1;
+                queue.Enqueue(there);
+            }
+        }
+
+        // Per-mille outgoing limits: 15% prevailing, 10% maritime, 60% exchange
+        // and 10% pressure drift. The return flow prevents draining coastal columns.
+        var prevailing = new int[count];
+        var maritime = new int[count];
+        for (var i = 0; i < count; i++)
+        {
+            var downwind = 0;
+            var inland = 0;
+            foreach (var j in neighbors[i])
+            {
+                if (_regions[j].UpwindIndex == i) downwind++;
+                if (distance[j] > distance[i]) inland++;
+            }
+            prevailing[i] = 150 / Math.Max(1, downwind);
+            maritime[i] = inland == 0 ? 0 : 400 / (4 + distance[i]) / inland;
+        }
+        var boundaries = new List<Boundary>(edges.Count);
+        for (var a = 0; a < count; a++)
+        {
+            foreach (var b in neighbors[a])
+            {
+                if (b < a) continue;
+                var ridge = ridges.GetValueOrDefault((a, b));
+                var transmission = (100 - (ridge?.BlockPercent ?? 0)) *
+                    (100 - Math.Max(_regions[a].RidgeBlockPercent, _regions[b].RidgeBlockPercent));
+                var p = (_regions[b].UpwindIndex == a ? prevailing[a] : 0) -
+                    (_regions[a].UpwindIndex == b ? prevailing[b] : 0);
+                var m = distance[b] > distance[a] ? maritime[a] : distance[a] > distance[b] ? -maritime[b] : 0;
+                var mixing = 600 / Math.Max(neighbors[a].Count, neighbors[b].Count);
+                boundaries.Add(new(a, b, Math.Min(_area[a], _area[b]), p * transmission / 10000,
+                    m * transmission / 10000, mixing * transmission / 10000,
+                    WeatherFactors.Round(98 * (ridge?.LiftMetres ?? 0), 1000)));
+            }
+        }
+        _boundaries = [.. boundaries];
+    }
+
+    private static int SoilCapacity(ThermalSurface surface) => surface == ThermalSurface.Forest ? 3000 : 1500;
 
     private static int AnnualBalanceC10(WeatherRegion region)
     {
@@ -70,127 +161,150 @@ public sealed partial class EarthWeather
         return 300 - 8 * latitude * latitude / 10000;
     }
 
-    // Approximate absorbed sunlight and linear outgoing heat loss. No station normals.
-    private static int SolarBalanceC10(WeatherRegion region, DateOnly date)
+    private static int Season(DateOnly date)
     {
-        var latitude = region.LatitudeE6 / 100_000;
         var days = DateTime.IsLeapYear(date.Year) ? 366 : 365;
         var phase = (date.DayOfYear + days - 80) % days * 4000 / days;
         var x = phase % 2000 - 1000;
-        var season = (phase < 2000 ? 1 : -1) * (1000 - x * x / 1000);
-        var seasonal = 3 * latitude * season / 10000;
+        return (phase < 2000 ? 1 : -1) * (1000 - x * x / 1000);
+    }
+
+    private static int SolarBalanceC10(WeatherRegion region, int season)
+    {
+        var seasonal = 3 * (region.LatitudeE6 / 100_000) * season / 10000;
         return AnnualBalanceC10(region) + (region.Surface == ThermalSurface.Ocean ? seasonal / 3 : seasonal);
     }
 
-    // Approximate saturation column depth, doubling every 10 C around freezing.
     private static int CapacityMm10(int temperature)
     {
         var t = Math.Clamp(temperature, -500, 400) + 500;
         return (80 << (t / 100)) * (100 + t % 100) / 3200;
     }
 
-    private void PrepareFlow(DateOnly date, WeatherFactors global, ReadOnlySpan<WeatherFactors> local)
+    private void TransportMoisture(int[] vapour)
     {
-        var flows = _flows!;
-        var uplift = _uplift!;
-        Array.Clear(uplift);
-        DiagnosePressure(date, global, local);
-        for (var i = 0; i < _regions.Length; i++)
+        Array.Clear(_transport);
+        if (_components != null) Array.Clear(_components);
+        foreach (ref readonly var edge in _boundaries.AsSpan())
         {
-            var region = _regions[i];
-            var factors = local.IsEmpty ? global : local[i];
-            var upstream = region.UpwindIndex < 0 ? i : region.UpwindIndex;
-            var transmission = 100 - region.RidgeBlockPercent;
-            var balance = SolarBalanceC10(region, date) + WeatherFactors.Round(factors.ShiftMC, 100);
-            var route = _routes![i];
-            // Heating over land draws maritime air across the prevailing wind. Blend rather than flip directions.
-            var onshore = route.Distance <= 0 ? 0 : Math.Clamp((balance - _today[route.Source].TemperatureC10) * 3,
-                0, 100 - 5 * (route.Distance - 1));
-            flows[i] = new(upstream, (100 - onshore) * transmission, onshore * transmission);
-        }
-        foreach (var edge in _crossings)
-        {
-            var net = Through(edge.A, edge.B, edge.Block) - Through(edge.B, edge.A, edge.Block);
-            if (net == 0 || edge.CoolingC10 == 0) continue;
-            var source = net > 0 ? edge.A : edge.B;
-            var capacity = CapacityMm10(_today[source].TemperatureC10 - edge.CoolingC10);
-            var excess = Math.Max(0, _vapour![source] - capacity);
-            // Only the moving fraction ascends. Partial condensation approximates latent heating.
-            uplift[source] += WeatherFactors.Round((long)excess * Math.Abs(net), 20000);
-        }
-
-        int Through(int from, int to, int block)
-        {
-            var flow = flows[to];
-            var prevailing = flow.Upstream == from;
-            var maritime = _routes![to].Neighbor == from;
-            var p = prevailing ? flow.Prevailing * (100 - block) / 100 : flow.Prevailing;
-            var m = maritime ? flow.Maritime * (100 - block) / 100 : flow.Maritime;
-            flows[to] = new(flow.Upstream, p, m);
-            var drift = _drift[to];
-            var weight = drift.From == from ? drift.Weight * (100 - block) / 100 : 0;
-            if (drift.From == from) _drift[to] = drift with { Weight = weight };
-            return Math.Min(10000, (prevailing ? p / 5 : 0) + (maritime ? m : 0) + weight);
+            var a = edge.A;
+            var b = edge.B;
+            var breeze = (_onshore[a] + _onshore[b]) / 2;
+            var m = edge.Maritime * breeze / 100;
+            var p = edge.Prevailing * (100 - breeze) / 100;
+            var drift = ((_drift[b].From == a ? _drift[b].Weight : 0) -
+                (_drift[a].From == b ? _drift[a].Weight : 0)) * edge.Mixing / 30000;
+            var wind = p + m + drift;
+            ref var left = ref _transport[a];
+            ref var right = ref _transport[b];
+            left.Convergence -= wind;
+            right.Convergence += wind;
+            var source = wind >= 0 ? a : b;
+            var destination = wind >= 0 ? b : a;
+            var strength = Math.Abs(wind);
+            ref var incoming = ref _transport[destination];
+            incoming.Inflow += strength;
+            incoming.Heat += (_today[source].TemperatureC10 - _today[destination].TemperatureC10) * strength;
+            var moving = vapour[source];
+            if (edge.CoolingC10 > 0 && wind != 0)
+            {
+                var crest = CapacityMm10(_today[source].TemperatureC10 - edge.CoolingC10);
+                var condensed = Math.Max(0, moving - crest) / 2;
+                var ascent = condensed * strength / 1000;
+                if (edge.Area != _area[source]) ascent = (int)((Int128)ascent * edge.Area / _area[source]);
+                _transport[source].Uplift += ascent;
+                moving -= condensed;
+            }
+            // Transfer the same volume at both ends. Keep sub-tenth depths even on unequal cells.
+            var total = edge.Volume(moving * wind + (vapour[a] - vapour[b]) * edge.Mixing);
+            left.Net -= total;
+            right.Net += total;
+            if (_components == null) continue;
+            var prevailing = edge.Volume(moving * p);
+            var maritime = edge.Volume(moving * m);
+            _components[a].Prevailing -= prevailing;
+            _components[b].Prevailing += prevailing;
+            _components[a].Maritime -= maritime;
+            _components[b].Maritime += maritime;
         }
     }
 
     private ReadOnlySpan<WeatherDay> StepPhysics(DateOnly date, WeatherFactors global, ReadOnlySpan<WeatherFactors> local)
     {
-        PrepareFlow(date, global, local);
         var vapour = _vapour!;
-        var next = _nextVapour!;
-        var uplift = _uplift!;
-        int CrossingVapour(int source) => Math.Max(0, vapour[source] - uplift[source]);
+        var next = _nextVapour;
+        var season = Season(date);
+        DiagnosePressure(season, global, local);
+        TransportMoisture(vapour);
         for (var i = 0; i < _regions.Length; i++)
         {
             var region = _regions[i];
             var factors = local.IsEmpty ? global : local[i];
             var prior = _today[i];
             var ocean = region.Surface == ThermalSurface.Ocean;
-            var (upstream, prevailing, maritime) = _flows![i];
-            var route = _routes![i];
-            var balance = SolarBalanceC10(region, date) + WeatherFactors.Round(factors.ShiftMC, 100);
-            var fromLand = ocean && _regions[upstream].Surface != ThermalSurface.Ocean;
-            var mixed = prior.TemperatureC10 + WeatherFactors.Round(
-                (_today[upstream].TemperatureC10 - prior.TemperatureC10) * prevailing, fromLand ? 500_000 : 50_000);
-            if (maritime > 0) mixed += WeatherFactors.Round((_today[route.Neighbor].TemperatureC10 - mixed) * maritime, 20_000);
+            var balance = _balance[i];
             var drift = _drift[i];
-            mixed += WeatherFactors.Round((_today[drift.From].TemperatureC10 - mixed) * drift.Weight, 10000);
-            var thermalDays = ocean ? 30 : 5;
+            ref readonly var flow = ref _transport[i];
+            var mixed = prior.TemperatureC10 + WeatherFactors.Round(flow.Heat, Math.Max(flow.Inflow, ocean ? 10000 : 1000));
             var noise = WeatherFactors.Adjust(_local.NextInt32(-6, 7), factors.VariabilityE6);
-            var temperature = Math.Clamp(mixed + WeatherFactors.Round(balance - mixed, thermalDays) + noise, -1000, 800);
-            var moisture = vapour[i] + WeatherFactors.Round(((upstream == i ? vapour[i] : CrossingVapour(upstream)) - vapour[i]) * prevailing,
-                fromLand ? 250_000 : 50_000);
-            var afterPrevailing = moisture;
-            if (maritime > 0)
-                moisture += WeatherFactors.Round((CrossingVapour(route.Neighbor) - moisture) * maritime, 10_000);
-            var afterOnshore = moisture;
-            moisture += WeatherFactors.Round((CrossingVapour(drift.From) - moisture) * drift.Weight, 10000);
-            var forced = Math.Min(moisture, uplift[i]);
+            var temperature = Math.Clamp(mixed + WeatherFactors.Round(balance - mixed, ocean ? 30 : 5) + noise, -1000, 800);
+            var opening = (Int128)vapour[i] * _area[i] + _remainder[i];
+            var volume = opening + flow.Net;
+            int moisture;
+            if (volume <= long.MaxValue)
+                moisture = checked((int)Math.DivRem((long)volume, _area[i], out _remainder[i]));
+            else
+            {
+                var (whole, fraction) = Int128.DivRem(volume, _area[i]);
+                _remainder[i] = (long)fraction;
+                moisture = checked((int)whole);
+            }
+            var forced = Math.Min(moisture, flow.Uplift);
             var capacity = CapacityMm10(temperature);
-            // Convergence favours condensation; ventilation exports some vapour to the unresolved upper air.
-            var lift = maritime / 50;
-            var chance = Math.Clamp(((moisture - forced) * 1000 / capacity + lift - 700) * 3000, 0, Climate.One);
+            var humidity = (moisture - forced) * 1000 / capacity;
+            var heating = Math.Clamp(temperature - 150, 0, 150);
+            var convection = ocean ? 0 : heating + Math.Max(0, temperature - balance);
+            var lift = Math.Clamp(flow.Convergence, -100, 200) + convection;
+            if (!ocean && region.Surface != ThermalSurface.Desert)
+            {
+                // Lift from moist summer inflow; cooler continental winter air suppresses convection.
+                lift += 2 * _onshore[i] + Math.Clamp((balance - AnnualBalanceC10(region)) * 3, -200, 100);
+            }
+            var threshold = region.Surface == ThermalSurface.Desert ? 1400 : 700;
+            var chance = Math.Clamp((humidity + lift - threshold) * 3000, 0, Climate.One);
             var adjusted = Math.Clamp(chance + factors.ChancePointsE6, 0, Climate.One);
             var roll = _local.NextInt32(0, Climate.One);
             var rain = forced;
             if (roll < adjusted)
                 rain += Math.Min(moisture - forced, WeatherFactors.Adjust(
                     Math.Max((moisture - forced) / 5, moisture - forced - capacity), factors.IntensityE6));
+            var potential = WeatherFactors.Adjust(Math.Max(0, 10 + temperature / 10), factors.EvaporationE6);
+            var marine = potential * 3 * _waterPercent[i] / 200;
+            var vegetation = region.Surface == ThermalSurface.Forest ? 140 : 85;
+            var land = potential * (100 - _waterPercent[i]) * vegetation / 10000;
+            // Dry roots and weak winter sunlight limit recycling even when it rained today.
+            var rootAccess = Math.Min(100, 25 + prior.SoilMm10 * 300 / SoilCapacity(region.Surface));
+            var sunlight = Math.Clamp(100 + balance - AnnualBalanceC10(region), 40, 125);
+            land = land * rootAccess * sunlight / 10000;
+            // Extreme convergence (or suppressed stochastic rain) still sheds excess as precipitation.
+            rain = Math.Max(rain, moisture + marine + land - 2000);
             var anomaly = Math.Clamp(temperature - balance, -700, 700);
             var day = ocean
                 ? new WeatherDay(temperature, anomaly, temperature > 0 ? rain : 0, temperature <= 0 ? rain : 0,
-                    0, 0, 0, WeatherFactors.Adjust(Math.Max(0, 10 + temperature / 10), factors.EvaporationE6), 0, 0, false)
-                : SettleWater(prior, temperature, anomaly, rain, false, 50, factors.EvaporationE6);
-            // Maritime inflow displaces dry-air ventilation, leaving a 1% daily loss at full strength.
-            var retained = region.Surface == ThermalSurface.Desert ? 8000 : ocean ? 10000 : 9600 + 3 * maritime / 100;
-            var available = moisture - rain + day.EvaporationMm10;
-            var remaining = WeatherFactors.Round(available * retained, 10000);
-            next[i] = Math.Min(2000, remaining);
+                    0, 0, 0, marine, 0, 0, false)
+                : SettleWater(prior, temperature, anomaly, rain, false, 50,
+                    soilCapacity: SoilCapacity(region.Surface), potentialEvaporation: land);
+            if (!ocean && marine > 0) day = day with { EvaporationMm10 = day.EvaporationMm10 + marine };
+            next[i] = moisture - rain + day.EvaporationMm10;
             if (_budgets != null)
+            {
+                var (prevailing, maritime) = _components![i];
+                var afterPrevailing = (int)((opening + prevailing) / _area[i]);
+                var afterOnshore = (int)((opening + prevailing + maritime) / _area[i]);
                 _budgets[i] = new(vapour[i], afterPrevailing - vapour[i], afterOnshore - afterPrevailing,
-                    available - remaining, remaining - next[i], next[i], forced, moisture - afterOnshore,
+                    0, 0, next[i], forced, moisture - afterOnshore,
                     _pressure[i], drift.EastMs10, drift.NorthMs10);
+            }
             _next[i] = day;
             _observations[i] = new(region.Months[date.Month - 1].TemperatureC10, 0, chance, adjusted, roll);
         }

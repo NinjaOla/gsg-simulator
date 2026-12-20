@@ -120,6 +120,43 @@ def cell_id(row, col):
     return 100_000 + row * 1000 + col
 
 
+def terrain_crossings(directory, cells, existing):
+    name = "hgt.sfc.gauss.nc"
+    path = directory / name
+    if path.exists():
+        data = path.read_bytes()
+    else:
+        with urlopen(SOURCE.replace(".derived", "") + name, timeout=60) as response:
+            data = response.read()
+    if sha256(data).hexdigest() != "0862a41820743c04e94c89b0475d734232f517431951dd9d413658e87d6f5d88":
+        raise ValueError(f"Unexpected NOAA file: {path}")
+    if not path.exists():
+        path.write_bytes(data)
+    with Dataset(path) as dataset:
+        height = dataset["hgt"][0]
+        if dataset["hgt"].units != "m" or height.shape != (94, 192) or np.ma.is_masked(height):
+            raise ValueError("Invalid NOAA surface heights")
+        lat, lon = dataset["lat"][:], dataset["lon"][:]
+        elevations = {}
+        for key, cell in cells.items():
+            row, col = divmod(key - 100_000, 1000)
+            if (abs(lat[row] - cell["latitudeE6"] / 1e6) > 0.0001 or
+                    abs((lon[col] + 180) % 360 - 180 - cell["longitudeE6"] / 1e6) > 0.0001):
+                raise ValueError(f"Terrain grid mismatch at {key}")
+            elevations[key] = max(0, round(float(height[row, col])))
+    # Preserve editor overrides. Grid mean relief is a proxy for unresolved crest height.
+    edges = {tuple(sorted((e["a"], e["b"]))): e for e in existing}
+    for a, cell in cells.items():
+        for link in cell["neighbors"]:
+            b = link["cellId"]
+            if b <= a or (a, b) in edges:
+                continue
+            lift = abs(elevations[a] - elevations[b])
+            if lift >= 500 and not (cell["surface"] == cells[b]["surface"] == "ocean"):
+                edges[a, b] = dict(a=a, b=b, blockPercent=min(70, lift // 40), liftMetres=lift)
+    return list(edges.values())
+
+
 def build(directory):
     lat, lon, air = read_grid(directory, "air.2m", "degK",
         "d6bab996c276bd1364f1448df50b9e5088a7236facba8cc907b3fcffec748160")
@@ -183,6 +220,7 @@ def build(directory):
         for setting in ("simulation", "crossings"):
             if setting in previous:
                 profile[setting] = previous[setting]
+    profile["crossings"] = terrain_crossings(directory, cells, profile.get("crossings", []))
     with output.open("w", encoding="utf8", newline="\n") as file:
         # One line per spatial record keeps regenerated diffs local.
         encoder = json.JSONEncoder(separators=(",", ":"))
@@ -191,7 +229,7 @@ def build(directory):
             if i:
                 file.write(",\n")
             file.write(f'  "{name}":')
-            if name in ("normals", "cells"):
+            if name in ("normals", "cells", "crossings"):
                 file.write("[\n    " + ",\n    ".join(map(encoder.encode, value)) + "\n  ]")
             else:
                 file.write(encoder.encode(value))
@@ -201,7 +239,7 @@ def build(directory):
 
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument("cache", type=Path, help="directory for the two NOAA NetCDF source files")
+    parser.add_argument("cache", type=Path, help="directory for the NOAA NetCDF source files")
     cache = parser.parse_args().cache
     cache.mkdir(parents=True, exist_ok=True)
     build(cache)

@@ -105,13 +105,28 @@ public sealed partial class EarthWeather
     internal WeatherSnapshot Capture(BodyMap body) => new(body.Id, _upstreamC100, NorthAtlanticC100, _monsoonPulse,
         GulfHurricaneDay, _nearLouisiana, StreamPosition.Capture(_local), StreamPosition.Capture(_regional),
         StreamPosition.Capture(_gulf), [.. body.Cells.Select((c, i) => new CellSnapshot(c.CellId, _today[i], _observations[i]))])
-        { VapourMm10 = _vapour == null ? null : [.. _vapour] };
+        {
+            VapourMm10 = _vapour == null ? null : [.. _vapour],
+            VapourRemainder = _vapour == null ? null : [.. _remainder],
+        };
 
     internal void Restore(BodyMap body, WeatherSnapshot saved, DateOnly date)
     {
         if (saved.VapourMm10?.Length != _vapour?.Length || saved.VapourMm10?.Any(v => v is < 0 or > 2000) == true)
             throw new InvalidDataException("Invalid atmospheric moisture or climate model mismatch.");
         saved.VapourMm10?.CopyTo(_vapour!, 0);
+        if (saved.VapourRemainder is { } remainder)
+        {
+            if (_vapour == null || remainder.Length != _area.Length)
+                throw new InvalidDataException("Invalid atmospheric remainder length.");
+            for (var i = 0; i < remainder.Length; i++)
+            {
+                if (remainder[i] < 0 || remainder[i] >= _area[i])
+                    throw new InvalidDataException("Invalid atmospheric remainder.");
+            }
+            remainder.CopyTo(_remainder, 0);
+        }
+        else Array.Clear(_remainder);
         if (saved.BodyId != body.Id || saved.Cells.Length != _today.Length || saved.Episode is < 0 or > 3 ||
             (saved.Near && saved.Episode == 0) || saved.Pulse is < -200 or > 200 ||
             saved.Upstream is < -1500 or > 1500 || saved.Atlantic is < -1500 or > 1500)
@@ -119,7 +134,8 @@ public sealed partial class EarthWeather
         for (var i = 0; i < _today.Length; i++)
         {
             var (id, day, observation) = saved.Cells[i];
-            if (id != body.Cells[i].CellId || day.SoilMm10 is < 0 or > 1500 || day.RainMm10 < 0 ||
+            var soilLimit = _vapour == null ? 1500 : SoilCapacity(_regions[i].Surface);
+            if (id != body.Cells[i].CellId || day.SoilMm10 < 0 || day.SoilMm10 > soilLimit || day.RainMm10 < 0 ||
                 day.SnowfallMm10 < 0 || (_regions[i].Surface == ThermalSurface.Ocean
                     ? day.SnowpackMm10 != 0 || day.SoilMm10 != 0 || day.RunoffMm10 != 0 || day.DrySoilDays != 0
                     : day.SnowpackMm10 < day.SnowfallMm10) ||
@@ -269,15 +285,17 @@ public sealed partial class EarthWeather
     }
 
     internal static WeatherDay SettleWater(in WeatherDay prior, int temperature, int anomaly, int precipitation,
-        bool exposed, int extremeThreshold, int evaporationE6 = Climate.One)
+        bool exposed, int extremeThreshold, int evaporationE6 = Climate.One, int soilCapacity = 1500,
+        int? potentialEvaporation = null)
     {
         var snow = temperature <= 0 ? precipitation : 0;
         var rain = precipitation - snow;
         var melt = Math.Min(prior.SnowpackMm10, 2 * Math.Max(0, temperature));
         var available = prior.SoilMm10 + rain + melt;
-        var evaporation = Math.Min(available, WeatherFactors.Adjust(Math.Max(0, 10 + temperature / 10), evaporationE6));
+        var evaporation = Math.Min(available, potentialEvaporation ??
+            WeatherFactors.Adjust(Math.Max(0, 10 + temperature / 10), evaporationE6));
         var remaining = available - evaporation;
-        var soil = Math.Min(1_500, remaining);
+        var soil = Math.Min(soilCapacity, remaining);
         var extremes = anomaly >= extremeThreshold ? Math.Max(0, prior.ExtremeDays) + 1 :
             anomaly <= -extremeThreshold ? Math.Min(0, prior.ExtremeDays) - 1 : 0;
         return new WeatherDay(temperature, anomaly, rain, snow, checked(prior.SnowpackMm10 + snow - melt),

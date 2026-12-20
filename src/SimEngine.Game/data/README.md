@@ -117,6 +117,10 @@ There is no additional greenhouse or glacial shift in this scenario.
 - The offline builder uses the native 192 × 94 Gaussian grid. It converts
   kelvin to tenths of a degree Celsius, and kg/m²/s to tenths of a millimetre
   per month using the mean calendar month lengths for those 30 years.
+- [NOAA surface height](https://psl.noaa.gov/thredds/fileServer/Datasets/ncep.reanalysis/surface_gauss/hgt.sfc.gauss.nc)
+  supplies coarse relief on that grid. Adjacent heights differing by at least
+  500 m generate a crossing unless both cells are ocean. Blocking increases by
+  one percentage point per 40 m, capped at 70%. Existing crossings take precedence.
 - Cell edges are midpoints between samples. The builder intersects the
   Natural Earth polygons with those cells in a spherical equal-area projection,
   joining both halves of the date-line cell. All 4,596 land provinces overlap
@@ -145,7 +149,7 @@ python -m pip install numpy==2.2.6 netCDF4==1.7.2 shapely==2.1.2
 python tools/world_climate.py /path/to/noaa-cache
 ```
 
-The builder downloads the two NetCDF files if absent and verifies their
+The builder downloads the three NetCDF files if absent and verifies their
 SHA-256 checksums. Rebuild the game after regeneration. Both the profile
 and the shared new-game setup are part of the content hash.
 

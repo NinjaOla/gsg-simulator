@@ -46,15 +46,16 @@ for each query with physics enabled). Join on CellId and Month. Opening + signed
 prevailing, onshore and pressure mixing + evaporation must equal rain + snow +
 ventilation + overflow + closing, all in mm. UpliftMm is included in rain and
 snow, not an additional loss. Verify zero ResidualMm and that each closing
-matches the next opening. This local check does not prove global conservation:
-mixing currently changes a receiving cell without debiting its neighbour.
+matches the next opening. Ventilation and overflow should now be zero. For
+global conservation compare area-weighted depths plus saved volume remainders
+against evaporation minus precipitation, as in `EnvironmentTests`.
 
 For ridge tests append `115003,115004,132045,131045` to the selection before
 starting the host. Compare Norway west/east and Himalayan south/north. Look for
 windward uplift and a change in wind direction between January and July.
 PressureHpa, EastMs and NorthMs are monthly means for the pressure component
 before edge blocking, not total wind. Positive means eastward/northward.
-PressureMixMm is the net monthly change due to that component after blocking.
+PressureMixMm includes pressure drift, turbulent exchange and depth rounding.
 Use separate searches for each record type to avoid truncating the results.
 
 Run `dotnet test tests\SimEngine.Tests -c Release --filter FullyQualifiedName~EnvironmentTests`.

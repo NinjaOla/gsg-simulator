@@ -38,14 +38,20 @@ public sealed partial class EarthWeather
         }
     }
 
-    private void DiagnosePressure(DateOnly date, WeatherFactors global, ReadOnlySpan<WeatherFactors> local)
+    private void DiagnosePressure(int season, WeatherFactors global, ReadOnlySpan<WeatherFactors> local)
     {
         // Proxy for thermal lows and highs, not a prognostic air-mass solver. Units: tenths of hPa.
         for (var i = 0; i < _pressure.Length; i++)
         {
             // A local weather innovation does not heat the whole air column.
             var shift = (local.IsEmpty ? global : local[i]).ShiftMC;
-            var target = SolarBalanceC10(_regions[i], date) + WeatherFactors.Round(shift, 100);
+            var target = SolarBalanceC10(_regions[i], season) + WeatherFactors.Round(shift, 100);
+            _balance[i] = target;
+            // Seasonal land-sea heating contrast at the same latitude, including equatorial trade inflow.
+            var latitude = Math.Abs(_regions[i].LatitudeE6 / 1_000_000);
+            var contrast = (_regions[i].LatitudeE6 / 100_000) * season / 5000;
+            _onshore[i] = Math.Clamp(contrast * 3 + Math.Max(0, 40 - 4 * latitude), 0,
+                Math.Clamp(200 - 4 * latitude, 25, 100));
             var departure = target + (_today[i].TemperatureC10 - target) / 4 - AnnualBalanceC10(_regions[i]);
             _pressure[i] = 10133 - Math.Clamp(departure * 7 / 10, -350, 350);
         }
