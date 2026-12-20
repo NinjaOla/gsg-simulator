@@ -7,19 +7,20 @@ using Stride.Graphics;
 
 namespace SimEngine.Game.Ui.Stride;
 
-internal enum PaintTool { World, Land, Ocean, States, Vertices, Countries, Climate, Weather, Effects, Stations, Preview }
+internal enum PaintTool { World, Land, Ocean, States, Vertices, Countries, Climate, Weather, Effects, Reports, Preview }
 
 internal sealed class Atlas : IDisposable
 {
-    private const int Width = 1440;
-    private const int Height = Width / 2;
+    internal const int PixelsPerDegree = 8;
+    internal const int Width = 360 * PixelsPerDegree;
+    internal const int Height = Width / 2;
     private readonly int[] _states = new int[Width * Height];
     private readonly int[] _cells = new int[Width * Height];
     private readonly Color[] _pixels = new Color[Width * Height];
     private readonly List<double>[] _rows = Enumerable.Range(0, Height).Select(_ => new List<double>()).ToArray();
     private readonly List<int> _touched = [];
     private ImmutableArray<StateShape> _lastStates;
-    private const int Tile = 40;
+    private const int Tile = 10 * PixelsPerDegree;
     private const int Across = Width / Tile;
     private const int TileCount = Across * (Height / Tile);
     private readonly HashSet<int> _damage = [], _upload = [], _temporary = [];
@@ -47,10 +48,10 @@ internal sealed class Atlas : IDisposable
 
     private static IEnumerable<int> Tiles(Envelope box)
     {
-        var left = (int)Math.Floor((box.MinX * 4 - 1) / Tile);
-        var right = (int)Math.Floor((box.MaxX * 4 + 1) / Tile);
-        var top = Math.Max(0, (int)((90 - box.MaxY) * 4 - 1) / Tile);
-        var bottom = Math.Min(Height / Tile - 1, (int)((90 - box.MinY) * 4 + 1) / Tile);
+        var left = (int)Math.Floor((box.MinX * PixelsPerDegree - 1) / Tile);
+        var right = (int)Math.Floor((box.MaxX * PixelsPerDegree + 1) / Tile);
+        var top = Math.Max(0, (int)((90 - box.MaxY) * PixelsPerDegree - 1) / Tile);
+        var bottom = Math.Min(Height / Tile - 1, (int)((90 - box.MinY) * PixelsPerDegree + 1) / Tile);
         for (var y = top; y <= bottom; y++)
         for (var x = left; x <= right; x++)
             yield return y * Across + (x + Across) % Across;
@@ -99,7 +100,7 @@ internal sealed class Atlas : IDisposable
     public int CellAt(double lon, double lat) => _cells[Pixel(lon, lat)];
 
     public void Redraw(WorldProject project, Scenario scenario, PaintTool tool, int selected,
-        int layer, EnvironmentModel? preview, bool flat, EditChanges? edit)
+        int layer, EnvironmentModel? preview, bool flat, EditChanges? edit, bool physicsView = false)
     {
         var initial = _lastStates.IsDefault;
         Geography(project.States, edit);
@@ -128,7 +129,7 @@ internal sealed class Atlas : IDisposable
         {
             PaintTool.Climate => Opacity(new(LayerKind.Climate, scenario.Id)),
             PaintTool.Weather => Opacity(new(LayerKind.Weather, scenario.Id)),
-            PaintTool.Stations => Opacity(new(LayerKind.Stations, scenario.Id)),
+            PaintTool.Reports => Opacity(new(LayerKind.Stations, scenario.Id)),
             PaintTool.Effects => Opacity(new(LayerKind.Effect, scenario.Id, profile?.Layers.ElementAtOrDefault(layer)?.Id)),
             PaintTool.Preview when preview != null => 1f,
             _ => 0f,
@@ -160,19 +161,22 @@ internal sealed class Atlas : IDisposable
         {
             var effect = profile.Layers.ElementAtOrDefault(layer);
             var stations = profile.Stations.ToHashSet();
+            var crossings = profile.Crossings.Select(e => e.A).ToHashSet();
             var deposits = effect is DecayingField f
                 ? f.Initial.Select(d => d.CellId).ToHashSet() : [];
             var mask = effect?.CellIds?.ToHashSet();
             tints = [.. profile.Cells.Select(c => tool switch
             {
                 PaintTool.Climate => GlobeSurface.ClimateTint(c.Region),
+                PaintTool.Weather when crossings.Contains(c.CellId) => Color.Gold,
                 PaintTool.Weather => c.Monsoon ? new Color(73, 197, 188) : c.RidgeBlockPercent > 0 ?
                     new Color(195, 141, 104) : c.Upwind > c.CellId ? new Color(123, 116, 202) : new Color(82, 139, 186),
-                PaintTool.Stations => stations.Contains(c.CellId) ? Color.Gold : Water,
+                PaintTool.Reports => stations.Contains(c.CellId) ? Color.Gold : Water,
                 PaintTool.Effects => deposits.Contains(c.CellId) ? new Color(201, 125, 228) :
                     mask?.Contains(c.CellId) == true ? new Color(98, 190, 193) : Water,
                 PaintTool.Preview when preview != null => Color.Lerp(new(72, 142, 212), new(234, 115, 70),
-                    Math.Clamp((preview.Weather(c.CellId).TemperatureC10 + 200) / 550f, 0, 1)),
+                    Math.Clamp(((physicsView && preview.HasComparison ? preview.ComparisonWeather(c.CellId) :
+                        preview.Weather(c.CellId)).TemperatureC10 + 200) / 550f, 0, 1)),
                 _ => Water,
             })];
         }
@@ -205,9 +209,9 @@ internal sealed class Atlas : IDisposable
                 if (_cells[i] != _cells[above] || _cells[i] != _cells[left])
                     color = Color.Lerp(color, Color.Black, 0.23f * overlay);
             }
-            if (_states[above] != state || _states[left] != state)
+            if (flat && (_states[above] != state || _states[left] != state))
                 color = Color.Lerp(color, state == selected || _states[above] == selected || _states[left] == selected
-                    ? Color.Gold : new(208, 227, 221), borders);
+                    ? Color.Gold : new(154, 173, 183), borders);
             _pixels[DisplayIndex(i, flat)] = color;
         }
         _upload.UnionWith(_damage);

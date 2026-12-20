@@ -47,7 +47,7 @@ public readonly record struct WeatherDay(
 }
 
 /// <summary>One current-day update per call. See docs/world-weather-model.md for units and assumptions.</summary>
-public sealed class EarthWeather
+public sealed partial class EarthWeather
 {
     private readonly ImmutableArray<WeatherRegion> _regions;
     private readonly Xoshiro256StarStar _local;
@@ -104,10 +104,14 @@ public sealed class EarthWeather
 
     internal WeatherSnapshot Capture(BodyMap body) => new(body.Id, _upstreamC100, NorthAtlanticC100, _monsoonPulse,
         GulfHurricaneDay, _nearLouisiana, StreamPosition.Capture(_local), StreamPosition.Capture(_regional),
-        StreamPosition.Capture(_gulf), [.. body.Cells.Select((c, i) => new CellSnapshot(c.CellId, _today[i], _observations[i]))]);
+        StreamPosition.Capture(_gulf), [.. body.Cells.Select((c, i) => new CellSnapshot(c.CellId, _today[i], _observations[i]))])
+        { VapourMm10 = _vapour == null ? null : [.. _vapour] };
 
     internal void Restore(BodyMap body, WeatherSnapshot saved, DateOnly date)
     {
+        if (saved.VapourMm10?.Length != _vapour?.Length || saved.VapourMm10?.Any(v => v is < 0 or > 2000) == true)
+            throw new InvalidDataException("Invalid atmospheric moisture or climate model mismatch.");
+        saved.VapourMm10?.CopyTo(_vapour!, 0);
         if (saved.BodyId != body.Id || saved.Cells.Length != _today.Length || saved.Episode is < 0 or > 3 ||
             (saved.Near && saved.Episode == 0) || saved.Pulse is < -200 or > 200 ||
             saved.Upstream is < -1500 or > 1500 || saved.Atlantic is < -1500 or > 1500)
@@ -148,6 +152,7 @@ public sealed class EarthWeather
     {
         var date = NextDate;
         NextDate = date.AddDays(1);
+        if (_vapour != null) return StepPhysics(date, global, local);
         var month = date.Month - 1;
         var days = DateTime.DaysInMonth(date.Year, date.Month);
         var offset = 2 * date.Day - days - 1;

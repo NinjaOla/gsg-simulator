@@ -177,6 +177,15 @@ public sealed record EditChanges(ImmutableArray<EditLayer> Authored, ImmutableAr
                 var presets = y.Normals.Except(x.Normals).Select(n => n.Id).ToHashSet();
                 cells.UnionWith(y.Cells.Where(c => presets.Contains(c.Normal)).Select(c => c.CellId));
             }
+            if (x.Crossings != y.Crossings)
+            {
+                layers.Add(new(LayerKind.Weather, id));
+                foreach (var edge in x.Crossings.Concat(y.Crossings))
+                {
+                    cells.Add(edge.A);
+                    cells.Add(edge.B);
+                }
+            }
             if (x.Stations != y.Stations)
             {
                 layers.Add(new(LayerKind.Stations, id));

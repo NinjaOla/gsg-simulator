@@ -2,7 +2,7 @@ using SimEngine.Game.Weather;
 
 namespace SimEngine.WorldEditor;
 
-public enum WindInput { FromWest, FromEast, Monsoon, RainShadow }
+public enum WindInput { FromWest, FromEast, Monsoon, RainShadow, EastEdge, NorthEdge }
 
 public sealed partial record WorldProject
 {
@@ -34,11 +34,32 @@ public sealed partial record WorldProject
         });
     }
 
-    public WorldProject PaintWeather(int scenario, IEnumerable<int> indices, WindInput wind)
+    public WorldProject PaintWeather(int scenario, IEnumerable<int> indices, WindInput wind,
+        int blockPercent = 50, int liftMetres = 1500)
     {
         ArgumentNullException.ThrowIfNull(indices);
         var profile = EditableProfile(scenario, LayerKind.Weather);
         var columns = profile.GridColumns!.Value;
+        if (wind is WindInput.EastEdge or WindInput.NorthEdge)
+        {
+            if (blockPercent is < 0 or > 100 || liftMetres is < 0 or > 9000)
+                throw new InvalidDataException("Use 0-100% blocking and 0-9000 metres of lift.");
+            static (uint, uint) Key(uint a, uint b) => (Math.Min(a, b), Math.Max(a, b));
+            var edges = profile.Crossings.ToDictionary(e => Key(e.A, e.B));
+            foreach (var i in indices)
+            {
+                var j = wind == WindInput.NorthEdge ? i - columns : i - i % columns + (i + 1) % columns;
+                if (j < 0) throw new InvalidDataException("No northern neighbour at the pole.");
+                var a = profile.Cells[i].CellId;
+                var b = profile.Cells[j].CellId;
+                if (blockPercent == 0 && liftMetres == 0) edges.Remove(Key(a, b));
+                else edges[Key(a, b)] = new(a, b, blockPercent, liftMetres);
+            }
+            return SetScenario(scenario, Scenarios[scenario] with
+            {
+                Environment = profile with { Crossings = [.. edges.Values.OrderBy(e => e.A).ThenBy(e => e.B)] },
+            });
+        }
         var cells = profile.Cells.ToBuilder();
         foreach (var i in indices)
         {

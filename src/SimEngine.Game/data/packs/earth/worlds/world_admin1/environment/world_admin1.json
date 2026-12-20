@@ -3,6 +3,22 @@
   "worldId":"world_admin1",
   "stations":[115006,131041,131144,148160,159071],
   "disabledProvinces":[5001,5002],
+  "simulation": {
+    "climateBaseline": true,
+    "physicsFirst": true
+  },
+  "crossings":[
+    {"a":114003,"b":114004,"blockPercent":45,"liftMetres":1200},
+    {"a":115003,"b":115004,"blockPercent":45,"liftMetres":1200},
+    {"a":132043,"b":131043,"blockPercent":70,"liftMetres":3000},
+    {"a":132044,"b":131044,"blockPercent":70,"liftMetres":3000},
+    {"a":132045,"b":131045,"blockPercent":70,"liftMetres":3000},
+    {"a":132046,"b":131046,"blockPercent":70,"liftMetres":3000},
+    {"a":132047,"b":131047,"blockPercent":70,"liftMetres":3000},
+    {"a":136039,"b":136040,"blockPercent":15,"liftMetres":650},
+    {"a":137039,"b":137040,"blockPercent":15,"liftMetres":650},
+    {"a":138039,"b":138040,"blockPercent":15,"liftMetres":650}
+  ],
   "layers":[],
   "bindings":[],
   "normals":[

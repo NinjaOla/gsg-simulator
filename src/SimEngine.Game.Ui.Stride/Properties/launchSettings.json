@@ -5,8 +5,12 @@
     },
     "Stride - Preview map": {
       "commandName": "Project",
-      "workingDirectory": "..\\..",
-      "commandLineArgs": "--geojson=data\\full-world\\states\\world_admin1.geojson"
+      "commandLineArgs": "--geojson=data\\full-world\\states\\world_admin1.geojson",
+      "workingDirectory": "..\\.."
+    },
+    "Editor": {
+      "commandName": "Project",
+      "commandLineArgs": "--editor"
     }
   }
 }

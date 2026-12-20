@@ -15,6 +15,20 @@ public sealed class WorldEditorTests : IDisposable
     private readonly DirectoryInfo _temp = Directory.CreateTempSubdirectory();
     public void Dispose() => _temp.Delete(true);
 
+    [Fact]
+    public void CrossingBrushWrapsAtDateLineAndOnlyErasesTheSelectedEdge()
+    {
+        var world = WorldProject.Create("ridge", columns: 8)
+            .PaintWeather(0, [15], WindInput.EastEdge, 45, 1200)
+            .PaintWeather(0, [15], WindInput.NorthEdge, 70, 3000);
+        var path = Path.Combine(_temp.FullName, "ridge.json");
+        world.Save(path);
+        var reopened = WorldProject.Load(path);
+        Assert.Contains(new AirCrossing(16, 9, 45, 1200), reopened.Scenarios[0].Environment!.Crossings);
+        var erased = reopened.PaintWeather(0, [15], WindInput.EastEdge, 0, 0);
+        Assert.Equal(new AirCrossing(16, 8, 70, 3000), Assert.Single(erased.Scenarios[0].Environment!.Crossings));
+    }
+
     [Theory]
     [InlineData("grid4")]
     [InlineData("climate")]
@@ -139,6 +153,25 @@ public sealed class WorldEditorTests : IDisposable
         Assert.Throws<InvalidDataException>(() => PackExporter.Export(fork.SetScenario(0,
             fork.Scenarios[0] with { Id = "grid4" }), _temp.FullName));
         Assert.Empty(_temp.EnumerateFileSystemInfos());
+    }
+
+    [Fact]
+    public void ReportCellsToggleIndependentlyOfWeatherAndSurviveUndoAndSave()
+    {
+        var world = WorldProject.Create("reports", 6371, 12);
+        var profile = world.Scenarios[0].Environment!;
+        var id = profile.Cells.First(c => !profile.Stations.Contains(c.CellId)).CellId;
+        var edits = new WorldEdits(world);
+        edits.Apply(world.ToggleStation(0, id));
+        var marked = edits.Current.Scenarios[0].Environment!;
+        Assert.Contains(id, marked.Stations);
+        Assert.Equal(profile, marked with { Stations = profile.Stations });
+        edits.Apply(edits.Current.ToggleStation(0, id));
+        Assert.DoesNotContain(id, edits.Current.Scenarios[0].Environment!.Stations);
+        Assert.True(edits.Undo());
+        var path = Path.Combine(_temp.FullName, "reports.world.json");
+        edits.Current.Save(path);
+        Assert.Contains(id, WorldProject.Load(path).Scenarios[0].Environment!.Stations);
     }
 
     [Fact]

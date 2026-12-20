@@ -15,6 +15,15 @@ using SimEngine.Telemetry;
 using var telemetry = TelemetryHost.Start();
 var loggerFactory = telemetry?.Services.GetRequiredService<ILoggerFactory>();
 
+if (args is ["--weather-probe"])
+{
+    using var fallback = loggerFactory == null ? LoggerFactory.Create(builder => builder.AddSimpleConsole()) : null;
+    WeatherProbe.Run((loggerFactory ?? fallback!).CreateLogger("SimEngine.WeatherProbe"),
+        Environment.GetEnvironmentVariable("WeatherProbe__Cells") ?? "137038,137039,137040,137041,136041,134005");
+    if (telemetry != null) await telemetry.StopAsync();
+    return 0;
+}
+
 if (ServerMode.IsRequested(args))
 {
     using var cts = new CancellationTokenSource();

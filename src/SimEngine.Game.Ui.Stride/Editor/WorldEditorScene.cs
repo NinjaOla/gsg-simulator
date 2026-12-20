@@ -54,6 +54,7 @@ internal sealed partial class WorldEditorScene : IDisposable
     private Vector3? _last;
     private PaintTool _tool;
     private EnvironmentModel? _preview;
+    private bool _physicsView;
     private Scenario Current => _world.Scenarios[_scenario];
     private EnvironmentProfile Profile => Current.Environment ?? throw new InvalidDataException("Create a grid first.");
 
@@ -71,6 +72,7 @@ internal sealed partial class WorldEditorScene : IDisposable
     public void Dispose()
     {
         _builds.Dispose();
+        ClearBorders();
         _atlas?.Dispose();
         _game.Dispose();
     }
@@ -84,7 +86,11 @@ internal sealed partial class WorldEditorScene : IDisposable
         var camera = _game.Add3DCamera();
         _camera = camera.Get<CameraComponent>();
         _camera.NearClipPlane = 0.01f;
-        _orbit = new() { Camera = _camera, Targets = [new(Vector3.Zero, 4.5f, null)] };
+        _orbit = new()
+        {
+            Camera = _camera, Targets = [new(Vector3.Zero, 4.5f, null)], ViewportFill = 0.87f,
+            InputCaptured = () => _updateDropdown != null || _fields.Any(field => field.IsSelectionActive),
+        };
         camera.Add(_orbit);
         _atlas = new Atlas(_game.GraphicsDevice);
         var sphere = new SphereProceduralModel { Radius = 4.5f, Tessellation = 160 };
@@ -233,7 +239,16 @@ internal sealed partial class WorldEditorScene : IDisposable
             _dirty = true;
             Layout();
         }
-        if (input.IsKeyPressed(Keys.Escape)) CancelGesture();
+        if (_updateDropdown != null)
+        {
+            _updateDropdown();
+            return;
+        }
+        if (input.IsKeyPressed(Keys.Escape))
+        {
+            _pin = null;
+            CancelGesture();
+        }
         if (_fields.All(f => !f.IsSelectionActive) && input.IsKeyDown(Keys.LeftCtrl))
         {
             if (input.IsKeyPressed(Keys.Z)) Perform(() => History(true));
@@ -243,7 +258,8 @@ internal sealed partial class WorldEditorScene : IDisposable
         var upload = _dirty;
         if (_dirty)
         {
-            _atlas.Redraw(_world, Current, _tool, _state, _layer, _preview, _flat, _edits.LastChange);
+            _atlas.Redraw(_world, Current, _tool, _state, _layer, _preview, _flat, _edits.LastChange, _physicsView);
+            UpdateBorders(scene);
             _buildTiles ??= _atlas.RedrawnTiles;
             _atlas.Outline(_vertices, _flat);
             _dirty = false;
@@ -266,12 +282,16 @@ internal sealed partial class WorldEditorScene : IDisposable
                 if (_preview != null)
                 {
                     var report = _preview.Inspect(c.CellId);
-                    _inspect.Text += $"\n{report.Date:yyyy-MM-dd}   {report.Day.TemperatureC10 / 10m:F1} C" +
-                        $"   {report.Day.RainMm10 / 10m:F1} mm rain   effects {report.Applied.ShiftMC / 1000m:F2} C";
+                    var compare = _physicsView && _preview.HasComparison;
+                    var day = compare ? _preview.ComparisonWeather(c.CellId) : report.Day;
+                    var model = compare || !Profile.Simulation.ClimateBaseline ? "Physics-first" : "Baseline";
+                    _inspect.Text += $"\n{model} {report.Date:yyyy-MM-dd}   {day.TemperatureC10 / 10m:F1} C" +
+                        $"   {day.RainMm10 / 10m:F1} mm rain   effects {report.Applied.ShiftMC / 1000m:F2} C";
                 }
             }
             if (input.IsMouseButtonPressed(MouseButton.Left))
             {
+                if (_tool != PaintTool.Vertices && !_polygon) _pin = new(lon, lat);
                 foreach (var field in _fields) field.IsSelectionActive = false;
                 if (input.IsKeyDown(Keys.LeftShift))
                 {
@@ -285,11 +305,20 @@ internal sealed partial class WorldEditorScene : IDisposable
                     _refresh = true;
                 }
                 else if (_tool == PaintTool.Countries && state >= 0)
-                    Perform(() => Edit(_world.Assign(_scenario, _world.States[state].Id, _erase ? -1 : _country, false)));
-                else if (_tool == PaintTool.Stations && cell >= 0)
+                    Perform(() =>
+                    {
+                        Edit(_world.Assign(_scenario, _world.States[state].Id, _erase ? -1 : _country, false));
+                        _state = state;
+                    });
+                else if (_tool == PaintTool.Reports && cell >= 0)
                 {
                     var id = Profile.Cells[cell].CellId;
-                    Perform(() => Edit(_world.ToggleStation(_scenario, id)));
+                    Perform(() =>
+                    {
+                        Edit(_world.ToggleStation(_scenario, id));
+                        _message.Text = Profile.Stations.Contains(id)
+                            ? $"Cell #{id} added to weather reports." : $"Cell #{id} removed from weather reports.";
+                    });
                 }
                 else if (_tool is PaintTool.Land or PaintTool.Ocean or PaintTool.States ||
                     (cell >= 0 && _tool is PaintTool.Climate or PaintTool.Weather or PaintTool.Effects))
@@ -324,7 +353,7 @@ internal sealed partial class WorldEditorScene : IDisposable
                 }
             }
         }
-        if (_tool == PaintTool.Vertices) UpdateVertices(hit);
+        UpdateMarkers(hit);
         if (_last != null && !input.IsMouseButtonDown(MouseButton.Left))
         {
             Perform(CommitStroke);
@@ -418,7 +447,7 @@ internal sealed partial class WorldEditorScene : IDisposable
         Edit(_tool switch
         {
             PaintTool.Climate => _world.PaintClimate(_scenario, _cells, _normal),
-            PaintTool.Weather => _world.PaintWeather(_scenario, _cells, (WindInput)_wind),
+            PaintTool.Weather => _world.PaintWeather(_scenario, _cells, (WindInput)_wind, _edgeBlock, _edgeLift),
             PaintTool.Effects => _world.PaintEffect(_scenario, _cells, _layer, _mask, _erase),
             _ => throw new InvalidDataException("Choose a paint tool."),
         });

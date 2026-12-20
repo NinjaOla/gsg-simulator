@@ -92,6 +92,20 @@ Use the console to create saves, render PNG maps and run debug steps.
 
 ## Climate and weather
 
+In the World Editor, choose **Climate > Simulation settings** for a scenario with a grid.
+Enable **Climate baseline**, **Physics-first**, or both. With both enabled, run
+**Preview** once and switch between Baseline and Physics-first to inspect the same date.
+In a running game the map panel offers temperature and precipitation for each enabled
+model. Switching maps never changes gameplay. Baseline drives gameplay if enabled;
+otherwise physics-first does. Change simulation settings before starting the session.
+
+For physics-first mountain crossings choose **Weather > East edge** or **North edge**.
+Enter blocking (0-100%) and lift (0-9000 metres), click **Set edge brush**, then
+paint the cells immediately west or south of the desired boundary. Gold marks
+the cell owning an edge. Both directions of travel use the same settings. Set
+both values to zero and repaint that edge to erase it. This is independent of
+the older **Rain shadow** wind preset, which affects the entire receiving cell.
+
 With Earth in focus, choose one map mode in the bottom-right panel. Uncheck
 it to restore the normal surface. **Temperature** shows Celsius and **Weather**
 shows daily precipitation (rain plus snow in millimetres of water). In a full

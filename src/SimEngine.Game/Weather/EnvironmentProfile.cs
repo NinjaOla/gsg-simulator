@@ -70,12 +70,22 @@ public sealed record DecayingField : EnvironmentLayer
     public ImmutableArray<Deposit> Initial { get; init; } = [];
 }
 
+public sealed record AirCrossing(uint A, uint B, int BlockPercent, int LiftMetres);
+
+public sealed record SimulationSettings
+{
+    public bool ClimateBaseline { get; init; } = true;
+    public bool PhysicsFirst { get; init; }
+}
+
 public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableArray<NormalSeries> Normals,
     ImmutableArray<ClimateCell> Cells, ImmutableArray<EnvironmentLayer> Layers, ImmutableArray<InputBinding> Bindings)
 {
     public ImmutableArray<uint> Stations { get; init; } = [];
     public ImmutableArray<uint> DisabledProvinces { get; init; } = [];
     public int? GridColumns { get; init; }
+    public SimulationSettings Simulation { get; init; } = new();
+    public ImmutableArray<AirCrossing> Crossings { get; init; } = [];
     private static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -132,7 +142,7 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
 }
 
 internal sealed record BodyMap(uint Id, ImmutableArray<ClimateCell> Cells, ImmutableArray<WeatherRegion> Regions,
-    ImmutableArray<EnvironmentLayer> Layers, bool HasGulf);
+    ImmutableArray<EnvironmentLayer> Layers, bool HasGulf, ImmutableArray<AirCrossing> Crossings);
 
 /// <summary>Validated, immutable topology shared by simulations and local static views.</summary>
 public sealed class EnvironmentMap
@@ -144,6 +154,7 @@ public sealed class EnvironmentMap
     private readonly int _columns;
     private readonly double _firstLongitude;
     public IReadOnlyDictionary<uint, string> ProvinceRegions { get; }
+    public SimulationSettings Simulation { get; }
     internal ImmutableArray<uint> DisabledProvinces { get; }
     internal ImmutableArray<BodyMap> Bodies { get; }
     internal FrozenDictionary<uint, ClimateCell> Cells { get; }
@@ -162,6 +173,8 @@ public sealed class EnvironmentMap
 
         Require(profile.Version == 1 && !string.IsNullOrWhiteSpace(profile.WorldId), "version/worldId");
         WorldId = profile.WorldId;
+        Simulation = profile.Simulation ?? throw new InvalidDataException($"{file}: missing simulation settings.");
+        Require(Simulation.ClimateBaseline || Simulation.PhysicsFirst, "simulation: select at least one climate model");
         Require(!profile.Cells.IsDefaultOrEmpty && !profile.Normals.IsDefaultOrEmpty &&
             !profile.Layers.IsDefault && !profile.Bindings.IsDefault, "cells/normals/layers/bindings");
         Require(profile.Cells.All(c => c != null) && profile.Layers.All(l => l != null) &&
@@ -174,6 +187,16 @@ public sealed class EnvironmentMap
 
         Require(profile.Cells.DistinctBy(c => c.CellId).Count() == profile.Cells.Length, "duplicate cellId");
         Cells = profile.Cells.ToFrozenDictionary(c => c.CellId);
+        var edges = new HashSet<(uint, uint)>();
+        Require(!profile.Crossings.IsDefault, "crossings");
+        foreach (var edge in profile.Crossings)
+        {
+            Require(edge != null && edge.A != edge.B && Cells.TryGetValue(edge.A, out var a) &&
+                Cells.TryGetValue(edge.B, out var b) && a.BodyId == b.BodyId && !a.Neighbors.IsDefault &&
+                !b.Neighbors.IsDefault && a.Neighbors.Any(n => n.CellId == edge.B) && b.Neighbors.Any(n => n.CellId == edge.A)
+                && edge.BlockPercent is >= 0 and <= 100 && edge.LiftMetres is >= 0 and <= 9000 &&
+                edges.Add((Math.Min(edge.A, edge.B), Math.Max(edge.A, edge.B))), $"crossing {edge}");
+        }
         var earth = WorldId == "world_admin1";
         _columns = earth ? 192 : profile.GridColumns ?? 0;
         Require(profile.GridColumns is null or >= 3 && (!earth || profile.GridColumns is null or 192), "gridColumns");
@@ -299,7 +322,8 @@ public sealed class EnvironmentMap
                 c.LouisianaCoast, c.LongitudeE6, c.LatitudeE6, c.Surface, c.NewWetDayMm10)).ToImmutableArray();
             return new BodyMap(group.Key, cells, regions,
                 [.. layers.Values.Where(l => l.BodyId == group.Key).OrderBy(l => l.Id, StringComparer.Ordinal)],
-                profile.GridColumns == null || cells.Any(c => c.LouisianaCoast));
+                profile.GridColumns == null || cells.Any(c => c.LouisianaCoast),
+                [.. profile.Crossings.Where(e => indices.ContainsKey(e.A))]);
         })];
         Locations = Bodies.SelectMany((b, body) => b.Cells.Select((c, index) => (c.CellId, body, index)))
             .ToFrozenDictionary(x => x.CellId, x => (x.body, x.index));

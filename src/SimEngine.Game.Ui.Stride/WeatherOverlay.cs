@@ -51,6 +51,8 @@ internal sealed class WeatherOverlay : IDisposable
     private Texture? _texture;
     private Material? _material;
     private MapMode _layer;
+    private bool IsTemperature => _layer is MapMode.Temperature or MapMode.PhysicsTemperature;
+    private bool IsPhysics => _layer is MapMode.PhysicsTemperature or MapMode.PhysicsWeather;
     private DateOnly? _shownDate;
     private DateTimeOffset _preview = new(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private EarthTemperature? _shown;
@@ -65,7 +67,8 @@ internal sealed class WeatherOverlay : IDisposable
     {
         _climate = climate;
         _map = map;
-        Modes = new MapModePanel(font, climate is not null);
+        Modes = new MapModePanel(font, climate is not null, map?.Simulation.ClimateBaseline ?? true,
+            map?.Simulation.PhysicsFirst ?? false);
         _regions = map is null ? [.. EarthExamples.Regions] : [.. map.Stations.Select(map.Region)];
         _stations = _regions.Select(r => GeoProjection.ToUnitSphere(r.LongitudeE6 / 1_000_000f, r.LatitudeE6 / 1_000_000f)).ToArray();
         _readings = new TextBlock[_regions.Length];
@@ -129,7 +132,7 @@ internal sealed class WeatherOverlay : IDisposable
         Modes.Update(input, visible);
         if (Modes.Selected != _layer)
             SetLayer(Modes.Selected, sessionTime is null);
-        var showWeather = visible && _layer is MapMode.Temperature or MapMode.Weather;
+        var showWeather = visible && _layer is not (MapMode.Off or MapMode.Climate);
         Panel.Visibility = showWeather && showUiText ? Visibility.Visible : Visibility.Collapsed;
         if (!showWeather)
         {
@@ -155,39 +158,43 @@ internal sealed class WeatherOverlay : IDisposable
         PositionMarkers(orbit);
 
         var time = new EarthTemperature(sessionTime ?? _preview,
-            _layer == MapMode.Temperature ? tickDuration : TimeSpan.FromDays(1));
+            IsTemperature ? tickDuration : TimeSpan.FromDays(1));
         if (_shown == time && _shownDate == summary?.Date)
             return;
 
         var interval = time.UtcHour is { } hour ? $"{hour:D2}:00 UTC" :
-            _layer == MapMode.Temperature ? "daily mean" : "daily total";
+            IsTemperature ? "daily mean" : "daily total";
+        var comparison = IsPhysics && _map?.Simulation.ClimateBaseline == true;
+        var selectedGrid = comparison ? summary?.PhysicsComparison : summary?.Grid;
         if (_map is null)
             UpdatePreview(time, interval);
         else if (summary is not null)
         {
             var coverage = "Session stations / illustrative background";
-            if (summary.Grid is { } grid)
+            if (comparison && selectedGrid == null)
+                throw new InvalidDataException("Missing physics comparison grid.");
+            if (selectedGrid is { } grid)
             {
                 var count = _cellValues.Length;
                 if (grid.TemperatureC10.Length != count || grid.PrecipitationMm10.Length != count || grid.SoilMm10.Length != count)
                     throw new InvalidDataException("Weather grid does not match the local climate map.");
                 for (var i = 0; i < count; i++)
-                    _cellValues[i] = _layer == MapMode.Temperature
+                    _cellValues[i] = IsTemperature
                         ? time.TemperatureC10(_map.Region(_map.WeatherCells[i]), grid.TemperatureC10[i],
                             grid.SoilMm10[i], grid.PrecipitationMm10[i] > 0)
                         : grid.PrecipitationMm10[i];
                 coverage = $"{count:N0} simulated land and ocean cells";
             }
             _details.Text = $"{coverage}\n{summary.Date:yyyy-MM-dd}  {interval}" +
-                (summary.GulfHurricaneDay > 0 ? "\nGulf of Mexico: hurricane" : "");
+                (!comparison && summary.GulfHurricaneDay > 0 ? "\nGulf of Mexico: hurricane" : "");
             foreach (var s in summary.Stations)
             {
                 var i = _map.Stations.IndexOf(s.CellId);
                 var precipitation = s.RainMm10 + s.SnowfallMm10;
-                _values[i] = _layer == MapMode.Temperature
+                _values[i] = comparison ? _cellValues[_map.WeatherCells.IndexOf(s.CellId)] : IsTemperature
                     ? time.TemperatureC10(_regions[i], s.TemperatureC10, s.SoilMm10, precipitation > 0)
                     : precipitation;
-                _readings[i].Text = $"{_regions[i].Name}   {_values[i] / 10m:F1} {(_layer == MapMode.Temperature ? "C" : "mm")}   {s.Hazards}";
+                _readings[i].Text = $"{_regions[i].Name}   {_values[i] / 10m:F1} {(IsTemperature ? "C" : "mm")}   {(comparison ? "" : s.Hazards)}";
             }
         }
         else
@@ -203,7 +210,7 @@ internal sealed class WeatherOverlay : IDisposable
         {
             Attributes = { Emissive = new MaterialEmissiveMapFeature { EmissiveMap = new ComputeTextureColor(_texture) } },
         });
-        Paint(_pixels, time, summary?.GulfHurricaneDay ?? _sample?.GulfHurricaneDay ?? 0, summary?.Grid != null);
+        Paint(_pixels, time, IsPhysics ? 0 : summary?.GulfHurricaneDay ?? _sample?.GulfHurricaneDay ?? 0, selectedGrid != null);
         _texture.SetData(commands, _pixels);
         _earth.Materials[0] = _material;
     }
@@ -262,10 +269,11 @@ internal sealed class WeatherOverlay : IDisposable
             return;
         }
 
-        _title.Text = layer == MapMode.Temperature ? "Temperature  /  C" : "Precipitation  /  mm per day";
+        var prefix = IsPhysics ? "Physics-first  /  " : _map?.Simulation.PhysicsFirst == true ? "Baseline  /  " : "";
+        _title.Text = prefix + (IsTemperature ? "Temperature  /  C" : "Precipitation  /  mm per day");
         _help.Text = "F  Station" + (standalone ? "     N  Day" : "") +
             (standalone && layer == MapMode.Temperature ? "     H  Hour" : "");
-        foreach (var (value, tint) in layer == MapMode.Temperature ? Temperature : Precipitation)
+        foreach (var (value, tint) in IsTemperature ? Temperature : Precipitation)
         {
             _scale.Children.Add(new TextBlock
             {
@@ -283,7 +291,7 @@ internal sealed class WeatherOverlay : IDisposable
     private void Paint(Color[] pixels, EarthTemperature time, int hurricaneDay, bool useGrid)
     {
         var date = time.Date;
-        var temperature = _layer == MapMode.Temperature;
+        var temperature = IsTemperature;
         var rainfall = new EarthRainfall(_shownDate ?? date, hurricaneDay);
         var palette = temperature ? Temperature : Precipitation;
         var summer = MathF.Sin(MathF.Tau * (date.DayOfYear - 80) / 365.25f);

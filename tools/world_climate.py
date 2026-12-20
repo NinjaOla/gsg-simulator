@@ -178,6 +178,11 @@ def build(directory):
                    disabledProvinces=sorted(body["gateway"] for body in bodies if body["id"] != "earth"),
                    layers=[], bindings=[], normals=normals, cells=list(cells.values()))
     output = WORLD / "environment/world_admin1.json"
+    if output.exists():
+        previous = json.loads(output.read_bytes())
+        for setting in ("simulation", "crossings"):
+            if setting in previous:
+                profile[setting] = previous[setting]
     with output.open("w", encoding="utf8", newline="\n") as file:
         # One line per spatial record keeps regenerated diffs local.
         encoder = json.JSONEncoder(separators=(",", ":"))

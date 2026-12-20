@@ -1,0 +1,7 @@
+{
+  "profiles": {
+    "SimEngine.Game.Ui.Console": {
+      "commandName": "Project"
+    }
+  }
+}

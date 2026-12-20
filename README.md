@@ -69,6 +69,10 @@ select **Start** in the dashboard:
   view. Terminal support uses Aspire's experimental `WithTerminal` API.
 - **stride** opens the graphical client in a desktop window on the machine
   running the AppHost.
+- **weather-probe** runs a separate seeded Earth year and exits. In Structured
+  logs filter `WeatherCell` for monthly readings by model and cell. Override
+  `WeatherProbe__Cells` before launching the AppHost (1-16 comma-separated IDs).
+  See the [weather verification skill](.github/skills/verify-weather-cells/SKILL.md).
 - **server** starts a dedicated TCP server on `127.0.0.1:8110`; choose Join
   multiplayer in a client to connect to it. Single-player and player-hosted
   games continue to use their existing local-server paths.

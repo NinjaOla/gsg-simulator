@@ -33,7 +33,7 @@ captures the flat editor without keeping a container running.
    after `--editor` to open it. **World** creates a globe from an ID, radius
    and grid width (even, 4–360, half as many rows; 0 disables climate).
    **Resize** preserves geography. **Replace climate grid** resets that
-   scenario's climate, stations and rules; undo if needed.
+   scenario's climate, report cells and rules; undo if needed.
 2. Select **Land** and drag on the globe. The first land belongs to the
    Island state, already Alpha's capital. **Ocean** cuts lakes or coastlines.
    Right-drag to orbit or pan the flat map, wheel to zoom. **Draw polygon** accepts corners in
@@ -45,8 +45,11 @@ captures the flat editor without keeping a container running.
 4. **Climate** paints monthly presets. Shift-click samples a cell. Duplicate
    before changing a shared preset. **Weather** paints independent wind,
    monsoon or ridge inputs. **Effects** adds a cycle, stock or field; paint
-   masks to constrain effects and deposits to initialize a field. **Stations**
-   toggles observations. **Preview** compares runs using the same seed.
+   masks to constrain effects and deposits to initialize a field.
+   **Weather → Mark report cells** lets you click cells to include them in
+   weather reports. Gold cells are included; click again to remove one.
+   This edits the scenario's existing `stations` list without changing weather.
+   **Preview** compares runs using the same seed.
 5. **Save project** writes editable source. Ctrl+Z/Y undo/redo; Ctrl+S saves
    outside text fields. Modified work is periodically backed up beside the
    project with suffix `.autosave`. Open that file and use **Save as** to
@@ -58,8 +61,13 @@ captures the flat editor without keeping a container running.
    `Worlds/mods/` instead. Restart both client and server with matching
    content. Select the scenario in the normal new-game menu.
 
-To start from existing data choose **Fork to new pack ID** with `grid4`
-or `world_admin1` as the source, or use the CLI:
+To start from existing data choose **World → Browse installed scenarios**.
+Use **Previous / Next** to select a baseline such as `grid4` or `world_admin1`,
+enter an unused ID, then **Create editable copy** and **Save project**.
+The installed files stay unchanged. For another scenario sharing the same
+geography, enter a new ID under **World → Clone as ID**. A cyan square marks
+the last map click in either view; Esc or switching tools clears it. Polygon
+and vertex tools use their own handles instead. The CLI equivalent is:
 
 ```sh
 dotnet run --project tools/SimEngine.WorldEditor -- fork grid4 islands islands.world.json
@@ -73,10 +81,20 @@ before exporting.
 
 ## Layers, borders and previews
 
+Open a dropdown in the inspector to search by country name or tag, state
+name or ID, climate preset, month, weather preset, effect or template.
+Click a match or use Up/Down and Enter. Esc cancels without selecting.
+In Countries, the country is the assignment target; the state selector
+shows its current owner and does not transfer ownership.
+
+Home frames the editor globe at 87% of the shorter window dimension.
+Globe borders follow polygon edges as thin lines at every zoom level;
+the selected state is outlined in gold. The flat map uses a 2880 x 1440 atlas.
+
 **Layers** opens the controls without changing tools. Use **Hide / Show**,
 **Lock / Unlock** and the percentage button on each row. The percentage
 cycles through 100, 75, 50 and 25. Land and states are shared; ownership,
-climate, weather, stations and individual effects belong to the current
+climate, weather, report cells and individual effects belong to the current
 scenario. Use **World → Next scenario** to reach a lock in another scenario.
 Settings are saved in the project, not the published pack. Undo and redo
 respect current locks and don't change these settings.

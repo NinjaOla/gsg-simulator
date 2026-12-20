@@ -9,22 +9,24 @@ public static class WeatherProjection
     {
         ArgumentNullException.ThrowIfNull(model);
         var cells = model.WeatherCells;
-        WeatherGrid? grid = null;
-        if (!cells.IsEmpty)
+        WeatherGrid? Grid(Func<uint, WeatherDay> read)
         {
-            grid = new(new int[cells.Length], new int[cells.Length], new int[cells.Length]);
+            if (cells.IsEmpty) return null;
+            var grid = new WeatherGrid(new int[cells.Length], new int[cells.Length], new int[cells.Length]);
             for (var i = 0; i < cells.Length; i++)
             {
-                var day = model.Weather(cells[i]);
+                var day = read(cells[i]);
                 grid.TemperatureC10[i] = day.TemperatureC10;
                 grid.PrecipitationMm10[i] = day.RainMm10 + day.SnowfallMm10;
                 grid.SoilMm10[i] = day.SoilMm10;
             }
+            return grid;
         }
         return new(model.LastSettledDate, [.. model.Stations.Select(id => Project(model.Inspect(id)))])
         {
             GulfHurricaneDay = model.GulfHurricaneDay,
-            Grid = grid,
+            Grid = Grid(model.Weather),
+            PhysicsComparison = model.HasComparison ? Grid(model.ComparisonWeather) : null,
         };
     }
 

@@ -4,6 +4,8 @@ public sealed record WeatherSummary(DateOnly Date, StationReading[] Stations)
 {
     public int GulfHurricaneDay { get; init; }
     public WeatherGrid? Grid { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public WeatherGrid? PhysicsComparison { get; init; }
 }
 
 /// <summary>Daily readings in ascending cell ID order. Geometry stays in the shared world pack.</summary>

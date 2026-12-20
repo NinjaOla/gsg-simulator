@@ -12,6 +12,7 @@ namespace SimEngine.Game.Ui.Stride;
 internal sealed partial class WorldEditorScene
 {
     private readonly Canvas _handles = new();
+    private Coordinate? _pin;
     private VertexIndex? _index;
     private VertexSelection? _selection;
     private Coordinate? _drag;
@@ -24,8 +25,10 @@ internal sealed partial class WorldEditorScene
     {
         _mapCenter = Vector2.Clamp(_mapCenter, new Vector2(-180, -90) * (1 - 1 / _mapZoom),
             new Vector2(180, 90) * (1 - 1 / _mapZoom));
-        _mapSprite!.Region = new RectangleF(720 + _mapCenter.X * 4 - 720 / _mapZoom,
-            360 - _mapCenter.Y * 4 - 360 / _mapZoom, 1440 / _mapZoom, 720 / _mapZoom);
+        var width = Atlas.Width / _mapZoom;
+        var height = Atlas.Height / _mapZoom;
+        _mapSprite!.Region = new RectangleF((Atlas.Width - width) / 2 + _mapCenter.X * Atlas.PixelsPerDegree,
+            (Atlas.Height - height) / 2 - _mapCenter.Y * Atlas.PixelsPerDegree, width, height);
     }
 
     private void NavigateMap()
@@ -59,13 +62,25 @@ internal sealed partial class WorldEditorScene
         return new(0.5f + projected.X / 2, 0.5f - projected.Y / 2);
     }
 
-    private void UpdateVertices((float Lon, float Lat)? hit)
+    private void UpdateMarkers((float Lon, float Lat)? hit)
     {
+        var used = 0;
+        if (_tool != PaintTool.Vertices)
+        {
+            if (_pin != null && Screen(_pin) is { } pin)
+            {
+                Marker(pin, Color.Black, 17);
+                Marker(pin, Color.Cyan, 13);
+                Marker(pin, Color.Black, 7);
+                Marker(pin, Color.White, 3);
+            }
+            HideUnused();
+            return;
+        }
         var input = _game.Input;
         var bounds = _game.Window.ClientBounds;
         var size = new Vector2(bounds.Width, bounds.Height);
         var mouse = input.MousePosition;
-        var used = 0;
         VertexSelection? hover = null;
         if (input.IsKeyPressed(Keys.Delete) && _selection is { } selected && _drag == null)
             Perform(() => Edit(_index!.Edit(_world, selected, null)));
@@ -142,7 +157,12 @@ internal sealed partial class WorldEditorScene
             }
             if (Screen(center) is { } pos) Marker(pos, Color.OrangeRed, 9);
         }
-        for (var i = used; i < _handles.Children.Count; i++) _handles.Children[i].Visibility = Visibility.Collapsed;
+        HideUnused();
+
+        void HideUnused()
+        {
+            for (var i = used; i < _handles.Children.Count; i++) _handles.Children[i].Visibility = Visibility.Collapsed;
+        }
 
         void Marker(Vector2 position, Color color, float width)
         {

@@ -27,13 +27,24 @@ internal static class GeoJsonBorderLines
 
         using var stream = File.OpenRead(geoJsonPath);
         var segments = ReadSegments(stream, maxSegments);
+        var model = new Model
+        {
+            new MaterialInstance { Material = game.CreateFlatMaterial(borderColor) },
+            new Mesh { Draw = CreateLines(game.GraphicsDevice, segments, globeRadius + 0.01f), MaterialIndex = 0 },
+        };
 
+        return new Entity("GeoJsonBorders")
+        {
+            new ModelComponent(model),
+        };
+    }
+
+    internal static MeshDraw CreateLines(GraphicsDevice device, IEnumerable<Segment> segments, float borderRadius)
+    {
         using var meshBuilder = new MeshBuilder();
         meshBuilder.WithPrimitiveType(PrimitiveType.LineList);
         meshBuilder.WithIndexType(IndexingType.Int32);
         var positionElement = meshBuilder.WithPosition<Vector3>();
-
-        var borderRadius = globeRadius + 0.01f;
 
         foreach (var segment in segments)
         {
@@ -49,20 +60,7 @@ internal static class GeoJsonBorderLines
             meshBuilder.AddIndex(v1);
         }
 
-        var model = new Model
-        {
-            new MaterialInstance { Material = game.CreateFlatMaterial(borderColor) },
-            new Mesh
-            {
-                Draw = meshBuilder.ToMeshDraw(game.GraphicsDevice),
-                MaterialIndex = 0,
-            },
-        };
-
-        return new Entity("GeoJsonBorders")
-        {
-            new ModelComponent(model),
-        };
+        return meshBuilder.ToMeshDraw(device);
     }
 
     private static List<Segment> ReadSegments(Stream geoJson, int maxSegments)
@@ -170,7 +168,7 @@ internal static class GeoJsonBorderLines
         return MathF.Abs(a.Lon - b.Lon) < 0.0001f && MathF.Abs(a.Lat - b.Lat) < 0.0001f;
     }
 
-    private readonly record struct Segment(float StartLon, float StartLat, float EndLon, float EndLat);
+    internal readonly record struct Segment(float StartLon, float StartLat, float EndLon, float EndLat);
 }
 
 

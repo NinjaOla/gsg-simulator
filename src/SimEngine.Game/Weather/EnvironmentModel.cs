@@ -12,6 +12,7 @@ internal sealed class BodyState
 {
     internal BodyMap Body { get; }
     internal EarthWeather Weather { get; }
+    internal EarthWeather? Comparison { get; }
     internal LayerState[] Layers { get; }
     private readonly WeatherFactors[] _local;
     private readonly Dictionary<string, Climate> _regions = new(StringComparer.Ordinal);
@@ -19,10 +20,12 @@ internal sealed class BodyState
     private readonly long _coastalArea;
     internal int GulfHurricaneDay => _coastalArea > 0 ? Weather.GulfHurricaneDay : 0;
 
-    internal BodyState(BodyMap body, DateOnly start, ulong seed)
+    internal BodyState(BodyMap body, DateOnly start, ulong seed, SimulationSettings simulation)
     {
         Body = body;
-        Weather = new(body.Regions, start, seed ^ body.Id, body.HasGulf);
+        EarthWeather Physics() => EarthWeather.CreatePhysics(body, start, seed ^ body.Id);
+        Weather = simulation.ClimateBaseline ? new(body.Regions, start, seed ^ body.Id, body.HasGulf) : Physics();
+        if (simulation.ClimateBaseline && simulation.PhysicsFirst) Comparison = Physics();
         Layers = [.. body.Layers.Select(rule => new LayerState(rule, body, start))];
         _local = Layers.Any(l => l.Rule.Region != null || l.Rule.CellIds != null || l.Rule is DecayingField)
             ? new WeatherFactors[body.Cells.Length] : [];
@@ -76,7 +79,9 @@ internal sealed class BodyState
         }
         var prior = Weather.Today;
         var date = Weather.NextDate;
-        var today = Weather.Step(global.Resolve(), useLocal ? _local : [], checked(global.StormRiskE6 + basinRisk));
+        var factors = global.Resolve();
+        var today = Weather.Step(factors, useLocal ? _local : [], checked(global.StormRiskE6 + basinRisk));
+        if (Comparison != null) Comparison.Step(factors, useLocal ? _local : [], 0);
         if (events == null) return;
         for (var i = 0; i < today.Length; i++)
         {
@@ -89,6 +94,8 @@ internal sealed class BodyState
 
 public interface IEnvironmentView
 {
+    bool HasComparison => false;
+    WeatherDay ComparisonWeather(uint cellId) => throw new InvalidOperationException("Comparison not enabled.");
     int GulfHurricaneDay => 0;
     ImmutableArray<uint> WeatherCells => [];
     DateOnly LastSettledDate { get; }
@@ -123,7 +130,7 @@ public sealed class EnvironmentModel : IEnvironmentView
         Map = map;
         Start = start;
         LastSettledDate = saved?.LastSettledDate ?? start;
-        Bodies = [.. map.Bodies.Select(body => new BodyState(body, start, seed))];
+        Bodies = [.. map.Bodies.Select(body => new BodyState(body, start, seed, map.Simulation))];
         Layers = Bodies.SelectMany(b => b.Layers).ToDictionary(l => l.Rule.Id, StringComparer.Ordinal);
         foreach (var b in map.Bindings.Values) Queues.TryAdd(b.ProducerId, new());
         _drainOrder = [.. Queues.Values];
@@ -133,6 +140,32 @@ public sealed class EnvironmentModel : IEnvironmentView
         }
         else
             saved.Restore(this);
+    }
+
+    public bool HasComparison => Map.Simulation.ClimateBaseline && Map.Simulation.PhysicsFirst;
+
+    private DateOnly? _trackingStarted;
+
+    public void EnableMoistureTracking()
+    {
+        if (!Map.Simulation.PhysicsFirst) throw new InvalidOperationException("Physics-first is disabled.");
+        foreach (var body in Bodies) (body.Comparison ?? body.Weather).EnableBudgets();
+        _trackingStarted ??= LastSettledDate;
+    }
+
+    public MoistureBudget PhysicsBudget(uint cellId)
+    {
+        if (_trackingStarted == null || LastSettledDate <= _trackingStarted)
+            throw new InvalidOperationException("Advance at least one day with moisture tracking enabled.");
+        var (body, index) = Map.Locations[cellId];
+        return (Bodies[body].Comparison ?? Bodies[body].Weather).Budget(index);
+    }
+
+    public WeatherDay ComparisonWeather(uint cellId)
+    {
+        var (body, index) = Map.Locations[cellId];
+        var comparison = Bodies[body].Comparison ?? throw new InvalidOperationException("Comparison not enabled.");
+        return comparison.Today[index];
     }
 
     public WeatherDay Weather(uint cellId)

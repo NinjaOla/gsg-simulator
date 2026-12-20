@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using SimEngine.Game.Weather;
+using SimEngine.Game.Worlds;
 using SimEngine.WorldEditor;
 using Stride.Core.Mathematics;
 using Stride.Graphics;
@@ -15,14 +16,20 @@ internal sealed partial class WorldEditorScene
 {
     private static readonly Color Gold = new(247, 202, 110);
     private static readonly Color Ink = new(12, 26, 43, 247);
-    private static readonly string[] Winds = ["From west", "From east", "Monsoon", "Rain shadow"];
+    private static readonly string[] Winds = ["From west", "From east", "Monsoon", "Rain shadow", "East edge", "North edge"];
+    private int _edgeBlock = 50, _edgeLift = 1500;
+    private static readonly string[] EffectTypes = ["Local field", "100-year cycle", "Lagged stock"];
+    private int _effectType;
     private string _output = "exports";
     private bool _showLayers;
+    private IReadOnlyList<WorldAssetInfo>? _baselines;
+    private int _baseline;
     private int _layerPage;
     private readonly TextBlock _progress = new();
 
     private void Layout()
     {
+        _updateDropdown = null;
         foreach (var field in _fields) field.IsSelectionActive = false;
         _fields.Clear();
         if (_page.RootElement is UniformGrid old)
@@ -45,19 +52,14 @@ internal sealed partial class WorldEditorScene
                 HorizontalAlignment = HorizontalAlignment.Center,
             });
         }
-        if (_tool == PaintTool.Vertices) root.Children.Add(_handles);
+        root.Children.Add(_handles);
         var left = Panel(HorizontalAlignment.Left, 224);
         var right = Panel(HorizontalAlignment.Right, 264);
         Label(left, "WORLD EDITOR", 22);
         foreach (var tool in Enum.GetValues<PaintTool>())
-            Button(left, tool.ToString(), () =>
-            {
-                _tool = tool;
-                _showLayers = false;
-                _erase = _polygon = false;
-                CancelGesture();
-                _refresh = true;
-            }, tool == _tool);
+            if (tool != PaintTool.Reports)
+                Button(left, tool.ToString(), () => SelectTool(tool),
+                    tool == _tool || tool == PaintTool.Weather && _tool == PaintTool.Reports);
         Label(left, $"Brush   {_brush * Math.PI / 180 * _world.RadiusKm:N1} km");
         Pair(left, "Smaller", () => Resize(0.65f), "Larger", () => Resize(1.54f));
         Pair(left, "Undo", () => History(true), "Redo", () => History(false));
@@ -74,6 +76,7 @@ internal sealed partial class WorldEditorScene
             Button(left, _polygon ? "Use brush" : "Draw polygon", () =>
             {
                 _polygon = !_polygon;
+                _pin = null;
                 _vertices.Clear();
                 _refresh = true;
                 if (_polygon) _message.Text = "Click corners, then Fill. Esc cancels the outline.";
@@ -104,14 +107,24 @@ internal sealed partial class WorldEditorScene
                 else if (_tool == PaintTool.Climate) ClimatePanel(right);
                 else if (_tool == PaintTool.Weather)
                 {
-                    for (var i = 0; i < Winds.Length; i++)
+                    Dropdown(right, "Weather preset", Winds.Length, _wind, i => Winds[i], i => _wind = i);
+                    if ((WindInput)_wind is WindInput.EastEdge or WindInput.NorthEdge)
                     {
-                        var index = i;
-                        Button(right, Winds[i], () => { _wind = index; _refresh = true; }, _wind == i);
+                        var block = Field(right, "Cross-flow blocking %", _edgeBlock.ToString(CultureInfo.InvariantCulture));
+                        var lift = Field(right, "Lift (metres)", _edgeLift.ToString(CultureInfo.InvariantCulture));
+                        Button(right, "Set edge brush", () =>
+                            (_edgeBlock, _edgeLift) = (Number(block, 0, 100), Number(lift, 0, 9000)));
+                        Label(right, "Physics only. Paint the chosen edge of each cell. Set both to 0 to erase. Gold marks edge owners.");
                     }
-                    Label(right, "Paint wind, monsoon or 85% ridge blocking. Each stroke replaces the previous wind zone.");
+                    else Label(right, "Paint wind, monsoon or 85% ridge blocking. Each stroke replaces the previous wind zone.");
+                    Button(right, "Mark report cells", () => SelectTool(PaintTool.Reports));
                 }
-                else Label(right, $"Click cells to toggle stations. Active: {Profile.Stations.Length}");
+                else if (_tool == PaintTool.Reports)
+                {
+                    Label(right, $"Reporting cells: {Profile.Stations.Length}", 18);
+                    Label(right, "Click a cell to include it in weather reports. Click again to remove it. Gold cells are included.");
+                    Button(right, "Back to weather", () => SelectTool(PaintTool.Weather));
+                }
                 break;
         }
         var title = new TextBlock
@@ -152,6 +165,17 @@ internal sealed partial class WorldEditorScene
             return panel;
         }
 
+        void SelectTool(PaintTool tool)
+        {
+            _tool = tool;
+            _baselines = null;
+            _pin = null;
+            _showLayers = false;
+            _erase = _polygon = false;
+            CancelGesture();
+            _refresh = true;
+        }
+
         void Resize(float factor)
         {
             _brush = Math.Clamp(_brush * factor, 0.1f, 40);
@@ -169,7 +193,7 @@ internal sealed partial class WorldEditorScene
         foreach (var layer in layers.Skip(_layerPage * size).Take(size))
         {
             var setting = _world.Display(layer);
-            Label(panel, layer.Effect ?? layer.Kind.ToString());
+            Label(panel, layer.Kind == LayerKind.Stations ? "Report cells" : layer.Effect ?? layer.Kind.ToString());
             var row = new UniformGrid { Columns = 3, Rows = 1 };
             Button(row, setting.Visible ? "Hide" : "Show", () => Set(setting with { Visible = !setting.Visible }), setting.Visible);
             Button(row, setting.Locked ? "Unlock" : "Lock", () => Set(setting with { Locked = !setting.Locked }), setting.Locked);
@@ -197,6 +221,37 @@ internal sealed partial class WorldEditorScene
 
     private void WorldPanel(StackPanel p)
     {
+        if (_baselines is { } catalog)
+        {
+            var source = catalog[_baseline];
+            Label(p, $"Installed scenarios ({_baseline + 1}/{catalog.Count})");
+            Label(p, source.DisplayName, 19);
+            Label(p, $"{source.WorldId} / {source.RadiusKm:N0} km");
+            Label(p, Path.GetFileName(source.ProvinceFileName));
+            Pair(p, "Previous", () => Browse(-1), "Next", () => Browse(1));
+            var copy = Field(p, "New pack / scenario ID", source.WorldId + "_copy");
+            Button(p, "Create editable copy", () =>
+            {
+                CheckNewId(copy.Text);
+                New(WorldProject.Fork(source.WorldId, copy.Text));
+            });
+            Label(p, "Copies the world and scenario into a separate project. Save project to keep it.");
+            Button(p, "Back", () => { _baselines = null; _refresh = true; });
+            return;
+
+            void Browse(int delta)
+            {
+                _baseline = (_baseline + delta + catalog.Count) % catalog.Count;
+                _refresh = true;
+            }
+        }
+        Button(p, "Browse installed scenarios", () =>
+        {
+            var installed = WorldCatalog.All;
+            if (installed.Count == 0) throw new InvalidDataException("No installed scenarios found.");
+            _baselines = installed;
+            _refresh = true;
+        });
         var file = Field(p, "Project path", _path);
         Pair(p, "Open", () => Open(WorldProject.Load(file.Text), file.Text), "Save as", () =>
         {
@@ -216,10 +271,8 @@ internal sealed partial class WorldEditorScene
         Button(p, "Replace climate grid", () =>
         {
             Edit(_world.ReplaceGrid(_scenario, Columns()));
-            _message.Text = "Replaced climate, stations and effects in this scenario. Undo to restore.";
+            _message.Text = "Replaced climate, report cells and effects in this scenario. Undo to restore.";
         });
-        var source = Field(p, "Fork scenario ID", "grid4");
-        Button(p, "Fork to new pack ID", () => New(WorldProject.Fork(source.Text, id.Text)));
         var name = Field(p, "Scenario name", Current.Name);
         var date = Field(p, "Start date", Current.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         var output = Field(p, "Export folder", _output);
@@ -235,6 +288,7 @@ internal sealed partial class WorldEditorScene
             SetWorld();
         }, "Clone as ID", () =>
         {
+            CheckNewId(id.Text);
             var clone = Current with { Id = id.Text, Name = id.Text,
                 Environment = Current.Environment is { } e ? e with { WorldId = id.Text } : null };
             _edits.Apply(_world with { Scenarios = _world.Scenarios.Add(clone) });
@@ -242,18 +296,27 @@ internal sealed partial class WorldEditorScene
             SetWorld();
         });
 
+        void CheckNewId(string value, bool requireUnused = true)
+        {
+            if (string.IsNullOrWhiteSpace(value) || !value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
+                throw new InvalidDataException("Choose a new ID with letters, digits, '-' or '_'.");
+            if (requireUnused && (_world.Scenarios.Any(s => s.Id == value) || WorldCatalog.Find(value) != null))
+                throw new InvalidDataException("Scenario ID already in use. Choose another ID.");
+        }
+
         void New(WorldProject project)
         {
-            if (string.IsNullOrWhiteSpace(project.Id) || !project.Id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
-                throw new InvalidDataException("Choose a new ID with letters, digits, '-' or '_'.");
+            if (project.Source == null) CheckNewId(project.Id, requireUnused: false);
             var path = Path.Combine(Path.GetDirectoryName(_path) ?? "", $"{project.Id}.world.json");
-            if (File.Exists(path)) throw new IOException("Project exists. Choose another ID.");
+            if (File.Exists(path) || File.Exists(path + ".autosave")) throw new IOException("Project or backup exists. Choose another ID.");
             Open(project, path);
         }
 
         void Open(WorldProject project, string path)
         {
             Recover();
+            _baselines = null;
+            _pin = null;
             _edits = new(project);
             _options = null;
             _state = _country = _scenario = _normal = _layer = 0;
@@ -270,8 +333,7 @@ internal sealed partial class WorldEditorScene
     private void StatesPanel(StackPanel p)
     {
         var state = _world.States[_state];
-        Label(p, $"#{state.Id}  {state.Name}");
-        Pair(p, "Previous", () => Select(-1), "Next", () => Select(1));
+        StateDropdown(p);
         var name = Field(p, "State name", state.Name);
         var population = Field(p, "Population", state.Population.ToString(CultureInfo.InvariantCulture));
         Button(p, "Apply state", () =>
@@ -300,19 +362,18 @@ internal sealed partial class WorldEditorScene
             _ => "Paint into this state, including over water. Overlapping land changes state.",
         });
         Label(p, "Shift-click to pick a state. Right drag to orbit. Wheel to zoom.");
-        void Select(int delta)
-        {
-            _state = (_state + delta + _world.States.Length) % _world.States.Length;
-            _refresh = true;
-        }
     }
+
+    private void StateDropdown(StackPanel panel) => Dropdown(panel, "State", _world.States.Length, _state,
+        i => $"#{_world.States[i].Id}  {_world.States[i].Name}", i => _state = i);
 
     private void CountriesPanel(StackPanel p)
     {
         var country = Current.Countries[_country];
         var state = _world.States[_state];
-        Label(p, $"{country.Name} / capital #{country.Capital}");
-        Button(p, "Next country", () => { _country = (_country + 1) % Current.Countries.Length; _refresh = true; });
+        Dropdown(p, "Country", Current.Countries.Length, _country,
+            i => $"{Current.Countries[i].Tag}  {Current.Countries[i].Name}", i => _country = i);
+        Label(p, country.Capital == 0 ? "No capital" : $"Capital: #{country.Capital}");
         var tag = Field(p, "Tag", country.Tag);
         var name = Field(p, "Name", country.Name);
         Pair(p, "Rename", () => Edit(_world.SetScenario(_scenario, Current with
@@ -325,18 +386,32 @@ internal sealed partial class WorldEditorScene
             Edit(_world.SetScenario(_scenario, Current with { Countries = Current.Countries.Add(new(tag.Text, name.Text, 0, [])) }));
             _country = Current.Countries.Length - 1;
         });
-        Button(p, _erase ? "Mode: unassign" : "Mode: assign", () => { _erase = !_erase; _refresh = true; });
-        Label(p, $"Selected: {state.Name}");
+        Button(p, _erase ? "Map click: unassign" : $"Map click: assign to {country.Tag}", () => { _erase = !_erase; _refresh = true; });
+        StateDropdown(p);
+        var owner = Current.Countries.FirstOrDefault(n => n.Owns.Contains(state.Id));
+        Label(p, owner == null ? "Unowned" : $"Owner: {owner.Name} ({owner.Tag})");
         Button(p, "Make selected capital", () => Edit(_world.Assign(_scenario, state.Id, _country, true)));
-        Label(p, "Click a state to assign it. Shift-click to select without changing its owner.");
+        Label(p, "Shift-click or search for a state to select it without changing ownership.");
     }
 
     private void ClimatePanel(StackPanel p)
     {
+        var settings = Profile.Simulation;
+        Label(p, "Simulation settings - climate models");
+        Button(p, $"Climate baseline: {(settings.ClimateBaseline ? "on" : "off")}", () =>
+            SelectModels(settings with { ClimateBaseline = !settings.ClimateBaseline }));
+        Button(p, $"Physics-first: {(settings.PhysicsFirst ? "on" : "off")}", () =>
+            SelectModels(settings with { PhysicsFirst = !settings.PhysicsFirst }));
+        void SelectModels(SimulationSettings models)
+        {
+            if (!models.ClimateBaseline && !models.PhysicsFirst)
+                throw new InvalidDataException("Enable the other climate model first.");
+            Change(Profile with { Simulation = models });
+        }
+
         var normal = Profile.Normals[_normal];
         var value = normal.Months[_month];
-        Label(p, normal.Id);
-        Button(p, "Next preset", () => { _normal = (_normal + 1) % Profile.Normals.Length; _refresh = true; });
+        Dropdown(p, "Climate preset", Profile.Normals.Length, _normal, i => Profile.Normals[i].Id, i => _normal = i);
         var label = Field(p, "New preset name", $"Zone-{Profile.Normals.Length + 1}");
         Button(p, "Duplicate as new preset", () =>
         {
@@ -344,14 +419,12 @@ internal sealed partial class WorldEditorScene
             Change(Profile with { Normals = Profile.Normals.Add(normal with { Id = label.Text }) });
             _normal = Profile.Normals.Length - 1;
         });
-        Label(p, CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(_month + 1));
-        Pair(p, "Previous", () => Month(11), "Next", () => Month(1));
+        Dropdown(p, "Month", 12, _month, i => CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(i + 1), i => _month = i);
         var temp = Field(p, "Temperature C", (value.TemperatureC10 / 10m).ToString(CultureInfo.InvariantCulture));
         var rain = Field(p, "Precipitation mm", (value.PrecipitationMm10 / 10m).ToString(CultureInfo.InvariantCulture));
         Pair(p, "Apply month", () => Apply(false), "All months", () => Apply(true));
         Label(p, "Paint this preset. Changes apply to all cells using it. Shift-click to sample.");
 
-        void Month(int step) { _month = (_month + step) % 12; _refresh = true; }
         void Apply(bool all)
         {
             var item = new MonthlyNormal(Tenths(temp), Tenths(rain));
@@ -366,36 +439,41 @@ internal sealed partial class WorldEditorScene
     private void EffectsPanel(StackPanel p)
     {
         var effect = Profile.Layers.ElementAtOrDefault(_layer);
-        Label(p, effect?.Id ?? "No effects");
+        if (effect == null) Label(p, "No effects yet. Choose a template below.");
         if (effect != null)
         {
-            Pair(p, "Next layer", () => { _layer = (_layer + 1) % Profile.Layers.Length; _refresh = true; },
-                "Remove", () => Change(Profile with { Layers = Profile.Layers.RemoveAt(_layer),
+            Dropdown(p, "Effect", Profile.Layers.Length, _layer, i => Profile.Layers[i].Id, i => _layer = i);
+            Button(p, "Remove effect", () => Change(Profile with { Layers = Profile.Layers.RemoveAt(_layer),
                     Bindings = [.. Profile.Bindings.Where(b => b.LayerId != effect.Id)] }));
             var weight = Field(p, "Strength %", (effect.WeightE6 / 10000).ToString(CultureInfo.InvariantCulture));
             var region = Field(p, "Region (blank = global)", effect.Region ?? "");
             Button(p, "Apply strength and scope", () => Change(Profile with { Layers = Profile.Layers.SetItem(_layer,
                 effect with { WeightE6 = Number(weight, 0, 100) * 10000, Region = string.IsNullOrWhiteSpace(region.Text) ? null : region.Text }) }));
         }
+        Dropdown(p, "New effect template", EffectTypes.Length, _effectType, i => EffectTypes[i], i => _effectType = i);
         var shift = Field(p, "New effect (milli-C)", "-3000");
         int Amount() => Number(shift, -30000, 30000);
         var id = $"layer-{Profile.Layers.Length + 1}";
         while (Profile.Layers.Any(l => l.Id == id)) id += "-new";
-        Button(p, "Add local field", () => Add(new DecayingField
+        Button(p, "Add effect", () => Add(_effectType switch
         {
-            Id = id, LabelKey = "environment.residue", Version = 1, BodyId = 0, Cadence = "daily",
-            CapacityUnitsPerCell = 1000, DecayE6 = 5000, SpreadE6 = 10000, AtCapacity = new(Amount()),
-        }));
-        Button(p, "Add 100-year cycle", () => Add(new PeriodicCurve
-        {
-            Id = id, LabelKey = "environment.glacial", Version = 1, BodyId = 0, Cadence = "yearly",
-            InitialPhaseYears = 50, ReferencePhaseYears = 0, PeriodYears = 100, Knots = [new(0, 0), new(50, Amount()), new(100, 0)],
-        }));
-        Button(p, "Add lagged stock", () => Add(new LaggedStock
-        {
-            Id = id, LabelKey = "environment.carbon", Version = 1, BodyId = 0, Cadence = "monthly",
-            ReferenceTonnes = 1000, InitialTonnes = 2000, MonthlyUptakeTonnes = 0, InitialResponseMC = 0,
-            ResponseMonths = 12, Knots = [new(1000, 0), new(2000, Amount())],
+            0 => new DecayingField
+            {
+                Id = id, LabelKey = "environment.residue", Version = 1, BodyId = 0, Cadence = "daily",
+                CapacityUnitsPerCell = 1000, DecayE6 = 5000, SpreadE6 = 10000, AtCapacity = new(Amount()),
+            },
+            1 => new PeriodicCurve
+            {
+                Id = id, LabelKey = "environment.glacial", Version = 1, BodyId = 0, Cadence = "yearly",
+                InitialPhaseYears = 50, ReferencePhaseYears = 0, PeriodYears = 100, Knots = [new(0, 0), new(50, Amount()), new(100, 0)],
+            },
+            2 => new LaggedStock
+            {
+                Id = id, LabelKey = "environment.carbon", Version = 1, BodyId = 0, Cadence = "monthly",
+                ReferenceTonnes = 1000, InitialTonnes = 2000, MonthlyUptakeTonnes = 0, InitialResponseMC = 0,
+                ResponseMonths = 12, Knots = [new(1000, 0), new(2000, Amount())],
+            },
+            _ => throw new InvalidDataException("Unknown effect template."),
         }));
         if (effect != null)
         {
@@ -417,6 +495,13 @@ internal sealed partial class WorldEditorScene
 
     private void PreviewPanel(StackPanel p)
     {
+        if (Current.Environment?.Simulation is { ClimateBaseline: true, PhysicsFirst: true })
+            Pair(p, "Baseline", () => SelectView(false), "Physics-first", () => SelectView(true));
+        void SelectView(bool physics)
+        {
+            _physicsView = physics;
+            _dirty = true;
+        }
         var seed = Field(p, "Seed", (_options?.Seed ?? 7).ToString(CultureInfo.InvariantCulture));
         var days = Field(p, "Days after start", (_options?.Days ?? 365).ToString(CultureInfo.InvariantCulture));
         Pair(p, "With effects", () => Preview(true), "Without", () => Preview(false));
