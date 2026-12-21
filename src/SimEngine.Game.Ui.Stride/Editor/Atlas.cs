@@ -28,7 +28,7 @@ internal sealed class Atlas : IDisposable
     private readonly HashSet<int> _damage = [], _upload = [], _temporary = [];
     private readonly Color[] _tilePixels = new Color[Tile * Tile];
     private EnvironmentProfile? _layout;
-    private Color[] _colors = [], _tints = [];
+    private Color[] _colors = [], _tints = [], _oceanTints = [];
     private (PaintTool Tool, int State, bool Flat, float Land, float Borders, float Overlay) _view;
     public int RedrawnTiles { get; private set; }
     private static readonly Color Water = new(20, 57, 93);
@@ -104,7 +104,7 @@ internal sealed class Atlas : IDisposable
 
     public void Redraw(WorldProject project, Scenario scenario, PaintTool tool, int selected,
         int layer, EnvironmentModel? preview, bool flat, EditChanges? edit, bool physicsView = false, bool surfaceView = false,
-        bool windView = false)
+        bool precipitationView = false)
     {
         var initial = _lastStates.IsDefault;
         Geography(project.States, edit);
@@ -153,6 +153,7 @@ internal sealed class Atlas : IDisposable
         _layout = profile;
         if (layoutChanged) Array.Fill(_cells, -1);
         Color[] tints = [];
+        Color[] oceanTints = [];
         if (layoutChanged && profile?.GridColumns is { } columns)
         {
             var cells = profile.Cells;
@@ -170,9 +171,16 @@ internal sealed class Atlas : IDisposable
         }
         if (overlay > 0 && profile?.GridColumns != null)
         {
+            if (tool == PaintTool.Climate && profile.Version == 1)
+            {
+                var normals = profile.Normals.ToDictionary(n => n.Id, n => n.Months);
+                oceanTints = [.. profile.Cells.Select(c => GlobeSurface.ClimateTint(c.ClimateAt(false, normals[c.Normal!].AsSpan())))];
+            }
             var effect = profile.Layers.ElementAtOrDefault(layer);
             var stations = profile.Stations.ToHashSet();
-            var crossings = profile.Crossings.Select(e => e.A).ToHashSet();
+            var crossings = tool == PaintTool.Weather && profile.Version == 1 && profile.Simulation.PhysicsFirst
+                ? profile.Crossings.Select(e => e.A).ToHashSet() : null;
+            WeatherDay Reading(uint id) => physicsView && preview!.HasComparison ? preview.ComparisonWeather(id) : preview!.Weather(id);
             var deposits = effect is DecayingField f
                 ? f.Initial.Select(d => d.CellId).ToHashSet() : [];
             var mask = effect?.CellIds?.ToHashSet();
@@ -180,33 +188,35 @@ internal sealed class Atlas : IDisposable
             {
                 PaintTool.Climate or PaintTool.Weather when c.Physical != null => GlobeSurface.PhysicalTint(c.Physical),
                 PaintTool.Climate => GlobeSurface.ClimateTint(c.Region),
-                PaintTool.Weather when crossings.Contains(c.CellId) => Color.Gold,
+                PaintTool.Weather when crossings?.Contains(c.CellId) == true => Color.Gold,
                 PaintTool.Weather => c.Monsoon ? new Color(73, 197, 188) : c.RidgeBlockPercent > 0 ?
                     new Color(195, 141, 104) : c.Upwind > c.CellId ? new Color(123, 116, 202) : new Color(82, 139, 186),
                 PaintTool.Reports => stations.Contains(c.CellId) ? Color.Gold : Water,
                 PaintTool.Effects => deposits.Contains(c.CellId) ? new Color(201, 125, 228) :
                     mask?.Contains(c.CellId) == true ? new Color(98, 190, 193) : Water,
-                PaintTool.Preview when windView && preview != null => Rain(preview.Weather(c.CellId)),
+                PaintTool.Preview when precipitationView && preview != null => Rain(Reading(c.CellId)),
                 PaintTool.Preview when preview != null => Color.Lerp(new(72, 142, 212), new(234, 115, 70),
                     Math.Clamp(((surfaceView && preview.Heat(c.CellId) is { } heat ? heat.SurfaceC10 :
-                        (physicsView && preview.HasComparison ? preview.ComparisonWeather(c.CellId) :
-                        preview.Weather(c.CellId)).TemperatureC10) + 200) / 550f, 0, 1)),
+                        Reading(c.CellId).TemperatureC10) + 200) / 550f, 0, 1)),
                 _ => Water,
             })];
         }
-        if (_damage.Count < TileCount && (!_colors.AsSpan().SequenceEqual(colors) || !_tints.AsSpan().SequenceEqual(tints)))
+        if (_damage.Count < TileCount && (!_colors.AsSpan().SequenceEqual(colors) || !_tints.AsSpan().SequenceEqual(tints) ||
+            !_oceanTints.AsSpan().SequenceEqual(oceanTints)))
         {
             for (var i = 0; i < _pixels.Length; i++)
             {
                 var s = _states[i];
                 var c = _cells[i];
                 if (s >= 0 && (s >= _colors.Length || colors[s] != _colors[s]) ||
-                    c >= 0 && overlay > 0 && (c >= _tints.Length || tints[c] != _tints[c]))
+                    c >= 0 && overlay > 0 && (c >= _tints.Length || tints[c] != _tints[c] ||
+                        oceanTints.Length > 0 && (c >= _oceanTints.Length || oceanTints[c] != _oceanTints[c])))
                     _damage.Add(TileAt(i));
             }
         }
         _colors = colors;
         _tints = tints;
+        _oceanTints = oceanTints;
         RedrawnTiles = _damage.Count;
         foreach (var tile in _damage)
         for (var y = 0; y < Tile; y++)
@@ -220,7 +230,8 @@ internal sealed class Atlas : IDisposable
             if (state < 0 && _mask?[i] == true) color = Color.Lerp(Water, landColor, land);
             if (overlay > 0 && _cells[i] >= 0)
             {
-                color = Color.Lerp(color, tints[_cells[i]], overlay * (state < 0 ? 0.6f : 0.86f));
+                var tint = state < 0 && oceanTints.Length > 0 ? oceanTints[_cells[i]] : tints[_cells[i]];
+                color = Color.Lerp(color, tint, overlay * (state < 0 ? 0.6f : 0.86f));
                 if (_cells[i] != _cells[above] || _cells[i] != _cells[left])
                     color = Color.Lerp(color, Color.Black, 0.23f * overlay);
             }
@@ -231,7 +242,7 @@ internal sealed class Atlas : IDisposable
         }
         _upload.UnionWith(_damage);
         _damage.Clear();
-        if (windView && tool == PaintTool.Preview && overlay > 0 && profile != null && preview != null)
+        if (precipitationView && tool == PaintTool.Preview && overlay > 0 && profile?.Planet != null && preview != null)
         {
             foreach (var cell in profile.Cells)
                 if (preview.Heat(cell.CellId) is { } h)

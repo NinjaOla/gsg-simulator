@@ -63,7 +63,7 @@ internal sealed partial class WorldEditorScene : IDisposable
     private SurfaceBrush _surfaceBrush;
     private bool _physicsView;
     private bool _surfaceView;
-    private bool _windView;
+    private bool _precipitationView;
     private Scenario Current => _world.Scenarios[_scenario];
     private EnvironmentProfile Profile => Current.Environment ?? throw new InvalidDataException("Create a grid first.");
 
@@ -145,6 +145,12 @@ internal sealed partial class WorldEditorScene : IDisposable
         else _index?.Refresh(_world, _edits.LastChange);
         _state = Math.Min(_state, _world.States.Length - 1);
         _scenario = Math.Min(_scenario, _world.Scenarios.Length - 1);
+        if (Current.Environment?.Simulation.PhysicsFirst != true)
+        {
+            _physicsView = false;
+            if (_wind >= Winds.Length) _wind = 0;
+        }
+        if (Current.Environment?.Planet == null) _surfaceView = false;
         _country = Math.Min(_country, Current.Countries.Length - 1);
         _normal = Math.Max(0, Math.Min(_normal, (Current.Environment?.Normals.Length ?? 1) - 1));
         _layer = Math.Max(0, Math.Min(_layer, (Current.Environment?.Layers.Length ?? 0) - 1));
@@ -283,7 +289,7 @@ internal sealed partial class WorldEditorScene : IDisposable
         {
             var display = _world.Planetary && _compiled != null ? Current with { Environment = _compiled } : Current;
             _atlas.Redraw(_world, display, _tool, _state, _layer, _preview, _flat, _edits.LastChange, _physicsView, _surfaceView,
-                _windView && display.Environment?.Planet != null);
+                _precipitationView);
             UpdateBorders(scene);
             _buildTiles ??= _atlas.RedrawnTiles;
             _atlas.Outline(_vertices, _flat, !RangeTool);
@@ -326,20 +332,22 @@ internal sealed partial class WorldEditorScene : IDisposable
                         foreach (var edge in _compiled.Crossings.Where(e => e.A == c.CellId || e.B == c.CellId))
                             _inspect.Text += $"\n{(Profile.Crossings.Contains(edge) ? "Manual" : "Relief")} {edge.A}-{edge.B}   crest {edge.CrestM} m   ascent {edge.Ascent(ground.ElevationM)} m   {edge.BlockPercent}% block";
                 }
+                else if (_tool == PaintTool.Climate)
+                    _inspect.Text += $"    #{c.CellId}   Cell preset: {c.Normal}   Region: {c.Region}";
                 else _inspect.Text += $"    #{c.CellId}   {c.Region}   wind from {c.Upwind}";
                 if (_preview != null)
                 {
                     var report = _preview.Inspect(c.CellId);
                     var compare = _physicsView && _preview.HasComparison;
                     var day = compare ? _preview.ComparisonWeather(c.CellId) : report.Day;
-                    var model = compare || !Profile.Simulation.ClimateBaseline ? "Physics-first" : "Baseline";
+                    var model = compare || !Profile.Simulation.ClimateBaseline ? "Physics" : "Predefined";
                     _inspect.Text += $"\n{model} {report.Date:yyyy-MM-dd}   {day.TemperatureC10 / 10m:F1} C";
                     _inspect.Text += _world.Planetary
                         ? $"   {(day.RainMm10 + day.SnowfallMm10) / 10m:F1} mm precip   soil {day.SoilMm10 / 10m:F1} mm"
-                        : $"   {day.RainMm10 / 10m:F1} mm rain   effects {report.Applied.ShiftMC / 1000m:F2} C";
+                        : $"   {day.RainMm10 / 10m:F1} mm rain   {day.SnowfallMm10 / 10m:F1} mm snow   effects {report.Applied.ShiftMC / 1000m:F2} C";
                     if (_tool == PaintTool.Preview && report.Heat is { WaterC10: not null })
                         _inspect.Text += "\nThermal ocean - currents unavailable";
-                    if (_tool == PaintTool.Preview && _windView && report.Heat is { } weather && _compiled != null)
+                    if (_tool == PaintTool.Preview && _precipitationView && report.Heat is { } weather && _compiled != null)
                     {
                         var water = weather.Water;
                         _inspect.Text += $"\nWind E/N {weather.Air.EastMs10 / 10m:F1}/{weather.Air.NorthMs10 / 10m:F1} m/s   pressure {weather.Air.PressureHpa10 / 10m:F1} hPa" +

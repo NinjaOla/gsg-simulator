@@ -43,6 +43,9 @@ internal static class GlobeSurface
             }
             return Texture.New2D(device, Width, Height, PixelFormat.R8G8B8A8_UNorm_SRgb, pixels);
         }
+        // Draw the water beneath every v1 cell, then clip land colours to province polygons.
+        var oceanTints = climate?.WeatherCells.Select(id =>
+            ClimateTint(climate.Cell(id).ClimateAt(false, climate.Region(id).Months.AsSpan()))).ToArray();
         for (var y = 0; y < Height; y++)
         {
             var polar = MathF.Abs(2f * y / Height - 1f);
@@ -53,10 +56,8 @@ internal static class GlobeSurface
                 var lat = 90 - (y + 0.5) * 180 / Height;
                 for (var x = 0; x < Width; x += stride)
                 {
-                    var cell = climate.WeatherCells[climate.WeatherCellIndex((x + stride / 2.0) * 360 / Width, lat)];
-                    var region = climate.Region(cell);
-                    if (region.Surface == ThermalSurface.Ocean)
-                        pixels.AsSpan(y * Width + x, stride).Fill(ClimateTint(region.Name));
+                    var cell = climate.WeatherCellIndex((x + stride / 2.0) * 360 / Width, lat);
+                    pixels.AsSpan(y * Width + x, stride).Fill(oceanTints![cell]);
                 }
             }
             if (y % stride == stride / 2)

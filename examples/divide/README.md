@@ -138,8 +138,9 @@ The automated replay compares every cell, including non-reporting cells.
 ## Edit and reproduce
 
 From the repository root, pass `--editor examples/divide/divide.world.json`
-to Stride. **World → New planetary** starts an ocean grid with generic land
-and ocean materials. **Land** toggles between mask + state and unassigned
+to Stride. For a new physics-only grid, use the `planetary` CLI command below
+and open its project. **World → New globe** uses predefined weather instead.
+**Land** toggles between mask + state and unassigned
 mask only. **Ocean** cuts both land and states. **States** clips to physical
 land without changing it. **Climate** paints elevation or a selected land
 material; an asterisk marks a manual value. The reset brush removes these

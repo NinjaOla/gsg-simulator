@@ -63,10 +63,12 @@ def classify(t, p, latitude):
         if min(p) >= 60:
             return "Tropical rainforest"
         return "Tropical monsoon" if min(p) >= 100 - rain / 25 else "Tropical savanna"
+    short_summer = sum(month >= 10 for month in t) < 4
     if cold < 0:
-        return "Subarctic" if sum(month >= 10 for month in t) < 4 else "Continental"
+        return "Subarctic" if short_summer else "Continental"
     if min(summer) < 40 and min(summer) * 3 < max(winter):
-        return "Mediterranean"
+        # A dry month alone can also occur on cool maritime islands.
+        return "Oceanic" if short_summer else "Mediterranean"
     if min(winter) * 10 < max(summer):
         return "Dry winter"
     return "Humid subtropical" if hot >= 22 else "Oceanic"

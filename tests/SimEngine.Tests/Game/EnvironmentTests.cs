@@ -432,6 +432,32 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void IcelandCoastShowsSeparateLandAndWaterWithoutReplacingItsNormals()
+    {
+        var map = WorldCatalog.Find("world_admin1")!.LoadEnvironment()!;
+        var id = map.WeatherCells[map.WeatherCellIndex(-21.94, 64.15)];
+        var cell = map.Cell(id);
+        var months = map.Region(id).Months;
+        Assert.Equal(ThermalSurface.Coast, cell.Surface);
+        Assert.Equal("Oceanic", cell.ClimateAt(true, months.AsSpan()));
+        Assert.Equal("Temperate ocean", cell.ClimateAt(false, months.AsSpan()));
+        Assert.Equal(10444, months.Sum(m => m.PrecipitationMm10));
+    }
+
+    [Theory]
+    [InlineData(99, false, "Polar ocean")]
+    [InlineData(100, false, "Temperate ocean")]
+    [InlineData(180, false, "Tropical ocean")]
+    [InlineData(180, true, "Monsoon ocean")]
+    public void WaterTintDoesNotUseThePaintedLandPreset(int temperature, bool monsoon, string expected)
+    {
+        var cell = new ClimateCell(1, 0, "Dry coast", 100, "dry", 0, 0, ThermalSurface.Coast, [new(1, 1)], [], Monsoon: monsoon);
+        var months = Enumerable.Repeat(new MonthlyNormal(temperature, 0), 12).ToArray();
+        Assert.Equal("Dry coast", cell.ClimateAt(true, months));
+        Assert.Equal(expected, cell.ClimateAt(false, months));
+    }
+
+    [Fact]
     public void WorldRegionsCoverLandButNotSpaceAndFollowLocalSeasons()
     {
         var world = StaticWorld.Load("world_admin1");

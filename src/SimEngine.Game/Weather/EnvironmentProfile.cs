@@ -21,6 +21,23 @@ public sealed record ClimateCell(uint CellId, uint BodyId, string Region, long A
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PhysicalSurface? Physical { get; init; }
+
+    /// <summary>Display only. A coastline can cross a cell with a single authored weather series.</summary>
+    public string ClimateAt(bool onLand, ReadOnlySpan<MonthlyNormal> months)
+    {
+        if (onLand || Physical != null || Region is "Polar ocean" or "Temperate ocean" or "Monsoon ocean" or "Tropical ocean")
+            return Region;
+        if (months.Length != 12) throw new ArgumentException("Expected twelve monthly normals.", nameof(months));
+        int coldest = int.MaxValue, warmest = int.MinValue;
+        foreach (var month in months)
+        {
+            coldest = Math.Min(coldest, month.TemperatureC10);
+            warmest = Math.Max(warmest, month.TemperatureC10);
+        }
+        if (warmest < 100) return "Polar ocean";
+        if (coldest < 180) return "Temperate ocean";
+        return Monsoon ? "Monsoon ocean" : "Tropical ocean";
+    }
 }
 public sealed record NormalSeries(string Id, ImmutableArray<MonthlyNormal> Months);
 public sealed record InputBinding(string ProducerId, string InputKind, string Scope, string LayerId);

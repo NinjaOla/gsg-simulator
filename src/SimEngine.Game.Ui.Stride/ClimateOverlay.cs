@@ -83,7 +83,7 @@ internal sealed class ClimateOverlay(GraphicsDevice device, ModelComponent earth
             }
             return text;
         }
-        var label = region.Name;
+        var label = picker.OnLand ? region.Name : map.Cell(map.WeatherCells[i]).ClimateAt(false, region.Months.AsSpan());
         var normal = region.Months[date.Month - 1];
         if (picker.SelectedProvince is { } province && map.ProvinceRegions.ContainsKey(province.Id))
         {

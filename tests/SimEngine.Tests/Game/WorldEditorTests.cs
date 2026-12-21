@@ -368,6 +368,69 @@ public sealed class WorldEditorTests : IDisposable
     }
 
     [Fact]
+    public async Task PredefinedWeatherPreservesPaintedLayersAcrossPreviewAndExport()
+    {
+        var project = WorldProject.Create("presets", columns: 8).Paint(ClimateGrid.Brush(30, 20, 12), 1)
+            .PaintClimate(0, [12], 1).PaintWeather(0, [12], WindInput.RainShadow)
+            .PaintWeather(0, [12], WindInput.EastEdge).ToggleStation(0, 13);
+        var scenario = project.Scenarios[0];
+        var effect = new PeriodicCurve
+        {
+            Id = "ice", LabelKey = "environment.glacial", Version = 1, BodyId = 0, Cadence = "yearly",
+            InitialPhaseYears = 1, ReferencePhaseYears = 0, PeriodYears = 2,
+            Knots = [new(0, 0), new(1, -2000), new(2, 0)], CellIds = [13],
+        };
+        var dual = scenario.Environment! with { Simulation = new() { PhysicsFirst = true }, Layers = [effect] };
+        var edits = new WorldEdits(project.SetScenario(0, scenario with { Environment = dual }));
+        edits.Apply(edits.Current.UsePredefinedWeather(0));
+        Assert.True(edits.Undo());
+        Assert.Same(dual, edits.Current.Scenarios[0].Environment);
+        Assert.True(edits.Redo());
+
+        var path = Path.Combine(_temp.FullName, "presets.world.json");
+        edits.Current.Save(path);
+        var reopened = WorldProject.Load(path);
+        using var builder = new PreviewBuilder();
+        builder.Schedule(reopened, reopened.Scenarios[0], new(7, 31, true));
+        PreviewResult? result = null;
+        while (builder.Busy)
+        {
+            result = builder.Poll();
+            await Task.Yield();
+        }
+        var preview = Assert.IsType<EnvironmentModel>(result!.Model);
+        Assert.False(preview.HasComparison);
+        Assert.Throws<InvalidOperationException>(preview.EnableMoistureTracking);
+        Assert.Equal(-2000, preview.Inspect(13).Applied.ShiftMC);
+        Assert.Equal(0, preview.Inspect(14).Applied.ShiftMC);
+
+        var pack = PackExporter.Export(reopened, _temp.FullName);
+        var map = WorldCatalog.ValidateStagedPack(pack, reopened.Id).LoadEnvironment()!;
+        Assert.True(map.Simulation.ClimateBaseline);
+        Assert.False(map.Simulation.PhysicsFirst);
+        Assert.Equal("Desert", map.Cell(13).Normal);
+        Assert.Equal(85, map.Cell(13).RidgeBlockPercent);
+        Assert.Equal(13u, Assert.Single(map.Stations));
+        Assert.Equal(Assert.Single(dual.Crossings), Assert.Single(map.Crossings));
+        var campaign = new EnvironmentModel(map, scenario.StartDate, 7);
+        campaign.AdvanceTo(preview.LastSettledDate);
+        Assert.Equal(map.WeatherCells.Select(preview.Weather), map.WeatherCells.Select(campaign.Weather));
+    }
+
+    [Fact]
+    public void PredefinedSwitchRespectsClimateLocksAndRejectsPlanetaryGrids()
+    {
+        var project = WorldProject.Create("locked", columns: 8);
+        var scenario = project.Scenarios[0];
+        var physics = scenario.Environment! with { Simulation = new() { ClimateBaseline = false, PhysicsFirst = true } };
+        var edits = new WorldEdits(project.SetScenario(0, scenario with { Environment = physics }));
+        var predefined = edits.Current.UsePredefinedWeather(0);
+        edits.SetDisplay(new(new(LayerKind.Climate, scenario.Id), Locked: true));
+        Assert.Throws<InvalidDataException>(() => edits.Apply(predefined));
+        Assert.Throws<InvalidDataException>(() => WorldProject.CreatePlanetary("planet").UsePredefinedWeather(0));
+    }
+
+    [Fact]
     public void OverlappingMasksChangeWeatherOnlyWithinTheirCells()
     {
         var project = WorldProject.Create("masks", columns: 8).Paint(ClimateGrid.Brush(30, 20, 12), 1);

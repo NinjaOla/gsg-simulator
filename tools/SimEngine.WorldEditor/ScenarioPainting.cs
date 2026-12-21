@@ -56,6 +56,15 @@ public sealed partial record WorldProject
         return SetScenario(scenario, Scenarios[scenario] with { Environment = profile with { Stations = stations } });
     }
 
+    public WorldProject UsePredefinedWeather(int scenario)
+    {
+        var current = Scenarios[scenario];
+        if (current.Environment is not { Version: 1, Normals.IsDefaultOrEmpty: false } profile)
+            throw new InvalidDataException("Predefined weather requires a v1 climate with monthly normals.");
+        WorldEdits.Require(this, new(LayerKind.Climate, current.Id), "switch to predefined weather");
+        return SetScenario(scenario, current with { Environment = profile with { Simulation = new() } });
+    }
+
     public WorldProject PaintClimate(int scenario, IEnumerable<int> indices, int normal)
     {
         ArgumentNullException.ThrowIfNull(indices);

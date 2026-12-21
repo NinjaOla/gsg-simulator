@@ -134,8 +134,13 @@ There is no additional greenhouse or glacial shift in this scenario.
   as soil water, runoff or snowpack. Mixed cells retain the land water balance.
 - Thirteen broad climate classes use temperature extremes, rainfall and
   hemisphere-aware seasonality. These are gameplay approximations, not a
-  published Köppen map. A province label is its largest class by area;
+  published Köppen map. The Mediterranean class requires at least four
+  months at or above 10 C; shorter mild maritime summers with a dry month
+  are labelled Oceanic. A province label is its largest class by area;
   normals and daily exposure include **all** intersecting cells.
+- The predefined climate map clips land colours to the coast. Water within
+  mixed cells uses the ocean temperature bands above, not a separate set of
+  normals. Painting still applies to the entire weather cell.
 - Coast, surface response, monsoon influence, prevailing wind and Louisiana
   hurricane exposure are approximations. The grid is coarse, especially on
   mountains and small islands. Named stations represent the nearby grid cell,

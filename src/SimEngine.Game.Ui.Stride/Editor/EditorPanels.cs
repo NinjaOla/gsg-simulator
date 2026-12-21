@@ -16,7 +16,8 @@ internal sealed partial class WorldEditorScene
 {
     private static readonly Color Gold = new(247, 202, 110);
     private static readonly Color Ink = new(12, 26, 43, 247);
-    private static readonly string[] Winds = ["From west", "From east", "Monsoon", "Rain shadow", "East edge", "North edge"];
+    private static readonly string[] Winds = ["From west", "From east", "Monsoon", "Rain shadow"];
+    private static readonly string[] WindsWithEdges = [.. Winds, "East edge", "North edge"];
     private int _edgeBlock = 50, _edgeLift = 1500;
     private static readonly string[] EffectTypes = ["Local field", "100-year cycle", "Lagged stock"];
     private int _effectType;
@@ -118,7 +119,8 @@ internal sealed partial class WorldEditorScene
                 else if (_tool == PaintTool.Climate) ClimatePanel(right);
                 else if (_tool == PaintTool.Weather)
                 {
-                    if (!RangeTool) Dropdown(right, "Weather preset", Winds.Length, _wind, i => Winds[i], i => _wind = i);
+                    var winds = Profile.Simulation.PhysicsFirst ? WindsWithEdges : Winds;
+                    if (!RangeTool) Dropdown(right, "Weather preset", winds.Length, _wind, i => winds[i], i => _wind = i);
                     if (RangeTool || (WindInput)_wind is WindInput.EastEdge or WindInput.NorthEdge)
                     {
                         var block = Field(right, "Cross-flow blocking %", _edgeBlock.ToString(CultureInfo.InvariantCulture));
@@ -129,7 +131,7 @@ internal sealed partial class WorldEditorScene
                             ? "Set the brush, then click a line across links and Apply. Gold shows ridges. Set both to 0 to reset crossed edges to generated relief."
                             : "Physics only. Paint the chosen edge of each cell. Set both to 0 to erase. Gold marks edge owners.");
                     }
-                    else Label(right, "Paint wind, monsoon or 85% ridge blocking. Each stroke replaces the previous wind zone.");
+                    else Label(right, "Paint prevailing wind, monsoon or rain shadow. This changes weather patterns, not monthly averages.");
                     Button(right, "Mark report cells", () => SelectTool(PaintTool.Reports));
                 }
                 else if (_tool == PaintTool.Reports)
@@ -282,7 +284,7 @@ internal sealed partial class WorldEditorScene
         int Columns() => Number(cols, 0, 360);
         Pair(p, "New globe", () => New(WorldProject.Create(id.Text, Radius(), Columns())), "Resize", () =>
             Edit(_world with { RadiusKm = Radius(), RebuildGrid = true }));
-        Pair(p, "New planetary", () => New(WorldProject.CreatePlanetary(id.Text, Radius(), Columns())), "Replace grid", () =>
+        Button(p, "Replace grid", () =>
         {
             Edit(_world.ReplaceGrid(_scenario, Columns()));
             _message.Text = "Replaced climate, report cells and effects in this scenario. Undo to restore.";
@@ -451,18 +453,12 @@ internal sealed partial class WorldEditorScene
             }
             return;
         }
-        var settings = Profile.Simulation;
-        Label(p, "Simulation settings - climate models");
-        Button(p, $"Climate baseline: {(settings.ClimateBaseline ? "on" : "off")}", () =>
-            SelectModels(settings with { ClimateBaseline = !settings.ClimateBaseline }));
-        Button(p, $"Physics-first: {(settings.PhysicsFirst ? "on" : "off")}", () =>
-            SelectModels(settings with { PhysicsFirst = !settings.PhysicsFirst }));
-        void SelectModels(SimulationSettings models)
+        if (Profile.Simulation.PhysicsFirst)
         {
-            if (!models.ClimateBaseline && !models.PhysicsFirst)
-                throw new InvalidDataException("Enable the other climate model first.");
-            Change(Profile with { Simulation = models });
+            Label(p, Profile.Simulation.ClimateBaseline ? "Physics comparison enabled." : "Physics only. Presets are reference values.");
+            Button(p, "Use predefined only", () => Edit(_world.UsePredefinedWeather(_scenario)));
         }
+        else Label(p, "Predefined climate", 18);
 
         var normal = Profile.Normals[_normal];
         var value = normal.Months[_month];
@@ -475,10 +471,10 @@ internal sealed partial class WorldEditorScene
             _normal = Profile.Normals.Length - 1;
         });
         Dropdown(p, "Month", 12, _month, i => CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(i + 1), i => _month = i);
-        var temp = Field(p, "Temperature C", (value.TemperatureC10 / 10m).ToString(CultureInfo.InvariantCulture));
-        var rain = Field(p, "Precipitation mm", (value.PrecipitationMm10 / 10m).ToString(CultureInfo.InvariantCulture));
+        var temp = Field(p, "Mean temperature (C)", (value.TemperatureC10 / 10m).ToString(CultureInfo.InvariantCulture));
+        var rain = Field(p, "Monthly precipitation (mm)", (value.PrecipitationMm10 / 10m).ToString(CultureInfo.InvariantCulture));
         Pair(p, "Apply month", () => Apply(false), "All months", () => Apply(true));
-        Label(p, "Paint this preset. Changes apply to all cells using it. Shift-click to sample.");
+        Label(p, "Paint a whole cell or Shift-click to sample. Blue shows water, not a separate preset. Duplicate before editing a shared preset locally.");
 
         void Apply(bool all)
         {
@@ -552,21 +548,36 @@ internal sealed partial class WorldEditorScene
 
     private void PreviewPanel(StackPanel p)
     {
-        if (Current.Environment?.Planet != null)
+        if (Current.Environment == null)
+        {
+            Label(p, "Set a global grid in World.");
+            return;
+        }
+        if (Profile.Planet != null)
         {
             Pair(p, "Air", () => Surface(false), "Surface", () => Surface(true));
-            Button(p, "Wind + precipitation", () => { _windView = true; _dirty = _refresh = true; }, _windView);
-            Label(p, _windView ? "Gold arrows: wind direction. Dark to blue: 0-20 mm/day." :
+            Button(p, "Wind + precipitation", Precipitation, _precipitationView);
+            Label(p, _precipitationView ? "Gold arrows: wind direction. Dark to blue: 0-20 mm/day." :
                 _surfaceView ? "Surface temperature (C)" : "Air temperature (C)");
+        }
+        else
+        {
+            Pair(p, "Temperature", () => Surface(false), "Precipitation", Precipitation);
+            Label(p, _precipitationView ? "Rain + snow. Dark to blue: 0-20 mm/day." : "Daily mean temperature (C)");
+        }
+        void Precipitation()
+        {
+            _precipitationView = true;
+            _dirty = _refresh = true;
         }
         void Surface(bool surface)
         {
-            _windView = false;
+            _precipitationView = false;
             _surfaceView = surface;
             _dirty = _refresh = true;
         }
-        if (Current.Environment?.Simulation is { ClimateBaseline: true, PhysicsFirst: true })
-            Pair(p, "Baseline", () => SelectView(false), "Physics-first", () => SelectView(true));
+        if (Profile.Simulation is { ClimateBaseline: true, PhysicsFirst: true })
+            Pair(p, "Predefined", () => SelectView(false), "Physics", () => SelectView(true));
         void SelectView(bool physics)
         {
             _physicsView = physics;
@@ -589,11 +600,10 @@ internal sealed partial class WorldEditorScene
                 });
         }
         Button(p, "Rebuild all", () => { _atlas.Invalidate(); SetWorld(true); });
-        Label(p, (_windView && Current.Environment?.Planet != null ? "" : "Blue -20 C to red 35 C. ") +
+        Label(p, (_precipitationView ? "" : "Blue -20 C to red 35 C. ") +
             "Hover to inspect simulated conditions. A preview never changes the project.");
         void Preview(bool effects, int spinUpCycles = 0)
         {
-            if (Current.Environment == null) throw new InvalidDataException("Create a climate grid first.");
             _options = new(ulong.Parse(seed.Text, CultureInfo.InvariantCulture), Number(days, 0, 3660), effects)
                 { SpinUpCycles = spinUpCycles };
             _preview = null;

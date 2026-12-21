@@ -42,14 +42,19 @@ captures the flat editor without keeping a container running.
    picks a state. **Countries** assigns whole states; enter a unique tag and
    name to add a country. Its first assignment becomes its capital. Repair
    any capitals displaced by reassignment before exporting.
-4. **Climate** paints monthly presets. Shift-click samples a cell. Duplicate
-   before changing a shared preset. **Weather** paints independent wind,
-   monsoon or ridge inputs. **Effects** adds a cycle, stock or field; paint
+4. **Climate** paints monthly presets. Land colours stop at the shoreline;
+   blue water in the same cell shares its preset. Shift-click samples a cell. Duplicate
+   before changing a shared preset. **Weather** paints prevailing wind,
+   monsoon or rain shadow independently of monthly averages. **Effects** adds a cycle, stock or field; paint
    masks to constrain effects and deposits to initialize a field.
    **Weather → Mark report cells** lets you click cells to include them in
    weather reports. Gold cells are included; click again to remove one.
    This edits the scenario's existing `stations` list without changing weather.
-   **Preview** compares runs using the same seed.
+   **Preview** shows daily mean temperature or precipitation (rain plus snow).
+   Compare runs with and without effects using the same seed. New globes use
+   predefined weather without a physics simulation. On older v1 grids with
+   physics enabled, **Climate → Use predefined only** keeps the presets, effects,
+   report cells and weather inputs. Physics-only crossings stay stored but inactive.
 5. **Save project** writes editable source. Ctrl+Z/Y undo/redo; Ctrl+S saves
    outside text fields. Modified work is periodically backed up beside the
    project with suffix `.autosave`. Open that file and use **Save as** to
@@ -135,7 +140,8 @@ provinces or a new weather simulator.
 ### Planned planetary profile: playable Divide
 
 The [M3 editor, playable pack and locator](../examples/divide/README.md) are available
-in development builds. Use **New planetary** for a new physics-only project.
+in development builds. Open an existing planetary project or create one with
+`dotnet run --project tools/SimEngine.WorldEditor -- planetary my-world 6371 24 my-world.world.json`.
 **Climate → Planet settings** controls the solar cycle. **Preview → Air / Surface**
 compares the two temperatures without changing the project. **Preview → Wind +
 precipitation** draws daily wind arrows over rain plus snow. Inspect either
