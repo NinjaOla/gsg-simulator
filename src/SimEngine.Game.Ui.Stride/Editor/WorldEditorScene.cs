@@ -25,6 +25,7 @@ internal sealed partial class WorldEditorScene : IDisposable
     private readonly UIPage _page = new();
     private readonly PreviewBuilder _builds = new();
     private PreviewOptions? _options;
+    private SpinUpResult? _spinUp;
     private long _buildStart;
     private long _release;
     private int _dragFrames;
@@ -154,7 +155,7 @@ internal sealed partial class WorldEditorScene : IDisposable
                 _edits.LastChange?.Authored.Contains(new(LayerKind.Land)) == true))
         {
             _preview = null;
-            if (Current.Environment == null) _options = null;
+            if (Current.Environment == null || _options is { SpinUpCycles: > 0 }) _options = null;
             ScheduleBuild(rebuild);
         }
         _dirty = _refresh = true;
@@ -162,6 +163,7 @@ internal sealed partial class WorldEditorScene : IDisposable
 
     private void ScheduleBuild(bool rebuild = false)
     {
+        _spinUp = null;
         _buildStart = _release == 0 ? Stopwatch.GetTimestamp() : _release;
         _requested = Current;
         _compiled = null;
@@ -226,6 +228,13 @@ internal sealed partial class WorldEditorScene : IDisposable
                 if (_builds.Poll() is { } result)
                 {
                     _preview = result.Model;
+                    _spinUp = result.SpinUp;
+                    if (_spinUp is { } spin)
+                    {
+                        _message.Text = $"{(spin.Converged ? "Settled" : "Not settled")} after {spin.Cycles} cycles: " +
+                            $"{spin.HeatDifferenceMJm2:F2} MJ/m2, {spin.StorageDifferenceMm:F2} mm, {spin.WindDifferenceMs:F2} m/s";
+                        _refresh = true;
+                    }
                     _compiled = result.Profile;
                     _dirty |= _preview != null || _world.Planetary;
                     var elapsed = Stopwatch.GetElapsedTime(_buildStart).TotalMilliseconds;

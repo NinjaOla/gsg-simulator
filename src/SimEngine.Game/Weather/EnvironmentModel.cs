@@ -152,6 +152,19 @@ public sealed class EnvironmentModel : IEnvironmentView
         ArgumentNullException.ThrowIfNull(map);
         Map = map;
         Start = start;
+        if (saved == null && map.Initial is { } initial)
+        {
+            if (start != initial.Start || seed != map.InitialSeed)
+                throw new InvalidDataException($"Initial climate requires {initial.Start:yyyy-MM-dd} and seed {map.InitialSeed}.");
+            saved = initial;
+            if (!detailedHeat)
+            {
+                var body = initial.Bodies[0];
+                var heat = body.Heat!;
+                var reports = map.Stations.Select(id => heat.Reports[map.Locations[id].Index]).ToArray();
+                saved = initial with { Bodies = [body with { Heat = heat with { Reports = reports } }] };
+            }
+        }
         LastSettledDate = saved?.LastSettledDate ?? start;
         Bodies = [.. map.Bodies.Select(body => new BodyState(body, start, seed, map.Simulation, detailedHeat))];
         if (map.OceanExperiment) Bodies[0].Weather.Heat!.EnableCirculation();

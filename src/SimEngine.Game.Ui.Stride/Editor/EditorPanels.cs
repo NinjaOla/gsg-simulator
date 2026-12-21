@@ -575,13 +575,27 @@ internal sealed partial class WorldEditorScene
         var seed = Field(p, "Seed", (_options?.Seed ?? (_world.Planetary ? 42UL : 7UL)).ToString(CultureInfo.InvariantCulture));
         var days = Field(p, "Days after start", (_options?.Days ?? 365).ToString(CultureInfo.InvariantCulture));
         Pair(p, "With effects", () => Preview(true), "Without", () => Preview(false));
+        if (Current.Environment is { Planet: not null, Layers.IsEmpty: true, Bindings.IsEmpty: true })
+        {
+            var cycles = Field(p, "Max spin-up cycles (2-100)", (_options is { SpinUpCycles: > 0 } warm ? warm.SpinUpCycles : 12).ToString(CultureInfo.InvariantCulture));
+            Button(p, "Run spin-up", () => Preview(true, Number(cycles, 2, 100)));
+            if (_spinUp is { Initial: { } initial } result)
+                Button(p, $"Export warmed (seed {initial.Seed})", () =>
+                {
+                    if (_spinUp != result || _builds.Busy || seed.Text != initial.Seed.ToString(CultureInfo.InvariantCulture))
+                        throw new InvalidDataException("Run spin-up with the current seed before exporting.");
+                    var folder = Path.Combine(Path.GetDirectoryName(_path) ?? "", _output);
+                    _message.Text = $"Exported {PackExporter.ExportWarmed(_world, folder, Current.Id, result)}";
+                });
+        }
         Button(p, "Rebuild all", () => { _atlas.Invalidate(); SetWorld(true); });
         Label(p, (_windView && Current.Environment?.Planet != null ? "" : "Blue -20 C to red 35 C. ") +
             "Hover to inspect simulated conditions. A preview never changes the project.");
-        void Preview(bool effects)
+        void Preview(bool effects, int spinUpCycles = 0)
         {
             if (Current.Environment == null) throw new InvalidDataException("Create a climate grid first.");
-            _options = new(ulong.Parse(seed.Text, CultureInfo.InvariantCulture), Number(days, 0, 3660), effects);
+            _options = new(ulong.Parse(seed.Text, CultureInfo.InvariantCulture), Number(days, 0, 3660), effects)
+                { SpinUpCycles = spinUpCycles };
             _preview = null;
             ScheduleBuild();
             _dirty = true;

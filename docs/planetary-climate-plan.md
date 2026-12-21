@@ -1,6 +1,6 @@
 # Regional climate simulation for Earth and fantasy worlds
 
-**Status: [M1–M3 implemented, opt-in](../examples/divide/README.md); [M4 evaluated: retain the thermal ocean](#coupled-ocean-decision); M5 proposed.** Simulate how mountain ranges, continents and
+**Status: [M1–M3 implemented, opt-in](../examples/divide/README.md); [M4 evaluated: retain the thermal ocean](#coupled-ocean-decision); [M5 in progress: no rollout](#m5-readiness-results).** Simulate how mountain ranges, continents and
 oceans shape regional climate, not the weather in every valley. Author the
 geography and materials; let the solver determine winds, currents and rain.
 Earth and a fictional map run as separate scenarios using the same code.
@@ -646,6 +646,54 @@ investigate, not a reason to add regional rules.
 | 4A. Thermal ocean | One water material, local heat storage and surface exchange, no currents. | Water heats and cools more slowly than land. Capture a reproducible no-current control. |
 | 4B. Ocean circulation | Test an isolated wind-driven ocean before coupling it to the atmosphere. | No drift at rest, no cross-land flux, bounded motion, gyre response and measured cost versus 4A. |
 | 5. Rollout | Editor spin-up, review of accumulated diagnostics, Earth comparison and release decision. | Same content and seed reproduce the run in both hosting modes. Publish climate errors, performance, ocean decision and limitations before changing defaults. |
+
+### M5 readiness results
+
+**Keep the planetary solver opt-in.** The physical Earth run fails the
+accuracy, wind and daily cost checks. Do not replace shipped v1 or enable
+currents. These measurements concern thermal-only 4A, not the flat M4 fixture.
+
+Use the [reproduction commands](../examples/divide/README.md#reproducing-the-measurements)
+with `WeatherProbe__Seed` set to 42 (default) and 43. The NOAA exporter
+produced 18,048 cells: 10,215 ocean, 3,149 mixed and 4,684 land. Release,
+Windows, 2023-12-31 start, 2024 warm-up, then 3,652 days in 2025–34. The
+calibration uses the standard start, **not** a baked editor state.
+
+| Physical Earth | Air MAE C | Rain + snow MAE mm/month | Himalayan January C | Dry offshore Julys | p95 ms/day |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Seed 42 | 14.46 | 227.08 | −42.58 | 4/10 | 4.82 |
+| Seed 43 | 14.42 | 225.94 | −42.24 | 3/10 | 4.71 |
+
+Seed 42 area-weighted errors (air C / monthly precipitation mm): land
+including mixed cells 13.54 / 163.90, ocean 15.06 / 268.24; absolute latitude
+0–30° 17.04 / 389.47, 30–60° 8.94 / 66.81, 60–90° 20.15 / 40.01.
+The Himalayan sign check passes but the value is far below the −19.4 C
+reference. The measured shipped physics errors were 4.887 C / 64.447 mm.
+
+The `ClimateWind` diagnostic, outside the timing interval, counted 10,446,777
+of 65,911,296 cell-days at or above 50 m/s for seed 42. Both seeds peaked at
+544.94 m/s on 2025-10-27 at cell 193084 (88.542° S). Its east-west neighbours
+are about 5 km away despite roughly 210 km north-south spacing. Investigate the
+pressure gradient on narrow cells and its coupling to evaporation before
+tuning or accepting results. This is a diagnostic, not an established cause.
+
+| Release settlement | Median / p95 ms | Days/s | Allocated B/day | Peak MiB | Initial save B | Weather B |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Shipped Earth dual | 3.079 / 3.807 | 316 | 0 | 322.8 | 32,562,938 | 338,086 |
+| Shipped Earth physics | 2.419 / 3.051 | 403 | 0 | 347.3 | 16,755,382 | 173,090 |
+| Physical Earth 4A seed 42 | 4.005 / 4.818 | 243 | 0 | 392.5 | 34,267,423 | 569,126 |
+| Divide 4A | 0.119 / 0.272 | 6,900 | 0 | 59.6 | 554,898 | 15,630 |
+
+Controls are medians of three runs. Physical Earth is one run per seed;
+another seed-42 run measured 5.027 ms p95. Timing excludes diagnostics.
+
+**Replay:** the Divide gateway test compares serialized public weather against
+an independent offline run at January 31 and July 31. Both in-process and TCP
+loopback match for uninterrupted and reloaded campaigns, including a second
+client. [Editor spin-up](../examples/divide/README.md#optional-editor-spin-up)
+also passes a separate export and save/load test. The native editor spin-up
+screen and shared-session visual route still need inspection. Check held-out
+regions before any tuning decision.
 
 ### Calibration and regression checks
 

@@ -1,11 +1,23 @@
 using System.Text.Json;
+using SimEngine.Game.Weather;
 using SimEngine.Game.Worlds;
 
 namespace SimEngine.WorldEditor;
 
 public static class PackExporter
 {
-    public static string Export(WorldProject project, string output, string? installedRoot = null)
+    public static string Export(WorldProject project, string output, string? installedRoot = null) =>
+        Export(project, output, installedRoot, null, null);
+
+    public static string ExportWarmed(WorldProject project, string output, string scenarioId, SpinUpResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        if (result.Initial == null || !project.Scenarios.Any(s => s.Id == scenarioId && s.Environment != null &&
+            s.StartDate == result.Initial.Epoch)) throw new InvalidDataException("Run spin-up for the current scenario before exporting.");
+        return Export(project, output, null, scenarioId, result.Initial);
+    }
+
+    private static string Export(WorldProject project, string output, string? installedRoot, string? warmed, InitialClimate? initial)
     {
         ArgumentNullException.ThrowIfNull(project);
         CheckId(project.Id);
@@ -66,6 +78,11 @@ public static class PackExporter
                 Write(folder, "countries.json", new CountryFile(scenario.Countries));
                 if (ClimateGrid.Resolve(project, scenario) is { } profile)
                 {
+                    if (scenario.Id == warmed)
+                    {
+                        profile = profile with { InitialClimate = initial };
+                        _ = new EnvironmentModel(new EnvironmentMap(profile), scenario.StartDate, initial!.Seed);
+                    }
                     if (profile.Version == 2 && project.InheritedMaterials is { } inherited)
                         profile = profile with { Materials = [.. profile.Materials.Where(m => !inherited.Contains(m.Id))] };
                     Write(folder, "environment.json", profile);

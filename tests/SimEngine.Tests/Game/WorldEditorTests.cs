@@ -104,6 +104,57 @@ public sealed class WorldEditorTests : IDisposable
     }
 
     [Fact]
+    public async Task WarmedExportMatchesPreviewAndReloadDoesNotResetTheClimate()
+    {
+        var project = Divide.Create();
+        var scenario = project.Scenarios.Single();
+        var start = scenario.StartDate;
+        using var builder = new PreviewBuilder();
+        builder.Schedule(project, scenario, new(42, 0, true) { SpinUpCycles = 12 });
+        PreviewResult? preview = null;
+        while (builder.Busy)
+        {
+            preview = builder.Poll();
+            await Task.Yield();
+        }
+        var result = Assert.IsType<SpinUpResult>(preview!.SpinUp);
+        Assert.True(result.Converged);
+        Assert.InRange(result.HeatDifferenceMJm2, 0, 25);
+        Assert.InRange(result.StorageDifferenceMm, 0, 5);
+        Assert.InRange(result.WindDifferenceMs, 0, 0.25);
+        var pack = PackExporter.ExportWarmed(project, _temp.FullName, scenario.Id, result);
+        var profile = WorldCatalog.ValidateStagedPack(pack, scenario.Id).ReadEnvironment()!;
+        var map = new EnvironmentMap(profile);
+        var campaign = new EnvironmentModel(map, start, 42);
+        var cold = new EnvironmentModel(new(profile with { InitialClimate = null }), start, 42);
+        Assert.Contains(map.WeatherCells, id => campaign.Weather(id) != cold.Weather(id));
+        Assert.Equal(map.WeatherCells.Select(preview.Model!.Weather), map.WeatherCells.Select(campaign.Weather));
+        Assert.Equal(map.Stations.Select(preview.Model.Heat), map.Stations.Select(campaign.Heat));
+        Assert.Throws<InvalidDataException>(() => new EnvironmentModel(map, start, 43));
+        Assert.Throws<InvalidDataException>(() => new EnvironmentModel(map, start.AddDays(1), 42));
+        Assert.Throws<InvalidDataException>(() => new EnvironmentMap(profile with { Planet = profile.Planet! with { AxialTilt = 0 } }));
+
+        var resumed = Reload(map, start, 31);
+        campaign.AdvanceTo(start.AddDays(213));
+        resumed.AdvanceTo(start.AddDays(213));
+        Assert.Equal(map.WeatherCells.Select(campaign.Weather), map.WeatherCells.Select(resumed.Weather));
+        Assert.Equal(map.WeatherCells.Select(campaign.Heat), map.WeatherCells.Select(resumed.Heat));
+    }
+
+    [Fact]
+    public void SpinUpReportsTheRunLimitAndRespectsCustomSolarCycles()
+    {
+        var project = Divide.Create();
+        var scenario = project.Scenarios.Single();
+        var profile = ClimateGrid.Resolve(project, scenario)! with { Planet = new(DayHours: 30, YearDays: 400) };
+        var result = ClimateSpinUp.Run(profile, scenario.StartDate, 42, 2);
+        Assert.Equal(500, result.DaysPerCycle);
+        Assert.False(result.Converged);
+        Assert.Throws<InvalidDataException>(() => PackExporter.ExportWarmed(project, _temp.FullName, scenario.Id, result));
+        Assert.Throws<OperationCanceledException>(() => ClimateSpinUp.Run(profile, scenario.StartDate, 42, 12, new(true)));
+    }
+
+    [Fact]
     public async Task DivideExportsReproduciblyWithDirectionalReliefAndUnassignedIsland()
     {
         var project = Divide.Create();

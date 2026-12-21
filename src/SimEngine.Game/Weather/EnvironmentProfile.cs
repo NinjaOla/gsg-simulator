@@ -95,6 +95,8 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PlanetSettings? Planet { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public InitialClimate? InitialClimate { get; init; }
     public ImmutableArray<uint> Stations { get; init; } = [];
     public ImmutableArray<uint> DisabledProvinces { get; init; } = [];
     public int? GridColumns { get; init; }
@@ -215,12 +217,15 @@ public sealed class EnvironmentMap
     public bool HasNormals { get; }
     public PlanetSettings? Planet { get; }
     internal bool OceanExperiment { get; private init; }
+    internal EnvironmentSnapshot? Initial { get; }
+    internal ulong InitialSeed { get; }
     internal int SolverVersion => OceanExperiment ? 5 : Planet != null ? 4 : Planetary ? 2 : 1;
 
     public static EnvironmentMap ForOceanExperiment(EnvironmentProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
         if (profile.Planet == null) throw new InvalidDataException("Current transport requires planetary heat.");
+        if (profile.InitialClimate != null) throw new InvalidDataException("Ocean comparison requires an uninitialized profile.");
         return new(profile) { OceanExperiment = true };
     }
     public bool Planetary => ProfileHash != null;
@@ -445,6 +450,12 @@ public sealed class EnvironmentMap
         Locations = Bodies.SelectMany((b, body) => b.Cells.Select((c, index) => (c.CellId, body, index)))
             .ToFrozenDictionary(x => x.CellId, x => (x.body, x.index));
         if (planetary) ProfileHash = profile.Fingerprint();
+        if (profile.InitialClimate is { } initial)
+        {
+            Require(Planet != null && Layers.Count == 0 && Bindings.Count == 0, "initial climate requires a layer-free planet");
+            InitialSeed = initial.Seed;
+            Initial = ClimateSpinUp.Read(initial, this, (profile with { InitialClimate = null }).Fingerprint());
+        }
     }
 
     public string LabelKey(string sourceId) => Layers[sourceId].LabelKey;

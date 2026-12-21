@@ -142,6 +142,11 @@ precipitation** draws daily wind arrows over rain plus snow. Inspect either
 end of a crossing for direction, blocking, transmitted fraction and uplift.
 These are read-only results, not authored wind vectors.
 
+**Preview → Run spin-up** compares successive seasonal cycles for layer-free
+planetary profiles. [Export warmed](../examples/divide/README.md#optional-editor-spin-up)
+is separate from ordinary project save and export. It requires convergence
+and binds the initial weather to the selected seed, epoch and compiled profile.
+
 The [planetary climate milestones](planetary-climate-plan.md#6-implementation-order-and-release-gates)
 extend the editor behind a new opt-in profile. Keep the existing monthly
 preset and weather brushes for v1. In the new profile, edit physical land

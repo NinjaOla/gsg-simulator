@@ -2,8 +2,14 @@ using SimEngine.Game.Weather;
 
 namespace SimEngine.WorldEditor;
 
-public sealed record PreviewOptions(ulong Seed, int Days, bool Effects);
-public sealed record PreviewResult(long Revision, EnvironmentModel? Model, int RebuiltCells, EnvironmentProfile? Profile);
+public sealed record PreviewOptions(ulong Seed, int Days, bool Effects)
+{
+    public int SpinUpCycles { get; init; }
+}
+public sealed record PreviewResult(long Revision, EnvironmentModel? Model, int RebuiltCells, EnvironmentProfile? Profile)
+{
+    public SpinUpResult? SpinUp { get; init; }
+}
 
 // The UI thread owns the queue. Only one worker uses the cache, even when
 // several edits arrive while a full grid is being intersected.
@@ -59,8 +65,15 @@ public sealed class PreviewBuilder : IDisposable
             project = project with { RebuildGrid = true };
         var profile = cache.Resolve(project, scenario, edit, token);
         EnvironmentModel? model = null;
+        SpinUpResult? spinUp = null;
         if (profile != null && options != null)
         {
+            if (options.SpinUpCycles != 0)
+            {
+                spinUp = ClimateSpinUp.Run(profile, scenario.StartDate, options.Seed, options.SpinUpCycles, token);
+                if (!spinUp.Converged) return new(revision, null, cache.RebuiltCells, profile) { SpinUp = spinUp };
+                profile = profile with { InitialClimate = spinUp.Initial };
+            }
             if (!options.Effects) profile = profile with { Layers = [], Bindings = [] };
             model = new(new EnvironmentMap(profile), scenario.StartDate, options.Seed, detailedHeat: true);
             for (var day = 1; day <= options.Days; day++)
@@ -69,7 +82,7 @@ public sealed class PreviewBuilder : IDisposable
                 model.AdvanceTo(scenario.StartDate.AddDays(day));
             }
         }
-        return new(revision, model, cache.RebuiltCells, profile);
+        return new(revision, model, cache.RebuiltCells, profile) { SpinUp = spinUp };
     }
 
     public void Dispose()

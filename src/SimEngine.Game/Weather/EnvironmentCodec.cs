@@ -101,7 +101,7 @@ internal sealed record EnvironmentSnapshot(int Version, string WorldId, DateOnly
 
 public sealed class EnvironmentCodec(EnvironmentMap map) : IStateSectionCodec
 {
-    private static readonly JsonSerializerOptions Json = new()
+    internal static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         IgnoreReadOnlyProperties = true,

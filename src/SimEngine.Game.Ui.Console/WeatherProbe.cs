@@ -13,9 +13,11 @@ internal static partial class WeatherProbe
         var map = new EnvironmentMap(profile);
         if (calibrate)
         {
-            Measure(logger, map);
+            var seed = Environment.GetEnvironmentVariable("WeatherProbe__Seed") is { } value
+                ? ulong.Parse(value, System.Globalization.CultureInfo.InvariantCulture) : 42UL;
+            Measure(logger, map, seed);
             if (map.Simulation.ClimateBaseline && map.Simulation.PhysicsFirst)
-                Measure(logger, new EnvironmentMap(profile with { Simulation = profile.Simulation with { ClimateBaseline = false } }));
+                Measure(logger, new EnvironmentMap(profile with { Simulation = profile.Simulation with { ClimateBaseline = false } }), seed);
             return;
         }
         selection ??= path == null ? "137038,137039,137040,137041,136041,134005" : string.Join(',', map.Stations.Take(16));

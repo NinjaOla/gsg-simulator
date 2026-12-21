@@ -251,6 +251,33 @@ Wind moves vapour and exchanges sensible heat across neighbouring cells.
 Station transport is positive for net incoming heat. Cold-water
 reflectance is not a dynamic sea-ice model.
 
+## Optional editor spin-up
+
+In **Preview**, set a nonzero seed and **Max spin-up cycles** (2–100). Choose
+**Run spin-up**. **Days after start** applies to the preview *after* warm-up.
+Only a converged result offers **Export warmed**. **Validate and export**
+still produces a normal cold start. Use a new output directory for each pack.
+
+```powershell
+dotnet run -c Release --project tools\SimEngine.WorldEditor -- spin-up examples\divide\divide.world.json divide 42 12
+```
+
+Append an output directory to export. The command exits 1 at the cycle limit
+without creating a pack. Only layer-free planetary profiles without queued
+inputs are supported. The editor repeats the forcing window ending at the
+scenario epoch, carrying weather, water remainders and random streams forward.
+Earth uses the preceding calendar year; other planets use the shortest whole
+number of solar years ending on a UTC day boundary. Compare successive
+per-cell cycle means, then average absolute differences by area: stored heat
+≤25 MJ/m², soil plus snow ≤5 mm and wind vector change ≤0.25 m/s. These
+are stability tolerances, not accuracy guarantees.
+
+Divide seed 42 settled after eight 365-day cycles: 20.7595 MJ/m², 0.3311 mm,
+0.1186 m/s. Start a warmed pack with **the exported seed and date** (here 42
+and 2023-12-31). Mismatches are rejected. A fresh campaign reads the embedded
+solver snapshot once; loading a saved campaign uses its own state. The
+checked-in Divide pack remains cold.
+
 ## Reproducing the measurements
 
 Run the console in Release. The default probe uses the shipped Earth; set
@@ -278,6 +305,10 @@ retaining NOAA heights and using generic materials instead of the historical
 classifier. Optional `--overrides crossings.json` supplies an independent
 array of `{ "a": 115003, "b": 115004, "crestM": 2100, "liftMetres": 0,
 "blockPercent": 50 }` records. Keep this file when regenerating.
+
+For `--weather-calibration` set `WeatherProbe__Seed` to repeat with a different
+seed (default 42). `ClimateWind` reports the highest daily mean wind and
+the number of cell-days at or above 50 m/s. See the [M5 results](../../docs/planetary-climate-plan.md#m5-readiness-results).
 
 ### M2 measurements (historical)
 

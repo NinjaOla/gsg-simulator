@@ -16,6 +16,8 @@
   <ItemGroup>
     <Content Include="..\Fixtures\packs\test-worlds\scenarios\valleys\*.json"
              TargetPath="Worlds\packs\test-worlds\scenarios\valleys\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\SimEngine.Game\data\mods\divide\**\*.json;..\..\src\SimEngine.Game\data\mods\divide\**\*.geojson"
+             TargetPath="Worlds\packs\divide\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\SimEngine.Contracts\SimEngine.Contracts.csproj" />

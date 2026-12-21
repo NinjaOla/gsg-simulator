@@ -74,6 +74,7 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
         var profile = asset.ReadEnvironment() is not { } original ? null : original with
         {
             WorldId = id,
+            InitialClimate = null,
         };
         if (source == "world_admin1" && profile != null) profile = profile with { GridColumns = 192 };
         var space = SpaceMap.Load(asset);

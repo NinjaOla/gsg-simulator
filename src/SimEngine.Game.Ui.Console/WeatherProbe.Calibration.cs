@@ -9,10 +9,10 @@ namespace SimEngine.Game.Ui.Console;
 
 internal static partial class WeatherProbe
 {
-    private static void Measure(ILogger logger, EnvironmentMap map)
+    private static void Measure(ILogger logger, EnvironmentMap map, ulong seed)
     {
         var start = new DateOnly(2023, 12, 31);
-        var model = new EnvironmentModel(map, start, 42);
+        var model = new EnvironmentModel(map, start, seed);
         model.AdvanceTo(new(2024, 12, 31));
         var cells = map.WeatherCells;
         if (cells.IsEmpty) throw new InvalidDataException("Calibration requires a global grid.");
@@ -21,6 +21,11 @@ internal static partial class WeatherProbe
         var samples = new List<double>(3660);
         long bytes = 0;
         var dryJuly = 0;
+        long extremeDays = 0;
+        double maxSquared = -1;
+        uint peakCell = 0;
+        DateOnly peakDate = default;
+        AirReading peak = default;
         for (var year = 2025; year <= 2034; year++)
         for (var month = 1; month <= 12; month++)
         {
@@ -30,12 +35,21 @@ internal static partial class WeatherProbe
             {
                 var allocated = GC.GetAllocatedBytesForCurrentThread();
                 var timestamp = Stopwatch.GetTimestamp();
-                model.AdvanceTo(new(year, month, day));
+                var date = new DateOnly(year, month, day);
+                model.AdvanceTo(date);
                 samples.Add(Stopwatch.GetElapsedTime(timestamp).TotalMilliseconds);
                 bytes += GC.GetAllocatedBytesForCurrentThread() - allocated;
-                if (!map.HasNormals || model.HasComparison) continue;
+                if (model.HasComparison || !map.HasNormals && map.Planet == null) continue;
                 for (var i = 0; i < cells.Length; i++)
                 {
+                    if (map.Planet != null)
+                    {
+                        var air = model.Heat(cells[i])!.Value.Air;
+                        double squared = (double)air.EastMs10 * air.EastMs10 + (double)air.NorthMs10 * air.NorthMs10;
+                        if (squared >= 500 * 500) extremeDays++;
+                        if (squared > maxSquared) (maxSquared, peak, peakCell, peakDate) = (squared, air, cells[i], date);
+                    }
+                    if (!map.HasNormals) continue;
                     var reading = model.Weather(cells[i]);
                     var index = i * 12 + month - 1;
                     heat[index] += reading.TemperatureC10 / (days * 100d);
@@ -49,7 +63,7 @@ internal static partial class WeatherProbe
         var engine = new SimulationEngine(new SimulationEngineOptions
         {
             StartDate = new DateTimeOffset(start.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
-            Seed = 42, StateSectionCodecs = [new EnvironmentCodec(map)],
+            Seed = seed, StateSectionCodecs = [new EnvironmentCodec(map)],
         }, [new EnvironmentSystem(map)]);
         using var stream = new MemoryStream();
         engine.Save(stream);
@@ -59,7 +73,10 @@ internal static partial class WeatherProbe
         Cost(logger, map.WorldId, model.HasComparison ? "dual" : map.Simulation.PhysicsFirst ? "physics" : "baseline",
             samples[samples.Count / 2], samples[(int)Math.Ceiling(samples.Count * .95) - 1],
             1000 / samples.Average(), bytes / samples.Count, stream.Length,
-            Length(WeatherProjection.Project(model)) - Length(null), process.PeakWorkingSet64);
+            Length(WeatherProjection.Project(model)) - Length(null), process.PeakWorkingSet64, seed);
+        if (maxSquared >= 0)
+            Wind(logger, peakCell, peakDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                Math.Sqrt(maxSquared) / 10, peak.EastMs10 / 10d, peak.NorthMs10 / 10d, extremeDays, (long)cells.Length * samples.Count);
         if (!map.HasNormals || model.HasComparison) return;
         var groups = new Dictionary<string, (double Area, double Heat, double Water)>();
         for (var i = 0; i < cells.Length; i++)
@@ -84,13 +101,16 @@ internal static partial class WeatherProbe
             Controls(logger, heat[himalaya * 12], dryJuly);
     }
 
-    [LoggerMessage(5, LogLevel.Information, "Settlement {World} {Mode} median_ms={Median} p95_ms={P95} days_s={Rate} bytes_day={Allocated} initial_save_bytes={Save} weather_bytes={Wire} peak_bytes={Peak}")]
+    [LoggerMessage(5, LogLevel.Information, "Settlement {World} {Mode} median_ms={Median} p95_ms={P95} days_s={Rate} bytes_day={Allocated} initial_save_bytes={Save} weather_bytes={Wire} peak_bytes={Peak} seed={Seed}")]
     private static partial void Cost(ILogger logger, string world, string mode, double median, double p95, double rate,
-        long allocated, long save, int wire, long peak);
+        long allocated, long save, int wire, long peak, ulong seed);
 
     [LoggerMessage(6, LogLevel.Information, "ClimateMAE {Group} air_c={Heat} precipitation_mm={Water}")]
     private static partial void Error(ILogger logger, string group, double heat, double water);
 
     [LoggerMessage(7, LogLevel.Information, "EarthControls 131045_january_c={January} 137038_dry_julys={Dry}")]
     private static partial void Controls(ILogger logger, double january, int dry);
+
+    [LoggerMessage(10, LogLevel.Information, "ClimateWind cell={Cell} date={Date} peak_m_s={Peak} east_m_s={East} north_m_s={North} days_at_least_50_m_s={Extreme} cell_days={Total}")]
+    private static partial void Wind(ILogger logger, uint cell, string date, double peak, double east, double north, long extreme, long total);
 }

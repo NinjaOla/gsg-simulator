@@ -3,6 +3,7 @@ using System.Diagnostics;
 using SimEngine.Client;
 using SimEngine.Contracts;
 using SimEngine.Contracts.Wire;
+using SimEngine.Game.Weather;
 using SimEngine.Game.Worlds;
 using SimEngine.Networking;
 using Xunit;
@@ -79,6 +80,54 @@ public abstract class GatewayTests : IAsyncLifetime
         static byte[] Encode(WeatherSummary? w) =>
             WireCodec.Encode(new ServerMessages.StreamUpdatePush(new SessionStreamUpdate { Weather = w }));
         Assert.Equal(Encode(summary), Encode(second.Cache.Weather));
+    }
+
+    [Fact]
+    public async Task DivideWeatherMatchesOfflineSettlementAcrossJanuarySaveAndJulyReplay()
+    {
+        var world = StaticWorld.Load("divide");
+        var start = new DateTimeOffset(2023, 12, 31, 0, 0, 0, TimeSpan.Zero);
+        var reference = new EnvironmentModel(world.Environment!, DateOnly.FromDateTime(start.UtcDateTime), 42);
+        var host = await _harness.ConnectAsync("Host", Ct);
+        var listing = await host.CreateGameAsync(new CreateGameRequest
+        {
+            Name = "divide", WorldId = world.WorldId, StartDate = start, Seed = 42,
+        }, Ct);
+        var session = await host.JoinGameAsync(listing.SessionId, world.ContentHash, Ct);
+        await session.UpdateSettingsAsync(new GameSettings { AllowDebugCommands = true }, Ct);
+        await session.StartGameAsync(paused: true, Ct);
+        await using var original = await session.SubscribeAsync(Ct);
+        var january = await session.DebugStepAsync(31 * 24, Ct);
+        Assert.True(original.Cache.WaitForTick(january.TickNumber, WaitTimeout));
+        reference.AdvanceTo(new(2024, 1, 31));
+        var expected = Encode(WeatherProjection.Project(reference));
+        Assert.Equal(expected, Encode(original.Cache.Weather));
+        await session.SaveAsync("january", Ct);
+
+        var other = await _harness.ConnectAsync("Reload", Ct);
+        var loaded = await other.LoadGameAsync("replay", "january", Ct);
+        var replay = await other.JoinGameAsync(loaded.SessionId, world.ContentHash, Ct);
+        var guest = await _harness.ConnectAsync("Observer", Ct);
+        var observer = await guest.JoinGameAsync(loaded.SessionId, world.ContentHash, Ct);
+        await replay.StartGameAsync(paused: true, Ct);
+        await using var resumed = await replay.SubscribeAsync(Ct);
+        await using var shared = await observer.SubscribeAsync(Ct);
+        Assert.Equal(expected, Encode(resumed.Cache.Weather));
+        Assert.Equal(expected, Encode(shared.Cache.Weather));
+
+        var july = await session.DebugStepAsync(182 * 24, Ct);
+        var repeated = await replay.DebugStepAsync(182 * 24, Ct);
+        Assert.Equal(july.TickNumber, repeated.TickNumber);
+        reference.AdvanceTo(new(2024, 7, 31));
+        expected = Encode(WeatherProjection.Project(reference));
+        foreach (var cache in new[] { original.Cache, resumed.Cache, shared.Cache })
+        {
+            Assert.True(cache.WaitForTick(july.TickNumber, WaitTimeout));
+            Assert.Equal(expected, Encode(cache.Weather));
+        }
+
+        static byte[] Encode(WeatherSummary? weather) => WireCodec.Encode(
+            new ServerMessages.StreamUpdatePush(new SessionStreamUpdate { Weather = weather }));
     }
 
     [Fact]
