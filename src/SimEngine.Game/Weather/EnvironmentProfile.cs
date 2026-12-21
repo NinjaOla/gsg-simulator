@@ -217,9 +217,42 @@ public sealed class EnvironmentMap
     public bool HasNormals { get; }
     public PlanetSettings? Planet { get; }
     internal bool OceanExperiment { get; private init; }
+    public bool SeaIceExperiment { get; private init; }
+    public bool PartialIceCover { get; private init; }
+    public bool DirectionalHeat { get; private init; }
+    public bool MovingPressure { get; private init; }
+    public bool SphericalFaces { get; private init; }
+    public bool FourHourTransport { get; private init; }
     internal EnvironmentSnapshot? Initial { get; }
     internal ulong InitialSeed { get; }
-    internal int SolverVersion => OceanExperiment ? 5 : Planet != null ? 4 : Planetary ? 2 : 1;
+    internal int SolverVersion => FourHourTransport ? 11 : SphericalFaces ? 10 : MovingPressure ? 9 : DirectionalHeat ? 8 : PartialIceCover ? 7 : SeaIceExperiment ? 6 :
+        OceanExperiment ? 5 : Planet != null ? 4 : Planetary ? 2 : 1;
+
+    public static EnvironmentMap ForSeaIceExperiment(EnvironmentProfile profile) => ForSeaIceExperiment(profile, false);
+
+    public static EnvironmentMap ForSeaIceExperiment(EnvironmentProfile profile, bool partialCover)
+        => IceMap(profile, partialCover, false, false);
+
+    public static EnvironmentMap ForAirExperiment(EnvironmentProfile profile, bool movingPressure)
+        => IceMap(profile, true, true, movingPressure);
+
+    public static EnvironmentMap ForFaceExperiment(EnvironmentProfile profile)
+        => IceMap(profile, true, false, false, sphericalFaces: true);
+
+    public static EnvironmentMap ForFourHourExperiment(EnvironmentProfile profile)
+        => IceMap(profile, true, false, false, sphericalFaces: true, fourHours: true);
+
+    private static EnvironmentMap IceMap(EnvironmentProfile profile, bool partialCover, bool directional, bool movingPressure,
+        bool sphericalFaces = false, bool fourHours = false)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        if (profile.Planet == null || profile.InitialClimate != null || !profile.Layers.IsDefaultOrEmpty ||
+            profile.Materials.IsDefaultOrEmpty || profile.Materials.Any(m => m is { Ocean: true, Effects: not null }))
+            throw new InvalidDataException("Sea ice requires a cold-start, layer-free planet with an unmodified ocean material.");
+        return new(profile) { SeaIceExperiment = true, PartialIceCover = partialCover,
+            DirectionalHeat = directional, MovingPressure = movingPressure, SphericalFaces = sphericalFaces,
+            FourHourTransport = fourHours };
+    }
 
     public static EnvironmentMap ForOceanExperiment(EnvironmentProfile profile)
     {

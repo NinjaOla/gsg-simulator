@@ -25,6 +25,62 @@ public sealed partial class EarthWeather
     private Transport[] _transport = [];
     private (Int128 Prevailing, Int128 Maritime)[]? _components;
     private Boundary[] _boundaries = [];
+    private double[]? _regionalAir;
+    private double[]? _regionalWeight;
+
+    internal void EnableSphericalFaces(BodyMap body)
+    {
+        foreach (ref var edge in _boundaries.AsSpan())
+        {
+            double length = FaceLengthM(body, edge.A, edge.B);
+            if (edge.Face.Metres <= 0)
+                throw new InvalidDataException("Spherical transport requires distinct, linked cell centres.");
+            edge = edge with { SweepRatio = length * edge.Face.Metres / edge.Area };
+        }
+    }
+
+    internal static double FaceLengthM(BodyMap body, int a, int b)
+    {
+        int columns = body.Columns;
+        double radius = body.Planet!.RadiusKm * 1000d;
+        double Latitude(int i) => body.Cells[i].LatitudeE6 * (Math.PI / 180e6);
+        int gap = Math.Abs(a - b);
+        if (gap == columns)
+            return Math.Tau * radius * Math.Cos((Latitude(a) + Latitude(b)) / 2) / columns;
+        if (a / columns != b / columns || gap != 1 && gap != columns - 1)
+            throw new InvalidDataException("Spherical transport requires adjacent latitude/longitude grid cells.");
+
+        // A longitude face runs between latitude midpoints, or to the pole on the outer rows.
+        double top = a < columns ? Math.PI / 2 : (Latitude(a - columns) + Latitude(a)) / 2;
+        double bottom = a + columns >= body.Cells.Length ? -Math.PI / 2 : (Latitude(a + columns) + Latitude(a)) / 2;
+        return radius * (top - bottom);
+    }
+
+    internal void EnableDirectionalHeat(bool movingPressure)
+    {
+        _regionalAir = new double[_area.Length];
+        _regionalWeight = new double[_area.Length];
+        if (movingPressure) _advectedPressure = new double[_area.Length];
+        foreach (ref readonly var edge in _boundaries.AsSpan())
+        {
+            _regionalWeight[edge.A] += edge.Mixing;
+            _regionalWeight[edge.B] += edge.Mixing;
+        }
+    }
+
+    private void PrepareReturnAir(double[] regional)
+    {
+        // Only open links contribute to the regional background. All samples
+        // are at a common altitude and come from the opening heat stores.
+        Array.Clear(regional);
+        foreach (ref readonly var edge in _boundaries.AsSpan())
+        {
+            regional[edge.A] += edge.Mixing * Heat!.ReducedAirC(edge.B);
+            regional[edge.B] += edge.Mixing * Heat.ReducedAirC(edge.A);
+        }
+        for (int i = 0; i < regional.Length; i++)
+            if (_regionalWeight![i] > 0) regional[i] /= _regionalWeight[i];
+    }
 
     private struct Transport
     {
@@ -34,7 +90,7 @@ public sealed partial class EarthWeather
     }
 
     private readonly record struct Boundary(int A, int B, long Area, int Prevailing, int Maritime,
-        int Mixing, int CoolingFromA, int CoolingFromB, AirLink Face, int Crossing)
+        int Mixing, int CoolingFromA, int CoolingFromB, WindLink Face, int Crossing, double SweepRatio = 1)
     {
         // A flux in thousandths of a tenth of a millimetre over the shared area.
         public Int128 Volume(int flux) => Area <= long.MaxValue / 2_000_000
@@ -163,7 +219,7 @@ public sealed partial class EarthWeather
                 var m = distance[b] > distance[a] ? maritime[a] : distance[a] > distance[b] ? -maritime[b] : 0;
                 var mixing = 600 / Math.Max(neighbors[a].Count, neighbors[b].Count);
                 int Cooling(int source) => WeatherFactors.Round(98 * (ridge?.Ascent(body.Cells[source].Physical?.ElevationM ?? 0) ?? 0), 1000);
-                var face = Heat == null ? default : _airLinks[a].FirstOrDefault(link => link.Index == b);
+                var face = Heat == null ? default : _windLinks[a].FirstOrDefault(link => link.Index == b);
                 boundaries.Add(new(a, b, Math.Min(_area[a], _area[b]), Heat == null ? p * transmission / 10000 : 0,
                     m * transmission / 10000, mixing * transmission / 10000, Cooling(a), Cooling(b), face, crossing));
             }
@@ -206,6 +262,7 @@ public sealed partial class EarthWeather
 
     private void TransportMoisture(int[] vapour)
     {
+        if (_regionalAir != null) PrepareReturnAir(_regionalAir);
         Array.Clear(_transport);
         if (_components != null) Array.Clear(_components);
         foreach (ref readonly var edge in _boundaries.AsSpan())
@@ -224,12 +281,16 @@ public sealed partial class EarthWeather
             if (Heat != null)
             {
                 var face = edge.Face;
-                double fraction = face.Km == 0 ? 0 : ((_travel[a].East + _travel[b].East) * face.East +
-                    (_travel[a].North + _travel[b].North) * face.North) / (200000d * face.Km);
-                // The sum of incident face weights is <= 600 per mille, even at junctions.
-                wind = (int)Math.Round(Math.Clamp(fraction, -1, 1) * edge.Mixing);
+                double fraction = face.Metres == 0 ? 0 : ((_travel[a].East + _travel[b].East) * face.East +
+                    (_travel[a].North + _travel[b].North) * face.North) / (2 * face.Metres);
+                // Limit travel to one link, then limit the swept area to the smaller cell.
+                // The degree-weighted total remains <= 600 per mille at either endpoint.
+                double sweep = Math.Clamp(fraction, -1, 1) * edge.SweepRatio;
+                wind = (int)Math.Round(Math.Clamp(sweep, -1, 1) * edge.Mixing);
                 mixing = edge.Mixing / 6;
-                double joules = Heat.ExchangeJm2(a, b, Math.Abs(wind)) * edge.Area;
+                // Turbulent exchange carries sensible heat as well as vapour, even at zero net drift.
+                double joules = edge.Area * (_regionalAir == null ? Heat.ExchangeJm2(a, b, Math.Abs(wind) + mixing) :
+                    Heat.DirectionalExchangeJm2(a, b, wind, mixing, (_regionalAir[a] + _regionalAir[b]) / 2));
                 left.AirJm2 -= joules / _area[a];
                 right.AirJm2 += joules / _area[b];
             }
@@ -238,6 +299,14 @@ public sealed partial class EarthWeather
             var source = wind >= 0 ? a : b;
             var destination = wind >= 0 ? b : a;
             var strength = Math.Abs(wind);
+            if (_advectedPressure != null && strength > 0)
+            {
+                // Advect a pressure anomaly, not absolute pressure or air mass.
+                // Incoming weights sum to at most 0.6; read only the opening field.
+                var pressure = _adjustment!.AnomalyPa;
+                _advectedPressure[destination] += (pressure[source] - pressure[destination]) *
+                    (strength / 1000d) * edge.Area / _area[destination];
+            }
             if (Heat == null)
             {
                 ref var incoming = ref _transport[destination];
@@ -286,8 +355,12 @@ public sealed partial class EarthWeather
         var vapour = _vapour!;
         var next = _nextVapour;
         var season = Heat?.Season(date) ?? Season(date);
-        DiagnosePressure(season, global, local);
-        TransportMoisture(vapour);
+        if (_fourHour != null) TransportFourHours(vapour, _fourHour);
+        else
+        {
+            DiagnosePressure(season, global, local);
+            TransportMoisture(vapour);
+        }
         for (var i = 0; i < _regions.Length; i++)
         {
             var region = _regions[i];

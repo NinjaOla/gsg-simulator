@@ -9,9 +9,8 @@ namespace SimEngine.Game.Ui.Console;
 
 internal static partial class WeatherProbe
 {
-    private static void Measure(ILogger logger, EnvironmentMap map, ulong seed)
+    private static void Measure(ILogger logger, EnvironmentMap map, ulong seed, DateOnly start)
     {
-        var start = new DateOnly(2023, 12, 31);
         var model = new EnvironmentModel(map, start, seed);
         model.AdvanceTo(new(2024, 12, 31));
         var cells = map.WeatherCells;
@@ -70,7 +69,11 @@ internal static partial class WeatherProbe
         static int Length(WeatherSummary? weather) => WireCodec.Encode(
             new ServerMessages.StreamUpdatePush(new SessionStreamUpdate { Weather = weather })).Length;
         using var process = Process.GetCurrentProcess();
-        Cost(logger, map.WorldId, model.HasComparison ? "dual" : map.Simulation.PhysicsFirst ? "physics" : "baseline",
+        var mode = map.FourHourTransport ? "four-hour" : map.SphericalFaces ? "spherical-faces" :
+            map.MovingPressure ? "moving-pressure" : map.DirectionalHeat ? "directional-heat" :
+            map.PartialIceCover ? "partial-ice" : map.SeaIceExperiment ? "sea-ice" :
+            model.HasComparison ? "dual" : map.Simulation.PhysicsFirst ? "physics" : "baseline";
+        Cost(logger, map.WorldId, mode,
             samples[samples.Count / 2], samples[(int)Math.Ceiling(samples.Count * .95) - 1],
             1000 / samples.Average(), bytes / samples.Count, stream.Length,
             Length(WeatherProjection.Project(model)) - Length(null), process.PeakWorkingSet64, seed);

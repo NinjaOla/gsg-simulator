@@ -272,9 +272,10 @@ per-cell cycle means, then average absolute differences by area: stored heat
 ≤25 MJ/m², soil plus snow ≤5 mm and wind vector change ≤0.25 m/s. These
 are stability tolerances, not accuracy guarantees.
 
-Divide seed 42 settled after eight 365-day cycles: 20.7595 MJ/m², 0.3311 mm,
-0.1186 m/s. Start a warmed pack with **the exported seed and date** (here 42
-and 2023-12-31). Mismatches are rejected. A fresh campaign reads the embedded
+With M5 pressure adjustment and turbulent heat exchange, Divide seed 42 settled
+after eight 365-day cycles: 16.6608 MJ/m², 0.2476 mm, 0.0204 m/s. Start a warmed pack with
+**the exported seed and date** (here 42 and 2023-12-31). Mismatches are
+rejected. A fresh campaign reads the embedded
 solver snapshot once; loading a saved campaign uses its own state. The
 checked-in Divide pack remains cold.
 
@@ -309,6 +310,179 @@ array of `{ "a": 115003, "b": 115004, "crestM": 2100, "liftMetres": 0,
 For `--weather-calibration` set `WeatherProbe__Seed` to repeat with a different
 seed (default 42). `ClimateWind` reports the highest daily mean wind and
 the number of cell-days at or above 50 m/s. See the [M5 results](../../docs/planetary-climate-plan.md#m5-readiness-results).
+
+### Headless daily traces
+
+Both commands accept `WeatherProbe__Seed` and `WeatherProbe__Start` (the
+simulation epoch, default `2023-12-31`). An earlier start extends warm-up;
+it also advances random streams. The monthly probe still reports 2024 and
+calibration still measures 2025–2034. For a warmed pack match its epoch and seed.
+
+To replace monthly summaries with a daily trace, set **both** inclusive
+dates on `--weather-probe`. The solver runs every day from the epoch but
+only logs the selected window. `DailyFrom` must be later than `Start`.
+Example from the repository root after exporting the physical Earth profile:
+
+```powershell
+$env:WeatherProbe__Profile = (Resolve-Path "$env:TEMP\earth-v2.json").Path
+$env:WeatherProbe__Seed = '43'
+$env:WeatherProbe__Cells = '193084,131045'
+$env:WeatherProbe__DailyFrom = '2025-10-27'
+$env:WeatherProbe__DailyThrough = '2025-10-27'
+dotnet run -c Release --project src\SimEngine.Game.Ui.Console -- --weather-probe
+Remove-Item Env:WeatherProbe__DailyFrom, Env:WeatherProbe__DailyThrough
+```
+
+The same variables work on the Aspire `weather-probe` resource; set them
+before starting an isolated AppHost and use an absolute profile path.
+`WeatherProbeRun` identifies world, seed, epoch and reporting window. Join
+daily structured logs on `CellId`, `Date` and `Seed` within one run:
+
+- `DailyWeather` per enabled `Model` (use `physics` with the budgets).
+- `DailyMoisture` for physics: atmospheric depths, signed mixing, pressure
+  and wind. Uplift is already in precipitation.
+- `DailyHeat` and `DailyWater` for planetary physics: heat stores, radiation,
+  sensible exchange, heat transport, latent energy and land/marine water.
+  Divide J/m² by 86,400 for daily mean W/m². Surface–air exchange is internal;
+  do not add it to net column energy. Runoff is in `DailyWeather`.
+
+Expect four rows per cell-day for physical Earth, three for shipped dual
+Earth. Check counts before summing: large traces are better captured from
+the standalone console than a bounded telemetry buffer. Daily options are
+rejected during calibration; no tracing is enabled in normal campaigns.
+
+For planetary profiles set `WeatherProbe__GlobalHeat=true` with a daily
+window to add one `DailyGlobe` per date. It uses **all** cells, not just the
+selected IDs. Compare incident sunlight to irradiance / 4, not to absorbed
+sunlight. Hemisphere means use cell centres, splitting equator cells evenly.
+Global storage change in W/m² equals absorbed minus outgoing plus external,
+latent and transport (divide transport J/m² by 86,400). `NorthImportW` and
+`SouthImportW` sum the sensible atmospheric heat imported into cells centred
+at or beyond 60° in each hemisphere. Positive is poleward. These are watts,
+not W/m²; internal transfers cancel. This scan is for diagnosis, not timing.
+
+`GlobalHeat` also emits `DailyPolarHeat` per date for each nonempty cap
+(`north` or `south`). These are area-weighted **W/m²** over the same cells.
+`SurfaceReflected` is sunlight reflected by the surface, excluding losses
+before light reaches it. `Outgoing` is thermal radiation to space.
+`Storage = Absorbed - Outgoing + SensibleImport + Latent + External`;
+reflection has already been deducted from absorption. Negative storage means
+the column released energy. See the [winter comparison](../../docs/planetary-climate-plan.md#m5-winter-heat-budget).
+
+### Coupled sea-ice experiment
+
+Set `WeatherProbe__SeaIce=true` for `--weather-probe` or `--weather-calibration`
+to run [coupled ice](../../docs/planetary-climate-plan.md#m5-coupled-sea-ice)
+from the scenario start. Use a cold-start, layer-free planetary export with
+an unmodified ocean material, not a warmed pack, v1 Earth or the current
+experiment. No profile setting or game default changes. For matched comparisons
+repeat with `false` (slab), `true` (full cover wherever ice exists) or
+`partial` (evolving ice area), keeping all other inputs fixed. The three
+solvers require their own saves. For example, in a fresh PowerShell session:
+
+```powershell
+$env:WeatherProbe__Profile = (Resolve-Path "$env:TEMP\earth-v2.json").Path
+$env:WeatherProbe__Seed = '42'
+$env:WeatherProbe__SeaIce = 'partial'
+dotnet run -c Release --project src\SimEngine.Game.Ui.Console -- --weather-calibration
+```
+
+In a daily window `DailyIce` adds one record per marine or mixed cell.
+`WaterC` is the liquid reference temperature. `IceC` is absent without ice.
+`CoverPercent` is the closing percentage of the **marine** area, not the
+whole cell. `FloeThicknessM` measures ice where present. `ThicknessM` is
+the marine-area mean (`CoverPercent / 100 × FloeThicknessM`). Like mass,
+cold content and the signed ice correction it is not diluted by the land
+fraction. The correction is already in the
+column heat stores; do not add it to the daily latent flux. `DailyHeat`
+reports the exposed surface, including ice. Use `GlobalHeat=true` for the
+polar transport comparison, then clear it and both daily dates before timing.
+
+### Directional heat and moving pressure
+
+Use the same cold planetary export, `WeatherProbe__SeaIce=partial`, seed
+and dates for all three comparisons. Set `WeatherProbe__AirFlow` to
+`control` (default), `directional` (wind-dependent sensible exchange),
+or `moving` (directional plus an advected pressure anomaly). Both new modes
+are headless experiments, not game settings. They have distinct save identities.
+For a Release calibration in a fresh PowerShell session:
+
+```powershell
+$env:WeatherProbe__Profile = (Resolve-Path "$env:TEMP\earth-v2.json").Path
+$env:WeatherProbe__SeaIce = 'partial'
+$env:WeatherProbe__Seed = '42'
+foreach ($mode in 'control', 'directional', 'moving') {
+    $env:WeatherProbe__AirFlow = $mode
+    dotnet run -c Release --project src\SimEngine.Game.Ui.Console -- --weather-calibration
+}
+```
+
+For the [winter flow comparison](../../docs/planetary-climate-plan.md#m5-directional-heat-and-moving-pressure),
+use the daily probe with `GlobalHeat=true`, `DailyFrom=2024-11-30`,
+`DailyThrough=2034-11-30` and `Cells` set to
+`114001,115001,114146,115146,114172,115172,114180,115180,179000,178000,179045,178045,179090,178090,179135,178135`.
+Pairs are poleward cell first. The first day supplies opening temperatures.
+`DailyHeat` transport is the net over **all** neighbours, not the individual face.
+
+### Spherical boundary comparison
+
+Use the same partial-ice calibration settings, but compare `WeatherProbe__AirFlow=control`
+with `WeatherProbe__AirFlow=faces`. The latter uses the spherical length of
+each shared boundary to calculate the area swept by the daily wind. It does
+not enable directional heat, pressure memory or shorter timesteps. The test
+requires adjacent, distinct latitude/longitude grid cells. Its saves are
+separate from the control. See the [geometry results](../../docs/planetary-climate-plan.md#m5-spherical-boundary-comparison).
+
+### Four-hour atmospheric transport
+
+With `WeatherProbe__SeaIce=partial`, compare `WeatherProbe__AirFlow=faces`
+against `WeatherProbe__AirFlow=four-hour` on the same cold planetary profile.
+The latter runs six four-hour wind and pressure updates **inside** each UTC
+day. Each interval can take multiple conservative transport passes. It does
+not change the game clock, publish six campaign snapshots, or repeat daily
+sunlight, evaporation, precipitation and ice settlement. Pressure is the
+last interval's diagnosis; wind is total displacement divided by one day.
+
+```powershell
+$env:WeatherProbe__Profile = (Resolve-Path "$env:TEMP\earth-v2.json").Path
+$env:WeatherProbe__SeaIce = 'partial'
+$env:WeatherProbe__AirFlow = 'four-hour'
+$env:WeatherProbe__Seed = '42'
+$env:WeatherProbe__Cells = '100080,180090,193084,131045,137038'
+$env:WeatherProbe__DailyFrom = '2025-01-01'
+$env:WeatherProbe__DailyThrough = '2025-01-31'
+$env:WeatherProbe__GlobalHeat = 'true'
+dotnet run -c Release --project src\SimEngine.Game.Ui.Console -- --weather-probe
+```
+
+`DailyTransport` reports the total passes for each day. A pass count above
+six means at least one interval required subdivision. Clear both dates and
+`GlobalHeat` before `--weather-calibration`. The [four-hour experiment](../../docs/planetary-climate-plan.md#m5-four-hour-transport)
+requires its own saves and remains opt-in.
+
+### Offline frozen-column comparison
+
+To reproduce the [polar replay](../../docs/planetary-climate-plan.md#m5-seasonal-sunlight-and-polar-replay)
+from a standalone console with the unmodified physical NOAA export, run:
+
+```powershell
+$env:WeatherProbe__Profile = (Resolve-Path "$env:TEMP\earth-v2.json").Path
+$env:WeatherProbe__Seed = '42'
+$env:WeatherProbe__Start = '2023-12-31'
+$env:WeatherProbe__SeaIce = 'false'
+$env:WeatherProbe__Cells = '100080,103051,106101,109025,112149,180090,183117,186102,189094'
+$env:WeatherProbe__DailyFrom = '2024-12-31'
+$env:WeatherProbe__DailyThrough = '2025-12-31'
+dotnet run -c Release --project src\SimEngine.Game.Ui.Console -- --weather-probe |
+    python tools\polar_replay.py $env:WeatherProbe__Profile
+```
+
+Use Python 3.9+ (standard library only for replay). The opening December 31
+initializes the columns; the following calendar year is measured. Only
+pure-ocean cells remaining in the partially frozen energy range are supported.
+The tool rejects missing or duplicate days and checks its control against
+the game before reporting alternative heat balances. Use a fresh shell for
+calibration to avoid carrying over the probe window.
 
 ### M2 measurements (historical)
 

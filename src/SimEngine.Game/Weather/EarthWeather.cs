@@ -113,6 +113,7 @@ public sealed partial class EarthWeather
             VapourRemainder = _vapour == null ? null : [.. _remainder],
             Heat = Heat?.Capture(),
             Wind = _velocity == null ? null : [.. _velocity],
+            AdvectedPressurePa = _advectedPressure?.ToArray(),
         };
 
     internal void Restore(BodyMap body, WeatherSnapshot saved, DateOnly date)
@@ -162,6 +163,10 @@ public sealed partial class EarthWeather
             !double.IsFinite(v.East) || !double.IsFinite(v.North) || Math.Abs(v.East) > 400000 || Math.Abs(v.North) > 400000) == true)
             throw new InvalidDataException("Invalid planetary wind state.");
         saved.Wind?.CopyTo(_velocity!, 0);
+        if (saved.AdvectedPressurePa?.Length != _advectedPressure?.Length ||
+            saved.AdvectedPressurePa?.Any(p => !double.IsFinite(p) || Math.Abs(p) > 3500.000001) == true)
+            throw new InvalidDataException("Invalid advected pressure state.");
+        saved.AdvectedPressurePa?.CopyTo(_advectedPressure!, 0);
         Heat?.Restore(saved.Heat!, saved.Cells);
         NextDate = date.AddDays(1);
         _upstreamC100 = saved.Upstream;

@@ -1,4 +1,5 @@
 using Akka.Hosting;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -38,11 +39,22 @@ var loggerFactory = telemetry?.Services.GetRequiredService<ILoggerFactory>();
 if (args is ["--weather-probe" or "--weather-calibration"])
 {
     using var fallback = loggerFactory == null ? LoggerFactory.Create(builder => builder.AddSimpleConsole()) : null;
-    WeatherProbe.Run((loggerFactory ?? fallback!).CreateLogger("SimEngine.WeatherProbe"),
-        Environment.GetEnvironmentVariable("WeatherProbe__Cells"), args[0] == "--weather-calibration",
-        Environment.GetEnvironmentVariable("WeatherProbe__Profile"));
-    if (telemetry != null) await telemetry.StopAsync();
-    return 0;
+    try
+    {
+        var config = new ConfigurationBuilder().AddEnvironmentVariables("WeatherProbe__").Build();
+        WeatherProbe.Run((loggerFactory ?? fallback!).CreateLogger("SimEngine.WeatherProbe"),
+            config, args[0] == "--weather-calibration");
+        return 0;
+    }
+    catch (InvalidDataException error)
+    {
+        Console.Error.WriteLine($"Weather probe rejected: {error.Message}");
+        return 1;
+    }
+    finally
+    {
+        if (telemetry != null) await telemetry.StopAsync();
+    }
 }
 
 if (ServerMode.IsRequested(args))

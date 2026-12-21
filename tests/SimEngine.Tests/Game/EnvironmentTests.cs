@@ -1,6 +1,9 @@
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using SimEngine.Game;
 using SimEngine.Game.Seeding;
+using SimEngine.Game.Ui.Console;
 using SimEngine.Game.Weather;
 using SimEngine.Game.Worlds;
 using SimEngine.Ids;
@@ -14,6 +17,131 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
 {
     private static readonly DateTimeOffset EndJanuary = new(2024, 1, 31, 22, 0, 0, TimeSpan.Zero);
     private static readonly DateOnly Start = new(2023, 12, 31);
+
+    private sealed class ProbeLog : ILogger
+    {
+        internal List<(string? Name, Dictionary<string, object?> Fields)> Rows { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel level, EventId id, TState state, Exception? error, Func<TState, Exception?, string> format)
+        {
+            var fields = Assert.IsAssignableFrom<IEnumerable<KeyValuePair<string, object?>>>(state);
+            Rows.Add((id.Name, fields.ToDictionary()));
+        }
+    }
+
+    [Theory]
+    [InlineData("true")]
+    [InlineData("partial")]
+    public void IceProbeReportsMarineStateAndBothPolarHeatImports(string mode)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Worlds", "mods", "divide", "scenarios", "divide", "environment.json");
+        var config = new ConfigurationManager
+        {
+            ["Profile"] = path, ["SeaIce"] = mode, ["Cells"] = "1,85", ["GlobalHeat"] = "true",
+            ["DailyFrom"] = "2024-01-31", ["DailyThrough"] = "2024-01-31",
+        };
+        var log = new ProbeLog();
+        WeatherProbe.Run(log, config, false);
+        var ice = Assert.Single(log.Rows, r => r.Name == "DailyIce").Fields;
+        Assert.Equal(1u, ice["CellId"]);
+        Assert.Equal(-1.8, ice["WaterC"]);
+        Assert.True(Assert.IsType<double>(ice["ThicknessM"]) > 0);
+        var globe = Assert.Single(log.Rows, r => r.Name == "DailyGlobe").Fields;
+        var map = EnvironmentMap.ForSeaIceExperiment(EnvironmentProfile.Read(path), mode == "partial");
+        var model = new EnvironmentModel(map, Start, 42, detailedHeat: true);
+        model.AdvanceTo(new(2024, 1, 31));
+        var reference = model.Heat(1)!.Value.Ice!.Value;
+        Assert.Equal(reference.Coverage * 100, ice["CoverPercent"]);
+        Assert.Equal(reference.FloeThicknessM, ice["FloeThicknessM"]);
+        double Import(int sign) => map.WeatherCells.Where(id => sign * map.Cell(id).LatitudeE6 >= 60_000_000)
+            .Sum(id => model.Heat(id)!.Value.Budget!.Value.TransportJm2 * map.Cell(id).AreaM2) / 86400;
+        Assert.Equal(Import(1), globe["NorthImportW"]);
+        Assert.Equal(Import(-1), globe["SouthImportW"]);
+        var caps = log.Rows.Where(r => r.Name == "DailyPolarHeat").Select(r => r.Fields).ToArray();
+        Assert.Equal(2, caps.Length);
+        foreach (var (name, sign) in new[] { ("north", 1), ("south", -1) })
+        {
+            var cap = Assert.Single(caps, c => Equals(name, c["Cap"]));
+            double Read(string field) => Assert.IsType<double>(cap[field]);
+            var area = map.WeatherCells.Where(id => sign * map.Cell(id).LatitudeE6 >= 60_000_000)
+                .Sum(id => (double)map.Cell(id).AreaM2);
+            Assert.Equal(area, Read("AreaM2"));
+            Assert.Equal(Import(sign) / area, Read("SensibleImport"), 9);
+            Assert.Equal(Read("Absorbed") - Read("Outgoing") + Read("SensibleImport") + Read("External") + Read("Latent"),
+                Read("Storage"), 7);
+            Assert.InRange(Read("SurfaceReflected"), 0, Read("Sun") - Read("Absorbed"));
+        }
+    }
+
+    [Fact]
+    public void DailyProbeReplaysThroughLeapDayAndReportsOnlyTheSelectedWindow()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Worlds", "mods", "divide", "scenarios", "divide", "environment.json");
+        var config = new ConfigurationManager
+        {
+            ["Profile"] = path, ["Seed"] = "43", ["Cells"] = "82,82", ["Start"] = "2023-12-01",
+            ["DailyFrom"] = "2024-02-29", ["DailyThrough"] = "2024-03-01",
+        };
+        var log = new ProbeLog();
+        WeatherProbe.Run(log, config, false);
+        var reference = new EnvironmentModel(new(EnvironmentProfile.Read(path)), new(2023, 12, 1), 43, detailedHeat: true);
+        reference.EnableMoistureTracking();
+        Assert.Equal(9, log.Rows.Count);
+        foreach (var date in new[] { new DateOnly(2024, 2, 29), new DateOnly(2024, 3, 1) })
+        {
+            reference.AdvanceTo(date);
+            var iso = date.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+            var rows = log.Rows.Where(row => Equals(row.Fields.GetValueOrDefault("Date"), iso))
+                .ToDictionary(row => row.Name!, row => row.Fields);
+            Assert.All(rows.Values, fields =>
+            {
+                Assert.Equal(82u, fields["CellId"]);
+                Assert.Equal(43UL, fields["Seed"]);
+            });
+            Assert.Equal(reference.Weather(82).TemperatureC10 / 10d, rows["DailyWeather"]["AirC"]);
+            Assert.Equal(reference.PhysicsBudget(82).ClosingMm10 / 10d, rows["DailyMoisture"]["ClosingMm"]);
+            Assert.Equal(reference.Heat(82)!.Value.Budget!.Value.ClosingJm2, rows["DailyHeat"]["ClosingJm2"]);
+            Assert.Equal(0d, rows["DailyWater"]["LandResidual"]);
+        }
+    }
+
+    [Theory]
+    [InlineData("2024-03-21", 0)]
+    [InlineData("2024-06-21", 1)]
+    [InlineData("2024-09-20", 0)]
+    [InlineData("2024-12-21", -1)]
+    public void DailyGlobeRedistributesSunlightWithoutChangingTheTotal(string date, int season)
+    {
+        var config = new ConfigurationManager
+        {
+            ["Profile"] = Path.Combine(AppContext.BaseDirectory, "Worlds", "mods", "divide", "scenarios", "divide", "environment.json"),
+            ["DailyFrom"] = date, ["DailyThrough"] = date, ["GlobalHeat"] = "true", ["Cells"] = "82",
+        };
+        var log = new ProbeLog();
+        WeatherProbe.Run(log, config, false);
+        var globe = Assert.Single(log.Rows, r => r.Name == "DailyGlobe").Fields;
+        double Read(string field) => Assert.IsType<double>(globe[field]);
+        // Divide has only 12 latitude bands, sampled at their centres.
+        Assert.InRange(Math.Abs(Read("Sun") / Read("Expected") - 1), 0, 0.01);
+        double contrast = Read("North") - Read("South");
+        if (season == 0) Assert.InRange(Math.Abs(contrast), 0, 1e-6);
+        else Assert.True(season * contrast > 200);
+        Assert.InRange(Math.Abs(Read("TransportJm2")), 0, 1e-7);
+        Assert.Equal(Read("Absorbed") - Read("Outgoing") + Read("External") + Read("Latent"), Read("Storage"), 7);
+        Assert.InRange(Read("MaxResidual"), 0, 1e-4);
+    }
+
+    [Theory]
+    [InlineData("2024-02-29", null)]
+    [InlineData("2023-12-31", "2024-01-01")]
+    [InlineData("2024-03-01", "2024-02-29")]
+    [InlineData("2025-02-29", "2025-03-01")]
+    public void DailyProbeRejectsInvalidWindows(string first, string? last)
+    {
+        var config = new ConfigurationManager { ["DailyFrom"] = first, ["DailyThrough"] = last };
+        Assert.Throws<InvalidDataException>(() => WeatherProbe.Run(new ProbeLog(), config, false));
+    }
 
     [Fact]
     public void CellTelemetryCountsSnowAsWetAndReportsClosingSoilNotCumulativeSoil()

@@ -37,6 +37,8 @@ internal sealed record WeatherSnapshot(uint BodyId, int Upstream, int Atlantic, 
     public HeatSnapshot? Heat { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public WindVelocity[]? Wind { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double[]? AdvectedPressurePa { get; init; }
 }
 internal sealed record LayerSnapshot(string Id, CarbonLedger Carbon, long Emitted, long Removed,
     FieldSnapshot[] Field);

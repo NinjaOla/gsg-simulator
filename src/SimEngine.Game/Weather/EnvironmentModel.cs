@@ -135,6 +135,7 @@ public sealed class EnvironmentModel : IEnvironmentView
     public DateOnly? ThermalEpoch => Map.Planet == null ? null : Start;
     public ReadOnlySpan<CrossingFlow> CrossingFlows => Map.Planet == null ? [] : Bodies[0].Weather.Heat!.Crossings;
     public OceanDiagnostics? Ocean => Map.OceanExperiment ? Bodies[0].Weather.Heat!.Diagnostics : null;
+    public int TransportPasses => Bodies[0].Weather.TransportPasses;
     public ThermalReading? Heat(uint cellId)
     {
         var (body, index) = Map.Locations[cellId];
@@ -168,6 +169,10 @@ public sealed class EnvironmentModel : IEnvironmentView
         LastSettledDate = saved?.LastSettledDate ?? start;
         Bodies = [.. map.Bodies.Select(body => new BodyState(body, start, seed, map.Simulation, detailedHeat))];
         if (map.OceanExperiment) Bodies[0].Weather.Heat!.EnableCirculation();
+        if (map.SeaIceExperiment) Bodies[0].Weather.Heat!.EnableSeaIce(map.PartialIceCover);
+        if (map.DirectionalHeat) Bodies[0].Weather.EnableDirectionalHeat(map.MovingPressure);
+        if (map.SphericalFaces) Bodies[0].Weather.EnableSphericalFaces(map.Bodies[0]);
+        if (map.FourHourTransport) Bodies[0].Weather.EnableFourHourTransport(map.Bodies[0]);
         Layers = Bodies.SelectMany(b => b.Layers).ToDictionary(l => l.Rule.Id, StringComparer.Ordinal);
         foreach (var b in map.Bindings.Values) Queues.TryAdd(b.ProducerId, new());
         _drainOrder = [.. Queues.Values];

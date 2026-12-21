@@ -320,14 +320,16 @@ altitude-adjusted annual reference (-0.7 hPa/K, bounded to ±35 hPa). Divide
 the reduced pressure gradient by 1.2 kg/m³. Drag time is 12 hours divided by
 `1 + 3 * windDrag`, blending land and water drag by area. Return acceleration
 is zero. Integrate the constant daily forcing analytically for both velocity
-and distance. Save end velocity; report daily mean wind.
+and distance. Save end velocity; report daily mean wind. M5 now adjusts the
+thermal anomaly spatially **before** differentiating it (see below).
 
 **3B prototype:** project the mean travel of each pair onto their mutual link.
 Replace prevailing and onshore transport on planetary profiles. Limit each
 projection to one link per day, then weight by ridge transmission and the
 larger endpoint degree. The incident weights allow at most 60% advective
-export and 10% turbulent exchange. Heat uses the same wind magnitude and a
-compensating return mass at the receiver's temperature, comparing air at
+export and 10% turbulent exchange. Heat uses the same wind magnitude plus
+the turbulent exchange fraction (M5), with a compensating return mass at
+the receiver's temperature, comparing air at
 common altitude. This is sensible heat exchange, not a second momentum layer.
 `TransportJm2` is signed and separate from external sources.
 
@@ -649,15 +651,18 @@ investigate, not a reason to add regional rules.
 
 ### M5 readiness results
 
-**Keep the planetary solver opt-in.** The physical Earth run fails the
-accuracy, wind and daily cost checks. Do not replace shipped v1 or enable
-currents. These measurements concern thermal-only 4A, not the flat M4 fixture.
+**M5 remains open. Keep the planetary solver opt-in.** Pressure adjustment
+removed the extreme daily winds in both runs, but accuracy, regional and
+cost gates still fail. Do not replace shipped v1 or enable currents. These
+measurements concern thermal-only 4A, not the flat M4 fixture.
 
 Use the [reproduction commands](../examples/divide/README.md#reproducing-the-measurements)
 with `WeatherProbe__Seed` set to 42 (default) and 43. The NOAA exporter
 produced 18,048 cells: 10,215 ocean, 3,149 mixed and 4,684 land. Release,
 Windows, 2023-12-31 start, 2024 warm-up, then 3,652 days in 2025–34. The
 calibration uses the standard start, **not** a baked editor state.
+
+#### Original baseline
 
 | Physical Earth | Air MAE C | Rain + snow MAE mm/month | Himalayan January C | Dry offshore Julys | p95 ms/day |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -673,9 +678,7 @@ reference. The measured shipped physics errors were 4.887 C / 64.447 mm.
 The `ClimateWind` diagnostic, outside the timing interval, counted 10,446,777
 of 65,911,296 cell-days at or above 50 m/s for seed 42. Both seeds peaked at
 544.94 m/s on 2025-10-27 at cell 193084 (88.542° S). Its east-west neighbours
-are about 5 km away despite roughly 210 km north-south spacing. Investigate the
-pressure gradient on narrow cells and its coupling to evaporation before
-tuning or accepting results. This is a diagnostic, not an established cause.
+are about 5 km away despite roughly 210 km north-south spacing.
 
 | Release settlement | Median / p95 ms | Days/s | Allocated B/day | Peak MiB | Initial save B | Weather B |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -687,13 +690,474 @@ tuning or accepting results. This is a diagnostic, not an established cause.
 Controls are medians of three runs. Physical Earth is one run per seed;
 another seed-42 run measured 5.027 ms p95. Timing excludes diagnostics.
 
+#### M5 pressure adjustment
+
+Regenerated the physical NOAA profile outside shipped data and reproduced
+the peak on **both** seeds. At the peak, seed 42 had west/centre/east reduced
+pressure anomalies of +3460/+3030/+2640 Pa. The integer cosine and whole-km
+distance gave 4 km instead of 5.30 km per link. The resulting east acceleration
+was 820 / (2 × 4000 × 1.2) = 0.0854 m/s². Even exact geometry gives 0.0645
+m/s²: the thermal proxy was sustaining a local contrast as a column pressure
+force for an entire day. The Pa conversion, signed rotation and analytic drag
+response were consistent with that force. The peak column was frozen with
+zero evaporation. In contrast, from 2025-10-28 through 11-27, 83,215 of 86,268
+extreme cell-days were within 30° of the equator, averaging 25.97 mm/day
+evaporation there. Wind boosts evaporation, and condensation heats the next
+pressure source. Polar geometry alone cannot explain these events.
+
+Use a diagnostic damped gravity-wave balance, not a wind limit. The pressure
+source is still −70 Pa/K (±3500 Pa), excluding static terrain pressure.
+Approximate `p − div(L² grad p) = source` by successive meridional and zonal
+solves. `L = c / sqrt(f² + r²)` uses a first baroclinic wave speed assumption
+of 50 m/s and a 12-hour free-column relaxation time `1/r` (the undisturbed
+drag timescale). This represents pressure relief by horizontal divergence
+before daily momentum integration. It is not a second rotation of the wind.
+The latitude solve uses spherical band areas and no flux through the poles;
+longitude is periodic. A four-cell wave is attenuated by `1/(1 + 2 L²/dx²)`
+while a uniform field is unchanged. This closure and its length scale still
+need independent validation. Use unrounded Pa and metric links for forces,
+the same links for transport, and rounded adjusted pressure for humidity and
+reports. No new saved state. The dry synthetic ring at 89° S previously gave
+481.59 m/s; the regression now checks the analytical response there and at
+30° N, including the seam. The original peak cell/date now gives 7.63 m/s
+for seed 42 (−1.4 east, +7.5 north).
+
+Same exported grid, dates and Release console as above, first run per seed
+before → after. Both new maxima were at 189086 on 2034-01-19. Each seed
+measured 65,911,296 cell-days. A second adjusted run matched all eight
+climate records per seed; p95 varied to 4.484 / 4.375 ms for 42 / 43.
+
+| Seed | Peak m/s | Cell-days ≥50 m/s | Air MAE C | Precipitation MAE mm/month | Himalayan Jan C | Dry offshore Julys | p95 ms/day |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 42 | 544.94 → 25.70 | 10,446,777 → 0 | 14.46 → 10.61 | 227.08 → 81.18 | −42.58 → −46.08 | 4 → 2 | 3.929 → 3.869 |
+| 43 | 544.94 → 25.70 | 10,417,877 → 0 | 14.42 → 10.61 | 225.94 → 81.16 | −42.24 → −46.07 | 3 → 6 | 3.797 → 4.065 |
+
+Seed 42 adjusted MAE (C / mm per month): land including mixed 11.32 / 78.91,
+ocean 10.15 / 82.66; 0–30° 10.00 / 111.74, 30–60° 8.07 / 53.01,
+60–90° 20.50 / 40.15. The polar band and Himalayan cold bias worsened.
+Both seeds miss the global **<3 C** and **<45 mm/month** targets. Dry Julys
+are seed-sensitive. Check high-latitude heat storage and the tropical moisture
+cycle against held-out regions before tuning.
+
+Separate seed-42 warm-up controls (2024 rain + snow, mm; not ten-year means):
+
+| Cell(s), in order | January before → after | July before → after | July normal |
+| --- | --- | --- | --- |
+| Mumbai offshore / coast 137038–39 | 192.2 / 380.4 → 50.6 / 0 | 301.3 / 0 → 72.1 / 191.2 | 504.4 / 483.1 |
+| Inland 137040 / 137041 / 136041 | 59.3 / 0 / 0 → 17.2 / 25.1 / 16.2 | 0 / 0 / 0 → 130.7 / 123.6 / 63.7 | 383.9 / 235.3 / 235.7 |
+| Sahara 134005 | 104.8 → 15.2 | 155.5 → 113.9 | 0.3 |
+| Norway 115003 / 115004 | 0.5 / 5.3 → 5.3 / 7.8 | 0 / 18.4 → 0 / 4.2 | 62.9 / 63.1 |
+| Himalaya 132045 / 131045 | 1.9 / 2.1 → 1.9 / 2.4 | 0 / 17.3 → 197.5 / 41.8 | 420.7 / 386.1 |
+
+Offshore July evaporation fell from 605.2 to 112.7 mm. Rain now extends
+inland, but India is still dry and the Sahara far too wet. July uplift at
+132045 rose from 0 to 9.3 mm. Both ridge pairs reverse mean winds between
+January and July after adjustment. All 156 station-months per run (these ten
+plus 193083–85) had continuous moisture storage and zero residual,
+ventilation and overflow.
+
+Fresh shipped dual p95 was 2.809 ms/day (physics 2.181). Both adjusted runs
+exceed that and the earlier 3.807 ms/day dual control; both allocated zero
+bytes per measured day. A separate seed-42 `dotnet-trace` sampled-thread-time
+run ranked surface settlement and moisture transport ahead of wind integration
+and pressure adjustment in exclusive simulation samples. Not a CPU percentage
+or a timing run; no performance optimization in this change.
+
+#### M5 daily budgets and turbulent heat exchange
+
+Use the [headless daily trace](../examples/divide/README.md#headless-daily-traces)
+with the same physical profile. For seed 42 compare `Start` 2023-12-31 and
+2013-12-31, `DailyFrom` 2025-01-01 and `DailyThrough` 2025-12-31. Cells:
+`193084,100080,131045,132045,137038,137039,137040,137041,136041,134005,115003,115004,146135,180090,120088,151030`.
+Across both starts before and after the change (23,360 cell-days), atmospheric
+and land residuals were zero, storage was continuous and absolute heat
+residual stayed below 0.000003 J/m². Verified structured export separately
+on an isolated Aspire probe for seed 43, cells 193084 and 131045, 2025-10-27.
+
+At rest, turbulent air exchange transported vapour but **no sensible heat**.
+The new regression starts with zero pressure departure and different column
+temperatures. An open face now transfers heat down the temperature gradient;
+blocking the links removes that transfer. Use the existing turbulent fraction
+alongside absolute drift in the equal-and-opposite heat exchange, with no new
+coefficient or saved state. This corrects an inconsistency, not the entire bias.
+
+Release 2025–34 calibration, pressure adjustment → plus turbulent heat:
+
+| Seed / warm-up | Air MAE C | Precipitation MAE mm/month | Himalayan Jan C | Dry offshore Julys | Peak m/s | New p95 ms/day |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 42 / 1 year | 10.61 → 10.38 | 81.18 → 79.87 | −46.08 → −45.58 | 2 → 2 | 25.70 → 25.30 | 5.81; repeat 4.59 |
+| 43 / 1 year | 10.61 → 10.38 | 81.16 → 79.86 | −46.07 → −45.58 | 6 → 4 | 25.70 → 25.20 | 4.90; repeat 4.45 |
+| 42 / 11 years | 11.46 → 11.20 | 85.06 → 84.03 | −48.14 → −47.56 | 0 → 0 | 26.00 → 25.60 | 4.51 |
+
+Zero cell-days ≥50 m/s and zero measured allocations/day in all three new
+runs. Standard repeats reproduced all eight climate records per seed. The
+fresh shipped dual p95 was 3.51 ms/day; timing varies but still fails. No
+optimization or default change. Seed 42 standard land/ocean MAE: 10.91 / 77.18
+and 10.04 / 81.63. By absolute latitude: 9.80 / 109.17, 7.90 / 53.01,
+19.93 / 40.15. Eleven warm-up years increased polar air MAE to 21.90 C.
+The earlier epoch changes random stream positions too; this is a sensitivity
+check, not proof of equilibrium.
+
+**Remaining diagnosis:** in January 2025 at 100080 the adjusted one-year
+run received only 1.5 W/m² in transport against 123.0 outgoing and no sun.
+July air was −24.2 C (normal +0.9), falling to −35.7 after the longer warm-up.
+At 131045 January absorption dropped from 155.3 to 120.6 W/m² with the
+longer warm-up, despite increased transport (4.3 → 24.4 W/m²). Check snow
+and sea-ice albedo, ocean storage below freezing and poleward heat transport
+separately. For moisture, July 2025 offshore 137038 exported 16.6 mm net
+by mixing and received only 32.0 mm rain versus 504.4 normal. Inland 137040
+received 60.2 mm; Sahara 134005 received none. Check multi-year seasonal
+convergence and humidity before changing evaporation or precipitation rules.
+**M5 remains open.**
+
 **Replay:** the Divide gateway test compares serialized public weather against
 an independent offline run at January 31 and July 31. Both in-process and TCP
 loopback match for uninterrupted and reloaded campaigns, including a second
 client. [Editor spin-up](../examples/divide/README.md#optional-editor-spin-up)
-also passes a separate export and save/load test. The native editor spin-up
-screen and shared-session visual route still need inspection. Check held-out
-regions before any tuning decision.
+also passes a separate export and save/load test. The adjusted headless Divide
+seed 42 warmed export settled in eight cycles (16.6608 MJ/m², 0.2476 mm,
+0.0204 m/s). The native editor spin-up screen and shared-session visual route
+still need inspection in an isolated client.
+
+#### M5 seasonal sunlight and polar replay
+
+**The seasonal redistribution works.** On physical NOAA Earth, seed 42,
+2023-12-31 start, `GlobalHeat=true` over all 366 days of 2024 gave a global
+incident mean of 340.242 W/m² (daily range 340.235–340.248; circular-orbit
+expectation 1361 / 4 = 340.25). March 21 and September 20 were the model's
+equinoxes: both hemispheres 340.235. June 21 north/south was 475.609 / 204.886;
+December 21 reversed those values. Absorbed global sunlight differed (246.98
+versus 249.35) as surface reflectivity changed. Peak absolute daily heat
+residual was below 0.000004 J/m²; net area-weighted atmospheric transport
+was below 0.000000001 J/m² in magnitude. These checks do not test eccentricity.
+
+**Freezing matters, but converting the cold store directly to ice fails.**
+The [offline replay](../examples/divide/README.md#headless-daily-traces)
+uses nine pure-ocean cells, 2025, and the preceding December 31 closing state.
+Hold recorded absorbed sunlight, precipitation and latent fluxes fixed;
+recompute radiation and sensible exchange. The control matched each day's
+closing energy within 0.001 J/m² and displayed air to rounding. Each experiment
+closed within 0.0001 J/m². These are equally weighted cell/month air MAEs
+against NOAA, **not** global calibration or coupled predictions.
+
+| Column experiment | Seed 42 | Seed 43 | Seed 42, 2013 start |
+| --- | ---: | ---: | ---: |
+| Existing slab | 12.56 | 12.56 | 20.15 |
+| Slab without recorded sensible transport | 12.69 | 12.70 | 20.70 |
+| Phase change alone | 10.55 | 10.55 | 10.54 |
+| Phase change + insulating skin | 28.61 | 28.61 | 29.76 |
+| Insulating skin without sensible transport | 27.06 | 27.07 | 29.67 |
+| Resistance of 1 m of ice, same energy | 11.70 | 11.70 | 11.69 |
+
+Phase change holds the interface at −1.8 C while the latent reservoir
+changes. At 334 kJ/kg and 917 kg/m³, the opening deficit implies roughly
+8–16 m of ice (15–25 m after the longer warm-up). A massless skin conducting
+2.2 W/(m K) through that thickness isolates the winter atmosphere too much.
+Seed 42 Arctic 100080 July improved from −24.19 to −2.31 C, but southern
+180090 July fell from −21.18 to −68.47 C. Using only 1 m of thermal resistance
+still gave −42.17 C there. Removing recorded transport does not simulate a
+stronger circulation or recompute wind and moisture feedback.
+
+**Decision:** keep the fixed-forcing experiments offline. Test evolving ice
+from the start instead of converting an already supercooled store.
+
+#### M5 coupled sea ice
+
+**Do not adopt yet.** The [opt-in probe](../examples/divide/README.md#coupled-sea-ice-experiment)
+corrects supercooled liquid but overcools winter air. Shipped Earth, the
+standard planetary slab and the separate current experiment remain unchanged.
+
+Start with liquid no colder than the −1.8 C interface and no ice. This is a
+different initial energy, not a conversion of an old save. Per marine m² the
+liquid-equivalent store is `Cw × Tw`; ice subtracts `334000 × mass + cold`
+joules. The finite reservoir has `Cw / 4100` kg/m². Covered tiles exchange
+heat with air through an ice layer (2100 J/kg/K, 917 kg/m³, basal conductance
+2.2 W/m/K divided by thickness). Solve implicitly with the shared air column;
+use available heat to warm ice, melt it, then warm liquid. Fusion is internal
+to stored energy, not a second precipitation flux. The surface reading uses
+ice where present. Ice mass and cold content reload only with the matching
+experimental solver, not a slab, currents or a warmed editor snapshot.
+
+Regenerated physical NOAA Earth, Windows Release, 2025–34, same starts and
+seeds as the turbulent exchange comparison. All runs had zero cell-days at
+or above 50 m/s and zero measured allocations per day.
+
+| Solver / seed / warm-up | Air MAE C | Precipitation MAE mm/month | 60–90° air MAE C | Peak m/s | p95 ms/day |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Slab 42 / 1 year | 10.38 | 79.87 | 19.93 | 25.30 | 4.76 |
+| Ice 42 / 1 year | 10.68 | 79.61 | 22.37 | 17.20 | 5.79; repeat 5.18 |
+| Ice 43 / 1 year | 10.69 | 79.60 | 22.37 | 17.20 | 4.94 |
+| Ice 42 / 11 years | 11.17 | 83.58 | 22.61 | 20.41 | 4.83 |
+
+Seed 42 repeated all eight climate records exactly. Initial save size rose
+from 34,268,046 to 36,470,854 bytes. Standard ice seeds gave Himalayan
+January −45.59 C and 2 / 3 dry offshore Julys. Across 2024–25 the maximum
+absolute daily ice-run heat residual on the grid was below 0.000005 J/m²;
+all 8,041 sampled cell-days (nine replay cells plus 131045 and 137038) had
+continuous heat and zero land and atmospheric water residuals.
+
+For the same nine ocean cells in 2025, monthly air MAE rose from 12.56 to
+17.12 C. At 100080, ice ranged from 2.22 to 3.71 m. July air improved from
+−24.19 to −2.50 C but January fell from −29.48 to −51.59 C. Southern 180090
+July fell from −21.18 to −40.13 C. Mean 2025 atmospheric sensible heat import
+into cells centred beyond 60° increased from 0.123 to 0.141 PW north and
+0.076 to 0.183 PW south. These exclude latent and ocean transport. Greater
+import did not prevent winter cooling. This control assumes uniform cover
+even for thin ice, fixed ocean mass and no currents.
+
+#### M5 partial ice cover
+
+`WeatherProbe__SeaIce=partial` adds one saved fraction of **marine area**
+to the coupled experiment. Growth in open water spreads ice at a representative
+0.5 m formation thickness, limited by both net new mass and energy lost by
+open water. This thickness is a modelling assumption, not a regional fit.
+Basal growth thickens existing floes. During melt, area scales by the square
+root of the remaining mass ratio so thickness and area both decline. Bare
+water has zero cover; area cannot exceed the marine tile or require more
+than the local mixed-layer inventory. No calendar or hemisphere rules.
+
+Opening coverage weights shortwave absorption, emitted longwave and sensible
+exchange with one air column. Conduction uses floe thickness, not volume per
+tile area. `DailyIce` gives closing coverage and both thicknesses. The model
+still has no ice drift, ocean currents or explicit evaporation below 0 C.
+Partial saves use their own solver identity; full-cover and slab saves keep
+their prior meanings.
+
+Windows Release physical Earth, 2025–34. Same starts, seeds and grid as above:
+
+| Mode / seed / warm-up | Air MAE C | Precipitation MAE mm/month | 60–90° air MAE C | Peak m/s | p95 ms/day |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Full cover 42 / 1 year | 10.68 | 79.61 | 22.37 | 17.20 | 4.38 |
+| Partial 42 / 1 year | 10.34 | 79.43 | 21.04 | 16.70 | 4.38; repeat 5.22 |
+| Partial 43 / 1 year | 10.34 | 79.40 | 21.04 | 16.70 | 4.46 |
+| Partial 42 / 11 years | 10.84 | 83.28 | 21.52 | 20.11 | 4.83 |
+
+All measured zero cell-days ≥50 m/s and zero allocated bytes/day. Seed 42
+reproduced all eight climate records. Standard partial runs still had 2 / 4
+dry offshore Julys and Himalayan January air near −45.6 C. The original slab
+still has lower polar error (19.93 C) despite its supercooled water.
+
+For seed 42 in 2025, the nine ocean cells improved from 17.12 to 15.48 C
+monthly MAE. At 100080 cover varied from 75.47% to 100%, reaching at least
+99% on 270 days. January air warmed from −51.59 to −48.08 C; July changed
+from −2.50 to −2.45 C. At 180090 cover ranged from zero to full; July air
+warmed from −40.13 to −36.46 C. Net annual mean sensible import was 0.139 PW
+north and 0.159 PW south. Of 7,310 marine station-days in 2024–25, 4,109 had
+partial cover. Area × floe thickness matched equivalent thickness throughout.
+All 8,041 sampled cell-days had continuous heat and zero atmospheric and land
+water residuals. Maximum absolute daily heat residual across the entire grid
+was below 0.000006 J/m².
+
+**Keep partial cover experimental and M5 open.** The remaining winter bias
+persists even with seasonal open water.
+
+#### M5 winter heat budget
+
+Run the [daily probe](../examples/divide/README.md#headless-daily-traces)
+with `WeatherProbe__GlobalHeat=true`, the physical NOAA export, cells
+`100080,180090`, start 2023-12-31, and `DailyFrom` 2024-12-01 through
+`DailyThrough` 2034-11-30. This shifted window covers ten complete winters:
+902 December–February days north and 920 June–August days south. Average
+the `DailyPolarHeat` records over those days; each already weights all cells
+centred at or beyond 60° by area. Values below are W/m², seed 42. Positive
+import heats the cap, negative storage means the column released heat.
+
+| Winter / mode | Surface reflected | Solar absorbed | Infrared loss | Sensible import | Latent | Storage change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| North / slab | 2.96 | 9.17 | 101.02 | 7.04 | 0.06 | −84.75 |
+| North / full ice | 2.91 | 9.22 | 79.10 | 8.47 | 0.08 | −61.33 |
+| North / partial | 2.91 | 9.22 | 81.19 | 9.05 | 0.11 | −62.81 |
+| South / slab | 3.87 | 8.87 | 99.74 | 3.88 | 0.00 | −86.98 |
+| South / full ice | 3.84 | 8.90 | 75.90 | 10.69 | 0.01 | −56.30 |
+| South / partial | 3.84 | 8.90 | 79.91 | 12.29 | 0.01 | −58.72 |
+
+Reflection is already excluded from absorbed sunlight. The ice runs repeated
+with seed 43 differed by less than 0.01 W/m² per winter term. All 36,520
+cap-day budgets closed within 0.000000001 W/m², including external sources
+(zero here). The cap includes some daylight even in winter. At 100080 on
+1,752 days with no incident sunlight, partial ice absorbed none and averaged
+94.14 W/m² outgoing versus 0.64 W/m² sensible import (seed 42).
+
+**Reflection matters mainly before winter.** Full → partial cover changed
+winter absorption by less than 0.01 W/m². In summer it reduced reflection by
+5.87 W/m² north and 9.90 south; storage gain increased by 4.76 and 8.66 W/m²
+respectively. These are coupled differences, not isolated albedo effects.
+The colder full-ice caps already radiate less than the warmer slab. The
+balance alone cannot establish excessive infrared loss or insufficient
+transport. Next compare atmospheric heat convergence and outgoing radiation
+with independent reference fluxes before changing either equation. Do not
+add a winter reflection multiplier. No change to solver defaults or saves.
+
+#### M5 directional heat and moving pressure
+
+**Keep both [air experiments](../examples/divide/README.md#directional-heat-and-moving-pressure)
+opt-in.** Use the same partial ice solver, materials, moisture transport and
+wind integration throughout. The control exchanged heat symmetrically: a 5 K
+warm pulse on an equatorial ring sent 17.5 MJ/m² to each neighbour even when
+wind reversed. The experimental return air uses the average of the endpoints'
+neighbourhood temperatures, each weighted by open-link mixing strength at
+common altitude. Bound this return temperature between the two endpoints.
+The signed face transfer per shared area is now
+`min(Ca,Cb) × [wind × (Tdonor − Treturn) + mixing × (Ta − Tb)] / 1000`,
+with signed per-mille wind positive from a to b. Both ends apply the same
+joules with opposite signs. This biases mixing downwind without introducing
+air mass or new extrema. It is **not** full parcel advection: it still only
+transfers sensible heat down the temperature gradient. Reversing the ring
+wind reverses the preferred direction for both warm and cold pulses.
+
+`moving` also carries the reduced pressure anomaly to the next day using
+the incoming air fractions scaled by shared / receiving area (sum ≤0.6).
+Relax toward the thermal target with two-day e-folding time, then apply the
+existing spatial pressure adjustment before differentiating. This is a
+pressure tracer, not a mass solver or a prescribed H/L trajectory. It can
+move highs and lows but repeated smoothing also damps them. The moving run
+saves the transported anomaly; control, directional and moving saves cannot
+be interchanged. Both new modes passed unequal-area heat and vapour checks
+and independent January save through July replay.
+
+Physical NOAA Earth, Windows Release, 2023-12-31 start, 2024 warm-up,
+2025–34 calibration. No measured allocations/day or cell-days ≥50 m/s.
+
+| Mode / seed | Air MAE C | Precipitation MAE mm/month | 60–90° air MAE C | Dry offshore Julys | Peak m/s | p95 ms/day |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control 42 | 10.34 | 79.43 | 21.04 | 2 | 16.70 | 6.29 |
+| Directional 42 | 10.75 | 80.31 | 22.23 | 8 | 17.41 | 5.36 |
+| Directional 43 | 10.75 | 80.42 | 22.23 | 8 | 17.41 | 6.43 |
+| Moving 42 | 10.28 | 67.08 | 22.34 | 0 | 12.33 | 6.37; repeat 6.24 |
+| Moving 43 | 10.28 | 67.08 | 22.34 | 0 | 12.33 | 6.23 |
+
+The moving seed-42 repeat reproduced all eight climate records. Himalayan
+January fell from −45.59 C to −47.91 C. Variable timings are not evidence
+of a speedup. Global errors and cost still miss the gates.
+
+On the same eight ocean boundaries near 60°, count a warm poleward event
+when the equator-side opening air is ≥2 C warmer and mean poleward velocity
+across the pair is ≥1 m/s. Over ten winters (7,288 pair-days per run),
+control → directional → moving gave 697 → 721 → 776 events for seed 42 and
+697 → 722 → 775 for 43. All were in the northern sample. Mean cap sensible
+import **fell** from 9.05 → 6.18 → 6.07 W/m² north and 12.29 → 8.26 → 7.83
+south for seed 42. Net transport includes all neighbours, not just the warm
+face. Maximum absolute daily cell heat residual across the four new traces
+was below 0.000014 J/m². More warm events did not deliver more winter heat.
+Next isolate pressure memory from advection and compare against independent
+flux estimates before proposing adoption or a visual pressure overlay.
+**M5 remains open.**
+
+#### M5 grid geometry check
+
+The original hourly weather feature (`7dcdd09`) samples a local temperature
+offset around the daily mean. Stride still does this for air on sub-day ticks;
+surface temperature is the daily close. Neither reading advances heat transport.
+The environment settles daily. This geometry audit did not change that cadence.
+
+Checked the shared NOAA Earth grid (18,048 cells, 35,904 reciprocal undirected
+links). Total area matches `4πR²` within 1 part in a trillion. For a displacement
+shorter than the centre spacing `d`, the drift formula uses an effective face
+length `min(areaA, areaB) / d` before rounding and the degree and terrain weights.
+Compare with the spherical boundary: `R × Δlongitude × cos(edge latitude)`
+between rows, `R × Δlatitude` between columns (angles in radians; use midpoints
+between samples and close the outer bands at the poles).
+
+| Direction of travel | Effective / actual boundary km | Shortfall |
+| --- | ---: | ---: |
+| Across the equator | 208.45 / 208.49 | 0.02% |
+| Across the 60° cap boundary | 98.18 / 101.23 | 3.0% |
+| Between 86.65° and 88.54° | 5.56 / 8.74 | 36.4% |
+| East–west at 88.54° | 220.08 / 267.14 | 17.6% |
+
+These are geometry differences, **not measured climate errors**. Separately,
+the daily projection saturates at one centre spacing: about 0.061 m/s east–west
+and 2.43 m/s north–south on the last row. A face-length comparison must keep
+that limit and the incident transport budget fixed before testing shorter steps.
+
+#### M5 spherical boundary comparison
+
+**Geometry alone did not resolve the cold bias.** The [headless comparison](../examples/divide/README.md#spherical-boundary-comparison)
+uses the same partial ice, symmetric sensible exchange, pressure, wind, terrain
+and daily timestep. `faces` replaces the implied boundary length with the
+spherical arc. Bound projected travel to one centre spacing, multiply by the
+arc length, then divide by the smaller cell area. Limit that signed fraction
+to ±1 before applying the same degree and ridge weights. This keeps the
+60% advective and 10% turbulent budgets and transfers the same joules and
+water volume at both ends. No change to pressure-gradient distances or
+hourly temperature sampling. The experiment has its own save identity.
+
+Regenerated physical NOAA Earth, Windows Release, 2023-12-31 start, warm
+through 2024, measure 2025–34. Values are control → spherical faces.
+
+| Seed | Global air MAE C | 60–90° air MAE C | Precipitation MAE mm/month | p95 ms/day |
+| --- | ---: | ---: | ---: | ---: |
+| 42 | 10.339 → 10.335 | 21.043 → 21.001 | 79.43 → 79.48 | 5.45 → 5.20 |
+| 43 | 10.340 → 10.336 | 21.044 → 21.001 | 79.40 → 79.45 | 5.07 → 6.29 |
+
+All runs peaked at 16.70 m/s, with no cell-days ≥50 m/s and no measured
+allocations per day. Offshore dry Julys stayed at 2 / 4; Himalayan January
+remained near −45.6 C. Seed 42 repeated all eight climate records exactly
+(5.86 ms/day p95); no timing improvement established.
+
+For the ten-winter trace (`GlobalHeat=true`, 2024-12-01 through 2034-11-30),
+both seeds gave mean sensible imports of 9.05 → 9.11 W/m² north and
+12.29 → 12.46 south. Seed 42 January at 100080 changed from −53.61 to
+−53.59 C; July at 193084 from −101.82 to −101.59 C. Across all four runs
+maximum absolute daily cell heat residual was below 0.000008 J/m². Heat
+and atmospheric storage were continuous with zero atmospheric and land water
+residuals at 100080, 101080, 114001, 115001, 178090, 179090, 180090,
+192084 and 193084.
+
+In the seed-42 control the mean normal wind across 192084–193084 implied
+travel beyond one centre spacing on at least 1,795 of 3,652 days, allowing
+for wind rounding. Across 100080–101080 it never did. A large geometric
+correction need not change a transfer already at its daily limit. Test
+transport substeps separately with fixed daily forcing and the same total
+turbulent mixing; do not infer the effect of substeps from this run.
+**Keep the experiment opt-in and M5 open.**
+
+#### M5 four-hour transport
+
+The [four-hour probe](../examples/divide/README.md#four-hour-atmospheric-transport)
+uses partial ice and spherical faces. It removes both the one-link travel
+limit and the one-transfer-per-day restriction. Six times per UTC day,
+diagnose pressure including heat already transported, integrate momentum
+over 14,400 seconds and compute the signed area swept through each face.
+If any cell's summed absolute advective fraction exceeds 0.6, split that
+interval into enough simultaneous passes for stability. Reject more than
+512 passes per interval rather than silently dropping travel. Each pass
+uses the previous pass's heat and available vapour. Divide the original
+turbulent weights across the day. Reserve uplift by source and direction;
+crossing reports accumulate signed transfers and can exceed one turnover
+or have zero net flow with nonzero uplift after reversal.
+
+The comparison retains symmetric sensible exchange. Removing the daily
+limit does not implement parcel advection. Solar forcing, surface exchange,
+rain rolls, evaporation, ice and gameplay still settle once daily. Pressure
+is the last diagnosis, wind is the daily mean vector. A synthetic pulse
+now reaches a second neighbour in one day in both heat and moisture, with
+unchanged absorbed sunlight and random stream position. Unequal-area budgets
+including remainders and January save through July replay passed. This mode
+has a separate solver identity; ordinary games and saves are unchanged.
+
+Windows Release physical NOAA Earth, 2023-12-31 start, warm through 2024,
+measure 2025–34. Daily spherical faces → four-hour transport:
+
+| Seed | Global air MAE C | 60–90° air MAE C | Precipitation MAE mm/month | Peak m/s | p95 ms/day |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 42 | 10.335 → 10.188 | 21.001 → 20.754 | 79.48 → 92.68 | 16.70 → 17.31 | 5.20 → 81.63 |
+| 43 | 10.336 → 10.185 | 21.001 → 20.754 | 79.45 → 92.71 | 16.70 → 17.40 | 6.29 → 76.99 |
+
+No cell-days ≥50 m/s or measured allocations per day. Himalayan January
+was −40.90 / −40.91 C; dry offshore Julys 1 / 0. Seed 42 tropical
+precipitation MAE reached 132.76 mm/month. On a separate 2024-12-01 through
+2025-11-30 trace (five cells from the probe example), adaptive passes ranged
+from 12 to 102 per day, mean 46.93. Northern/southern winter sensible imports
+rose from 8.58 / 11.11 to 10.32 / 11.33 W/m², but January at 100080 remained
+near −48 C. All 1,825 sampled cell-days had continuous storage and zero
+atmospheric and land residuals. Peak absolute heat residual across the grid
+was below 0.000006 J/m²; absolute global net transfer below 1e-9 J/m².
+
+**Keep four-hour transport experimental and M5 open.** The small air
+improvement does not justify the precipitation regression or cost. Check
+humidity and convergence with subdaily transport but daily condensation.
+Profile the global subdivision work before considering local subcycling.
 
 ### Calibration and regression checks
 

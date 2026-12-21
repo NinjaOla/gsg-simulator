@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Globalization;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using SimEngine.Game.Weather;
 
@@ -6,28 +8,69 @@ namespace SimEngine.Game.Ui.Console;
 
 internal static partial class WeatherProbe
 {
-    internal static void Run(ILogger logger, string? selection, bool calibrate, string? path)
+    internal static void Run(ILogger logger, IConfiguration config, bool calibrate)
     {
+        DateOnly? Date(string key) => config[key] is not { } text ? null :
+            DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+                ? date : throw new InvalidDataException($"WeatherProbe__{key} requires yyyy-MM-dd.");
+        if (!ulong.TryParse(config["Seed"] ?? "42", NumberStyles.None, CultureInfo.InvariantCulture, out var seed))
+            throw new InvalidDataException("WeatherProbe__Seed requires an unsigned integer.");
+        var start = Date("Start") ?? new DateOnly(2023, 12, 31);
+        var from = Date("DailyFrom");
+        var through = Date("DailyThrough");
+        if (!bool.TryParse(config["GlobalHeat"] ?? "false", out var globalHeat) || globalHeat && !from.HasValue)
+            throw new InvalidDataException("WeatherProbe__GlobalHeat requires true/false; enable only with a daily window.");
+        if (from.HasValue != through.HasValue || calibrate && from.HasValue)
+            throw new InvalidDataException("Set DailyFrom and DailyThrough together for --weather-probe only.");
+        if (from <= start || through < from || through == DateOnly.MaxValue ||
+            from == null && start > new DateOnly(2023, 12, 31))
+            throw new InvalidDataException("Start must precede the first report day; DailyThrough must be >= DailyFrom and before 9999-12-31.");
+        var path = config["Profile"];
         var profile = EnvironmentProfile.Read(path ?? Path.Combine(AppContext.BaseDirectory, "Worlds", "packs", "earth",
             "worlds", "world_admin1", "environment", "world_admin1.json"));
-        var map = new EnvironmentMap(profile);
+        var flow = config["AirFlow"]?.Trim().ToLowerInvariant() ?? "control";
+        if (flow is not ("control" or "directional" or "moving" or "faces" or "four-hour"))
+            throw new InvalidDataException("WeatherProbe__AirFlow requires control, directional, moving, faces or four-hour.");
+        var ice = config["SeaIce"]?.Trim().ToLowerInvariant();
+        if (flow != "control" && ice != "partial")
+            throw new InvalidDataException("The air flow experiment requires WeatherProbe__SeaIce=partial.");
+        var map = ice switch
+        {
+            null or "false" => new EnvironmentMap(profile),
+            "true" => EnvironmentMap.ForSeaIceExperiment(profile),
+            "partial" when flow == "faces" => EnvironmentMap.ForFaceExperiment(profile),
+            "partial" when flow == "four-hour" => EnvironmentMap.ForFourHourExperiment(profile),
+            "partial" when flow != "control" => EnvironmentMap.ForAirExperiment(profile, flow == "moving"),
+            "partial" => EnvironmentMap.ForSeaIceExperiment(profile, partialCover: true),
+            _ => throw new InvalidDataException("WeatherProbe__SeaIce requires false, true or partial."),
+        };
+        if (globalHeat && map.Planet == null)
+            throw new InvalidDataException("Global heat reporting requires a planetary profile.");
+        ProbeRun(logger, map.WorldId, seed, Iso(start), Iso(from ?? new DateOnly(calibrate ? 2025 : 2024, 1, 1)),
+            Iso(through ?? new DateOnly(calibrate ? 2034 : 2024, 12, 31)), map.SeaIceExperiment, map.PartialIceCover, flow);
         if (calibrate)
         {
-            var seed = Environment.GetEnvironmentVariable("WeatherProbe__Seed") is { } value
-                ? ulong.Parse(value, System.Globalization.CultureInfo.InvariantCulture) : 42UL;
-            Measure(logger, map, seed);
+            Measure(logger, map, seed, start);
             if (map.Simulation.ClimateBaseline && map.Simulation.PhysicsFirst)
-                Measure(logger, new EnvironmentMap(profile with { Simulation = profile.Simulation with { ClimateBaseline = false } }), seed);
+                Measure(logger, new EnvironmentMap(profile with { Simulation = profile.Simulation with { ClimateBaseline = false } }), seed, start);
             return;
         }
-        selection ??= path == null ? "137038,137039,137040,137041,136041,134005" : string.Join(',', map.Stations.Take(16));
+        var selection = config["Cells"] ?? (path == null ? "137038,137039,137040,137041,136041,134005" : string.Join(',', map.Stations.Take(16)));
         if (string.IsNullOrWhiteSpace(selection)) throw new InvalidDataException("Select report cells with WeatherProbe__Cells.");
-        var ids = selection.Split(',', StringSplitOptions.TrimEntries).Select(uint.Parse).Distinct().ToArray();
+        var ids = selection.Split(',', StringSplitOptions.TrimEntries).Select(text =>
+            uint.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id :
+                throw new InvalidDataException($"Invalid WeatherProbe__Cells ID: {text}.")).Distinct().ToArray();
         if (ids.Length is < 1 or > 16 || ids.Any(id => !map.WeatherCells.Contains(id)))
             throw new InvalidDataException("WeatherProbe__Cells requires 1-16 existing cell IDs.");
 
-        var model = new EnvironmentModel(map, new DateOnly(2023, 12, 31), 42, detailedHeat: true);
+        var model = new EnvironmentModel(map, start, seed, detailedHeat: true);
+        model.AdvanceTo(from?.AddDays(-1) ?? new DateOnly(2023, 12, 31));
         if (map.Simulation.PhysicsFirst) model.EnableMoistureTracking();
+        if (through is { } last)
+        {
+            TraceDays(logger, model, map, ids, seed, last, globalHeat);
+            return;
+        }
         var annual = new Dictionary<(uint Cell, string Model), Month>();
         var timer = Stopwatch.StartNew();
         for (var month = 1; month <= 12; month++)
