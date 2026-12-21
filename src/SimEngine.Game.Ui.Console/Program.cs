@@ -12,6 +12,20 @@ using SimEngine.Server;
 using SimEngine.Server.Gateway;
 using SimEngine.Telemetry;
 
+if (args is ["--ocean-comparison"])
+{
+    try
+    {
+        OceanProbe.Compare(Environment.GetEnvironmentVariable("WeatherProbe__Profile"));
+        return 0;
+    }
+    catch (SimEngine.Game.Weather.OceanLimitException error)
+    {
+        Console.Error.WriteLine($"Ocean comparison rejected: {error.Message}");
+        return 1;
+    }
+}
+
 if (args is ["--ocean-probe"])
 {
     OceanProbe.Run();

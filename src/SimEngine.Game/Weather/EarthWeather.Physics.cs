@@ -358,6 +358,7 @@ public sealed partial class EarthWeather
             _observations[i] = new(region.Months.IsEmpty ? null : region.Months[date.Month - 1].TemperatureC10,
                 0, chance, adjusted, roll);
         }
+        Heat?.Circulate();
         (_vapour, _nextVapour) = (next, vapour);
         (_today, _next) = (_next, _today);
         return _today;

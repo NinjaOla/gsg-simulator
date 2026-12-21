@@ -214,7 +214,15 @@ public sealed class EnvironmentMap
 {
     public bool HasNormals { get; }
     public PlanetSettings? Planet { get; }
-    internal int SolverVersion => Planet != null ? 4 : Planetary ? 2 : 1;
+    internal bool OceanExperiment { get; private init; }
+    internal int SolverVersion => OceanExperiment ? 5 : Planet != null ? 4 : Planetary ? 2 : 1;
+
+    public static EnvironmentMap ForOceanExperiment(EnvironmentProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        if (profile.Planet == null) throw new InvalidDataException("Current transport requires planetary heat.");
+        return new(profile) { OceanExperiment = true };
+    }
     public bool Planetary => ProfileHash != null;
     internal string? ProfileHash { get; }
     public ImmutableArray<AirCrossing> Crossings { get; }

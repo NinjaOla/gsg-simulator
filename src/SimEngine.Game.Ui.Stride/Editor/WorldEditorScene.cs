@@ -328,6 +328,8 @@ internal sealed partial class WorldEditorScene : IDisposable
                     _inspect.Text += _world.Planetary
                         ? $"   {(day.RainMm10 + day.SnowfallMm10) / 10m:F1} mm precip   soil {day.SoilMm10 / 10m:F1} mm"
                         : $"   {day.RainMm10 / 10m:F1} mm rain   effects {report.Applied.ShiftMC / 1000m:F2} C";
+                    if (_tool == PaintTool.Preview && report.Heat is { WaterC10: not null })
+                        _inspect.Text += "\nThermal ocean - currents unavailable";
                     if (_tool == PaintTool.Preview && _windView && report.Heat is { } weather && _compiled != null)
                     {
                         var water = weather.Water;

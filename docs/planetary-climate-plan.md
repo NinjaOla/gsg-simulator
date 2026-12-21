@@ -1,6 +1,6 @@
 # Regional climate simulation for Earth and fantasy worlds
 
-**Status: [M1–M3 implemented, opt-in](../examples/divide/README.md); [M4 isolated experiment](#isolated-ocean-results) only; M5 proposed.** Simulate how mountain ranges, continents and
+**Status: [M1–M3 implemented, opt-in](../examples/divide/README.md); [M4 evaluated: retain the thermal ocean](#coupled-ocean-decision); M5 proposed.** Simulate how mountain ranges, continents and
 oceans shape regional climate, not the weather in every valley. Author the
 geography and materials; let the solver determine winds, currents and rain.
 Earth and a fictional map run as separate scenarios using the same code.
@@ -440,9 +440,48 @@ transport diffuses temperature and the large coastal changes need assessment.
 
 Separate seed-42 weather calibration controls (2025–34 after 2024 warm-up):
 Divide 4A p95 0.196 ms/day, shipped dual Earth 3.631 ms/day. These grids are
-not the basin. Do not infer a coupled p95 by adding timings. Matching
-atmosphere-driven 4A/4B runs, rainfall differences, Earth
-cost and the editor/game visual comparison remain open before adoption.
+not the basin. Do not infer a coupled p95 by adding timings.
+
+### Coupled ocean decision
+
+**Do not enable currents.** The experimental solver exceeded the Earth cost
+budget. Divide keeps its thermal-only ocean, existing saves and weather defaults.
+The game and editor label currents unavailable; their arrows represent air.
+
+Run `dotnet run -c Release --no-launch-profile --project src\SimEngine.Game.Ui.Console -- --ocean-comparison`
+with `WeatherProbe__Profile` unset. Alternatively set it to a planetary profile
+with mixed coastal cells. The default second run uses the shipped 192 by 94
+Earth grid as a **cost fixture**, not an Earth calibration: flat terrain,
+50% land in coastal cells, no normals, layers or crossings. The shipped Earth
+simulation is unchanged. Each pair starts on 2023-12-31 with seed 42, the same
+heat and external forcing. Internal winds may diverge as heat feeds back on
+the following day. Warm up through 2024, then measure 3,652 days in 2025–34.
+
+| Release run | 4A median / p95 ms | 4B median / p95 ms | Peak face speed | Max transport steps/day | Mean poleward TW | Coastal air / rain change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Divide | 0.057 / 0.307 | 0.072 / 0.370 | 0.042 m/s | 1 | +44.7 | 0.305 C / 0.153 mm/day |
+| Earth grid | 3.800 / 5.003 | 5.065 / 6.573 | 3.832 m/s | 2 | −148.9 | 12.143 C / 9.427 mm/day |
+
+Coastal changes are area-weighted mean absolute daily differences, not errors
+against observations. Heat flow averages non-equatorial latitude sections;
+negative means net equatorward. Both runs allocated zero measured bytes/day
+on the settlement thread. Maximum per-cell daily volume imbalance was below
+2.3e-14 m and absolute daily global heat imbalance below 7e-8 J/m². The local
+shipped dual Earth p95 was 3.907 ms/day (median of three runs). Even 4A on
+the cost fixture exceeded it. Repeat on the physical Earth export in M5;
+neither version is ready to replace the shipped Earth solver.
+
+The [experiment](../src/SimEngine.Game/Weather/OceanTransport.cs) uses 12
+Jacobi passes from rest for a daily wind-curl streamfunction. Only corners
+surrounded by open ocean participate; differences across faces close the
+volume budget without a prognostic height field. Move donor heat through
+the 50 m layer in at most 64 steps. Only the heat stores carry ocean memory;
+experimental save payload 5 also records diagnostics and rejects 4A saves.
+The first five-day linear drag trial failed in warm-up at 71.7 turnovers/day
+and 158 m/s peak current. Linearizing quadratic drag (Cd 0.0025) around local
+stress balance allowed the run above without a speed clamp. Peak Earth-grid
+stress remained implausible (141 Pa). Investigate atmospheric forcing and
+solver convergence before interpreting the large climate changes as useful.
 
 ### Hydrology stops at runoff
 

@@ -42,6 +42,7 @@ internal sealed class ClimateOverlay(GraphicsDevice device, ModelComponent earth
                 if (daily.Thermal is { } thermal)
                 {
                     text += $"   surface {thermal.SurfaceC10[i] / 10m:F1} C";
+                    if (physical.LandFractionE6 < 1_000_000) text += "\nThermal ocean - currents unavailable";
                     if (thermal.Atmosphere is { } air)
                     {
                         text += $"\nWind E/N {air.EastMs10[i] / 10m:F1}/{air.NorthMs10[i] / 10m:F1} m/s   pressure {air.PressureHpa10[i] / 10m:F1} hPa" +
@@ -51,7 +52,6 @@ internal sealed class ClimateOverlay(GraphicsDevice device, ModelComponent earth
                     {
                         if (h.LandC10 != null && h.WaterC10 != null)
                             text += $"\nLand {h.LandC10 / 10m:F1} C   water {h.WaterC10 / 10m:F1} C";
-                        if (h.WaterC10 != null) text += "\nThermal ocean - currents unavailable";
                         if (station.Water is { } water)
                             text += $"\nLand P/E {water.LandPrecipitationMm10 / 10m:F1}/{water.LandEvaporationMm10 / 10m:F1}   runoff {station.RunoffMm10 / 10m:F1}" +
                                 $"   sea P/E {water.MarinePrecipitationMm10 / 10m:F1}/{water.MarineEvaporationMm10 / 10m:F1} mm";

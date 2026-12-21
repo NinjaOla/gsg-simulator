@@ -12,7 +12,9 @@ public readonly record struct HeatBudget(double OpeningJm2, double ClosingJm2, d
 {
     [JsonIgnore] public double LatentJm2 => CondensationJm2 + FreezingJm2 - EvaporationJm2 - MeltJm2;
     public double TransportJm2 { get; init; }
-    [JsonIgnore] public double ResidualJm2 => ClosingJm2 - OpeningJm2 - LatentJm2 - TransportJm2 -
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double OceanTransportJm2 { get; init; }
+    [JsonIgnore] public double ResidualJm2 => ClosingJm2 - OpeningJm2 - LatentJm2 - TransportJm2 - OceanTransportJm2 -
         (AbsorbedWm2 - OutgoingWm2 + SurfaceSourceWm2 + AirSourceWm2) * 86400;
 }
 
@@ -35,7 +37,11 @@ public readonly record struct ThermalReading(int SurfaceC10, int? LandC10, int? 
 [method: JsonConstructor]
 internal readonly record struct HeatStores(double Land, double Water, double Air, int LandC10, int WaterC10);
 internal sealed record HeatSnapshot(HeatStores[] Stores, HeatBudget[] Reports, AirReading[] Air,
-    SurfaceWaterBudget[] Water, CrossingFlow[] Crossings);
+    SurfaceWaterBudget[] Water, CrossingFlow[] Crossings)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public OceanDiagnostics? Ocean { get; init; }
+}
 
 internal sealed class PlanetaryHeat
 {
@@ -75,6 +81,9 @@ internal sealed class PlanetaryHeat
     private readonly Tile[] _ocean;
     private readonly HeatBudget[] _reports;
     private readonly int[] _annual;
+    private OceanTransport? _circulation;
+    internal OceanDiagnostics? Diagnostics { get; private set; }
+    internal void EnableCirculation() => _circulation = new(_body);
 
     internal PlanetaryHeat(BodyMap body, DateOnly epoch, bool detailed)
     {
@@ -314,6 +323,24 @@ internal sealed class PlanetaryHeat
         return day;
     }
 
+    internal void Circulate()
+    {
+        if (_circulation == null) return;
+        Diagnostics = _circulation.Advance(_air, _stores);
+        foreach (int i in _circulation.Water)
+        {
+            var ocean = _ocean[_effects.Length == 0 ? 0 : i];
+            ref var store = ref _stores[i];
+            store = store with { WaterC10 = Tenths(store.Water * ocean.InverseCapacity) };
+            Validate(i, store, Tenths(store.Air * _columns[i].InverseAirCapacity));
+            int report = _columns[i].Report;
+            if (report < 0) continue;
+            var budget = _reports[report];
+            double closing = store.Water + store.Air;
+            _reports[report] = budget with { ClosingJm2 = closing, OceanTransportJm2 = closing - budget.ClosingJm2 };
+        }
+    }
+
     internal ThermalReading Read(int i)
     {
         ref readonly var c = ref _columns[i];
@@ -332,10 +359,15 @@ internal sealed class PlanetaryHeat
             throw new InvalidDataException($"Heat outside supported range at cell {_body.Cells[i].CellId}.");
     }
 
-    internal HeatSnapshot Capture() => new([.. _stores], [.. _reports], [.. _air], [.. _water], [.. Crossings]);
+    internal HeatSnapshot Capture() => new([.. _stores], [.. _reports], [.. _air], [.. _water], [.. Crossings]) { Ocean = Diagnostics };
 
     internal void Restore(HeatSnapshot saved, CellSnapshot[] cells)
     {
+        if ((saved.Ocean == null) != (_circulation == null) || saved.Ocean is { } d &&
+            (d.Steps is < 0 or > 64 || d.PeakSpeedMs < 0 || d.PeakStressPa < 0 || d.MaxVolumeResidualM < 0 ||
+             !double.IsFinite(d.PeakSpeedMs + d.PeakStressPa + d.PolewardWatts + d.MaxVolumeResidualM + d.HeatResidualJm2)))
+            throw new InvalidDataException("Invalid ocean diagnostics or solver mismatch.");
+        Diagnostics = saved.Ocean;
         if (saved.Stores.Length != _stores.Length || saved.Reports.Length != _reports.Length ||
             saved.Air?.Length != _air.Length || saved.Water?.Length != _water.Length || saved.Crossings?.Length != Crossings.Length)
             throw new InvalidDataException("Invalid heat grid or report dimensions.");

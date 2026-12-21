@@ -134,6 +134,7 @@ public sealed class EnvironmentModel : IEnvironmentView
     public ImmutableArray<uint> WeatherCells => Map.WeatherCells;
     public DateOnly? ThermalEpoch => Map.Planet == null ? null : Start;
     public ReadOnlySpan<CrossingFlow> CrossingFlows => Map.Planet == null ? [] : Bodies[0].Weather.Heat!.Crossings;
+    public OceanDiagnostics? Ocean => Map.OceanExperiment ? Bodies[0].Weather.Heat!.Diagnostics : null;
     public ThermalReading? Heat(uint cellId)
     {
         var (body, index) = Map.Locations[cellId];
@@ -153,6 +154,7 @@ public sealed class EnvironmentModel : IEnvironmentView
         Start = start;
         LastSettledDate = saved?.LastSettledDate ?? start;
         Bodies = [.. map.Bodies.Select(body => new BodyState(body, start, seed, map.Simulation, detailedHeat))];
+        if (map.OceanExperiment) Bodies[0].Weather.Heat!.EnableCirculation();
         Layers = Bodies.SelectMany(b => b.Layers).ToDictionary(l => l.Rule.Id, StringComparer.Ordinal);
         foreach (var b in map.Bindings.Values) Queues.TryAdd(b.ProducerId, new());
         _drainOrder = [.. Queues.Values];

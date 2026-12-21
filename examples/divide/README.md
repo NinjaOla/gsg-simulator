@@ -1,4 +1,14 @@
-# Divide (Experimental) — M3: living atmosphere
+# Divide (Experimental) — M4: thermal ocean retained
+
+The [coupled current experiment](../../docs/planetary-climate-plan.md#coupled-ocean-decision)
+missed the Earth performance budget. Playable Divide still uses local ocean
+heat storage and evaporation. Select open water (80) or the mixed coast (81)
+to inspect the thermal ocean. Wind arrows show air movement, not currents.
+
+**M4 visual check:** the [Windows game](thermal-ocean.jpg) and
+[editor preview](thermal-ocean-preview.jpg) both label currents unavailable
+at cell 80. For Divide 2.0.0, seed 42, January 31, 2024, both showed 13.1 C
+mean air, 2.9 mm precipitation and east/north wind of −0.5/+1.4 m/s.
 
 `divide` 2.0.0 is an opt-in **game scenario**, not a map preview. The country
 DIV owns its single capital state, Crosslands (1,200,000 residents). The
