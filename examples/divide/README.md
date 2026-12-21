@@ -1,4 +1,4 @@
-# Divide (Experimental) — M2: living temperatures
+# Divide (Experimental) — M3: living atmosphere
 
 `divide` 2.0.0 is an opt-in **game scenario**, not a map preview. The country
 DIV owns its single capital state, Crosslands (1,200,000 residents). The
@@ -20,7 +20,7 @@ grid wraps at the dateline. There are no monthly normals or painted winds.
 3. W toggles the climate grid. Blue is ocean, green lowland, tan highland,
    gold a crossing. Mixed cells blend land and ocean. Click anywhere on
    the globe; the inspector separates the cell's settled daily values from
-   the area-weighted state mean. Select **Air temperature**, **Surface temp** or **Physics precip**
+   the area-weighted state mean. Select **Air temperature**, **Surface temp** or **Wind + precip**
    and press F to focus successive report cells; click the center to inspect.
    The air overlay samples the hour; compare daily air and closing surface
    values in the inspector to the editor. Stations show the heat account;
@@ -48,7 +48,42 @@ grid wraps at the dateline. There are no monthly normals or painted winds.
 | 87 | 37.5, 37.5 | Lowland at the same latitude |
 | 114 | 82.5, 22.5 | Unassigned island, 36.1% land; no state exposure |
 
-### M2 visual record
+### M3 wind and water checks
+
+Use the same seed and dates as above. In **Preview → Wind + precipitation**
+the editor draws gold arrows; **Wind + precip** in the game draws white ones.
+Arrows point downwind; calm cells have no arrow. Inspect cells 83 and 84 for
+the signed east/north components (m/s), surface pressure (hPa), snowpack and
+soil water. The crossing shows direction, blocking and the daily fraction
+transmitted across the shared area. Uplift is included in precipitation.
+Land and sea P/E denote precipitation and evaporation in mm per whole cell.
+
+The automated check saves, reopens and exports Divide 2.0.0. It compares the
+editor preview with the game after a January 31 save/load and continuation to
+July 31, 2024 (seed 42). All 288 cells and the crossing reports matched on
+both dates.
+
+Windows Stride, Divide 2.0.0, seed 42, start 2023-12-31. The game and editor
+showed the same settled values at cell 83. After loading the January save,
+all eight July weather and crossing lines matched the uninterrupted run.
+The game screenshots use the same camera after reload; compare the daily
+readings, not the hour at which the game was paused.
+
+| Settled date | Game | Editor | East / north (m/s) | Pressure (hPa) | Flow after 60% blocking |
+| --- | --- | --- | ---: | ---: | --- |
+| 2024-01-31 | [Globe](january-wind.jpg) | [Preview](january-wind-preview.jpg) | −0.6 / −0.3 | 1024.5 | 84 → 83, 0.3% |
+| 2024-07-31 | [Globe](july-wind.jpg) | [Preview](july-wind-preview.jpg) | +1.4 / −0.1 | 997.6 | 83 → 84, 0.6% |
+
+Both days had zero uplift at this crossing. The views show reversal of
+flow; the controlled moist-ridge tests check reversal of uplift.
+
+The 2024 probe recorded zero atmospheric and land residuals in all 72
+cell-months for 80, 81, 84, 85, 87 and 114. For example, July cell 81 had
+99.9 mm opening land storage + 57.2 mm precipitation − 45.5 mm evaporation
+− 0 mm runoff = 111.6 mm closing storage. The marine reservoir separately
+received 30.9 mm and supplied 43.7 mm. Sea exchanges do not drive currents.
+
+### M2 visual record (historical)
 
 Divide 2.0.0, Linux/Vulkan Stride, seed 42, starting December 31, 2023.
 Compare [January air](january-air.jpg) and [surface](january-surface.jpg)
@@ -142,7 +177,8 @@ the scenario. IDs must be unique across the profile and active packs. Example:
 
 V2 profiles opt into the new solver with `"planet": {}`. Omitting `planet`
 keeps the M1 approximation and save format. Planetary heat saves use payload
-version 3, the scenario epoch and profile fingerprint. Heat stores and the
+version 4, the scenario epoch and profile fingerprint. Version 3 saves lack
+wind momentum and are rejected. End-of-day velocity, heat stores and the
 settled station budgets are restored, not reinitialized. The changed pack
 hash intentionally prevents loading a 1.0.0 save against 2.0.0.
 
@@ -198,10 +234,12 @@ Condensation returns 2.5 MJ/mm to air; evaporation costs the surface the same.
 Freezing returns 0.334 MJ/mm; melt draws from available land heat. Existing
 temperature modifiers are approximated as 3.5 W/m² per kelvin of air forcing.
 The budget checks `closing − opening = 86400 × (absorbed − outgoing +
-external surface + external air) + condensation + freezing − evaporation − melt`
+external surface + external air) + transport + condensation + freezing − evaporation − melt`
 in J/m². Internal exchange cancels. This is a column heat account, **not**
-a closed water cycle. Wind drag, advected air heat and new moisture equations
-remain for M3. Cold-water reflectance is not a dynamic sea-ice model.
+a closed water cycle. Wind now responds to pressure, rotation and material drag.
+Wind moves vapour and exchanges sensible heat across neighbouring cells.
+Station transport is positive for net incoming heat. Cold-water
+reflectance is not a dynamic sea-ice model.
 
 ## Reproducing the measurements
 
@@ -231,7 +269,7 @@ classifier. Optional `--overrides crossings.json` supplies an independent
 array of `{ "a": 115003, "b": 115004, "crestM": 2100, "liftMetres": 0,
 "blockPercent": 50 }` records. Keep this file when regenerating.
 
-### M2 measurements
+### M2 measurements (historical)
 
 Linux x64, .NET 10 Release, seed 42, 2023-12-31 start, 2024 warm-up.
 These are the same `AdvanceTo` measurements as M1 below. The final run

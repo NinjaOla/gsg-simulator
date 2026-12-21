@@ -109,6 +109,7 @@ public interface IEnvironmentView
     ImmutableArray<uint> WeatherCells => [];
     DateOnly? ThermalEpoch => null;
     ThermalReading? Heat(uint cellId) => null;
+    ReadOnlySpan<CrossingFlow> CrossingFlows => [];
     DateOnly LastSettledDate { get; }
     ImmutableArray<uint> Stations { get; }
     WeatherDay Weather(uint cellId);
@@ -132,6 +133,7 @@ public sealed class EnvironmentModel : IEnvironmentView
     public ImmutableArray<uint> Stations => Map.Stations;
     public ImmutableArray<uint> WeatherCells => Map.WeatherCells;
     public DateOnly? ThermalEpoch => Map.Planet == null ? null : Start;
+    public ReadOnlySpan<CrossingFlow> CrossingFlows => Map.Planet == null ? [] : Bodies[0].Weather.Heat!.Crossings;
     public ThermalReading? Heat(uint cellId)
     {
         var (body, index) = Map.Locations[cellId];

@@ -103,7 +103,8 @@ internal sealed class Atlas : IDisposable
     public bool IsLand(double lon, double lat) => _mask?[Pixel(lon, lat)] == true;
 
     public void Redraw(WorldProject project, Scenario scenario, PaintTool tool, int selected,
-        int layer, EnvironmentModel? preview, bool flat, EditChanges? edit, bool physicsView = false, bool surfaceView = false)
+        int layer, EnvironmentModel? preview, bool flat, EditChanges? edit, bool physicsView = false, bool surfaceView = false,
+        bool windView = false)
     {
         var initial = _lastStates.IsDefault;
         Geography(project.States, edit);
@@ -185,6 +186,7 @@ internal sealed class Atlas : IDisposable
                 PaintTool.Reports => stations.Contains(c.CellId) ? Color.Gold : Water,
                 PaintTool.Effects => deposits.Contains(c.CellId) ? new Color(201, 125, 228) :
                     mask?.Contains(c.CellId) == true ? new Color(98, 190, 193) : Water,
+                PaintTool.Preview when windView && preview != null => Rain(preview.Weather(c.CellId)),
                 PaintTool.Preview when preview != null => Color.Lerp(new(72, 142, 212), new(234, 115, 70),
                     Math.Clamp(((surfaceView && preview.Heat(c.CellId) is { } heat ? heat.SurfaceC10 :
                         (physicsView && preview.HasComparison ? preview.ComparisonWeather(c.CellId) :
@@ -229,9 +231,18 @@ internal sealed class Atlas : IDisposable
         }
         _upload.UnionWith(_damage);
         _damage.Clear();
+        if (windView && tool == PaintTool.Preview && overlay > 0 && profile != null && preview != null)
+        {
+            foreach (var cell in profile.Cells)
+                if (preview.Heat(cell.CellId) is { } h)
+                    WindOverlay.Draw(Width, Height, cell, h.Air.EastMs10, h.Air.NorthMs10, pixel => Mark(pixel, flat));
+        }
         if (tool == PaintTool.Weather && profile?.Version == 2 && overlay > 0)
             HighlightLinks(profile, profile.Crossings.Select(e => (e.A, e.B)), flat);
     }
+
+    private static Color Rain(WeatherDay day) => Color.Lerp(new(36, 44, 70), new(48, 208, 248),
+        Math.Min(1, (day.RainMm10 + day.SnowfallMm10) / 200f));
 
     private static int DisplayIndex(int i, bool flat) => !flat ? i :
         i % Width < Width / 2 ? i + Width / 2 : i - Width / 2;

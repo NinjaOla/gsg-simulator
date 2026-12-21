@@ -17,11 +17,25 @@ public sealed record WeatherGrid(int[] TemperatureC10, int[] PrecipitationMm10, 
     public ThermalGrid? Thermal { get; init; }
 }
 
-public sealed record ThermalGrid(DateOnly Epoch, int[] SurfaceC10);
+public sealed record ThermalGrid(DateOnly Epoch, int[] SurfaceC10)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AtmosphereGrid? Atmosphere { get; init; }
+}
+
+/// <summary>Settled fields in grid order. Signed crossing transport follows the shared profile's A-to-B order.</summary>
+public sealed record AtmosphereGrid(int[] EastMs10, int[] NorthMs10, int[] PressureHpa10, int[] SnowpackMm10,
+    int[] UpliftMm10, int[] CrossingPermille, int[] CrossingUpliftMm10);
+
+public sealed record WaterReading(long OpeningLandMm10, int LandPrecipitationMm10, int LandEvaporationMm10,
+    long ClosingLandMm10, int MarinePrecipitationMm10, int MarineEvaporationMm10);
 
 public sealed record HeatReading(int? LandC10, int? WaterC10, double IncidentWm2, double AbsorbedWm2, double OutgoingWm2,
     double ExchangeWm2, double SurfaceSourceWm2, double AirSourceWm2, double LatentWm2, double StorageWm2,
-    double ResidualJm2, double Albedo, double Transmission, double CapacityJm2K, double EvaporationFactor, bool Saturated);
+    double ResidualJm2, double Albedo, double Transmission, double CapacityJm2K, double EvaporationFactor, bool Saturated)
+{
+    public double TransportWm2 { get; init; }
+}
 
 public sealed record StationReading(uint CellId, int TemperatureC10, int AnomalyC10, int? ReferenceDepartureC10,
     int MaritimeC10, int RainMm10, int SnowfallMm10, int SnowpackMm10, int SoilMm10, int RunoffMm10,
@@ -30,6 +44,8 @@ public sealed record StationReading(uint CellId, int TemperatureC10, int Anomaly
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public HeatReading? Heat { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WaterReading? Water { get; init; }
 }
 
 public sealed record ClimateEffect(string SourceId, DateOnly Effective, long Input, string Unit, long ShiftMC,

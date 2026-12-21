@@ -104,7 +104,7 @@ public sealed class WorldEditorTests : IDisposable
     }
 
     [Fact]
-    public void DivideExportsReproduciblyWithDirectionalReliefAndUnassignedIsland()
+    public async Task DivideExportsReproduciblyWithDirectionalReliefAndUnassignedIsland()
     {
         var project = Divide.Create();
         var path = Path.Combine(_temp.FullName, "divide.world.json");
@@ -129,13 +129,43 @@ public sealed class WorldEditorTests : IDisposable
         var reset = edited.DrawRange(0, [new(0, 31), new(0, 44)], 0, 0);
         Assert.Equal(2000, Assert.Single(ClimateGrid.Resolve(reset, reset.Scenarios[0])!.Crossings,
             e => e.A == 84 && e.B == 85).CrestM);
-        var date = new DateOnly(2024, 7, 31);
         var live = Reload(map, asset.StartDate!.Value, 31);
-        live.AdvanceTo(date);
-        var preview = new EnvironmentModel(new(ClimateGrid.Resolve(project, project.Scenarios[0])!), asset.StartDate.Value, 42);
-        preview.AdvanceTo(date);
+        using var builder = new PreviewBuilder();
+        foreach (var days in new[] { 31, 213 })
+        {
+            builder.Schedule(reopened, reopened.Scenarios[0], new(42, days, true));
+            PreviewResult? result = null;
+            while (builder.Busy)
+            {
+                result = builder.Poll();
+                await Task.Yield();
+            }
+            var preview = Assert.IsType<EnvironmentModel>(result!.Model);
+            live.AdvanceTo(asset.StartDate.Value.AddDays(days));
+            var update = new SessionStreamUpdate { Weather = WeatherProjection.Project(live) };
+            var bytes = WireCodec.Encode(new ServerMessages.StreamUpdatePush(update));
+            var summary = Assert.IsType<ServerMessages.StreamUpdatePush>(WireCodec.DecodeServer(bytes)).Update.Weather!;
+            Assert.Equal(preview.LastSettledDate, summary.Date);
+            var air = summary.Grid!.Thermal!.Atmosphere!;
+            Assert.Equal(preview.CrossingFlows.ToArray().Select(f => f.FromAToBPermille), air.CrossingPermille);
+            Assert.Equal(preview.CrossingFlows.ToArray().Select(f => f.UpliftMm10), air.CrossingUpliftMm10);
+            for (int i = 0; i < map.WeatherCells.Length; i++)
+            {
+                var id = map.WeatherCells[i];
+                var expected = preview.Heat(id)!.Value;
+                Assert.Equal(preview.Weather(id), live.Weather(id));
+                Assert.Equal(preview.Weather(id).SnowpackMm10, air.SnowpackMm10[i]);
+                Assert.Equal(expected.Air, new AirReading(air.EastMs10[i], air.NorthMs10[i], air.PressureHpa10[i], air.UpliftMm10[i]));
+                Assert.Equal(expected.Water, live.Heat(id)!.Value.Water);
+            }
+            foreach (var s in summary.Stations)
+            {
+                var water = preview.Heat(s.CellId)!.Value.Water;
+                Assert.Equal(water.ClosingLandMm10, s.Water!.ClosingLandMm10);
+                Assert.Equal(water.MarineEvaporationMm10, s.Water.MarineEvaporationMm10);
+            }
+        }
         Assert.NotEqual(live.Weather(81), live.Weather(85));
-        foreach (var id in map.WeatherCells) Assert.Equal(preview.Weather(id), live.Weather(id));
     }
 
     [Fact]

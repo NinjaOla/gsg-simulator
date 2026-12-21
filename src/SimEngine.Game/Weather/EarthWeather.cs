@@ -112,6 +112,7 @@ public sealed partial class EarthWeather
             VapourMm10 = _vapour == null ? null : [.. _vapour],
             VapourRemainder = _vapour == null ? null : [.. _remainder],
             Heat = Heat?.Capture(),
+            Wind = _velocity == null ? null : [.. _velocity],
         };
 
     internal void Restore(BodyMap body, WeatherSnapshot saved, DateOnly date)
@@ -146,7 +147,7 @@ public sealed partial class EarthWeather
             if (id != body.Cells[i].CellId || day.SoilMm10 < 0 || day.SoilMm10 > soilLimit || day.RainMm10 < 0 ||
                 day.SnowfallMm10 < 0 || (_regions[i].Surface == ThermalSurface.Ocean
                     ? day.SnowpackMm10 != 0 || day.SoilMm10 != 0 || day.RunoffMm10 != 0 || day.DrySoilDays != 0
-                    : day.SnowpackMm10 < day.SnowfallMm10) ||
+                    : day.SnowpackMm10 < (Heat == null ? day.SnowfallMm10 : 0)) ||
                 (day.TemperatureC10 <= 0 ? day.RainMm10 != 0 : day.SnowfallMm10 != 0) ||
                 (Heat == null && day.TemperatureC10 is < -2500 or > 2500) || day.AnomalyC10 is < -700 or > 700 ||
                 day.RunoffMm10 < 0 || day.EvaporationMm10 < 0 || day.DrySoilDays < 0 ||
@@ -157,6 +158,10 @@ public sealed partial class EarthWeather
             _observations[i] = observation;
         }
         if ((saved.Heat == null) != (Heat == null)) throw new InvalidDataException("Heat solver mismatch.");
+        if (saved.Wind?.Length != _velocity?.Length || saved.Wind?.Any(v =>
+            !double.IsFinite(v.East) || !double.IsFinite(v.North) || Math.Abs(v.East) > 400000 || Math.Abs(v.North) > 400000) == true)
+            throw new InvalidDataException("Invalid planetary wind state.");
+        saved.Wind?.CopyTo(_velocity!, 0);
         Heat?.Restore(saved.Heat!, saved.Cells);
         NextDate = date.AddDays(1);
         _upstreamC100 = saved.Upstream;

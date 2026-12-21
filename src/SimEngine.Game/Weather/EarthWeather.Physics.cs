@@ -29,11 +29,12 @@ public sealed partial class EarthWeather
     private struct Transport
     {
         public Int128 Net;
+        public double AirJm2;
         public int Convergence, Uplift, Heat, Inflow;
     }
 
     private readonly record struct Boundary(int A, int B, long Area, int Prevailing, int Maritime,
-        int Mixing, int CoolingFromA, int CoolingFromB)
+        int Mixing, int CoolingFromA, int CoolingFromB, AirLink Face, int Crossing)
     {
         // A flux in thousandths of a tenth of a millimetre over the shared area.
         public Int128 Volume(int flux) => Area <= long.MaxValue / 2_000_000
@@ -93,7 +94,7 @@ public sealed partial class EarthWeather
     private void InitializeBoundaries(BodyMap body, Dictionary<uint, int> indices)
     {
         static (int, int) Pair(int a, int b) => a < b ? (a, b) : (b, a);
-        var ridges = body.Crossings.ToDictionary(e => Pair(indices[e.A], indices[e.B]));
+        var ridges = body.Crossings.Select((edge, index) => (edge, index)).ToDictionary(e => Pair(indices[e.edge.A], indices[e.edge.B]));
         var count = _regions.Length;
         var neighbors = new List<int>[count];
         var edges = new HashSet<(int, int)>();
@@ -101,11 +102,11 @@ public sealed partial class EarthWeather
         {
             neighbors[i] = [];
             foreach (var link in body.Cells[i].Neighbors) edges.Add(Pair(i, indices[link.CellId]));
-            if (_regions[i].UpwindIndex >= 0) edges.Add(Pair(i, _regions[i].UpwindIndex));
+            if (Heat == null && _regions[i].UpwindIndex >= 0) edges.Add(Pair(i, _regions[i].UpwindIndex));
         }
         foreach (var (a, b) in edges.Order())
         {
-            if (ridges.GetValueOrDefault((a, b))?.BlockPercent == 100 ||
+            if (ridges.GetValueOrDefault((a, b)).edge?.BlockPercent == 100 ||
                 _regions[a].RidgeBlockPercent == 100 || _regions[b].RidgeBlockPercent == 100) continue;
             neighbors[a].Add(b);
             neighbors[b].Add(a);
@@ -153,7 +154,8 @@ public sealed partial class EarthWeather
             foreach (var b in neighbors[a])
             {
                 if (b < a) continue;
-                var ridge = ridges.GetValueOrDefault((a, b));
+                var (ridge, index) = ridges.GetValueOrDefault((a, b));
+                var crossing = ridge == null ? 0 : (indices[ridge.A] == a ? index + 1 : -(index + 1));
                 var transmission = (100 - (ridge?.BlockPercent ?? 0)) *
                     (100 - Math.Max(_regions[a].RidgeBlockPercent, _regions[b].RidgeBlockPercent));
                 var p = (_regions[b].UpwindIndex == a ? prevailing[a] : 0) -
@@ -161,8 +163,9 @@ public sealed partial class EarthWeather
                 var m = distance[b] > distance[a] ? maritime[a] : distance[a] > distance[b] ? -maritime[b] : 0;
                 var mixing = 600 / Math.Max(neighbors[a].Count, neighbors[b].Count);
                 int Cooling(int source) => WeatherFactors.Round(98 * (ridge?.Ascent(body.Cells[source].Physical?.ElevationM ?? 0) ?? 0), 1000);
-                boundaries.Add(new(a, b, Math.Min(_area[a], _area[b]), p * transmission / 10000,
-                    m * transmission / 10000, mixing * transmission / 10000, Cooling(a), Cooling(b)));
+                var face = Heat == null ? default : _airLinks[a].FirstOrDefault(link => link.Index == b);
+                boundaries.Add(new(a, b, Math.Min(_area[a], _area[b]), Heat == null ? p * transmission / 10000 : 0,
+                    m * transmission / 10000, mixing * transmission / 10000, Cooling(a), Cooling(b), face, crossing));
             }
         }
         _boundaries = [.. boundaries];
@@ -217,6 +220,19 @@ public sealed partial class EarthWeather
             var wind = p + m + drift;
             ref var left = ref _transport[a];
             ref var right = ref _transport[b];
+            var mixing = edge.Mixing;
+            if (Heat != null)
+            {
+                var face = edge.Face;
+                double fraction = face.Km == 0 ? 0 : ((_travel[a].East + _travel[b].East) * face.East +
+                    (_travel[a].North + _travel[b].North) * face.North) / (200000d * face.Km);
+                // The sum of incident face weights is <= 600 per mille, even at junctions.
+                wind = (int)Math.Round(Math.Clamp(fraction, -1, 1) * edge.Mixing);
+                mixing = edge.Mixing / 6;
+                double joules = Heat.ExchangeJm2(a, b, Math.Abs(wind)) * edge.Area;
+                left.AirJm2 -= joules / _area[a];
+                right.AirJm2 += joules / _area[b];
+            }
             left.Convergence -= wind;
             right.Convergence += wind;
             var source = wind >= 0 ? a : b;
@@ -229,18 +245,22 @@ public sealed partial class EarthWeather
                 incoming.Heat += (_today[source].TemperatureC10 - _today[destination].TemperatureC10) * strength;
             }
             var moving = vapour[source];
+            var uplift = 0;
             var cooling = wind >= 0 ? edge.CoolingFromA : edge.CoolingFromB;
             if (cooling > 0 && wind != 0)
             {
-                var crest = CapacityMm10(_today[source].TemperatureC10 - cooling);
+                var crest = CapacityAt(source, _today[source].TemperatureC10 - cooling);
                 var condensed = Math.Max(0, moving - crest) / 2;
                 var ascent = condensed * strength / 1000;
                 if (edge.Area != _area[source]) ascent = (int)((Int128)ascent * edge.Area / _area[source]);
                 _transport[source].Uplift += ascent;
+                uplift = ascent;
                 moving -= condensed;
             }
+            if (Heat != null && edge.Crossing != 0)
+                Heat.Crossings[Math.Abs(edge.Crossing) - 1] = new(Math.Sign(edge.Crossing) * wind, uplift);
             // Transfer the same volume at both ends. Keep sub-tenth depths even on unequal cells.
-            var total = edge.Volume(moving * wind + (vapour[a] - vapour[b]) * edge.Mixing);
+            var total = edge.Volume(moving * wind + (vapour[a] - vapour[b]) * mixing);
             left.Net -= total;
             right.Net += total;
             if (_components == null) continue;
@@ -251,6 +271,14 @@ public sealed partial class EarthWeather
             _components[a].Maritime -= maritime;
             _components[b].Maritime += maritime;
         }
+    }
+
+    private int CapacityAt(int i, int temperature)
+    {
+        if (Heat == null) return CapacityMm10(temperature);
+        // Approximate column water: 8 mm at freezing and one atmosphere, doubling per 10 K.
+        double pressure = Heat.SurfacePressureHpa10(i, _pressure[i]) / 10132.5;
+        return (int)Math.Clamp(Math.Round(80 * pressure * Math.Pow(2, temperature / 100d)), 1, 2000);
     }
 
     private ReadOnlySpan<WeatherDay> StepPhysics(DateOnly date, WeatherFactors global, ReadOnlySpan<WeatherFactors> local)
@@ -288,7 +316,7 @@ public sealed partial class EarthWeather
                 moisture = checked((int)whole);
             }
             var forced = Math.Min(moisture, flow.Uplift);
-            var capacity = CapacityMm10(temperature);
+            var capacity = CapacityAt(i, temperature);
             var humidity = (moisture - forced) * 1000 / capacity;
             var heating = Math.Clamp(temperature - 150, 0, 150);
             var convection = ocean ? 0 : heating + Math.Max(0, temperature - balance);
@@ -308,6 +336,13 @@ public sealed partial class EarthWeather
                 rain += Math.Min(moisture - forced, WeatherFactors.Adjust(
                     Math.Max((moisture - forced) / 5, moisture - forced - capacity), factors.IntensityE6));
             var potential = WeatherFactors.Adjust(Math.Max(0, 10 + temperature / 10), factors.EvaporationE6);
+            if (Heat != null)
+            {
+                rain = Math.Max(rain, moisture - capacity);
+                double deficit = 1 - (moisture - rain) / (double)capacity;
+                double speed = Math.Sqrt(_travel[i].East * _travel[i].East + _travel[i].North * _travel[i].North) / 86400;
+                potential = (int)Math.Min(capacity - (moisture - rain), Math.Round(potential * deficit * (1 + speed / 5)));
+            }
             var day = SettleSurface(i, temperature, balance, moisture, rain, potential, factors.ShiftMC);
             next[i] = moisture - day.RainMm10 - day.SnowfallMm10 + day.EvaporationMm10;
             if (_budgets != null)
@@ -340,7 +375,8 @@ public sealed partial class EarthWeather
             var ground = _ground[i];
             roots = WeatherFactors.Adjust(roots, ground.RootE6);
             if (Heat != null)
-                return Heat.Settle(i, prior, rain, moisture, potential, shiftMC, ground.SoilMm10, roots, balance);
+                return Heat.Settle(i, prior, rain, moisture, potential, shiftMC, ground.SoilMm10, roots, balance, _transport[i].AirJm2,
+                    new(_drift[i].EastMs10, _drift[i].NorthMs10, Heat.SurfacePressureHpa10(i, _pressure[i]), Math.Min(moisture, _transport[i].Uplift)));
             marine = WeatherFactors.Adjust(potential, ground.MarineE6);
             land = WeatherFactors.Adjust(potential, ground.EvaporationE6);
         }

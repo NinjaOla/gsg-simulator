@@ -1,4 +1,4 @@
-<Solution>
+﻿<Solution>
   <Configurations>
     <Platform Name="Any CPU" />
     <Platform Name="x64" />
@@ -6,8 +6,18 @@
   </Configurations>
   <Folder Name="/docs/">
     <File Path="docs/adr-001-mp-runtime-akka.md" />
+    <File Path="docs/claude-learn3d-guide.md" />
+    <File Path="docs/console-game-loop-plan.md" />
+    <File Path="docs/environmental-layers-spec.md" />
+    <File Path="docs/googleweathersystemideas.md" />
     <File Path="docs/multiplayer-implementation-plan.md" />
+    <File Path="docs/ocean-geometry-plan.md" />
     <File Path="docs/phase-1c-astar-heuristic-spec.md" />
+    <File Path="docs/phase2-changes.md" />
+    <File Path="docs/planetary-climate-plan.md" />
+    <File Path="docs/savegame-engine-game-layer-note.md" />
+    <File Path="docs/world-editor-plan.md" />
+    <File Path="docs/world-weather-model.md" />
   </Folder>
   <Folder Name="/historyartifacts/" />
   <Folder Name="/historyartifacts/weather1/">

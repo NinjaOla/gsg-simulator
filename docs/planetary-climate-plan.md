@@ -1,6 +1,6 @@
 # Regional climate simulation for Earth and fantasy worlds
 
-**Status: [M1 and M2 implemented, opt-in](../examples/divide/README.md); M3–M5 proposed.** Simulate how mountain ranges, continents and
+**Status: [M1–M3 implemented, opt-in](../examples/divide/README.md); [M4 isolated experiment](#isolated-ocean-results) only; M5 proposed.** Simulate how mountain ranges, continents and
 oceans shape regional climate, not the weather in every valley. Author the
 geography and materials; let the solver determine winds, currents and rain.
 Earth and a fictional map run as separate scenarios using the same code.
@@ -315,6 +315,34 @@ a weak return flow derived from regional heating contrasts. Document its
 equation and coefficients before adopting it. Do not prescribe wind belts or
 apply Coriolis twice.
 
+**3A prototype:** planetary profiles use the opening air departure from the
+altitude-adjusted annual reference (-0.7 hPa/K, bounded to ±35 hPa). Divide
+the reduced pressure gradient by 1.2 kg/m³. Drag time is 12 hours divided by
+`1 + 3 * windDrag`, blending land and water drag by area. Return acceleration
+is zero. Integrate the constant daily forcing analytically for both velocity
+and distance. Save end velocity; report daily mean wind.
+
+**3B prototype:** project the mean travel of each pair onto their mutual link.
+Replace prevailing and onshore transport on planetary profiles. Limit each
+projection to one link per day, then weight by ridge transmission and the
+larger endpoint degree. The incident weights allow at most 60% advective
+export and 10% turbulent exchange. Heat uses the same wind magnitude and a
+compensating return mass at the receiver's temperature, comparing air at
+common altitude. This is sensible heat exchange, not a second momentum layer.
+`TransportJm2` is signed and separate from external sources.
+
+Column capacity is approximately 8 mm at freezing, doubling each 10 C and
+scaling with local pressure relative to 1013.25 hPa (0.1–200 mm supported).
+Condense excess even over water. Multiply potential evaporation by fractional
+humidity deficit and `1 + speed / (5 m/s)` before material and energy limits.
+The tests use equal and opposite winds on one synthetic Divide crossing,
+dry and blocked controls, and check area-weighted heat and vapour transfers
+including saved water remainders. This does not establish long-term rainfall
+accuracy. The editor and game now draw daily wind over precipitation. Crossing
+reports follow the actual signed transport after blocking; uplift is part of
+precipitation, not an additional withdrawal. See [M3 checks](../examples/divide/README.md#m3-wind-and-water-checks)
+for the editor/export/reload comparison and Windows visual record.
+
 Check a resting uniform atmosphere, pressure-driven acceleration, opposite
 turning in each hemisphere and decay under drag. Compare daily transport
 against a shorter-step reference: stable end velocities alone do not prove
@@ -376,6 +404,46 @@ rainfall changes, drift, internal step count and p95 cost. If no method meets
 the stability and performance gates, retain 4A for release and report 4B
 as unresolved. Do not substitute scripted currents or claim circulation works.
 
+### Isolated ocean results
+
+**Keep 4A in Divide.** The console experiment is not a game solver. Reproduce with
+`dotnet run -c Release --no-launch-profile --project src\SimEngine.Game.Ui.Console -- --ocean-probe`.
+The deterministic 24 by 16 basin has 200 km square cells, 50 m mixed depth,
+27 to 12 C south to north, and no atmospheric heat exchange. Without currents
+the initial field is therefore the exact stationary control. Zonal stress
+varies from easterly to westerly as a half cosine (0.08 Pa amplitude), unchanged
+when rotation reverses. A second coast adds a peninsula across the middle rows.
+
+The [prototype](../src/SimEngine.Game.Ui.Console/OceanBasin.cs) advances face
+velocities with pressure gradients, split Coriolis rotation and implicit drag.
+Substeps keep `dt * (sqrt(2*g*depth)/spacing + max(abs(f))) <= 0.45`.
+Each open face transfers equal and opposite water and donor heat; blocked faces
+never participate. The slow variant reduces gravity from 9.81 to 0.5 m/s² and
+drag time from five days to two. It is a sensitivity test, not a calibration.
+
+One Release run, normal rotation. Flux is the 395-day mean across the middle
+latitude relative to 0 C; coastal change is final mean absolute difference.
+Timing covers circulation only, 365 daily samples after 30 warm-up days.
+
+| Coast | Variant | Steps/day | p95 ms/day | North TW | Coastal change C |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Rectangle | Full | 50 | 0.330 | 236 | 6.25 |
+| Rectangle | Slow | 27 | 0.184 | 221 | 7.74 |
+| Peninsula | Full | 50 | 0.290 | 231 | 6.01 |
+| Peninsula | Slow | 27 | 0.153 | 102 | 5.33 |
+
+In the full rectangle the west/east mean northward speeds changed from
++0.803/-0.048 to +0.048/-0.803 m/s on reversal. Across all eight runs absolute
+mean displacement stayed below 3e-15 m at close and relative heat drift below
+1e-15. These checks do not establish realistic mixing: first-order donor
+transport diffuses temperature and the large coastal changes need assessment.
+
+Separate seed-42 weather calibration controls (2025–34 after 2024 warm-up):
+Divide 4A p95 0.196 ms/day, shipped dual Earth 3.631 ms/day. These grids are
+not the basin. Do not infer a coupled p95 by adding timings. Matching
+atmosphere-driven 4A/4B runs, rainfall differences, Earth
+cost and the editor/game visual comparison remain open before adoption.
+
 ### Hydrology stops at runoff
 
 Keep the existing soil, snowpack, melt, evaporation and `RunoffMm10` outputs.
@@ -384,6 +452,15 @@ it into a river network. Treat runoff as a land-budget export and marine
 precipitation and evaporation as exchanges with an external water reservoir.
 They do not alter the current displacement field. Check atmospheric and land
 budgets separately; do not claim a closed global water cycle.
+
+**M3 accounting:** split total precipitation by the physical land fraction,
+round the land share to the nearest 0.1 mm and send the remainder to the
+marine reservoir. Depths are over the whole cell. Land storage is soil plus
+snowpack: opening + land precipitation − actual land evaporation − runoff =
+closing. Melt is internal. Marine precipitation minus evaporation is a signed
+external exchange. Multiply each depth by the cell area before summing across
+cells. The `PhysicsWater` probe records these terms separately from the
+atmospheric `PhysicsMoisture` report.
 
 ## 4. Playable development world
 

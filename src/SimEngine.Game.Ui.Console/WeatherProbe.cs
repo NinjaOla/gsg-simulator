@@ -50,9 +50,15 @@ internal static partial class WeatherProbe
                 var period = end.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture);
                 var closing = name == "physics" && model.HasComparison ? model.ComparisonWeather(cell) : model.Weather(cell);
                 if (model.Heat(cell) is { } heat)
+                {
                     WriteHeat(logger, cell, period, sum.Surface / (10d * end.Day), heat.SurfaceC10 / 10d,
                         sum.Sun / end.Day, sum.Absorbed / end.Day, sum.Outgoing / end.Day, sum.External / end.Day,
-                        sum.Latent / (86400 * end.Day), sum.MaxResidual);
+                        sum.Transport / (86400 * end.Day), sum.Latent / (86400 * end.Day), sum.MaxResidual);
+                    var water = sum.Water;
+                    WriteWater(logger, cell, period, water.OpeningLandMm10 / 10d, water.LandPrecipitationMm10 / 10d,
+                        water.LandEvaporationMm10 / 10d, water.RunoffMm10 / 10d, water.ClosingLandMm10 / 10d,
+                        water.LandResidualMm10 / 10d, water.MarinePrecipitationMm10 / 10d, water.MarineEvaporationMm10 / 10d);
+                }
                 Write(logger, cell, name, period,
                     region.Surface.ToString(), sum.Rain / 10d, sum.Snow / 10d, sum.WetDays, sum.Evaporation / 10d,
                     sum.Soil / 10d, region.Months.IsEmpty ? null : region.Months[month - 1].PrecipitationMm10 / 10d,
@@ -90,16 +96,26 @@ internal static partial class WeatherProbe
         public double Absorbed { get; private set; }
         public double Outgoing { get; private set; }
         public double External { get; private set; }
+        public double Transport { get; private set; }
         public double Latent { get; private set; }
         public double MaxResidual { get; private set; }
+        public SurfaceWaterBudget Water { get; private set; }
+        private bool _hasWater;
 
         internal void ObserveHeat(ThermalReading heat, HeatBudget budget)
         {
+            var day = heat.Water;
+            Water = new(_hasWater ? Water.OpeningLandMm10 : day.OpeningLandMm10,
+                Water.LandPrecipitationMm10 + day.LandPrecipitationMm10, Water.LandEvaporationMm10 + day.LandEvaporationMm10,
+                Water.RunoffMm10 + day.RunoffMm10, day.ClosingLandMm10, Water.MarinePrecipitationMm10 + day.MarinePrecipitationMm10,
+                Water.MarineEvaporationMm10 + day.MarineEvaporationMm10);
+            _hasWater = true;
             Surface += heat.SurfaceC10;
             Sun += budget.IncidentWm2;
             Absorbed += budget.AbsorbedWm2;
             Outgoing += budget.OutgoingWm2;
             External += budget.SurfaceSourceWm2 + budget.AirSourceWm2;
+            Transport += budget.TransportJm2;
             Latent += budget.LatentJm2;
             MaxResidual = Math.Max(MaxResidual, Math.Abs(budget.ResidualJm2));
         }
@@ -154,9 +170,13 @@ internal static partial class WeatherProbe
     [LoggerMessage(4, LogLevel.Information, "WeatherYear {CellId} {Model} 2024 air_c={AirC} precipitation_mm={Mm} elapsed_s={Seconds}")]
     private static partial void Annual(ILogger logger, uint cellId, string model, double airC, double mm, double seconds);
 
-    [LoggerMessage(8, LogLevel.Information, "PhysicsHeat {CellId} {Month} surface_c={SurfaceC} end_surface_c={EndSurfaceC} sun_wm2={Sun} absorbed_wm2={Absorbed} outgoing_wm2={Outgoing} external_wm2={External} latent_wm2={Latent} max_residual_jm2={MaxResidual}")]
+    [LoggerMessage(8, LogLevel.Information, "PhysicsHeat {CellId} {Month} surface_c={SurfaceC} end_surface_c={EndSurfaceC} sun_wm2={Sun} absorbed_wm2={Absorbed} outgoing_wm2={Outgoing} external_wm2={External} transport_wm2={Transport} latent_wm2={Latent} max_residual_jm2={MaxResidual}")]
     private static partial void WriteHeat(ILogger logger, uint cellId, string month, double surfaceC, double endSurfaceC,
-        double sun, double absorbed, double outgoing, double external, double latent, double maxResidual);
+        double sun, double absorbed, double outgoing, double external, double transport, double latent, double maxResidual);
+
+    [LoggerMessage(9, LogLevel.Information, "PhysicsWater {CellId} {Month} land_open_mm={LandOpen} land_precip_mm={LandPrecip} land_evap_mm={LandEvap} runoff_mm={Runoff} land_close_mm={LandClose} land_residual_mm={LandResidual} marine_precip_mm={MarinePrecip} marine_evap_mm={MarineEvap}")]
+    private static partial void WriteWater(ILogger logger, uint cellId, string month, double landOpen, double landPrecip,
+        double landEvap, double runoff, double landClose, double landResidual, double marinePrecip, double marineEvap);
 
     [LoggerMessage(2, LogLevel.Information, "PhysicsMoisture {CellId} {Month} opening_mm={OpeningMm} prevailing_mm={PrevailingMm} onshore_mm={OnshoreMm} ventilation_mm={VentilationMm} overflow_mm={OverflowMm} closing_mm={ClosingMm} residual_mm={ResidualMm} uplift_mm={UpliftMm}")]
     private static partial void WriteBudget(ILogger logger, uint cellId, string month, double openingMm,

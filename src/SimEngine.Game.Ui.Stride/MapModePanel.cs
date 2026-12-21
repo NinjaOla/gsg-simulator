@@ -38,7 +38,7 @@ internal sealed class MapModePanel
         {
             Add(MapMode.PhysicsTemperature, thermal ? "Air temperature" : "Physics temp");
             if (thermal) Add(MapMode.SurfaceTemperature, "Surface temp");
-            Add(MapMode.PhysicsWeather, "Physics precip");
+            Add(MapMode.PhysicsWeather, thermal ? "Wind + precip" : "Physics precip");
         }
 
         void Add(MapMode mode, string label)

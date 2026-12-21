@@ -42,12 +42,21 @@ internal sealed class ClimateOverlay(GraphicsDevice device, ModelComponent earth
                 if (daily.Thermal is { } thermal)
                 {
                     text += $"   surface {thermal.SurfaceC10[i] / 10m:F1} C";
+                    if (thermal.Atmosphere is { } air)
+                    {
+                        text += $"\nWind E/N {air.EastMs10[i] / 10m:F1}/{air.NorthMs10[i] / 10m:F1} m/s   pressure {air.PressureHpa10[i] / 10m:F1} hPa" +
+                            $"   snowpack {air.SnowpackMm10[i] / 10m:F1} mm   uplift {air.UpliftMm10[i] / 10m:F1} mm";
+                    }
                     if (summary.Stations.FirstOrDefault(s => s.CellId == cell.CellId) is { Heat: { } h } station)
                     {
                         if (h.LandC10 != null && h.WaterC10 != null)
                             text += $"\nLand {h.LandC10 / 10m:F1} C   water {h.WaterC10 / 10m:F1} C";
+                        if (h.WaterC10 != null) text += "\nThermal ocean - currents unavailable";
+                        if (station.Water is { } water)
+                            text += $"\nLand P/E {water.LandPrecipitationMm10 / 10m:F1}/{water.LandEvaporationMm10 / 10m:F1}   runoff {station.RunoffMm10 / 10m:F1}" +
+                                $"   sea P/E {water.MarinePrecipitationMm10 / 10m:F1}/{water.MarineEvaporationMm10 / 10m:F1} mm";
                         text += $"\nW/m2: sun {h.IncidentWm2:F1}   absorbed {h.AbsorbedWm2:F1}   outgoing {h.OutgoingWm2:F1}   to air {h.ExchangeWm2:F1}" +
-                            $"\nExternal ground/air {h.SurfaceSourceWm2:F1}/{h.AirSourceWm2:F1}   latent {h.LatentWm2:F1}   stored {h.StorageWm2:F1} W/m2" +
+                            $"\nExternal ground/air {h.SurfaceSourceWm2:F1}/{h.AirSourceWm2:F1}   transport {h.TransportWm2:F1}   latent {h.LatentWm2:F1}   stored {h.StorageWm2:F1} W/m2" +
                             $"\nAlbedo {h.Albedo:F2}   transmission {h.Transmission:F2}   capacity {h.CapacityJm2K / 1e6:F2} MJ/m2/K" +
                             (h.Saturated ? "   saturated" : "");
                         foreach (var source in station.Sources)
@@ -63,9 +72,15 @@ internal sealed class ClimateOverlay(GraphicsDevice device, ModelComponent earth
             }
             text += map.HasNormals ? $"\n{date:MMM} normal: {region.Months[date.Month - 1].TemperatureC10 / 10m:F1} C   " +
                 $"{region.Months[date.Month - 1].PrecipitationMm10 / 10m:F1} mm" : "\nReference normals unavailable";
-            foreach (var edge in map.Crossings)
-                if (edge.A == cell.CellId || edge.B == cell.CellId)
-                    text += $"\nTo {(edge.A == cell.CellId ? edge.B : edge.A)}: crest {edge.CrestM} m   ascent {edge.Ascent(physical.ElevationM)} m   block {edge.BlockPercent}%";
+            for (int j = 0; j < map.Crossings.Length; j++)
+            {
+                var edge = map.Crossings[j];
+                if (edge.A != cell.CellId && edge.B != cell.CellId) continue;
+                text += summary.Grid?.Thermal?.Atmosphere is { } flow
+                    ? WindOverlay.Crossing(edge, flow.CrossingPermille[j], flow.CrossingUpliftMm10[j])
+                    : $"\nTo {(edge.A == cell.CellId ? edge.B : edge.A)}: block {edge.BlockPercent}%";
+                text += $"   crest {edge.CrestM} m   ascent {edge.Ascent(physical.ElevationM)} m";
+            }
             return text;
         }
         var label = region.Name;

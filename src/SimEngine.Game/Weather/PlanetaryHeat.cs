@@ -11,16 +11,31 @@ public readonly record struct HeatBudget(double OpeningJm2, double ClosingJm2, d
     double Albedo, double Transmission, double CapacityJm2K, double EvaporationFactor, bool Saturated)
 {
     [JsonIgnore] public double LatentJm2 => CondensationJm2 + FreezingJm2 - EvaporationJm2 - MeltJm2;
-    [JsonIgnore] public double ResidualJm2 => ClosingJm2 - OpeningJm2 - LatentJm2 -
+    public double TransportJm2 { get; init; }
+    [JsonIgnore] public double ResidualJm2 => ClosingJm2 - OpeningJm2 - LatentJm2 - TransportJm2 -
         (AbsorbedWm2 - OutgoingWm2 + SurfaceSourceWm2 + AirSourceWm2) * 86400;
 }
 
-public readonly record struct ThermalReading(int SurfaceC10, int? LandC10, int? WaterC10, HeatBudget? Budget);
+public readonly record struct SurfaceWaterBudget(long OpeningLandMm10, int LandPrecipitationMm10, int LandEvaporationMm10,
+    int RunoffMm10, long ClosingLandMm10, int MarinePrecipitationMm10, int MarineEvaporationMm10)
+{
+    [JsonIgnore] public long LandResidualMm10 => OpeningLandMm10 + LandPrecipitationMm10 - LandEvaporationMm10 - RunoffMm10 - ClosingLandMm10;
+    [JsonIgnore] public int MarineNetMm10 => MarinePrecipitationMm10 - MarineEvaporationMm10;
+}
+
+public readonly record struct AirReading(int EastMs10, int NorthMs10, int PressureHpa10, int UpliftMm10);
+public readonly record struct CrossingFlow(int FromAToBPermille, int UpliftMm10);
+public readonly record struct ThermalReading(int SurfaceC10, int? LandC10, int? WaterC10, HeatBudget? Budget)
+{
+    public AirReading Air { get; init; }
+    public SurfaceWaterBudget Water { get; init; }
+}
 
 // Tile stores are J per m2 of that tile relative to freezing. Air covers the whole cell.
 [method: JsonConstructor]
 internal readonly record struct HeatStores(double Land, double Water, double Air, int LandC10, int WaterC10);
-internal sealed record HeatSnapshot(HeatStores[] Stores, HeatBudget[] Reports);
+internal sealed record HeatSnapshot(HeatStores[] Stores, HeatBudget[] Reports, AirReading[] Air,
+    SurfaceWaterBudget[] Water, CrossingFlow[] Crossings);
 
 internal sealed class PlanetaryHeat
 {
@@ -50,6 +65,9 @@ internal sealed class PlanetaryHeat
     private readonly double _emission;
     private readonly Column[] _columns;
     private readonly HeatStores[] _stores;
+    private readonly AirReading[] _air;
+    private readonly SurfaceWaterBudget[] _water;
+    internal readonly CrossingFlow[] Crossings;
     private readonly SolarLatitude[] _latitudes;
     private readonly double[] _sun;
     private readonly ThermalDelta[] _effects;
@@ -66,6 +84,9 @@ internal sealed class PlanetaryHeat
         _emission = Sigma * (1 - _planet.Greenhouse);
         _columns = new Column[body.Cells.Length];
         _stores = new HeatStores[_columns.Length];
+        _air = new AirReading[_columns.Length];
+        _water = new SurfaceWaterBudget[_columns.Length];
+        Crossings = new CrossingFlow[body.Crossings.Length];
         _effects = body.Layers.Any(l => l is DecayingField { EffectsAtCapacity: not null }) ?
             new ThermalDelta[_columns.Length] : [];
         _applied = new ThermalDelta[_effects.Length];
@@ -163,9 +184,17 @@ internal sealed class PlanetaryHeat
         }
     }
 
+    // Equal return mass at the receiving temperature. Compare at a common altitude.
+    internal double ExchangeJm2(int a, int b, int perMille)
+    {
+        double Reduced(int i) => _stores[i].Air * _columns[i].InverseAirCapacity + _columns[i].Land * _columns[i].Lapse;
+        double capacity = 1 / Math.Max(_columns[a].InverseAirCapacity, _columns[b].InverseAirCapacity);
+        return (Reduced(a) - Reduced(b)) * capacity * perMille / 1000;
+    }
+
     // Each tile reads only the opening column. Neighbour transport has already completed.
     internal WeatherDay Settle(int i, WeatherDay prior, int precipitation, int moisture, int potential, int shiftMC,
-        int soilCapacity, int roots, int balance)
+        int soilCapacity, int roots, int balance, double transportJm2, AirReading air)
     {
         if (_effects.Length != 0) Refresh(i);
         ref readonly var c = ref _columns[i];
@@ -197,12 +226,12 @@ internal sealed class PlanetaryHeat
             if (land > 0 && landSource < lower) { landSource = lower; limited = true; }
             lower = seaLoss - seaSun - (priorHeat.Water + ocean.Capacity * Freezing) / Seconds;
             if (sea > 0 && waterSource < lower) { waterSource = lower; limited = true; }
-            lower = airLoss - airSun - (priorHeat.Air + Freezing / c.InverseAirCapacity) / Seconds;
+            lower = airLoss - airSun - (priorHeat.Air + transportJm2 + Freezing / c.InverseAirCapacity) / Seconds;
             if (airSource < lower) { airSource = lower; limited = true; }
         }
         var l = priorHeat.Land + (landSun - landLoss + landSource) * Seconds;
         var w = priorHeat.Water + (seaSun - seaLoss + waterSource) * Seconds;
-        var a = priorHeat.Air + (airSun - airLoss + airSource) * Seconds;
+        var a = priorHeat.Air + transportJm2 + (airSun - airLoss + airSource) * Seconds;
 
         // Implicit sensible exchange through a common air temperature cannot overshoot equilibrium.
         var landC = l * ground.InverseCapacity;
@@ -241,6 +270,8 @@ internal sealed class PlanetaryHeat
             terrestrial = (int)Math.Min(terrestrial, Math.Max(0, land * l / Vaporization));
         }
         var anomaly = Math.Clamp(temperature - balance, -700, 700);
+        // Depths are per whole cell. Assign the rounding remainder to the marine reservoir.
+        var landPrecipitation = (int)Math.Round(land * precipitation);
         WeatherDay day;
         if (land == 0)
         {
@@ -251,7 +282,7 @@ internal sealed class PlanetaryHeat
         }
         else
         {
-            day = EarthWeather.SettleWater(prior, temperature, anomaly, precipitation, false, 50,
+            day = EarthWeather.SettleWater(prior, temperature, anomaly, landPrecipitation, false, 50,
                 soilCapacity: soilCapacity, potentialEvaporation: terrestrial, meltLimit: melt);
             if (sea == 0)
             {
@@ -262,12 +293,16 @@ internal sealed class PlanetaryHeat
             {
                 l -= day.EvaporationMm10 * Vaporization / land;
                 w -= marine * Vaporization / sea;
-                day = day with { EvaporationMm10 = day.EvaporationMm10 + marine };
+                day = day with { EvaporationMm10 = day.EvaporationMm10 + marine,
+                    RainMm10 = temperature > 0 ? precipitation : 0, SnowfallMm10 = temperature <= 0 ? precipitation : 0 };
             }
         }
         var next = new HeatStores(l, w, a, Tenths(l * ground.InverseCapacity), Tenths(w * ocean.InverseCapacity));
         Validate(i, next, temperature);
         _stores[i] = next;
+        _air[i] = air;
+        _water[i] = new((long)prior.SoilMm10 + prior.SnowpackMm10, landPrecipitation, day.EvaporationMm10 - marine,
+            day.RunoffMm10, (long)day.SoilMm10 + day.SnowpackMm10, precipitation - landPrecipitation, marine);
         if (c.Report >= 0)
             _reports[c.Report] = new(land * priorHeat.Land + sea * priorHeat.Water + priorHeat.Air, land * l + sea * w + a,
                 incident, airSun + land * landSun + sea * seaSun, airLoss + land * landLoss + sea * seaLoss,
@@ -275,7 +310,7 @@ internal sealed class PlanetaryHeat
                 day.EvaporationMm10 * Vaporization, condensation, melt * Fusion, freezing,
                 land * landAlbedo + sea * seaAlbedo, transmission,
                 land * ground.Capacity + sea * ocean.Capacity, ground.Evaporation * land + ocean.Evaporation * sea,
-                limited || land > 0 && ground.Saturated || sea > 0 && ocean.Saturated);
+                limited || land > 0 && ground.Saturated || sea > 0 && ocean.Saturated) { TransportJm2 = transportJm2 };
         return day;
     }
 
@@ -284,7 +319,8 @@ internal sealed class PlanetaryHeat
         ref readonly var c = ref _columns[i];
         var s = _stores[i];
         return new((int)Math.Round(c.Land * s.LandC10 + (1 - c.Land) * s.WaterC10),
-            c.Land > 0 ? s.LandC10 : null, c.Land < 1 ? s.WaterC10 : null, c.Report < 0 ? null : _reports[c.Report]);
+            c.Land > 0 ? s.LandC10 : null, c.Land < 1 ? s.WaterC10 : null, c.Report < 0 ? null : _reports[c.Report])
+            { Air = _air[i], Water = _water[i] };
     }
 
     private void Validate(int i, in HeatStores s, int temperature)
@@ -296,18 +332,39 @@ internal sealed class PlanetaryHeat
             throw new InvalidDataException($"Heat outside supported range at cell {_body.Cells[i].CellId}.");
     }
 
-    internal HeatSnapshot Capture() => new([.. _stores], [.. _reports]);
+    internal HeatSnapshot Capture() => new([.. _stores], [.. _reports], [.. _air], [.. _water], [.. Crossings]);
 
     internal void Restore(HeatSnapshot saved, CellSnapshot[] cells)
     {
-        if (saved.Stores.Length != _stores.Length || saved.Reports.Length != _reports.Length)
+        if (saved.Stores.Length != _stores.Length || saved.Reports.Length != _reports.Length ||
+            saved.Air?.Length != _air.Length || saved.Water?.Length != _water.Length || saved.Crossings?.Length != Crossings.Length)
             throw new InvalidDataException("Invalid heat grid or report dimensions.");
+        for (int i = 0; i < Crossings.Length; i++)
+        {
+            var flow = saved.Crossings[i];
+            if (flow.FromAToBPermille is < -600 or > 600 || flow.UpliftMm10 < 0 ||
+                flow.FromAToBPermille == 0 && flow.UpliftMm10 != 0 || _body.Crossings[i].BlockPercent == 100 && flow != default)
+                throw new InvalidDataException("Invalid ridge transport report.");
+        }
         for (var i = 0; i < cells.Length; i++)
         {
             var s = saved.Stores[i];
             Validate(i, s, cells[i].Day.TemperatureC10);
             if (_effects.Length != 0) Refresh(i);
             ref readonly var c = ref _columns[i];
+            var water = saved.Water[i];
+            var day = cells[i].Day;
+            var precipitation = (long)day.RainMm10 + day.SnowfallMm10;
+            if (water.OpeningLandMm10 < 0 || water.LandResidualMm10 != 0 || water.RunoffMm10 != day.RunoffMm10 ||
+                water.ClosingLandMm10 != (long)day.SoilMm10 + day.SnowpackMm10 ||
+                water.LandPrecipitationMm10 != Math.Round(c.Land * precipitation) ||
+                water.MarinePrecipitationMm10 != precipitation - water.LandPrecipitationMm10 ||
+                water.LandEvaporationMm10 < 0 || water.MarineEvaporationMm10 < 0 ||
+                (long)water.LandEvaporationMm10 + water.MarineEvaporationMm10 != day.EvaporationMm10 ||
+                c.Land == 0 && water.LandEvaporationMm10 != 0 || c.Land == 1 && water.MarineEvaporationMm10 != 0 ||
+                day.SnowfallMm10 > 0 && day.SnowpackMm10 < water.LandPrecipitationMm10 ||
+                saved.Air[i].PressureHpa10 <= 0 || saved.Air[i].UpliftMm10 < 0 || saved.Air[i].UpliftMm10 > precipitation)
+                throw new InvalidDataException($"Invalid water or air report at cell {cells[i].CellId}.");
             if (Math.Round(10 * (s.Air * c.InverseAirCapacity)) != cells[i].Day.TemperatureC10 ||
                 Math.Round(10 * (s.Land * c.Ground.InverseCapacity)) != s.LandC10 ||
                 Math.Round(10 * (s.Water * _ocean[_effects.Length == 0 ? 0 : i].InverseCapacity)) != s.WaterC10 ||
@@ -317,5 +374,8 @@ internal sealed class PlanetaryHeat
         }
         saved.Stores.CopyTo(_stores, 0);
         saved.Reports.CopyTo(_reports, 0);
+        saved.Air.CopyTo(_air, 0);
+        saved.Water.CopyTo(_water, 0);
+        saved.Crossings.CopyTo(Crossings, 0);
     }
 }

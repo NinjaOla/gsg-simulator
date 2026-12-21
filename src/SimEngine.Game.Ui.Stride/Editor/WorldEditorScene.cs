@@ -62,6 +62,7 @@ internal sealed partial class WorldEditorScene : IDisposable
     private SurfaceBrush _surfaceBrush;
     private bool _physicsView;
     private bool _surfaceView;
+    private bool _windView;
     private Scenario Current => _world.Scenarios[_scenario];
     private EnvironmentProfile Profile => Current.Environment ?? throw new InvalidDataException("Create a grid first.");
 
@@ -272,7 +273,8 @@ internal sealed partial class WorldEditorScene : IDisposable
         if (_dirty)
         {
             var display = _world.Planetary && _compiled != null ? Current with { Environment = _compiled } : Current;
-            _atlas.Redraw(_world, display, _tool, _state, _layer, _preview, _flat, _edits.LastChange, _physicsView, _surfaceView);
+            _atlas.Redraw(_world, display, _tool, _state, _layer, _preview, _flat, _edits.LastChange, _physicsView, _surfaceView,
+                _windView && display.Environment?.Planet != null);
             UpdateBorders(scene);
             _buildTiles ??= _atlas.RedrawnTiles;
             _atlas.Outline(_vertices, _flat, !RangeTool);
@@ -326,10 +328,25 @@ internal sealed partial class WorldEditorScene : IDisposable
                     _inspect.Text += _world.Planetary
                         ? $"   {(day.RainMm10 + day.SnowfallMm10) / 10m:F1} mm precip   soil {day.SoilMm10 / 10m:F1} mm"
                         : $"   {day.RainMm10 / 10m:F1} mm rain   effects {report.Applied.ShiftMC / 1000m:F2} C";
-                    if (_tool == PaintTool.Preview && report.Heat is { Budget: { } b } h)
+                    if (_tool == PaintTool.Preview && _windView && report.Heat is { } weather && _compiled != null)
+                    {
+                        var water = weather.Water;
+                        _inspect.Text += $"\nWind E/N {weather.Air.EastMs10 / 10m:F1}/{weather.Air.NorthMs10 / 10m:F1} m/s   pressure {weather.Air.PressureHpa10 / 10m:F1} hPa" +
+                            $"   snowpack {day.SnowpackMm10 / 10m:F1} mm   uplift {weather.Air.UpliftMm10 / 10m:F1} mm" +
+                            $"\nLand P/E {water.LandPrecipitationMm10 / 10m:F1}/{water.LandEvaporationMm10 / 10m:F1}   runoff {day.RunoffMm10 / 10m:F1}" +
+                            $"   sea P/E {water.MarinePrecipitationMm10 / 10m:F1}/{water.MarineEvaporationMm10 / 10m:F1} mm";
+                        for (int j = 0; j < _compiled.Crossings.Length; j++)
+                        {
+                            var edge = _compiled.Crossings[j];
+                            if (edge.A != c.CellId && edge.B != c.CellId) continue;
+                            var flow = _preview.CrossingFlows[j];
+                            _inspect.Text += WindOverlay.Crossing(edge, flow.FromAToBPermille, flow.UpliftMm10);
+                        }
+                    }
+                    else if (_tool == PaintTool.Preview && report.Heat is { Budget: { } b } h)
                     {
                         _inspect.Text += $"\nSurface {h.SurfaceC10 / 10m:F1} C   W/m2: sun {b.IncidentWm2:F1}   absorbed {b.AbsorbedWm2:F1}   outgoing {b.OutgoingWm2:F1}   to air {b.ExchangeWm2:F1}" +
-                            $"\nExternal ground/air {b.SurfaceSourceWm2:F1}/{b.AirSourceWm2:F1}   latent {b.LatentJm2 / 86400:F1}   stored {(b.ClosingJm2 - b.OpeningJm2) / 86400:F1} W/m2" +
+                            $"\nExternal ground/air {b.SurfaceSourceWm2:F1}/{b.AirSourceWm2:F1}   transport {b.TransportJm2 / 86400:F1}   latent {b.LatentJm2 / 86400:F1}   stored {(b.ClosingJm2 - b.OpeningJm2) / 86400:F1} W/m2" +
                             $"\nAlbedo {b.Albedo:F2}   transmission {b.Transmission:F2}   capacity {b.CapacityJm2K / 1e6:F2} MJ/m2/K" +
                             (b.Saturated ? "   saturated" : "");
                     }

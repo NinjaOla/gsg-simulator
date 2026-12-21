@@ -134,10 +134,13 @@ provinces or a new weather simulator.
 
 ### Planned planetary profile: playable Divide
 
-The [M2 editor, playable pack and locator](../examples/divide/README.md) are available
+The [M3 editor, playable pack and locator](../examples/divide/README.md) are available
 in development builds. Use **New planetary** for a new physics-only project.
 **Climate → Planet settings** controls the solar cycle. **Preview → Air / Surface**
-compares the two temperatures without changing the project.
+compares the two temperatures without changing the project. **Preview → Wind +
+precipitation** draws daily wind arrows over rain plus snow. Inspect either
+end of a crossing for direction, blocking, transmitted fraction and uplift.
+These are read-only results, not authored wind vectors.
 
 The [planetary climate milestones](planetary-climate-plan.md#6-implementation-order-and-release-gates)
 extend the editor behind a new opt-in profile. Keep the existing monthly

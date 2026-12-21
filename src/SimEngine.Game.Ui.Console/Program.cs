@@ -12,6 +12,12 @@ using SimEngine.Server;
 using SimEngine.Server.Gateway;
 using SimEngine.Telemetry;
 
+if (args is ["--ocean-probe"])
+{
+    OceanProbe.Run();
+    return 0;
+}
+
 using var telemetry = TelemetryHost.Start();
 var loggerFactory = telemetry?.Services.GetRequiredService<ILoggerFactory>();
 

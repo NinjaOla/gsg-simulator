@@ -555,10 +555,13 @@ internal sealed partial class WorldEditorScene
         if (Current.Environment?.Planet != null)
         {
             Pair(p, "Air", () => Surface(false), "Surface", () => Surface(true));
-            Label(p, _surfaceView ? "Surface temperature (C)" : "Air temperature (C)");
+            Button(p, "Wind + precipitation", () => { _windView = true; _dirty = _refresh = true; }, _windView);
+            Label(p, _windView ? "Gold arrows: wind direction. Dark to blue: 0-20 mm/day." :
+                _surfaceView ? "Surface temperature (C)" : "Air temperature (C)");
         }
         void Surface(bool surface)
         {
+            _windView = false;
             _surfaceView = surface;
             _dirty = _refresh = true;
         }
@@ -573,7 +576,8 @@ internal sealed partial class WorldEditorScene
         var days = Field(p, "Days after start", (_options?.Days ?? 365).ToString(CultureInfo.InvariantCulture));
         Pair(p, "With effects", () => Preview(true), "Without", () => Preview(false));
         Button(p, "Rebuild all", () => { _atlas.Invalidate(); SetWorld(true); });
-        Label(p, "Blue -20 C to red 35 C. Hover to inspect simulated conditions. A preview never changes the project.");
+        Label(p, (_windView && Current.Environment?.Planet != null ? "" : "Blue -20 C to red 35 C. ") +
+            "Hover to inspect simulated conditions. A preview never changes the project.");
         void Preview(bool effects)
         {
             if (Current.Environment == null) throw new InvalidDataException("Create a climate grid first.");

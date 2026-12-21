@@ -214,7 +214,7 @@ public sealed class EnvironmentMap
 {
     public bool HasNormals { get; }
     public PlanetSettings? Planet { get; }
-    internal int SolverVersion => Planet != null ? 3 : Planetary ? 2 : 1;
+    internal int SolverVersion => Planet != null ? 4 : Planetary ? 2 : 1;
     public bool Planetary => ProfileHash != null;
     internal string? ProfileHash { get; }
     public ImmutableArray<AirCrossing> Crossings { get; }

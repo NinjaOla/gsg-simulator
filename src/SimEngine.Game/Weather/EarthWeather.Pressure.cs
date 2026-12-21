@@ -8,6 +8,9 @@ public sealed partial class EarthWeather
     private int[] _turn = [];
     private readonly record struct Drift(int From, int Weight, int EastMs10, int NorthMs10);
     private Drift[] _drift = [];
+    private PlanetaryWind[] _momentum = [];
+    private WindVelocity[]? _velocity;
+    private (double East, double North)[] _travel = [];
 
     private void InitializeAirLinks(BodyMap body, Dictionary<uint, int> indices)
     {
@@ -15,9 +18,21 @@ public sealed partial class EarthWeather
         _turn = new int[_regions.Length];
         _drift = new Drift[_regions.Length];
         _airLinks = new AirLink[_regions.Length][];
+        if (body.Planet != null)
+        {
+            _momentum = new PlanetaryWind[_regions.Length];
+            _velocity = new WindVelocity[_regions.Length];
+            _travel = new (double, double)[_regions.Length];
+        }
         for (var i = 0; i < _regions.Length; i++)
         {
             var here = _regions[i];
+            if (body.Planet is { } world)
+            {
+                double land = body.Cells[i].Physical!.LandFractionE6 / 1e6;
+                double drag = land * body.Materials[i].WindDrag + (1 - land) * body.Ocean!.WindDrag;
+                _momentum[i] = new(world.SignedRotationRate, here.LatitudeE6 / 1e6, drag);
+            }
             var latitude = here.LatitudeE6 / 1_000_000;
             _turn[i] = body.Planet is { } settings ? latitude * 24 * settings.Direction / settings.DayHours : latitude;
             var links = new List<AirLink>();
@@ -61,9 +76,15 @@ public sealed partial class EarthWeather
             var departure = Heat != null ? _today[i].TemperatureC10 - target :
                 target + (_today[i].TemperatureC10 - target) / 4 - AnnualBalanceC10(_regions[i]);
             _pressure[i] = reference - Math.Clamp(departure * 7 / 10, -350, 350);
+            if (Heat != null) _onshore[i] = 0;
         }
         for (var i = 0; i < _pressure.Length; i++)
         {
+            if (_velocity != null)
+            {
+                _drift[i] = AdvanceWind(i, ref _velocity[i]);
+                continue;
+            }
             int east = 0, north = 0, eastWeight = 0, northWeight = 0;
             foreach (var link in _airLinks[i])
             {
@@ -93,5 +114,23 @@ public sealed partial class EarthWeather
             var weight = Math.Min(5000, speed * 21600 / km);
             _drift[i] = new(from, weight * (100 - _regions[i].RidgeBlockPercent) / 100, u, v);
         }
+    }
+
+    private Drift AdvanceWind(int i, ref WindVelocity velocity)
+    {
+        double east = 0, north = 0, eastWeight = 0, northWeight = 0;
+        foreach (var link in _airLinks[i])
+        {
+            // Pressure is in 10 Pa units, distances in km. Exclude static altitude pressure.
+            double acceleration = (_pressure[i] - _pressure[link.Index]) * 10d / (1200 * (double)link.Km);
+            east += acceleration * link.East;
+            north += acceleration * link.North;
+            eastWeight += Math.Abs(link.East);
+            northWeight += Math.Abs(link.North);
+        }
+        var travel = _momentum[i].Advance(ref velocity, east / Math.Max(1, eastWeight), north / Math.Max(1, northWeight));
+        _travel[i] = travel;
+        return new(i, 0,
+            (int)Math.Round(travel.East / 8640), (int)Math.Round(travel.North / 8640));
     }
 }

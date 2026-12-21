@@ -214,6 +214,14 @@ internal sealed class WeatherOverlay : IDisposable
             Attributes = { Emissive = new MaterialEmissiveMapFeature { EmissiveMap = new ComputeTextureColor(_texture) } },
         });
         Paint(_pixels, time, IsPhysics ? 0 : summary?.GulfHurricaneDay ?? _sample?.GulfHurricaneDay ?? 0, selectedGrid != null);
+        if (_layer == MapMode.PhysicsWeather && _map != null && selectedGrid?.Thermal?.Atmosphere is { } air)
+        {
+            if (air.EastMs10.Length != _cellValues.Length || air.NorthMs10.Length != _cellValues.Length)
+                throw new InvalidDataException("Wind grid does not match the local climate map.");
+            void Mark(int pixel) => _pixels[pixel] = Color.White;
+            for (var i = 0; i < _cellValues.Length; i++)
+                WindOverlay.Draw(Width, Height, _map.Cell(_map.WeatherCells[i]), air.EastMs10[i], air.NorthMs10[i], Mark);
+        }
         _texture.SetData(commands, _pixels);
         _earth.Materials[0] = _material;
     }
@@ -274,6 +282,7 @@ internal sealed class WeatherOverlay : IDisposable
 
         var prefix = IsPhysics ? "Physics-first  /  " : _map?.Simulation.PhysicsFirst == true ? "Baseline  /  " : "";
         _title.Text = layer == MapMode.SurfaceTemperature ? "Surface temperature  /  C" :
+            _map?.Planet != null && layer == MapMode.PhysicsWeather ? "Wind direction  /  precip mm per day" :
             _map?.Planet != null && IsTemperature ? "Air temperature  /  C" :
             prefix + (IsTemperature ? "Temperature  /  C" : "Precipitation  /  mm per day");
         _help.Text = "F  Station" + (standalone ? "     N  Day" : "") +
