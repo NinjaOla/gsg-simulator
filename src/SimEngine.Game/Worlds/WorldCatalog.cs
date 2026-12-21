@@ -45,6 +45,8 @@ public sealed record WorldAssetInfo(string WorldId, string DisplayName, string P
     {
         if (ReadEnvironment() is not { } profile) return null;
         var map = new EnvironmentMap(profile, EnvironmentPath!);
+        if (map.Planet is { } planet && planet.RadiusKm != RadiusKm)
+            throw new InvalidDataException($"{EnvironmentPath}: planet radiusKm differs from world geometry.");
         return map.WorldId == WorldId ? map : throw new InvalidDataException($"{EnvironmentPath}: incorrect worldId.");
     }
 }

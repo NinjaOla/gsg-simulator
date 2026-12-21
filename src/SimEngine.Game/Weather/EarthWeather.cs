@@ -111,6 +111,7 @@ public sealed partial class EarthWeather
         {
             VapourMm10 = _vapour == null ? null : [.. _vapour],
             VapourRemainder = _vapour == null ? null : [.. _remainder],
+            Heat = Heat?.Capture(),
         };
 
     internal void Restore(BodyMap body, WeatherSnapshot saved, DateOnly date)
@@ -147,7 +148,7 @@ public sealed partial class EarthWeather
                     ? day.SnowpackMm10 != 0 || day.SoilMm10 != 0 || day.RunoffMm10 != 0 || day.DrySoilDays != 0
                     : day.SnowpackMm10 < day.SnowfallMm10) ||
                 (day.TemperatureC10 <= 0 ? day.RainMm10 != 0 : day.SnowfallMm10 != 0) ||
-                day.TemperatureC10 is < -2500 or > 2500 || day.AnomalyC10 is < -700 or > 700 ||
+                (Heat == null && day.TemperatureC10 is < -2500 or > 2500) || day.AnomalyC10 is < -700 or > 700 ||
                 day.RunoffMm10 < 0 || day.EvaporationMm10 < 0 || day.DrySoilDays < 0 ||
                 day.HurricaneExposure != IsExposed(_regions[i], saved.Episode, saved.Near) ||
                 observation.WetChanceE6 is < 0 or > Climate.One || observation.RollE6 is < 0 or >= Climate.One)
@@ -155,6 +156,8 @@ public sealed partial class EarthWeather
             _today[i] = day;
             _observations[i] = observation;
         }
+        if ((saved.Heat == null) != (Heat == null)) throw new InvalidDataException("Heat solver mismatch.");
+        Heat?.Restore(saved.Heat!, saved.Cells);
         NextDate = date.AddDays(1);
         _upstreamC100 = saved.Upstream;
         NorthAtlanticC100 = saved.Atlantic;
@@ -293,11 +296,11 @@ public sealed partial class EarthWeather
 
     internal static WeatherDay SettleWater(in WeatherDay prior, int temperature, int anomaly, int precipitation,
         bool exposed, int extremeThreshold, int evaporationE6 = Climate.One, int soilCapacity = 1500,
-        int? potentialEvaporation = null)
+        int? potentialEvaporation = null, int meltLimit = int.MaxValue)
     {
         var snow = temperature <= 0 ? precipitation : 0;
         var rain = precipitation - snow;
-        var melt = Math.Min(prior.SnowpackMm10, 2 * Math.Max(0, temperature));
+        var melt = Math.Min(meltLimit, Math.Min(prior.SnowpackMm10, 2 * Math.Max(0, temperature)));
         var available = prior.SoilMm10 + rain + melt;
         var evaporation = Math.Min(available, potentialEvaporation ??
             WeatherFactors.Adjust(Math.Max(0, 10 + temperature / 10), evaporationE6));

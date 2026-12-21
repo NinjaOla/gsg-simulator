@@ -178,7 +178,7 @@ public sealed record EditChanges(ImmutableArray<EditLayer> Authored, ImmutableAr
                 if (b != null) layers.UnionWith(EditLayer.Grid(b));
                 continue;
             }
-            if (x.Materials != y.Materials) layers.Add(new(LayerKind.Climate, id));
+            if (x.Materials != y.Materials || x.Planet != y.Planet) layers.Add(new(LayerKind.Climate, id));
             if (x.Normals != y.Normals)
             {
                 layers.Add(new(LayerKind.Climate, id));

@@ -34,7 +34,7 @@ public static class ClimateGrid
         if (planetary)
             return new(2, id, [], cells.MoveToImmutable(), [], [])
             {
-                GridColumns = columns, Materials = SurfaceMaterial.EarthLike,
+                GridColumns = columns, Materials = SurfaceMaterial.EarthLike, Planet = new(),
                 Simulation = new() { ClimateBaseline = false, PhysicsFirst = true },
             };
         return new(1, id, [Preset("Oceanic", 15, 80), Preset("Desert", 29, 5),

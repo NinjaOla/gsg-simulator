@@ -165,6 +165,9 @@ internal sealed class LayerState
     internal static Climate Strength(DecayingField f, long units) =>
         f.Weighted(f.AtCapacity.Scale(Math.Min(units, f.CapacityUnitsPerCell), f.CapacityUnitsPerCell));
 
+    internal static ThermalDelta ThermalStrength(DecayingField f, long units) =>
+        f.EffectsAtCapacity!.At(Math.Min(units, f.CapacityUnitsPerCell) / (double)f.CapacityUnitsPerCell * f.WeightE6 / Climate.One);
+
     internal void Restore(LayerSnapshot saved, DateOnly start, DateOnly date, EnvironmentMap map)
     {
         if (saved.Emitted < 0 || saved.Removed < 0 || (Rule is not LaggedStock &&

@@ -62,7 +62,7 @@ public sealed class PreviewBuilder : IDisposable
         if (profile != null && options != null)
         {
             if (!options.Effects) profile = profile with { Layers = [], Bindings = [] };
-            model = new(new EnvironmentMap(profile), scenario.StartDate, options.Seed);
+            model = new(new EnvironmentMap(profile), scenario.StartDate, options.Seed, detailedHeat: true);
             for (var day = 1; day <= options.Days; day++)
             {
                 token.ThrowIfCancellationRequested();

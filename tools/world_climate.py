@@ -243,7 +243,7 @@ def build(directory, planetary_output=None, overrides=None):
                    layers=[], bindings=[], normals=normals, cells=list(cells.values()))
     output = planetary_output or WORLD / "environment/world_admin1.json"
     if planetary:
-        profile.update(version=2, worldId="earth-planetary", gridColumns=len(lon),
+        profile.update(version=2, worldId="earth-planetary", gridColumns=len(lon), planet={},
                        simulation=dict(climateBaseline=False, physicsFirst=True),
                        materials=[
                            dict(id="land", labelKey="material.land", albedo=0.25, heatCapacityJm2K=2500000,

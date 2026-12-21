@@ -33,6 +33,8 @@ internal sealed record WeatherSnapshot(uint BodyId, int Upstream, int Atlantic, 
     public int[]? VapourMm10 { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public long[]? VapourRemainder { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public HeatSnapshot? Heat { get; init; }
 }
 internal sealed record LayerSnapshot(string Id, CarbonLedger Carbon, long Emitted, long Removed,
     FieldSnapshot[] Field);
@@ -45,7 +47,7 @@ internal sealed record EnvironmentSnapshot(int Version, string WorldId, DateOnly
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ProfileHash { get; init; }
 
-    internal static EnvironmentSnapshot Capture(EnvironmentModel model) => new(model.Map.Planetary ? 2 : 1, model.Map.WorldId,
+    internal static EnvironmentSnapshot Capture(EnvironmentModel model) => new(model.Map.SolverVersion, model.Map.WorldId,
         model.Start, model.LastSettledDate, [.. model.Bodies.Select(b => b.Weather.Capture(b.Body))],
         [.. model.Layers.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => new LayerSnapshot(p.Key,
             p.Value.Carbon, p.Value.Emitted, p.Value.Removed,
@@ -58,20 +60,26 @@ internal sealed record EnvironmentSnapshot(int Version, string WorldId, DateOnly
 
     internal void Restore(EnvironmentModel model)
     {
-        if (Version != (model.Map.Planetary ? 2 : 1) || ProfileHash != model.Map.ProfileHash ||
+        if (Version != model.Map.SolverVersion || ProfileHash != model.Map.ProfileHash ||
             Start > LastSettledDate || LastSettledDate == DateOnly.MaxValue ||
             Comparison?.Length != (model.HasComparison ? Bodies.Length : (int?)null) ||
             WorldId != model.Map.WorldId || Bodies.Length != model.Bodies.Length ||
             !Layers.Select(l => l.Id).SequenceEqual(model.Layers.Keys.Order(StringComparer.Ordinal)) ||
             !Queues.Select(q => q.ProducerId).SequenceEqual(model.Queues.Keys))
             throw new InvalidDataException("Environment save does not match the profile.");
-        for (var i = 0; i < Bodies.Length; i++)
-        {
-            model.Bodies[i].Weather.Restore(model.Bodies[i].Body, Bodies[i], LastSettledDate);
-            if (Comparison != null) model.Bodies[i].Comparison!.Restore(model.Bodies[i].Body, Comparison[i], LastSettledDate);
-        }
         foreach (var layer in Layers)
             model.Layers[layer.Id].Restore(layer, Start, LastSettledDate, model.Map);
+        for (var i = 0; i < Bodies.Length; i++)
+        {
+            var body = model.Bodies[i];
+            if (body.Weather.Heat is { } heat)
+                foreach (var layer in body.Layers)
+                    if (layer.Rule is DecayingField { EffectsAtCapacity: not null } field)
+                        foreach (var (id, m) in layer.Field)
+                            heat.Add(model.Map.Locations[id].Index, LayerState.ThermalStrength(field, m.Units));
+            body.Weather.Restore(body.Body, Bodies[i], LastSettledDate);
+            if (Comparison != null) model.Bodies[i].Comparison!.Restore(model.Bodies[i].Body, Comparison[i], LastSettledDate);
+        }
         foreach (var queue in Queues)
         {
             if (queue.Last.Id < 0 || queue.Last.CompletedAtUtc.Offset != TimeSpan.Zero ||

@@ -123,6 +123,7 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
             if (scenario.Environment is not { } profile) continue;
             if (project.Planetary)
             {
+                profile.Planet?.Validate(path);
                 if (project.PhysicalLand is not (null or Polygon or MultiPolygon) || scenario.Overrides.IsDefault ||
                     profile.WorldId != scenario.Id || profile.GridColumns is not >= 3 || profile.Cells.IsDefaultOrEmpty ||
                     profile.Materials.IsDefaultOrEmpty || profile.Materials.Any(m => m == null) ||
@@ -162,6 +163,8 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
             current.Environment.Stations.Length > 0))
             throw new InvalidDataException("Reset surface overrides, crossings and report cells before replacing the grid.");
         var profile = columns == 0 && !Planetary ? null : ClimateGrid.Create(current.Id, columns, Planetary);
+        if (profile != null && current.Environment is { Version: 2 } existing)
+            profile = profile with { Planet = existing.Planet, Materials = existing.Materials };
         if (profile != null && Space is { } space)
             profile = profile with
             {

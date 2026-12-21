@@ -40,7 +40,9 @@ public sealed partial class EarthWeather
             ? flux * Area / 1000 : (Int128)flux * Area / 1000;
     }
 
-    internal static EarthWeather CreatePhysics(BodyMap body, DateOnly start, ulong seed)
+    internal PlanetaryHeat? Heat { get; private init; }
+
+    internal static EarthWeather CreatePhysics(BodyMap body, DateOnly start, ulong seed, bool detailedHeat = false)
     {
         var regions = body.Regions;
         var count = regions.Length;
@@ -57,6 +59,7 @@ public sealed partial class EarthWeather
             _ground = planetary ? new Ground[count] : [],
             _balance = new int[count],
             _onshore = new int[count],
+            Heat = body.Planet == null ? null : new(body, start, detailedHeat),
         };
         var season = Season(start);
         for (var i = 0; i < count; i++)
@@ -73,7 +76,7 @@ public sealed partial class EarthWeather
             else
                 weather._waterPercent[i] = surface == ThermalSurface.Ocean ? 100 :
                     100 - (int)Climate.Round((Int128)cell.Provinces.Sum(p => p.AreaM2) * 100, cell.AreaM2);
-            var temperature = weather.SolarBalanceC10(i, season);
+            var temperature = weather.Heat?.AnnualC10(i) ?? weather.SolarBalanceC10(i, season);
             var dry = surface == ThermalSurface.Desert;
             weather._today[i] = weather._today[i] with
             {
@@ -219,9 +222,12 @@ public sealed partial class EarthWeather
             var source = wind >= 0 ? a : b;
             var destination = wind >= 0 ? b : a;
             var strength = Math.Abs(wind);
-            ref var incoming = ref _transport[destination];
-            incoming.Inflow += strength;
-            incoming.Heat += (_today[source].TemperatureC10 - _today[destination].TemperatureC10) * strength;
+            if (Heat == null)
+            {
+                ref var incoming = ref _transport[destination];
+                incoming.Inflow += strength;
+                incoming.Heat += (_today[source].TemperatureC10 - _today[destination].TemperatureC10) * strength;
+            }
             var moving = vapour[source];
             var cooling = wind >= 0 ? edge.CoolingFromA : edge.CoolingFromB;
             if (cooling > 0 && wind != 0)
@@ -251,7 +257,7 @@ public sealed partial class EarthWeather
     {
         var vapour = _vapour!;
         var next = _nextVapour;
-        var season = Season(date);
+        var season = Heat?.Season(date) ?? Season(date);
         DiagnosePressure(season, global, local);
         TransportMoisture(vapour);
         for (var i = 0; i < _regions.Length; i++)
@@ -263,9 +269,13 @@ public sealed partial class EarthWeather
             var balance = _balance[i];
             var drift = _drift[i];
             ref readonly var flow = ref _transport[i];
-            var mixed = prior.TemperatureC10 + WeatherFactors.Round(flow.Heat, Math.Max(flow.Inflow, ocean ? 10000 : 1000));
-            var noise = WeatherFactors.Adjust(_local.NextInt32(-6, 7), factors.VariabilityE6);
-            var temperature = Math.Clamp(mixed + WeatherFactors.Round(balance - mixed, ocean ? 30 : 5) + noise, -1000, 800);
+            var temperature = prior.TemperatureC10;
+            if (Heat == null)
+            {
+                var mixed = prior.TemperatureC10 + WeatherFactors.Round(flow.Heat, Math.Max(flow.Inflow, ocean ? 10000 : 1000));
+                var noise = WeatherFactors.Adjust(_local.NextInt32(-6, 7), factors.VariabilityE6);
+                temperature = Math.Clamp(mixed + WeatherFactors.Round(balance - mixed, ocean ? 30 : 5) + noise, -1000, 800);
+            }
             var opening = (Int128)vapour[i] * _area[i] + _remainder[i];
             var volume = opening + flow.Net;
             int moisture;
@@ -286,7 +296,8 @@ public sealed partial class EarthWeather
             if (!ocean && region.Surface != ThermalSurface.Desert)
             {
                 // Lift from moist summer inflow; cooler continental winter air suppresses convection.
-                lift += 2 * _onshore[i] + Math.Clamp((balance - AnnualBalanceC10(region)) * 3, -200, 100);
+                var departure = Heat == null ? balance - AnnualBalanceC10(region) : temperature - balance;
+                lift += 2 * _onshore[i] + Math.Clamp(departure * 3, -200, 100);
             }
             var threshold = region.Surface == ThermalSurface.Desert ? 1400 : 700;
             var chance = Math.Clamp((humidity + lift - threshold) * 3000, 0, Climate.One);
@@ -297,34 +308,8 @@ public sealed partial class EarthWeather
                 rain += Math.Min(moisture - forced, WeatherFactors.Adjust(
                     Math.Max((moisture - forced) / 5, moisture - forced - capacity), factors.IntensityE6));
             var potential = WeatherFactors.Adjust(Math.Max(0, 10 + temperature / 10), factors.EvaporationE6);
-            int marine, land;
-            // Dry roots and weak winter sunlight limit recycling even when it rained today.
-            var rootAccess = ocean ? 0 : Math.Min(100, 25 + prior.SoilMm10 * 300 / SoilLimit(i));
-            if (_ground.Length > 0)
-            {
-                var ground = _ground[i];
-                marine = WeatherFactors.Adjust(potential, ground.MarineE6);
-                land = WeatherFactors.Adjust(potential, ground.EvaporationE6);
-                rootAccess = WeatherFactors.Adjust(rootAccess, ground.RootE6);
-            }
-            else
-            {
-                marine = potential * 3 * _waterPercent[i] / 200;
-                var vegetation = region.Surface == ThermalSurface.Forest ? 140 : 85;
-                land = potential * (100 - _waterPercent[i]) * vegetation / 10000;
-            }
-            var sunlight = Math.Clamp(100 + balance - AnnualBalanceC10(region), 40, 125);
-            land = land * rootAccess * sunlight / 10000;
-            // Extreme convergence (or suppressed stochastic rain) still sheds excess as precipitation.
-            rain = Math.Max(rain, moisture + marine + land - 2000);
-            var anomaly = Math.Clamp(temperature - balance, -700, 700);
-            var day = ocean
-                ? new WeatherDay(temperature, anomaly, temperature > 0 ? rain : 0, temperature <= 0 ? rain : 0,
-                    0, 0, 0, marine, 0, 0, false)
-                : SettleWater(prior, temperature, anomaly, rain, false, 50,
-                    soilCapacity: SoilLimit(i), potentialEvaporation: land);
-            if (!ocean && marine > 0) day = day with { EvaporationMm10 = day.EvaporationMm10 + marine };
-            next[i] = moisture - rain + day.EvaporationMm10;
+            var day = SettleSurface(i, temperature, balance, moisture, rain, potential, factors.ShiftMC);
+            next[i] = moisture - day.RainMm10 - day.SnowfallMm10 + day.EvaporationMm10;
             if (_budgets != null)
             {
                 var (prevailing, maritime) = _components![i];
@@ -332,7 +317,7 @@ public sealed partial class EarthWeather
                 var afterOnshore = (int)((opening + prevailing + maritime) / _area[i]);
                 _budgets[i] = new(vapour[i], afterPrevailing - vapour[i], afterOnshore - afterPrevailing,
                     0, 0, next[i], forced, moisture - afterOnshore,
-                    _pressure[i], drift.EastMs10, drift.NorthMs10);
+                    Heat?.SurfacePressureHpa10(i, _pressure[i]) ?? _pressure[i], drift.EastMs10, drift.NorthMs10);
             }
             _next[i] = day;
             _observations[i] = new(region.Months.IsEmpty ? null : region.Months[date.Month - 1].TemperatureC10,
@@ -341,5 +326,39 @@ public sealed partial class EarthWeather
         (_vapour, _nextVapour) = (next, vapour);
         (_today, _next) = (_next, _today);
         return _today;
+    }
+
+    private WeatherDay SettleSurface(int i, int temperature, int balance, int moisture, int rain, int potential, int shiftMC)
+    {
+        var region = _regions[i];
+        var prior = _today[i];
+        var ocean = region.Surface == ThermalSurface.Ocean;
+        var roots = ocean ? 0 : Math.Min(100, 25 + prior.SoilMm10 * 300 / SoilLimit(i));
+        int marine, land;
+        if (_ground.Length > 0)
+        {
+            var ground = _ground[i];
+            roots = WeatherFactors.Adjust(roots, ground.RootE6);
+            if (Heat != null)
+                return Heat.Settle(i, prior, rain, moisture, potential, shiftMC, ground.SoilMm10, roots, balance);
+            marine = WeatherFactors.Adjust(potential, ground.MarineE6);
+            land = WeatherFactors.Adjust(potential, ground.EvaporationE6);
+        }
+        else
+        {
+            marine = potential * 3 * _waterPercent[i] / 200;
+            var vegetation = region.Surface == ThermalSurface.Forest ? 140 : 85;
+            land = potential * (100 - _waterPercent[i]) * vegetation / 10000;
+        }
+        var sunlight = Math.Clamp(100 + balance - AnnualBalanceC10(region), 40, 125);
+        land = land * roots * sunlight / 10000;
+        rain = Math.Max(rain, moisture + marine + land - 2000);
+        var anomaly = Math.Clamp(temperature - balance, -700, 700);
+        if (ocean)
+            return new(temperature, anomaly, temperature > 0 ? rain : 0, temperature <= 0 ? rain : 0,
+                0, 0, 0, marine, 0, 0, false);
+        var day = SettleWater(prior, temperature, anomaly, rain, false, 50,
+            soilCapacity: SoilLimit(i), potentialEvaporation: land);
+        return day with { EvaporationMm10 = day.EvaporationMm10 + marine };
     }
 }

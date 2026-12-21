@@ -66,6 +66,8 @@ public sealed record LaggedStock : EnvironmentLayer
 
 public sealed record DecayingField : EnvironmentLayer
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ThermalEffects? EffectsAtCapacity { get; init; }
     public required long CapacityUnitsPerCell { get; init; }
     public required int DecayE6 { get; init; }
     public int SpreadE6 { get; init; }
@@ -91,6 +93,8 @@ public sealed record SimulationSettings
 public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableArray<NormalSeries> Normals,
     ImmutableArray<ClimateCell> Cells, ImmutableArray<EnvironmentLayer> Layers, ImmutableArray<InputBinding> Bindings)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PlanetSettings? Planet { get; init; }
     public ImmutableArray<uint> Stations { get; init; } = [];
     public ImmutableArray<uint> DisabledProvinces { get; init; } = [];
     public int? GridColumns { get; init; }
@@ -202,12 +206,15 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
 
 internal sealed record BodyMap(uint Id, ImmutableArray<ClimateCell> Cells, ImmutableArray<WeatherRegion> Regions,
     ImmutableArray<EnvironmentLayer> Layers, bool HasGulf, ImmutableArray<AirCrossing> Crossings,
-    ImmutableArray<SurfaceMaterial> Materials, SurfaceMaterial? Ocean);
+    ImmutableArray<SurfaceMaterial> Materials, SurfaceMaterial? Ocean, PlanetSettings? Planet, int Columns,
+    ImmutableArray<uint> Stations);
 
 /// <summary>Validated, immutable topology shared by simulations and local static views.</summary>
 public sealed class EnvironmentMap
 {
     public bool HasNormals { get; }
+    public PlanetSettings? Planet { get; }
+    internal int SolverVersion => Planet != null ? 3 : Planetary ? 2 : 1;
     public bool Planetary => ProfileHash != null;
     internal string? ProfileHash { get; }
     public ImmutableArray<AirCrossing> Crossings { get; }
@@ -238,6 +245,9 @@ public sealed class EnvironmentMap
 
         Require(profile.Version is 1 or 2 && !string.IsNullOrWhiteSpace(profile.WorldId), "version/worldId");
         var planetary = profile.Version == 2;
+        Planet = profile.Planet;
+        Require(planetary || Planet == null, "planet requires profile version 2");
+        Planet?.Validate(file);
         Crossings = profile.Crossings;
         WorldId = profile.WorldId;
         HasNormals = !profile.Normals.IsDefaultOrEmpty;
@@ -251,6 +261,13 @@ public sealed class EnvironmentMap
         var normals = new Dictionary<string, ImmutableArray<MonthlyNormal>>(StringComparer.Ordinal);
         var materials = planetary ? SurfaceMaterial.Validate(profile.Materials, file) : null;
         Require(!planetary || profile.Materials.Count(m => m.Ocean) == 1, "expected one ocean material");
+        if (planetary)
+            foreach (var material in profile.Materials)
+            {
+                Require(Planet != null || material.Effects == null, $"material '{material.Id}' effects require planet");
+                Require(Planet == null || material.HeatCapacityJm2K >= 2_000_000,
+                    $"material '{material.Id}' heatCapacityJm2K must be at least 2000000 for daily heat");
+            }
         Require(planetary || profile.Materials.IsDefault, "materials require version 2");
         foreach (var n in profile.Normals)
             Require(!string.IsNullOrWhiteSpace(n.Id) && normals.TryAdd(n.Id, n.Months) && !n.Months.IsDefault && n.Months.Length == 12 &&
@@ -376,6 +393,8 @@ public sealed class EnvironmentMap
                         $"{id} knots/referenceTonnes");
                     break;
                 case DecayingField f:
+                    Require(Planet != null || f.EffectsAtCapacity == null, $"{id} effectsAtCapacity requires planet");
+                    f.EffectsAtCapacity?.Validate($"{file}: {id} effectsAtCapacity");
                     Require(f.Cadence == "daily" && f.CapacityUnitsPerCell > 0 && f.DecayE6 is >= 0 and <= Climate.One &&
                         f.SpreadE6 is >= 0 and <= Climate.One, $"{id} cadence/capacityUnitsPerCell/decayE6/spreadE6");
                     Require(f.BasinAggregation is null or "coastalAreaMean" && (f.AtCapacity.StormRiskE6 == 0 ||
@@ -413,7 +432,7 @@ public sealed class EnvironmentMap
                 !planetary && (profile.GridColumns == null || cells.Any(c => c.LouisianaCoast)),
                 [.. profile.Crossings.Where(e => indices.ContainsKey(e.A))],
                 planetary ? [.. cells.Select(c => materials![c.Physical!.MaterialId])] : [],
-                planetary ? profile.Materials.Single(m => m.Ocean) : null);
+                planetary ? profile.Materials.Single(m => m.Ocean) : null, Planet, _columns, Stations);
         })];
         Locations = Bodies.SelectMany((b, body) => b.Cells.Select((c, index) => (c.CellId, body, index)))
             .ToFrozenDictionary(x => x.CellId, x => (x.body, x.index));

@@ -7,7 +7,7 @@ using Stride.UI.Panels;
 
 namespace SimEngine.Game.Ui.Stride;
 
-internal enum MapMode { Off, Climate, Temperature, Weather, PhysicsTemperature, PhysicsWeather }
+internal enum MapMode { Off, Climate, Temperature, Weather, PhysicsTemperature, PhysicsWeather, SurfaceTemperature }
 
 internal sealed class MapModePanel
 {
@@ -16,7 +16,7 @@ internal sealed class MapModePanel
     public Border Panel { get; }
     public MapMode Selected { get; private set; }
 
-    public MapModePanel(SpriteFont font, bool hasClimate, bool baseline = true, bool physics = false)
+    public MapModePanel(SpriteFont font, bool hasClimate, bool baseline = true, bool physics = false, bool thermal = false)
     {
         _hasClimate = hasClimate;
         var stack = new StackPanel { Orientation = Orientation.Vertical };
@@ -36,7 +36,8 @@ internal sealed class MapModePanel
         }
         if (physics)
         {
-            Add(MapMode.PhysicsTemperature, "Physics temp");
+            Add(MapMode.PhysicsTemperature, thermal ? "Air temperature" : "Physics temp");
+            if (thermal) Add(MapMode.SurfaceTemperature, "Surface temp");
             Add(MapMode.PhysicsWeather, "Physics precip");
         }
 

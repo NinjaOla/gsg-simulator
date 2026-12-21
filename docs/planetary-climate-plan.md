@@ -1,6 +1,6 @@
 # Regional climate simulation for Earth and fantasy worlds
 
-**Status: [M1 implemented, opt-in](../examples/divide/README.md); M2–M5 proposed.** Simulate how mountain ranges, continents and
+**Status: [M1 and M2 implemented, opt-in](../examples/divide/README.md); M3–M5 proposed.** Simulate how mountain ranges, continents and
 oceans shape regional climate, not the weather in every valley. Author the
 geography and materials; let the solver determine winds, currents and rain.
 Earth and a fictional map run as separate scenarios using the same code.

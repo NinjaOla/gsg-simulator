@@ -17,6 +17,9 @@ public sealed record PhysicalSurface(int LandFractionE6, string MaterialId, int 
 public sealed record SurfaceMaterial(string Id, string LabelKey, double Albedo, int HeatCapacityJm2K,
     double EvaporationFactor, double WindDrag, int SoilCapacityMm, double RootAccessFactor, bool Ocean = false)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ThermalEffects? Effects { get; init; }
+
     public static ImmutableArray<SurfaceMaterial> EarthLike { get; } =
     [
         new("land", "material.land", 0.25, 2_500_000, 0.85, 0.5, 150, 1),
@@ -43,6 +46,7 @@ public sealed record SurfaceMaterial(string Id, string LabelKey, double Albedo, 
             Require(m.WindDrag is >= 0 and <= 1, "windDrag");
             Require(m.Ocean ? m.SoilCapacityMm == 0 : m.SoilCapacityMm is >= 1 and <= 10000, "soilCapacityMm");
             Require(m.RootAccessFactor is >= 0 and <= 1, "rootAccessFactor");
+            m.Effects?.Validate($"{file}: material '{m.Id}' effects");
         }
         return result;
     }

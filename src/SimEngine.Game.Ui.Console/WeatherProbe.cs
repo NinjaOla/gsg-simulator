@@ -24,7 +24,7 @@ internal static partial class WeatherProbe
         if (ids.Length is < 1 or > 16 || ids.Any(id => !map.WeatherCells.Contains(id)))
             throw new InvalidDataException("WeatherProbe__Cells requires 1-16 existing cell IDs.");
 
-        var model = new EnvironmentModel(map, new DateOnly(2023, 12, 31), 42);
+        var model = new EnvironmentModel(map, new DateOnly(2023, 12, 31), 42, detailedHeat: true);
         if (map.Simulation.PhysicsFirst) model.EnableMoistureTracking();
         var annual = new Dictionary<(uint Cell, string Model), Month>();
         var timer = Stopwatch.StartNew();
@@ -40,6 +40,8 @@ internal static partial class WeatherProbe
                     if (map.Simulation.PhysicsFirst)
                         Add(id, "physics", current.HasComparison ? current.ComparisonWeather(id) : current.Weather(id),
                             current.PhysicsBudget(id));
+                    if (current.Heat(id) is { Budget: { } budget } heat)
+                        totals[(id, "physics")].ObserveHeat(heat, budget);
                 }
             });
             foreach (var ((cell, name), sum) in totals)
@@ -47,6 +49,10 @@ internal static partial class WeatherProbe
                 var region = map.Region(cell);
                 var period = end.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture);
                 var closing = name == "physics" && model.HasComparison ? model.ComparisonWeather(cell) : model.Weather(cell);
+                if (model.Heat(cell) is { } heat)
+                    WriteHeat(logger, cell, period, sum.Surface / (10d * end.Day), heat.SurfaceC10 / 10d,
+                        sum.Sun / end.Day, sum.Absorbed / end.Day, sum.Outgoing / end.Day, sum.External / end.Day,
+                        sum.Latent / (86400 * end.Day), sum.MaxResidual);
                 Write(logger, cell, name, period,
                     region.Surface.ToString(), sum.Rain / 10d, sum.Snow / 10d, sum.WetDays, sum.Evaporation / 10d,
                     sum.Soil / 10d, region.Months.IsEmpty ? null : region.Months[month - 1].PrecipitationMm10 / 10d,
@@ -79,6 +85,25 @@ internal static partial class WeatherProbe
 
     internal sealed class Month
     {
+        public int Surface { get; private set; }
+        public double Sun { get; private set; }
+        public double Absorbed { get; private set; }
+        public double Outgoing { get; private set; }
+        public double External { get; private set; }
+        public double Latent { get; private set; }
+        public double MaxResidual { get; private set; }
+
+        internal void ObserveHeat(ThermalReading heat, HeatBudget budget)
+        {
+            Surface += heat.SurfaceC10;
+            Sun += budget.IncidentWm2;
+            Absorbed += budget.AbsorbedWm2;
+            Outgoing += budget.OutgoingWm2;
+            External += budget.SurfaceSourceWm2 + budget.AirSourceWm2;
+            Latent += budget.LatentJm2;
+            MaxResidual = Math.Max(MaxResidual, Math.Abs(budget.ResidualJm2));
+        }
+
         public int Temperature { get; private set; }
         public int Rain { get; private set; }
         public int Snow { get; private set; }
@@ -128,6 +153,10 @@ internal static partial class WeatherProbe
 
     [LoggerMessage(4, LogLevel.Information, "WeatherYear {CellId} {Model} 2024 air_c={AirC} precipitation_mm={Mm} elapsed_s={Seconds}")]
     private static partial void Annual(ILogger logger, uint cellId, string model, double airC, double mm, double seconds);
+
+    [LoggerMessage(8, LogLevel.Information, "PhysicsHeat {CellId} {Month} surface_c={SurfaceC} end_surface_c={EndSurfaceC} sun_wm2={Sun} absorbed_wm2={Absorbed} outgoing_wm2={Outgoing} external_wm2={External} latent_wm2={Latent} max_residual_jm2={MaxResidual}")]
+    private static partial void WriteHeat(ILogger logger, uint cellId, string month, double surfaceC, double endSurfaceC,
+        double sun, double absorbed, double outgoing, double external, double latent, double maxResidual);
 
     [LoggerMessage(2, LogLevel.Information, "PhysicsMoisture {CellId} {Month} opening_mm={OpeningMm} prevailing_mm={PrevailingMm} onshore_mm={OnshoreMm} ventilation_mm={VentilationMm} overflow_mm={OverflowMm} closing_mm={ClosingMm} residual_mm={ResidualMm} uplift_mm={UpliftMm}")]
     private static partial void WriteBudget(ILogger logger, uint cellId, string month, double openingMm,

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace SimEngine.Contracts;
 
 public sealed record WeatherSummary(DateOnly Date, StationReading[] Stations)
@@ -9,12 +11,33 @@ public sealed record WeatherSummary(DateOnly Date, StationReading[] Stations)
 }
 
 /// <summary>Daily readings in ascending cell ID order. Geometry stays in the shared world pack.</summary>
-public sealed record WeatherGrid(int[] TemperatureC10, int[] PrecipitationMm10, int[] SoilMm10);
+public sealed record WeatherGrid(int[] TemperatureC10, int[] PrecipitationMm10, int[] SoilMm10)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ThermalGrid? Thermal { get; init; }
+}
+
+public sealed record ThermalGrid(DateOnly Epoch, int[] SurfaceC10);
+
+public sealed record HeatReading(int? LandC10, int? WaterC10, double IncidentWm2, double AbsorbedWm2, double OutgoingWm2,
+    double ExchangeWm2, double SurfaceSourceWm2, double AirSourceWm2, double LatentWm2, double StorageWm2,
+    double ResidualJm2, double Albedo, double Transmission, double CapacityJm2K, double EvaporationFactor, bool Saturated);
 
 public sealed record StationReading(uint CellId, int TemperatureC10, int AnomalyC10, int? ReferenceDepartureC10,
     int MaritimeC10, int RainMm10, int SnowfallMm10, int SnowpackMm10, int SoilMm10, int RunoffMm10,
     int EvaporationMm10, string Hazards, int BaseChanceE6, int WetChanceE6, int RollE6,
-    int AppliedShiftMC, int IntensityE6, int VariabilityE6, int EvaporationE6, ClimateEffect[] Sources);
+    int AppliedShiftMC, int IntensityE6, int VariabilityE6, int EvaporationE6, ClimateEffect[] Sources)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public HeatReading? Heat { get; init; }
+}
 
 public sealed record ClimateEffect(string SourceId, DateOnly Effective, long Input, string Unit, long ShiftMC,
-    long ChancePointsE6, long IntensityE6, long VariabilityE6, long EvaporationE6, long StormRiskE6, bool Saturated);
+    long ChancePointsE6, long IntensityE6, long VariabilityE6, long EvaporationE6, long StormRiskE6, bool Saturated)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public HeatEffect? Heat { get; init; }
+}
+
+public sealed record HeatEffect(double AlbedoDelta, double CapacityDelta, double TransmissionDelta,
+    double SurfaceWm2, double AirWm2, double EvaporationDelta);

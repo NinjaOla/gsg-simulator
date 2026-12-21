@@ -103,7 +103,7 @@ internal sealed class Atlas : IDisposable
     public bool IsLand(double lon, double lat) => _mask?[Pixel(lon, lat)] == true;
 
     public void Redraw(WorldProject project, Scenario scenario, PaintTool tool, int selected,
-        int layer, EnvironmentModel? preview, bool flat, EditChanges? edit, bool physicsView = false)
+        int layer, EnvironmentModel? preview, bool flat, EditChanges? edit, bool physicsView = false, bool surfaceView = false)
     {
         var initial = _lastStates.IsDefault;
         Geography(project.States, edit);
@@ -186,8 +186,9 @@ internal sealed class Atlas : IDisposable
                 PaintTool.Effects => deposits.Contains(c.CellId) ? new Color(201, 125, 228) :
                     mask?.Contains(c.CellId) == true ? new Color(98, 190, 193) : Water,
                 PaintTool.Preview when preview != null => Color.Lerp(new(72, 142, 212), new(234, 115, 70),
-                    Math.Clamp(((physicsView && preview.HasComparison ? preview.ComparisonWeather(c.CellId) :
-                        preview.Weather(c.CellId)).TemperatureC10 + 200) / 550f, 0, 1)),
+                    Math.Clamp(((surfaceView && preview.Heat(c.CellId) is { } heat ? heat.SurfaceC10 :
+                        (physicsView && preview.HasComparison ? preview.ComparisonWeather(c.CellId) :
+                        preview.Weather(c.CellId)).TemperatureC10) + 200) / 550f, 0, 1)),
                 _ => Water,
             })];
         }

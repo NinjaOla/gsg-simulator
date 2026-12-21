@@ -53,6 +53,8 @@ public sealed class GridCache
         RebuiltCells = ProjectedStates = 0;
         var profile = scenario.Environment;
         if (profile == null || profile.Version == 1 && !project.RebuildGrid && !scenario.RebuildGrid) return profile;
+        if (profile.Planet is { } planet && planet.RadiusKm != project.RadiusKm)
+            profile = profile with { Planet = planet with { RadiusKm = project.RadiusKm } };
         if (profile.GridColumns is not { } columns)
             throw new InvalidDataException("This fixture has authored intersections. Choose a global grid before editing land.");
         if (columns < 3 || profile.Cells.Length % columns != 0)

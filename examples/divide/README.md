@@ -1,6 +1,6 @@
-# Divide (Experimental) — M1
+# Divide (Experimental) — M2: living temperatures
 
-`divide` 1.0.0 is an opt-in **game scenario**, not a map preview. The country
+`divide` 2.0.0 is an opt-in **game scenario**, not a map preview. The country
 DIV owns its single capital state, Crosslands (1,200,000 residents). The
 independent land mask also contains an island without a state. The 24 by 12
 grid wraps at the dateline. There are no monthly normals or painted winds.
@@ -20,10 +20,11 @@ grid wraps at the dateline. There are no monthly normals or painted winds.
 3. W toggles the climate grid. Blue is ocean, green lowland, tan highland,
    gold a crossing. Mixed cells blend land and ocean. Click anywhere on
    the globe; the inspector separates the cell's settled daily values from
-   the area-weighted state mean. Select **Physics temp** or **Physics precip**
+   the area-weighted state mean. Select **Air temperature**, **Surface temp** or **Physics precip**
    and press F to focus successive report cells; click the center to inspect.
-   The temperature overlay samples the hour; compare the **daily mean** in
-   the inspector to the editor. A missing reference is not a zero reading.
+   The air overlay samples the hour; compare daily air and closing surface
+   values in the inspector to the editor. Stations show the heat account;
+   coasts distinguish land from water. Missing normals are not zero.
 4. Pause on January 31, press F5 as host, then continue to July 31. Esc
    returns to the menu. Choose **Load game**, select the saved filename,
    load into the lobby, reclaim DIV and repeat. Saves use the ordinary
@@ -47,7 +48,31 @@ grid wraps at the dateline. There are no monthly normals or painted winds.
 | 87 | 37.5, 37.5 | Lowland at the same latitude |
 | 114 | 82.5, 22.5 | Unassigned island, 36.1% land; no state exposure |
 
-### M1 visual record
+### M2 visual record
+
+Divide 2.0.0, Linux/Vulkan Stride, seed 42, starting December 31, 2023.
+Compare [January air](january-air.jpg) and [surface](january-surface.jpg)
+with [July air](july-air.jpg) and [surface](july-surface.jpg) after loading
+the January 31 save. The table uses **monthly means** from the probe, not
+the end-of-month readings in the screenshots.
+
+The [editor surface preview](heat-preview.jpg), game and probe agreed for
+July 31 at all four locations. Cell 85 closed January 31 at -7.4 °C air /
+-7.3 °C ground and July 31 at 27.2 °C air / 22.6 °C ground. The replay test
+compares all 288 cells, not just the seven stations.
+
+| Cell | January air / surface °C | July air / surface °C | Surface swing °C |
+| --- | ---: | ---: | ---: |
+| 80 open ocean | 16.1 / 14.9 | 21.0 / 17.9 | 3.0 |
+| 81 mixed coast | 12.0 / 9.4 | 32.0 / 25.0 | 15.7 |
+| 85 plateau | -3.1 / -3.5 | 26.5 / 22.7 | 26.2 |
+| 87 lowland | 6.6 / 3.1 | 38.4 / 32.3 | 29.2 |
+
+All four cells are at 37.5° N. The plateau's air was 9.7 °C cooler in January
+and 11.9 °C cooler in July than the lowland's. Water warmed more slowly.
+The run starts without spin-up and is an experiment, not a climatology.
+
+### M1 visual record (historical)
 
 Linux/Vulkan Stride, pack 1.0.0, seed 42. [Editor ranges](ridges.jpg)
 and [July preview](editor.jpg) used the reopened project. Exporting from
@@ -78,6 +103,10 @@ crest and blocking percentage. Set the brush, click an open line, inspect
 the highlighted links, then **Apply**. Applying 0 m / 0% restores generated
 relief. **Mark report cells** toggles stations. **Preview** uses the game
 solver: seed 42 and 31 or 213 days after start for January 31 or July 31.
+Switch **Air / Surface** and hover over the same cells. **Climate → Planet
+settings** edits the solar cycle. **Land heat** edits the selected material
+everywhere it is used; **Ocean heat** edits the single mixed layer. In
+**Effects**, choose a local field, edit **Heat at capacity**, and paint deposits.
 
 The project stores the physical polygon independently from state polygons,
 surface overrides separately from base cells, and manual crossings separately
@@ -109,19 +138,80 @@ the scenario. IDs must be unique across the profile and active packs. Example:
 ]
 ```
 
-M1 reuses the daily physics-first approximation. Land fraction weights seasonal
-heating and evaporation. Soil capacity, root access and evaporation are active;
-albedo, thermal capacity and drag are validated inputs for later phases.
-Elevation determines crossing ascent, not yet altitude cooling. No new wind
-equations, heat budgets, material flux effects or ocean currents are implied.
+## Thermal model and editing units
 
-## M1 measurements
+V2 profiles opt into the new solver with `"planet": {}`. Omitting `planet`
+keeps the M1 approximation and save format. Planetary heat saves use payload
+version 3, the scenario epoch and profile fingerprint. Heat stores and the
+settled station budgets are restored, not reinitialized. The changed pack
+hash intentionally prevents loading a 1.0.0 save against 2.0.0.
+
+The Earth-like default is a 24-hour day, Gregorian 365/366-day year, 23.44°
+tilt, 1,361 W/m², 1,013.25 hPa, prograde rotation and 0.40 bulk greenhouse
+retention. Radius follows the world geometry. Example custom cycle:
+
+```json
+{ "planet": { "dayHours": 30, "yearDays": 400, "axialTilt": 32, "direction": -1 } }
+```
+
+The custom season starts at the equinox and repeats after 12,000 elapsed
+hours, or 500 UTC days. Rotation reverses the pressure proxy's turning, not
+the clock. Local solar time repeats after 30 hours; sampling the hour never
+steps the simulation. A settlement always integrates **86,400 seconds**.
+The approximation supports days of 12–48 hours and years of 30–5,000 days.
+
+Each material can have `effects`; a `decayingField` can have
+`effectsAtCapacity` with the same channels, alongside its usual `atCapacity`.
+Use `atCapacity: {}` for a purely thermal field. Example:
+
+```json
+{
+  "effectsAtCapacity": {
+    "albedoAdd": -0.15, "heatCapacityMultiplier": 1.2,
+    "solarTransmission": 0.7, "evaporationMultiplier": 0.4,
+    "heatFluxWm2": 25, "airHeatFluxWm2": -3
+  }
+}
+```
+
+At the current strength and weight, sum additive terms and deviations from
+one, then bound each channel once. Surface and air heat are signed W/m².
+Capacity multipliers are 0.5–2; thermal materials require at least 2 MJ/m²/K.
+Changing capacity does not rewrite stored energy. Transmission attenuates
+sunlight only. On expiry the base material returns; prior fluxes remain settled.
+
+The solver integrates daily mean sunlight by latitude, including polar day
+and night. Of the incident flux, 18% is scattered, 18% heats air and the
+remaining 64% reaches the surface before albedo. Snow and cold water change
+reflectance, not the ground material. Outgoing longwave uses
+`(1 - greenhouse) × σT⁴` in kelvin, split 55% air / 45% surface.
+For land the emitting temperature is referenced to sea level at 6.5 K/km;
+the air column uses land-fraction-weighted altitude. The hydrostatic pressure
+drop uses an 8.4 km scale height and is excluded from pressure gradients.
+Initial heat uses twelve solar phases, not historical normals.
+
+Land, water and air hold energy relative to freezing. The default ocean
+capacity is 205 MJ/m²/K (50 m × 4.1 MJ/m³/K), with no horizontal currents.
+Air capacity scales with pressure. An implicit 18 W/m²/K exchange transfers
+equal and opposite energy between the tiles and their common air column.
+Condensation returns 2.5 MJ/mm to air; evaporation costs the surface the same.
+Freezing returns 0.334 MJ/mm; melt draws from available land heat. Existing
+temperature modifiers are approximated as 3.5 W/m² per kelvin of air forcing.
+The budget checks `closing − opening = 86400 × (absorbed − outgoing +
+external surface + external air) + condensation + freezing − evaporation − melt`
+in J/m². Internal exchange cancels. This is a column heat account, **not**
+a closed water cycle. Wind drag, advected air heat and new moisture equations
+remain for M3. Cold-water reflectance is not a dynamic sea-ice model.
+
+## Reproducing the measurements
 
 Run the console in Release. The default probe uses the shipped Earth; set
 `WeatherProbe__Profile` to an exported environment file to test another grid.
 `WeatherProbe__Cells` optionally selects 1–16 IDs. `WeatherCell` reports
 monthly means/totals and the final day's temperature, precipitation and soil;
 `WeatherYear` reports 2024 totals, mean air temperature and elapsed seconds.
+`PhysicsHeat` reports monthly surface temperature and fluxes, the final
+surface reading, and the largest absolute daily energy residual for each cell.
 
 ```sh
 console=src/SimEngine.Game.Ui.Console
@@ -140,6 +230,37 @@ retaining NOAA heights and using generic materials instead of the historical
 classifier. Optional `--overrides crossings.json` supplies an independent
 array of `{ "a": 115003, "b": 115004, "crestM": 2100, "liftMetres": 0,
 "blockPercent": 50 }` records. Keep this file when regenerating.
+
+### M2 measurements
+
+Linux x64, .NET 10 Release, seed 42, 2023-12-31 start, 2024 warm-up.
+These are the same `AdvanceTo` measurements as M1 below. The final run
+used no renderer or per-day diagnostics during timing.
+
+| Mode | Median / p95 ms | Days/s | Allocated B/day | Peak MiB | Save B | Weather B |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Earth v1 dual | 2.598 / 2.661 | 384 | 0 | 328.5 | 31,696,516 | 338,086 |
+| Earth v1 physics | 2.055 / 2.179 | 483 | 0 | 349.8 | 16,304,094 | 173,090 |
+| Earth M2 | 2.435 / 2.500 | 409 | 0 | 305.5 | 20,909,806 | 252,968 |
+| Divide M2 | 0.035 / 0.176 | 13,115 | 0 | 72.5 | 342,186 | 9,533 |
+
+The final Earth p95 was below the dual-mode control on this host. Separately,
+the 2024 Divide probe recorded zero moisture residual in all 84 station-months.
+The largest absolute daily heat residual at the seven stations was below
+0.000002 J/m². Diagnostics are per station in a campaign; the editor and
+standalone probe can collect them for every cell.
+
+**Earth accuracy regressed.** Global 2025–2034 monthly mean absolute errors
+were 12.41 °C and 84.73 mm/month, versus 4.89 °C and 64.45 mm/month in
+v1 physics. Land errors were 15.54 °C / 81.97 mm; ocean errors were
+10.37 °C / 86.54 mm. Absolute latitude bands 0–30°, 30–60°, 60–90° had
+errors of 11.22 / 114.95, 10.15 / 58.51 and 23.81 / 39.42 respectively.
+Cell 131045 averaged -54.0 °C in January (reference -19.4 °C);
+137038 had no dry Julys. Local heat exchange does not yet redistribute
+energy between latitudes, and moisture still uses the old transport proxy.
+Keep this solver experimental. These results do not justify changing Earth.
+
+### M1 measurements (historical, without `planet`)
 
 Linux x64, .NET 10 Release, seed 42, 2023-12-31 start, 2024 warm-up.
 Timed `AdvanceTo` one day at a time over 2025–2034, without logging,

@@ -61,6 +61,7 @@ internal sealed partial class WorldEditorScene : IDisposable
     private enum SurfaceBrush { Elevation, Material, Reset }
     private SurfaceBrush _surfaceBrush;
     private bool _physicsView;
+    private bool _surfaceView;
     private Scenario Current => _world.Scenarios[_scenario];
     private EnvironmentProfile Profile => Current.Environment ?? throw new InvalidDataException("Create a grid first.");
 
@@ -136,6 +137,8 @@ internal sealed partial class WorldEditorScene : IDisposable
     private void SetWorld(bool rebuild = false)
     {
         CancelGesture();
+        _heatPanel = HeatPanel.None;
+        if (rebuild) _material = 0;
         if (rebuild) _index = null;
         else _index?.Refresh(_world, _edits.LastChange);
         _state = Math.Min(_state, _world.States.Length - 1);
@@ -269,7 +272,7 @@ internal sealed partial class WorldEditorScene : IDisposable
         if (_dirty)
         {
             var display = _world.Planetary && _compiled != null ? Current with { Environment = _compiled } : Current;
-            _atlas.Redraw(_world, display, _tool, _state, _layer, _preview, _flat, _edits.LastChange, _physicsView);
+            _atlas.Redraw(_world, display, _tool, _state, _layer, _preview, _flat, _edits.LastChange, _physicsView, _surfaceView);
             UpdateBorders(scene);
             _buildTiles ??= _atlas.RedrawnTiles;
             _atlas.Outline(_vertices, _flat, !RangeTool);
@@ -323,6 +326,13 @@ internal sealed partial class WorldEditorScene : IDisposable
                     _inspect.Text += _world.Planetary
                         ? $"   {(day.RainMm10 + day.SnowfallMm10) / 10m:F1} mm precip   soil {day.SoilMm10 / 10m:F1} mm"
                         : $"   {day.RainMm10 / 10m:F1} mm rain   effects {report.Applied.ShiftMC / 1000m:F2} C";
+                    if (_tool == PaintTool.Preview && report.Heat is { Budget: { } b } h)
+                    {
+                        _inspect.Text += $"\nSurface {h.SurfaceC10 / 10m:F1} C   W/m2: sun {b.IncidentWm2:F1}   absorbed {b.AbsorbedWm2:F1}   outgoing {b.OutgoingWm2:F1}   to air {b.ExchangeWm2:F1}" +
+                            $"\nExternal ground/air {b.SurfaceSourceWm2:F1}/{b.AirSourceWm2:F1}   latent {b.LatentJm2 / 86400:F1}   stored {(b.ClosingJm2 - b.OpeningJm2) / 86400:F1} W/m2" +
+                            $"\nAlbedo {b.Albedo:F2}   transmission {b.Transmission:F2}   capacity {b.CapacityJm2K / 1e6:F2} MJ/m2/K" +
+                            (b.Saturated ? "   saturated" : "");
+                    }
                 }
             }
             if (input.IsMouseButtonPressed(MouseButton.Left))

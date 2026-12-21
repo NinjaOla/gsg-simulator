@@ -29,7 +29,8 @@ public static class PackExporter
         {
             var pack = Path.Combine(staging.FullName, project.Id);
             var map = Directory.CreateDirectory(Path.Combine(pack, "worlds", "globe")).FullName;
-            Write(pack, "pack.json", new { project.Id, version = "1.0.0", project.Requires });
+            var version = project.Scenarios.Any(s => s.Environment?.Planet != null) ? "2.0.0" : "1.0.0";
+            Write(pack, "pack.json", new { project.Id, version, project.Requires });
             var spacePath = project.Space == null ? null : "space.json";
             if (project.Planetary)
             {

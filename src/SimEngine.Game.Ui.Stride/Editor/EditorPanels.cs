@@ -26,6 +26,8 @@ internal sealed partial class WorldEditorScene
     private int _baseline;
     private int _layerPage;
     private readonly TextBlock _progress = new();
+    private enum HeatPanel { None, Planet, Land, Ocean, Field }
+    private HeatPanel _heatPanel;
 
     private void Layout()
     {
@@ -98,6 +100,7 @@ internal sealed partial class WorldEditorScene
         }
         Label(right, _showLayers ? "Layers" : _tool.ToString(), 22);
         if (_showLayers) LayersPanel(right);
+        else if (_heatPanel != HeatPanel.None && _world.Planetary) ThermalPanel(right);
         else switch (_tool)
         {
             case PaintTool.World: WorldPanel(right); break;
@@ -178,6 +181,7 @@ internal sealed partial class WorldEditorScene
         void SelectTool(PaintTool tool)
         {
             _tool = tool;
+            _heatPanel = HeatPanel.None;
             _baselines = null;
             _pin = null;
             _showLayers = false;
@@ -415,7 +419,7 @@ internal sealed partial class WorldEditorScene
     {
         if (_world.Planetary)
         {
-            Label(p, "Physics only / Earth-like", 18);
+            Button(p, Profile.Planet == null ? "Enable planetary heat" : "Planet settings", () => OpenHeat(HeatPanel.Planet));
             Label(p, "Blue ocean, green land, tan highlands. * = override. Open water uses the ocean material.");
             var materials = Profile.Materials.Where(m => !m.Ocean).ToArray();
             _material = Math.Min(_material, materials.Length - 1);
@@ -423,6 +427,8 @@ internal sealed partial class WorldEditorScene
             var m = materials[_material];
             Label(p, $"Soil {m.SoilCapacityMm} mm / roots {m.RootAccessFactor} / evaporation {m.EvaporationFactor}");
             Label(p, $"Albedo {m.Albedo} / drag {m.WindDrag} / {m.HeatCapacityJm2K} J/m2/K");
+            if (Profile.Planet != null)
+                Pair(p, "Land heat", () => OpenHeat(HeatPanel.Land), "Ocean heat", () => OpenHeat(HeatPanel.Ocean));
             var elevation = Field(p, "Regional elevation (m)", _elevation.ToString(CultureInfo.InvariantCulture));
             Button(p, "Paint elevation", () => Select(SurfaceBrush.Elevation), _surfaceBrush == SurfaceBrush.Elevation);
             Button(p, "Paint material", () => Select(SurfaceBrush.Material), _surfaceBrush == SurfaceBrush.Material);
@@ -433,6 +439,8 @@ internal sealed partial class WorldEditorScene
                 var library = EnvironmentProfile.ReadMaterials(path.Text);
                 if (library.Any(item => item.Ocean || Profile.Materials.Any(existing => existing.Id == item.Id)))
                     throw new InvalidDataException("Import unique land material IDs only.");
+                if (Profile.Planet != null && library.Any(item => item.HeatCapacityJm2K < 2_000_000))
+                    throw new InvalidDataException("Daily heat requires at least 2000000 J/m2/K.");
                 Change(Profile with { Materials = Profile.Materials.AddRange(library) });
             });
             void Select(SurfaceBrush brush)
@@ -525,6 +533,8 @@ internal sealed partial class WorldEditorScene
         if (effect != null)
         {
             var subject = effect is DecayingField && !_mask ? "deposits" : "mask";
+            if (effect is DecayingField && Profile.Planet != null)
+                Button(p, "Heat at capacity", () => OpenHeat(HeatPanel.Field));
             if (effect is DecayingField)
                 Button(p, _mask ? "Switch to deposits" : "Switch to mask", () => { _mask = !_mask; _refresh = true; });
             Button(p, $"{(_erase ? "Erase" : "Paint")} {subject}", () => { _erase = !_erase; _refresh = true; });
@@ -542,6 +552,16 @@ internal sealed partial class WorldEditorScene
 
     private void PreviewPanel(StackPanel p)
     {
+        if (Current.Environment?.Planet != null)
+        {
+            Pair(p, "Air", () => Surface(false), "Surface", () => Surface(true));
+            Label(p, _surfaceView ? "Surface temperature (C)" : "Air temperature (C)");
+        }
+        void Surface(bool surface)
+        {
+            _surfaceView = surface;
+            _dirty = _refresh = true;
+        }
         if (Current.Environment?.Simulation is { ClimateBaseline: true, PhysicsFirst: true })
             Pair(p, "Baseline", () => SelectView(false), "Physics-first", () => SelectView(true));
         void SelectView(bool physics)
@@ -553,7 +573,7 @@ internal sealed partial class WorldEditorScene
         var days = Field(p, "Days after start", (_options?.Days ?? 365).ToString(CultureInfo.InvariantCulture));
         Pair(p, "With effects", () => Preview(true), "Without", () => Preview(false));
         Button(p, "Rebuild all", () => { _atlas.Invalidate(); SetWorld(true); });
-        Label(p, "Cold to hot. Hover to inspect simulated conditions. A preview never changes the project.");
+        Label(p, "Blue -20 C to red 35 C. Hover to inspect simulated conditions. A preview never changes the project.");
         void Preview(bool effects)
         {
             if (Current.Environment == null) throw new InvalidDataException("Create a climate grid first.");
@@ -562,6 +582,94 @@ internal sealed partial class WorldEditorScene
             ScheduleBuild();
             _dirty = true;
         }
+    }
+
+    private void OpenHeat(HeatPanel panel)
+    {
+        _heatPanel = panel;
+        _refresh = true;
+    }
+
+    private void ThermalPanel(StackPanel panel)
+    {
+        EditText Value(string name, double value) => Field(panel, name, value.ToString(CultureInfo.InvariantCulture));
+        static double Read(EditText input) =>
+            double.TryParse(input.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && double.IsFinite(n)
+                ? n : throw new InvalidDataException($"{input.Name}: enter a finite number.");
+        void Apply(EnvironmentProfile changed)
+        {
+            Change(changed);
+            OpenHeat(HeatPanel.None);
+        }
+        Button(panel, "Back", () => OpenHeat(HeatPanel.None));
+        if (_heatPanel == HeatPanel.Planet)
+        {
+            var planet = Profile.Planet ?? new();
+            var day = Value("Day (12..48 hours)", planet.DayHours);
+            var year = Value("Year (30..5000 local days)", planet.YearDays);
+            var tilt = Value("Axial tilt (degrees)", planet.AxialTilt);
+            var sun = Value("Solar irradiance (W/m2)", planet.SolarIrradiance);
+            var direction = Value("Rotation (+1 or -1)", planet.Direction);
+            var pressure = Value("Reference pressure (hPa)", planet.ReferencePressureHpa);
+            var greenhouse = Value("Greenhouse (0..0.75)", planet.Greenhouse);
+            Label(panel, $"Radius {_world.RadiusKm} km (World). 24 h / 365 d uses Gregorian seasons. Other cycles start at the scenario epoch.");
+            Button(panel, "Apply planet", () =>
+            {
+                var value = new PlanetSettings(Number(day, 12, 48), Number(year, 30, 5000), Read(tilt), Read(sun),
+                    Number(direction, -1, 1), Read(pressure), Read(greenhouse), _world.RadiusKm);
+                value.Validate(Current.Id);
+                Apply(Profile with { Planet = value });
+            });
+            Button(panel, "Earth-like preset", () => Apply(Profile with { Planet = new(RadiusKm: _world.RadiusKm) }));
+            return;
+        }
+        var field = _heatPanel == HeatPanel.Field ? Profile.Layers.ElementAtOrDefault(_layer) as DecayingField : null;
+        if (_heatPanel == HeatPanel.Field && field == null) return;
+        var material = _heatPanel == HeatPanel.Ocean ? Profile.Materials.Single(m => m.Ocean) :
+            Profile.Materials.Where(m => !m.Ocean).ElementAt(_material);
+        if (field == null && _world.InheritedMaterials?.Contains(material.Id) == true)
+        {
+            Label(panel, $"{material.Id} is inherited. Edit its source materials.json or import a new material ID.");
+            return;
+        }
+        var effects = (field != null ? field.EffectsAtCapacity : material.Effects) ?? new();
+        Label(panel, field == null ? material.Id : $"{field.Id} at capacity", 18);
+        var albedo = Value(field == null ? "Base albedo (0..1)" : "Albedo delta (-1..1)",
+            field == null ? material.Albedo : effects.AlbedoAdd);
+        var capacity = Value(field == null ? "Capacity (J/m2/K)" : "Capacity multiplier (0.5..2)",
+            field == null ? material.HeatCapacityJm2K : effects.HeatCapacityMultiplier);
+        var transmission = Value("Solar transmission (0..1)", effects.SolarTransmission);
+        var surface = Value("Surface heat (W/m2)", effects.HeatFluxWm2);
+        var air = Value("Air heat (W/m2)", effects.AirHeatFluxWm2);
+        var evaporation = Value("Evaporation multiplier (0..3)", effects.EvaporationMultiplier);
+        Label(panel, "Signed heat: -500..500 W/m2. Ocean preset: 205 MJ/m2/K (50 m).");
+        Button(panel, "Apply heat", () =>
+        {
+            var value = effects with
+            {
+                SolarTransmission = Read(transmission),
+                HeatFluxWm2 = Read(surface),
+                AirHeatFluxWm2 = Read(air),
+                EvaporationMultiplier = Read(evaporation)
+            };
+            if (field != null)
+            {
+                value = value with { AlbedoAdd = Read(albedo), HeatCapacityMultiplier = Read(capacity) };
+                value.Validate(field.Id);
+                Apply(Profile with { Layers = Profile.Layers.SetItem(_layer, field with { EffectsAtCapacity = value }) });
+                return;
+            }
+            value.Validate(material.Id);
+            var reflectance = Read(albedo);
+            if (reflectance is < 0 or > 1) throw new InvalidDataException("Albedo must be 0..1.");
+            var updated = material with
+            {
+                Albedo = reflectance,
+                HeatCapacityJm2K = Number(capacity, 2_000_000, 1_000_000_000),
+                Effects = value
+            };
+            Apply(Profile with { Materials = Profile.Materials.Replace(material, updated) });
+        });
     }
 
     private static int Number(EditText field, int min, int max) =>

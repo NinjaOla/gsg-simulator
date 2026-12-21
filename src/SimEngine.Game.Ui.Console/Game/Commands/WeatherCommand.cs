@@ -57,7 +57,8 @@ public sealed class WeatherCommand : ICommand
             AnsiConsole.WriteLine($"Usage: {Usage}. Run weather to list stations.");
             return;
         }
-        var time = new EarthTemperature(session.State.CurrentDate, session.State.TickDuration);
+        var time = new EarthTemperature(session.State.CurrentDate, session.State.TickDuration, map.Planet,
+            summary.Grid?.Thermal?.Epoch ?? default);
         foreach (var s in summary.Stations)
         {
             if (args.Length == 1 && cellId != s.CellId) continue;
@@ -67,9 +68,22 @@ public sealed class WeatherCommand : ICommand
                 $"rain {s.RainMm10 / 10m:F1}, snow {s.SnowfallMm10 / 10m:F1}, pack {s.SnowpackMm10 / 10m:F1}, " +
                 $"soil {s.SoilMm10 / 10m:F1}, runoff {s.RunoffMm10 / 10m:F1}, evaporation {s.EvaporationMm10 / 10m:F1} mm. Hazards: {s.Hazards}");
             if (args.Length == 0) continue;
+            if (s.Heat is { } h)
+            {
+                if (h.LandC10 is { } land) AnsiConsole.WriteLine($"  Land {land / 10m:F1} C");
+                if (h.WaterC10 is { } water) AnsiConsole.WriteLine($"  Mixed-layer water {water / 10m:F1} C");
+                AnsiConsole.WriteLine($"  W/m2: incident {h.IncidentWm2:F2}, absorbed {h.AbsorbedWm2:F2}, outgoing {h.OutgoingWm2:F2}, " +
+                    $"surface to air {h.ExchangeWm2:F2}, external surface/air {h.SurfaceSourceWm2:F2}/{h.AirSourceWm2:F2}, " +
+                    $"latent {h.LatentWm2:F2}, storage {h.StorageWm2:F2}, residual {h.ResidualJm2:G3} J/m2.");
+                AnsiConsole.WriteLine($"  Albedo {h.Albedo:F3}, transmission {h.Transmission:F3}, capacity {h.CapacityJm2K:F0} J/m2/K, " +
+                    $"evaporation factor {h.EvaporationFactor:F3}{(h.Saturated ? " (saturated)" : "")}.");
+            }
             foreach (var source in s.Sources)
             {
                 var label = session.State.Labels.Format(map.LabelKey(source.SourceId));
+                if (source.Heat is { } d)
+                    AnsiConsole.WriteLine($"  {label}: albedo {d.AlbedoDelta:F3}, capacity {d.CapacityDelta:P1}, sunlight {d.TransmissionDelta:P1}, " +
+                        $"evaporation {d.EvaporationDelta:P1}, external surface/air {d.SurfaceWm2:F2}/{d.AirWm2:F2} W/m2.");
                 AnsiConsole.WriteLine($"  {label} since {source.Effective:yyyy-MM-dd}: {source.Input} {source.Unit}, " +
                     $"{source.ShiftMC} mC, {source.ChancePointsE6 / 10000m} wet points, intensity {source.IntensityE6 / 10000m}%, " +
                     $"noise {source.VariabilityE6 / 10000m}%, evaporation {source.EvaporationE6 / 10000m}%, " +

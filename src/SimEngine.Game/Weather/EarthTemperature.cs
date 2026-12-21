@@ -7,6 +7,15 @@ public readonly record struct EarthTemperature
 {
     public DateOnly Date { get; }
     public int? UtcHour { get; }
+    internal PlanetSettings? Planet { get; }
+    internal DateOnly Epoch { get; }
+
+    public EarthTemperature(DateTimeOffset time, TimeSpan tickDuration, PlanetSettings? planet, DateOnly epoch)
+        : this(time, tickDuration)
+    {
+        Planet = planet;
+        Epoch = epoch;
+    }
 
     public EarthTemperature(DateTimeOffset time, TimeSpan tickDuration)
     {
@@ -39,6 +48,9 @@ public readonly struct SolarBand
     private readonly double _constant;
     private readonly double _swing;
     private readonly double _heating;
+    private readonly double _period;
+    private readonly double _solarHour;
+    private readonly double _intensity;
 
     internal SolarBand(EarthTemperature time, double latitudeDegrees)
     {
@@ -47,11 +59,15 @@ public readonly struct SolarBand
 
         _hour = time.UtcHour;
         var yearLength = DateTime.IsLeapYear(time.Date.Year) ? 366 : 365;
-        var tilt = 23.44 * Math.PI / 180 * Math.Sin(Math.Tau * (time.Date.DayOfYear - 81) / yearLength);
+        var tilt = time.Planet?.Declination(time.Date, time.Epoch) ??
+            23.44 * Math.PI / 180 * Math.Sin(Math.Tau * (time.Date.DayOfYear - 81) / yearLength);
+        _period = time.Planet?.DayHours ?? 24;
+        _solarHour = time.Planet?.SolarHour(time.Date, time.Epoch, time.UtcHour.Value, 0) ?? time.UtcHour.Value;
+        _intensity = (time.Planet?.SolarIrradiance ?? 1361) / 1361;
         var (sinTilt, cosTilt) = Math.SinCos(tilt);
-        var (sinLat, cosLat) = Math.SinCos(latitudeDegrees * Math.PI / 180);
-        _constant = sinLat * sinTilt;
-        _swing = cosLat * cosTilt;
+        var latitude = SolarLatitude.At(latitudeDegrees);
+        _constant = latitude.Sin * sinTilt;
+        _swing = latitude.Cos * cosTilt;
 
         // First harmonic of max(0, constant + swing * cos(hour angle)), excluding its daily mean.
         if (_constant <= -_swing)
@@ -68,10 +84,10 @@ public readonly struct SolarBand
     public (int OffsetC10, int SunlightE3) Sample(double longitudeDegrees, ThermalSurface surface,
         int soilMm10 = 750, bool wet = false)
     {
-        if (_hour is not { } hour)
+        if (_hour == null)
             return default;
 
-        var angle = ((hour - 12) * 15 + longitudeDegrees) * Math.PI / 180;
+        var angle = ((_solarHour - _period / 2) * (360 / _period) + longitudeDegrees) * Math.PI / 180;
         var (sin, cos) = Math.SinCos(angle);
         var light = Math.Max(0, _constant + _swing * cos);
         var response = surface switch
@@ -86,11 +102,11 @@ public readonly struct SolarBand
 
         // Periodic solution of T[h] = (1-r) T[h-1] + r cos(angle). No replay of missed hours.
         var memory = 1 - response;
-        var real = 1 - memory * Math.Cos(Math.PI / 12);
-        var imaginary = memory * Math.Sin(Math.PI / 12);
+        var real = 1 - memory * Math.Cos(Math.Tau / _period);
+        var imaginary = memory * Math.Sin(Math.Tau / _period);
         var lagged = response * (real * cos + imaginary * sin) / (real * real + imaginary * imaginary);
         var moisture = surface == ThermalSurface.Ocean ? 1 : 1.25 - Math.Clamp(soilMm10, 0, 1_500) / 3_000d;
-        var offset = 220 * _heating * lagged * moisture * (wet ? 0.6 : 1);
+        var offset = 220 * _heating * lagged * moisture * (wet ? 0.6 : 1) * _intensity;
         return ((int)Math.Round(offset), (int)Math.Round(light * 1_000));
     }
 }

@@ -86,7 +86,7 @@ public sealed class WorldEditorTests : IDisposable
         }
     }
 
-    private static EnvironmentModel Reload(EnvironmentMap map, DateOnly start, int days)
+    internal static EnvironmentModel Reload(EnvironmentMap map, DateOnly start, int days)
     {
         var options = new SimulationEngineOptions
         {

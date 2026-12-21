@@ -39,6 +39,22 @@ internal sealed class ClimateOverlay(GraphicsDevice device, ModelComponent earth
             if (summary.Grid is { } daily)
             {
                 text += $"\nCell mean {daily.TemperatureC10[i] / 10m:F1} C   precipitation {daily.PrecipitationMm10[i] / 10m:F1} mm   soil {daily.SoilMm10[i] / 10m:F1} mm";
+                if (daily.Thermal is { } thermal)
+                {
+                    text += $"   surface {thermal.SurfaceC10[i] / 10m:F1} C";
+                    if (summary.Stations.FirstOrDefault(s => s.CellId == cell.CellId) is { Heat: { } h } station)
+                    {
+                        if (h.LandC10 != null && h.WaterC10 != null)
+                            text += $"\nLand {h.LandC10 / 10m:F1} C   water {h.WaterC10 / 10m:F1} C";
+                        text += $"\nW/m2: sun {h.IncidentWm2:F1}   absorbed {h.AbsorbedWm2:F1}   outgoing {h.OutgoingWm2:F1}   to air {h.ExchangeWm2:F1}" +
+                            $"\nExternal ground/air {h.SurfaceSourceWm2:F1}/{h.AirSourceWm2:F1}   latent {h.LatentWm2:F1}   stored {h.StorageWm2:F1} W/m2" +
+                            $"\nAlbedo {h.Albedo:F2}   transmission {h.Transmission:F2}   capacity {h.CapacityJm2K / 1e6:F2} MJ/m2/K" +
+                            (h.Saturated ? "   saturated" : "");
+                        foreach (var source in station.Sources)
+                            if (source.Heat is { } d)
+                                text += $"\n{source.SourceId}: albedo {d.AlbedoDelta:+0.00;-0.00;0}   surface/air {d.SurfaceWm2:F1}/{d.AirWm2:F1} W/m2";
+                    }
+                }
                 if (picker.SelectedProvince is { } state && map.ProvinceRegions.ContainsKey(state.Id))
                 {
                     var mean = map.ProvinceWeather(state.Id, daily.TemperatureC10, daily.PrecipitationMm10);
