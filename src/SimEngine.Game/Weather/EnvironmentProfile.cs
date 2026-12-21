@@ -223,9 +223,10 @@ public sealed class EnvironmentMap
     public bool MovingPressure { get; private init; }
     public bool SphericalFaces { get; private init; }
     public bool FourHourTransport { get; private init; }
+    public bool TransportSaturation { get; private init; }
     internal EnvironmentSnapshot? Initial { get; }
     internal ulong InitialSeed { get; }
-    internal int SolverVersion => FourHourTransport ? 11 : SphericalFaces ? 10 : MovingPressure ? 9 : DirectionalHeat ? 8 : PartialIceCover ? 7 : SeaIceExperiment ? 6 :
+    internal int SolverVersion => TransportSaturation ? 12 : FourHourTransport ? 11 : SphericalFaces ? 10 : MovingPressure ? 9 : DirectionalHeat ? 8 : PartialIceCover ? 7 : SeaIceExperiment ? 6 :
         OceanExperiment ? 5 : Planet != null ? 4 : Planetary ? 2 : 1;
 
     public static EnvironmentMap ForSeaIceExperiment(EnvironmentProfile profile) => ForSeaIceExperiment(profile, false);
@@ -242,8 +243,11 @@ public sealed class EnvironmentMap
     public static EnvironmentMap ForFourHourExperiment(EnvironmentProfile profile)
         => IceMap(profile, true, false, false, sphericalFaces: true, fourHours: true);
 
+    public static EnvironmentMap ForSaturationExperiment(EnvironmentProfile profile)
+        => IceMap(profile, true, false, false, sphericalFaces: true, fourHours: true, saturation: true);
+
     private static EnvironmentMap IceMap(EnvironmentProfile profile, bool partialCover, bool directional, bool movingPressure,
-        bool sphericalFaces = false, bool fourHours = false)
+        bool sphericalFaces = false, bool fourHours = false, bool saturation = false)
     {
         ArgumentNullException.ThrowIfNull(profile);
         if (profile.Planet == null || profile.InitialClimate != null || !profile.Layers.IsDefaultOrEmpty ||
@@ -251,7 +255,7 @@ public sealed class EnvironmentMap
             throw new InvalidDataException("Sea ice requires a cold-start, layer-free planet with an unmodified ocean material.");
         return new(profile) { SeaIceExperiment = true, PartialIceCover = partialCover,
             DirectionalHeat = directional, MovingPressure = movingPressure, SphericalFaces = sphericalFaces,
-            FourHourTransport = fourHours };
+            FourHourTransport = fourHours, TransportSaturation = saturation };
     }
 
     public static EnvironmentMap ForOceanExperiment(EnvironmentProfile profile)

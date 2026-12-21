@@ -1159,6 +1159,128 @@ improvement does not justify the precipitation regression or cost. Check
 humidity and convergence with subdaily transport but daily condensation.
 Profile the global subdivision work before considering local subcycling.
 
+#### M5 transport saturation
+
+**Terrain baseline.** Rebuilt the physical NOAA export outside shipped data,
+not the flat cost fixture. The 94 × 192 grid covers the sphere (summed area
+within 1e-12 relative to 4πR²), with 10,215 ocean, 3,149 mixed and 4,684 land
+cells. These are not hand-drawn mountain lines. With no overrides, 1,334
+crossings come from ≥500 m steps in grid-mean heights, excluding ocean pairs.
+The Himalayan 132045 → 131045 step is 1,884 → 4,811 m (70% blocking).
+Norway 115003 → 115004 is 400 → 569 m: no direct barrier on that edge.
+Unresolved ridges and generic land/ocean materials limit regional realism.
+
+**Diagnosis.** In `four-hour`, ridge ascent already uses transported air
+at local elevation, less cooling. It holds exact source volume before the
+next pass and credits whole tenths separately by slope. Ordinary saturation
+instead used yesterday's air after all travel. Signed swept fractions add
+once per interval, not per pass. Round their daily sum in per mille, bound
+its lift contribution to [−100, 200], add convection and other lift to
+relative humidity, subtract the threshold, multiply by 3,000 and bound to
+[0, 1,000,000] for one daily roll. This is not six independent chances.
+
+Seed 42, 2025 daily window, cells `137038,137039,137040,137041,136041,134005,115003,115004,132045,131045,100080,193084,147090,147120,147150,147010`:
+35,040 interval records. Transport changed the final saturation input in
+4,166 of 5,840 cell-days (up to 1.0 C); 316 had ridge reservations and
+287 / 129 hit the lower / upper convergence lift bounds. Pass-start samples
+weighted by duration found 5,733.3 cell-hours above capacity. Across 272
+cell-days, 24.25 mm of gross excess was advected onward after ridge removal
+(sum of local depths, **not** a global volume or unique water). On Jan 28
+at 193084, transported air fell from 2.2 to 1.4 C; the last three intervals
+exported 0.004, 0.125 and 0.319 mm of excess. Convergence ended at −645
+per mille but wet chance still reached 100%. This confirms delayed local
+removal, not its importance to global error.
+
+**One change at a time.** On a 192-cell ocean ring, send a 50 mm pulse
+40 K warmer than its surroundings east into subzero air. The first cold
+neighbour exported 20.78 mm of excess. Replacing **only** daily capacity's
+temperature with transported local air left the test red at exactly the
+same value. Global precipitation MAE also worsened to 93.60 / 93.66 mm/month
+(42 / 43); tropical to 134.58 / 134.72. This intermediate build is not a
+separate selectable mode.
+
+The second build also reserved above-capacity volume before each donor pass,
+separate from ridge uplift. Mobile water still reaches the second neighbour; excess export
+at the first is zero. Holds stay in local volume until daily settlement,
+which excludes whole reserved tenths from the stochastic rain pool, pays
+them once and leaves fractions in the column. The last arrival is subject
+to the usual daily saturation floor. Heat release, ice, solar input, RNG
+and gameplay still settle daily; no subdaily latent feedback is modelled.
+This is a separate save identity, not a change to `faces` or `four-hour`.
+
+Reservations with transported saturation did not fix the global regression
+(93.84 / 93.90 mm/month, tropical 135.07 / 135.20), despite zero mobile
+supersaturation at pass start. The last arrival can still exceed capacity.
+
+**Compensating return flow.** With fixed column masses the heat exchange
+already returns air at the receiver's temperature, but the water equation
+implicitly returned dry air. In a uniform unsaturated 10 mm ocean ring with
+nonuniform wind, convergence raised one column to 15.26 mm after four hours
+and 18.23 mm after eight, before evaporation. Returning the receiver's full
+humidity instead kept 10 mm and cut global precipitation MAE to 61.21 / 61.22.
+But that makes transport symmetric away from ridges, losing plume direction.
+
+The final [saturation experiment](../examples/divide/README.md#transport-saturation)
+returns only the humidity common to the post-ridge donor and receiver.
+The moist anomaly moves downwind; turbulence still mixes both ways. No new
+coefficient. The uniform test stays at 10 mm for all six intervals and the
+pulse reaches the second downwind cell more strongly than its upwind peer.
+This simple approximation is not a resolved return circulation. The return
+assumption, not the timing of saturation alone, drove the large improvement
+in this sequence. Convergence lift was unchanged; its independent impact
+and whether this closure represents real upper-air humidity remain untested.
+
+**Windows Release** (partial ice, 2023-12-31 start, warm through 2024,
+measure 2025–34, traces off). Air MAEs in C; precipitation MAEs in mm/month.
+
+| Seed / mode | Global air | North / south cap air | Global precipitation | Tropical precipitation | Peak m/s | p95 ms/day |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 42 faces | 10.335 | 20.978 / 21.023 | 79.48 | 109.20 | 16.70 | 6.29 |
+| 42 four-hour | 10.188 | 20.656 / 20.852 | 92.68 | 132.76 | 17.31 | 79.31 |
+| 42 saturation | 9.204 | 20.549 / 20.583 | 60.92 | 75.68 | 14.70 | 134.63 |
+| 43 faces | 10.336 | 20.979 / 21.024 | 79.45 | 109.15 | 16.70 | 6.25 |
+| 43 four-hour | 10.185 | 20.656 / 20.852 | 92.71 | 132.83 | 17.40 | 81.88 |
+| 43 saturation | 9.205 | 20.549 / 20.583 | 60.92 | 75.66 | 14.70 | 133.36 |
+
+No cell-days ≥50 m/s or measured allocations/day. Combined polar air MAE
+20.566 C on both seeds. July precipitation, seed 42, faces → four-hour →
+saturation (normal): offshore 137038 9.0 → 22.9 → 31.4 (504.4), Mumbai
+137039 8.8 → 101.8 → 112.0 (483.1), inland 136041 0.5 → 98.2 → 69.2
+(235.7), Sahara 134005 0 → 0 → 87.5 (0.3), Himalayan south / north
+103.9 / 19.3 → 177.0 / 32.6 → 55.8 / 12.3 (420.7 / 386.1). Seed 43 also
+has excessive Sahara July (88.4) and dry Himalayan slopes (53.2 / 12.1).
+Neither seed had a completely dry offshore July, but offshore January
+(86.5 / 80.5 vs 0.7) is wetter than July. Himalayan January −39.80 / −39.79 C
+still misses −19.4 C badly. Check seasonal moisture supply and return flow
+against independent observations before changing rain coefficients.
+
+Final 2025 trace: 45.84 passes/day vs 46.95, 272 cell-days with ≥0.1 mm
+saturation holds, zero mobile excess export. All 5,840 rolls matched;
+atmospheric and land residuals, overflow and ventilation were zero with
+continuous atmospheric stores. Peak absolute heat residual <0.000006 J/m²
+and absolute global mean net transport <1e-9 J/m² in both runs. Each 2024
+monthly run had 192 matching cell-months with closed budgets. July uplift
+at 132045 / 131045 (all edges) was 9.3 / 0 → 27.9 / 6.8 → 10.3 / 0.7 mm;
+Norway had none in January or July despite reversing winds. Unequal-area
+water including saved remainders closed exactly. Release: 116 climate,
+editor, ocean and save tests plus two Divide in-process/TCP hosting replays
+passed. Experimental January → July replay was tested separately from
+hosted Divide. Fresh hosting output avoided stale Debug scenario folders.
+
+**Separate cost investigation.** Sampled a fresh Release `four-hour` 2024
+probe (seed 42, 137038, no daily logs) with `dotnet-trace` sampled thread
+time. `TransportFourHours` accounted for 43.11% inclusive vs 46.67% for
+`StepPhysics` (34.52% exclusive in transport; `Monitor.Wait` alone was
+49.89% of all samples). Not elapsed-time fractions. No performance changes
+or speed limits in this comparison.
+
+**M5 stays open.** More than 80% of the four-hour precipitation regression
+was recovered on both seeds (beat faces by >18 mm/month). This is not an
+overall readiness score. Global errors still exceed 3 C and 45 mm/month,
+and p95 exceeds shipped dual Earth (2.83 ms/day). Keep shipped Earth as is,
+currents experimental and these modes headless only. Native editor and
+shared-session visual checks remain pending on an isolated client.
+
 ### Calibration and regression checks
 
 - **Earth:** replay seed 42 from 2023-12-31, warm up through 2024, then compare

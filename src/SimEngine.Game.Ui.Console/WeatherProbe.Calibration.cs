@@ -69,7 +69,7 @@ internal static partial class WeatherProbe
         static int Length(WeatherSummary? weather) => WireCodec.Encode(
             new ServerMessages.StreamUpdatePush(new SessionStreamUpdate { Weather = weather })).Length;
         using var process = Process.GetCurrentProcess();
-        var mode = map.FourHourTransport ? "four-hour" : map.SphericalFaces ? "spherical-faces" :
+        var mode = map.TransportSaturation ? "saturation" : map.FourHourTransport ? "four-hour" : map.SphericalFaces ? "spherical-faces" :
             map.MovingPressure ? "moving-pressure" : map.DirectionalHeat ? "directional-heat" :
             map.PartialIceCover ? "partial-ice" : map.SeaIceExperiment ? "sea-ice" :
             model.HasComparison ? "dual" : map.Simulation.PhysicsFirst ? "physics" : "baseline";
@@ -87,7 +87,15 @@ internal static partial class WeatherProbe
             var cell = map.Cell(cells[i]);
             var normals = map.Region(cell.CellId).Months;
             var band = Math.Abs(cell.LatitudeE6) / 30_000_000;
-            foreach (var group in new[] { "global", cell.Surface == ThermalSurface.Ocean ? "ocean" : "land", $"latitude-{band}" })
+            Add("global");
+            Add(cell.Surface == ThermalSurface.Ocean ? "ocean" : "land");
+            Add($"latitude-{band}");
+            if (band >= 2) Add(cell.LatitudeE6 > 0 ? "north-cap" : "south-cap");
+            if (map.WorldId == "earth-planetary" && cells[i] is 137038 or 137039 or 137040 or 137041 or 136041 or 134005 or 132045 or 131045)
+                RainControl(logger, cells[i], precipitation[12 * i], precipitation[12 * i + 6],
+                    normals[0].PrecipitationMm10 / 10d, normals[6].PrecipitationMm10 / 10d);
+
+            void Add(string group)
             {
                 var sum = groups.GetValueOrDefault(group);
                 for (var m = 0; m < 12; m++)
@@ -113,6 +121,9 @@ internal static partial class WeatherProbe
 
     [LoggerMessage(7, LogLevel.Information, "EarthControls 131045_january_c={January} 137038_dry_julys={Dry}")]
     private static partial void Controls(ILogger logger, double january, int dry);
+
+    [LoggerMessage(20, LogLevel.Information, "ClimateRain {Cell} jan_mm={January} jul_mm={July} normal_jan_mm={NormalJanuary} normal_jul_mm={NormalJuly}")]
+    private static partial void RainControl(ILogger logger, uint cell, double january, double july, double normalJanuary, double normalJuly);
 
     [LoggerMessage(10, LogLevel.Information, "ClimateWind cell={Cell} date={Date} peak_m_s={Peak} east_m_s={East} north_m_s={North} days_at_least_50_m_s={Extreme} cell_days={Total}")]
     private static partial void Wind(ILogger logger, uint cell, string date, double peak, double east, double north, long extreme, long total);

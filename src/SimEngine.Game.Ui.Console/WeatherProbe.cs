@@ -29,8 +29,8 @@ internal static partial class WeatherProbe
         var profile = EnvironmentProfile.Read(path ?? Path.Combine(AppContext.BaseDirectory, "Worlds", "packs", "earth",
             "worlds", "world_admin1", "environment", "world_admin1.json"));
         var flow = config["AirFlow"]?.Trim().ToLowerInvariant() ?? "control";
-        if (flow is not ("control" or "directional" or "moving" or "faces" or "four-hour"))
-            throw new InvalidDataException("WeatherProbe__AirFlow requires control, directional, moving, faces or four-hour.");
+        if (flow is not ("control" or "directional" or "moving" or "faces" or "four-hour" or "saturation"))
+            throw new InvalidDataException("WeatherProbe__AirFlow requires control, directional, moving, faces, four-hour or saturation.");
         var ice = config["SeaIce"]?.Trim().ToLowerInvariant();
         if (flow != "control" && ice != "partial")
             throw new InvalidDataException("The air flow experiment requires WeatherProbe__SeaIce=partial.");
@@ -40,6 +40,7 @@ internal static partial class WeatherProbe
             "true" => EnvironmentMap.ForSeaIceExperiment(profile),
             "partial" when flow == "faces" => EnvironmentMap.ForFaceExperiment(profile),
             "partial" when flow == "four-hour" => EnvironmentMap.ForFourHourExperiment(profile),
+            "partial" when flow == "saturation" => EnvironmentMap.ForSaturationExperiment(profile),
             "partial" when flow != "control" => EnvironmentMap.ForAirExperiment(profile, flow == "moving"),
             "partial" => EnvironmentMap.ForSeaIceExperiment(profile, partialCover: true),
             _ => throw new InvalidDataException("WeatherProbe__SeaIce requires false, true or partial."),

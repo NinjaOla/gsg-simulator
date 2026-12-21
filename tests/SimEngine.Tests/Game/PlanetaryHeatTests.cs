@@ -227,14 +227,17 @@ public sealed class PlanetaryHeatTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void SphericalFacesReplayOnlyWithMatchingGeometry(bool fourHours)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void SphericalFacesReplayOnlyWithMatchingGeometry(bool fourHours, bool saturation)
     {
         var profile = Profile();
-        var map = fourHours ? EnvironmentMap.ForFourHourExperiment(profile) : EnvironmentMap.ForFaceExperiment(profile);
+        var map = saturation ? EnvironmentMap.ForSaturationExperiment(profile) :
+            fourHours ? EnvironmentMap.ForFourHourExperiment(profile) : EnvironmentMap.ForFaceExperiment(profile);
         var resumed = WorldEditorTests.Reload(map, Start, 31);
-        var control = fourHours ? EnvironmentMap.ForFaceExperiment(profile) : EnvironmentMap.ForSeaIceExperiment(profile, partialCover: true);
+        var control = saturation ? EnvironmentMap.ForFourHourExperiment(profile) :
+            fourHours ? EnvironmentMap.ForFaceExperiment(profile) : EnvironmentMap.ForSeaIceExperiment(profile, partialCover: true);
         Assert.Throws<InvalidDataException>(() => new EnvironmentModel(control, Start, 42, EnvironmentSnapshot.Capture(resumed)));
         var model = new EnvironmentModel(map, Start, 42);
         model.AdvanceTo(Start.AddDays(213));
@@ -405,7 +408,7 @@ public sealed class PlanetaryHeatTests
         Assert.Equal(0, isolated.Heat(1)!.Value.Budget!.Value.TransportJm2);
     }
 
-    private static void SetOceanPulse(WeatherSnapshot body, int pulse)
+    private static void SetOceanPulse(WeatherSnapshot body, int pulse, int backgroundShift = 0)
     {
         var heat = body.Heat!;
         var opening = body.Cells[0].Day;
@@ -413,8 +416,11 @@ public sealed class PlanetaryHeatTests
         var report = heat.Reports[0];
         for (int i = 0; i < body.Cells.Length; i++)
         {
-            int delta = i == 0 ? pulse : 0;
-            var day = opening with { TemperatureC10 = opening.TemperatureC10 + 10 * delta };
+            int delta = backgroundShift + (i == 0 ? pulse : 0);
+            int temperature = opening.TemperatureC10 + 10 * delta;
+            int precipitation = opening.RainMm10 + opening.SnowfallMm10;
+            var day = opening with { TemperatureC10 = temperature, RainMm10 = temperature > 0 ? precipitation : 0,
+                SnowfallMm10 = temperature <= 0 ? precipitation : 0 };
             body.Cells[i] = body.Cells[i] with { Day = day };
             heat.Stores[i] = store with { Air = store.Air + delta * 10_000_000 };
             heat.Reports[i] = report with
@@ -426,20 +432,25 @@ public sealed class PlanetaryHeatTests
         }
     }
 
-    [Fact]
-    public void FourHourTransportCarriesHeatAndVapourPastTheFirstNeighbourInOneDay()
+    private static EnvironmentProfile OceanRing()
     {
         // A ring with realistic band area and one warm, moist column. Daily
         // pressure is not a source of heat or vapour for the second neighbour.
         const int columns = 192;
         uint Id(int i) => (uint)((i + columns) % columns + 1);
-        var profile = Profile() with
+        return Profile() with
         {
             GridColumns = columns, Crossings = [], Stations = [],
             Cells = [.. Enumerable.Range(0, columns).Select(i => new ClimateCell(Id(i), 0, "Sea",
                 2_656_585_791_197, null, 0, -180000000 + i * 1875000, ThermalSurface.Ocean, [],
                 [new(Id(i - 1), 1), new(Id(i + 1), 1)]) { Physical = new(0, "ocean") })],
         };
+    }
+
+    [Fact]
+    public void FourHourTransportCarriesHeatAndVapourPastTheFirstNeighbourInOneDay()
+    {
+        var profile = OceanRing();
         (double Heat, int Water, int Passes, double Sun, StreamPosition Random) Run(EnvironmentMap map)
         {
             var saved = EnvironmentSnapshot.Capture(new EnvironmentModel(map, Start, 42, detailedHeat: true));
@@ -452,19 +463,72 @@ public sealed class PlanetaryHeatTests
             var model = new EnvironmentModel(map, Start, 42, saved, detailedHeat: true);
             model.EnableMoistureTracking();
             model.AdvanceTo(Start.AddDays(1));
-            var budget = model.Heat(Id(2))!.Value.Budget!.Value;
-            return (budget.TransportJm2, model.PhysicsBudget(Id(2)).PressureMixMm10, model.TransportPasses,
+            var budget = model.Heat(3)!.Value.Budget!.Value;
+            return (budget.TransportJm2, model.PhysicsBudget(3).PressureMixMm10, model.TransportPasses,
                 budget.AbsorbedWm2, EnvironmentSnapshot.Capture(model).Bodies.Single().Local);
         }
         var daily = Run(EnvironmentMap.ForFaceExperiment(profile));
         var faster = Run(EnvironmentMap.ForFourHourExperiment(profile));
+        var saturated = Run(EnvironmentMap.ForSaturationExperiment(profile));
         Assert.Equal(0, daily.Heat);
         Assert.Equal(0, daily.Water);
         Assert.True(faster.Heat > 0 && faster.Water > 0);
         Assert.True(faster.Passes > 6);
         Assert.Equal(daily.Sun, faster.Sun);
         Assert.Equal(daily.Random, faster.Random);
+        Assert.Equal(faster.Sun, saturated.Sun);
+        Assert.Equal(faster.Random, saturated.Random);
     }
+
+    [Fact]
+    public void UniformUnsaturatedAirStaysUniformAcrossConvergingFaces()
+    {
+        var map = EnvironmentMap.ForSaturationExperiment(OceanRing());
+        var saved = EnvironmentSnapshot.Capture(new EnvironmentModel(map, Start, 42, detailedHeat: true));
+        var body = saved.Bodies.Single();
+        SetOceanPulse(body, 0);
+        Array.Fill(body.VapourMm10!, 100);
+        Array.Clear(body.VapourRemainder!);
+        Array.Clear(body.Wind!);
+        body.Wind![0] = new WindVelocity(40, 0);
+        var model = new EnvironmentModel(map, Start, 42, saved, detailedHeat: true);
+        var trace = model.TrackMoistureIntervals(2);
+        model.AdvanceTo(Start.AddDays(1));
+        Assert.True(trace.Span[^1].ConvergencePermille > 0);
+        Assert.All(trace.ToArray(), row => Assert.Equal(100d, row.AvailableMm10, 8));
+    }
+
+    [Fact]
+    public void WarmPulseCannotCarryCondensableExcessThroughColdAir()
+    {
+        var map = EnvironmentMap.ForSaturationExperiment(OceanRing());
+        var saved = EnvironmentSnapshot.Capture(new EnvironmentModel(map, Start, 42, detailedHeat: true));
+        var body = saved.Bodies.Single();
+        Array.Fill(body.Wind!, new WindVelocity(40, 0));
+        Array.Clear(body.VapourMm10!);
+        Array.Clear(body.VapourRemainder!);
+        body.VapourMm10![0] = 500;
+        SetOceanPulse(body, 40, backgroundShift: -40);
+        var model = new EnvironmentModel(map, Start, 42, saved, detailedHeat: true);
+        var trace = model.TrackMoistureIntervals(2);
+        model.EnableMoistureTracking();
+        model.AdvanceTo(Start.AddDays(1));
+        var rows = trace.ToArray();
+        Assert.True(rows[0].OpeningAirC10 < 0 && rows[0].AirC10 > rows[0].OpeningAirC10);
+        Assert.True(model.PhysicsBudget(3).PressureMixMm10 > 0);
+        Assert.True(model.PhysicsBudget(3).PressureMixMm10 > model.PhysicsBudget(191).PressureMixMm10);
+        Assert.Equal(0, rows.Sum(r => r.ExcessExportMm10));
+        Assert.True(rows[0].SaturationMm10 >= 1);
+        Assert.Equal(0, model.PhysicsBudget(2).UpliftMm10);
+        var day = model.Weather(2);
+        int precipitation = day.RainMm10 + day.SnowfallMm10;
+        Assert.True(precipitation >= (int)rows[^1].SaturationMm10);
+        Assert.Equal(precipitation * 250_000d, model.Heat(2)!.Value.Budget!.Value.CondensationJm2);
+    }
+
+    [Fact]
+    public void SaturationConservesHeatAndWaterAcrossUnequalAreas() =>
+        CheckTransfers(EnvironmentMap.ForSaturationExperiment(Profile()));
 
     [Fact]
     public void FourHourTransportConservesHeatAndWaterAcrossUnequalAreas() =>

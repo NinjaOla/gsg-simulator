@@ -388,8 +388,16 @@ public sealed partial class EarthWeather
                 _remainder[i] = (long)fraction;
                 moisture = checked((int)whole);
             }
-            var forced = Math.Min(moisture, flow.Uplift);
-            var capacity = CapacityAt(i, temperature);
+            var uplift = Math.Min(moisture, flow.Uplift);
+            var forced = uplift;
+            int saturationTemperature = temperature;
+            if (_fourHour?.Saturation is { } held)
+            {
+                saturationTemperature = Heat!.TransportedAirC10(i, TransportedAir(i));
+                // Whole tenths only. Fractional reservations remain in the column volume.
+                forced += checked((int)(held[i] / _area[i]));
+            }
+            var capacity = CapacityAt(i, saturationTemperature);
             var humidity = (moisture - forced) * 1000 / capacity;
             var heating = Math.Clamp(temperature - 150, 0, 150);
             var convection = ocean ? 0 : heating + Math.Max(0, temperature - balance);
@@ -424,7 +432,7 @@ public sealed partial class EarthWeather
                 var afterPrevailing = (int)((opening + prevailing) / _area[i]);
                 var afterOnshore = (int)((opening + prevailing + maritime) / _area[i]);
                 _budgets[i] = new(vapour[i], afterPrevailing - vapour[i], afterOnshore - afterPrevailing,
-                    0, 0, next[i], forced, moisture - afterOnshore,
+                    0, 0, next[i], uplift, moisture - afterOnshore,
                     Heat?.SurfacePressureHpa10(i, _pressure[i]) ?? _pressure[i], drift.EastMs10, drift.NorthMs10);
             }
             _next[i] = day;

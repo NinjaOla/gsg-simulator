@@ -1,5 +1,8 @@
 namespace SimEngine.Game.Weather;
 
+public readonly record struct MoistureInterval(int Passes, int OpeningAirC10, int AirC10, int CapacityMm10,
+    double AvailableMm10, double RidgeMm10, double SaturationMm10, double ConvergencePermille, double AboveHours, double ExcessExportMm10);
+
 public sealed partial class EarthWeather
 {
     private const int Intervals = 6, MaxPasses = 512;
@@ -7,8 +10,9 @@ public sealed partial class EarthWeather
     internal int TransportPasses { get; private set; }
     private FourHourState? _fourHour;
 
-    private sealed class FourHourState(int cells, int faces)
+    private sealed class FourHourState(int cells, int faces, bool saturation)
     {
+        internal readonly Int128[]? Saturation = saturation ? new Int128[cells] : null;
         internal readonly (double East, double North)[] Travel = new (double, double)[cells];
         internal readonly double[] Incident = new double[cells];
         internal readonly double[] Air = new double[cells];
@@ -17,11 +21,26 @@ public sealed partial class EarthWeather
         internal readonly Int128[] Reserved = new Int128[cells];
         internal readonly Int128[] Lift = new Int128[2 * faces];
         internal readonly double[] Convergence = new double[cells];
+        internal Dictionary<int, MoistureInterval[]>? Trace;
+        internal int Interval;
     }
 
-    internal void EnableFourHourTransport(BodyMap body)
+    internal ReadOnlyMemory<MoistureInterval> TrackIntervals(int index)
     {
-        _fourHour = new(_area.Length, _boundaries.Length);
+        var state = _fourHour ?? throw new InvalidOperationException("Interval tracing requires four-hour transport.");
+        state.Trace ??= [];
+        if (!state.Trace.TryGetValue(index, out var rows)) state.Trace[index] = rows = new MoistureInterval[Intervals];
+        return rows;
+    }
+
+    private double TransportedAir(int i) => Heat!.ReducedAirC(i) + _transport[i].AirJm2 * Heat.InverseAirCapacity(i);
+
+    private Int128 Available(int i, int vapour, FourHourState state) =>
+        (Int128)vapour * _area[i] + _remainder[i] + _transport[i].Net - state.Reserved[i];
+
+    internal void EnableFourHourTransport(BodyMap body, bool saturation)
+    {
+        _fourHour = new(_area.Length, _boundaries.Length, saturation);
         Heat!.MultiPass = true;
         for (int i = 0; i < _momentum.Length; i++) _momentum[i] = Momentum(body, i, 86400d / Intervals);
     }
@@ -35,6 +54,7 @@ public sealed partial class EarthWeather
         Array.Clear(Heat!.Crossings);
         Array.Clear(state.Travel);
         Array.Clear(state.Reserved);
+        if (state.Saturation != null) Array.Clear(state.Saturation);
         Array.Clear(state.Lift);
         Array.Clear(state.Convergence);
         TransportPasses = 0;
@@ -48,19 +68,51 @@ public sealed partial class EarthWeather
             }
             int passes = PrepareInterval(state);
             TransportPasses += passes;
+            state.Interval = interval;
+            if (state.Trace != null)
+                foreach (var rows in state.Trace.Values) rows[interval] = default;
             for (int pass = 0; pass < passes; pass++)
             {
                 for (int i = 0; i < vapour.Length; i++)
                 {
-                    ref readonly var flow = ref _transport[i];
-                    state.Air[i] = Heat.ReducedAirC(i) + flow.AirJm2 * Heat.InverseAirCapacity(i);
-                    var available = (Int128)vapour[i] * _area[i] + _remainder[i] + flow.Net - state.Reserved[i];
+                    state.Air[i] = TransportedAir(i);
+                    var available = Available(i, vapour[i], state);
                     if (available < 0) throw new InvalidDataException("Negative atmospheric volume during transport.");
+                    if (state.Saturation != null)
+                    {
+                        // Hold condensable volume here, not on a ridge or in the next donor field.
+                        // Net still includes it until daily precipitation releases its latent heat.
+                        int capacity = CapacityAt(i, Heat.TransportedAirC10(i, state.Air[i]));
+                        Int128 limit = (Int128)capacity * _area[i];
+                        if (available > limit)
+                        {
+                            state.Saturation[i] += available - limit;
+                            state.Reserved[i] += available - limit;
+                            available = limit;
+                        }
+                    }
                     state.Moisture[i] = (double)available / _area[i];
                 }
+                if (state.Trace != null)
+                    foreach (var (i, rows) in state.Trace)
+                    {
+                        int capacity = CapacityAt(i, Heat.TransportedAirC10(i, state.Air[i]));
+                        ref var row = ref rows[interval];
+                        row = row with { CapacityMm10 = capacity, AboveHours = row.AboveHours +
+                            (state.Moisture[i] > capacity ? 4d / passes : 0) };
+                    }
                 for (int k = 0; k < _boundaries.Length; k++)
                     TransferFace(state, k, passes);
             }
+            if (state.Trace != null)
+                foreach (var (i, rows) in state.Trace)
+                {
+                    int air = Heat.TransportedAirC10(i, TransportedAir(i));
+                    Int128 held = state.Saturation?[i] ?? 0;
+                    rows[interval] = new(passes, _today[i].TemperatureC10, air, CapacityAt(i, air),
+                        (double)Available(i, vapour[i], state) / _area[i], (double)(state.Reserved[i] - held) / _area[i], (double)held / _area[i],
+                        state.Convergence[i], rows[interval].AboveHours, rows[interval].ExcessExportMm10);
+                }
         }
         for (int i = 0; i < _travel.Length; i++)
         {
@@ -135,6 +187,17 @@ public sealed partial class EarthWeather
             ref var crossing = ref Heat.Crossings[Math.Abs(edge.Crossing) - 1];
             crossing = crossing with { UpliftMm10 = crossing.UpliftMm10 + uplift };
         }
+        if (state.Trace != null && state.Trace.TryGetValue(source, out var rows))
+        {
+            // Gross advective excess after crest removal, not net flux or a parcel count.
+            ref var row = ref rows[state.Interval];
+            double excess = Math.Max(0, moving - row.CapacityMm10) * Math.Abs(wind) * edge.Area / _area[source];
+            row = row with { ExcessExportMm10 = row.ExcessExportMm10 + excess };
+        }
+        // Fixed-mass columns already return air at the receiver's temperature.
+        // Return the humidity common to both streams, leaving the moist anomaly
+        // to travel downwind. Only the low-level stream climbs the ridge.
+        if (state.Saturation != null) moving -= Math.Min(moving, state.Moisture[wind >= 0 ? b : a]);
         double depth = moving * wind + (state.Moisture[a] - state.Moisture[b]) * mixing;
         var volume = checked((Int128)(depth * edge.Area));
         _transport[a].Net -= volume;

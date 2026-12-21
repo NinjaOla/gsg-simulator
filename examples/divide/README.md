@@ -460,6 +460,31 @@ six means at least one interval required subdivision. Clear both dates and
 `GlobalHeat` before `--weather-calibration`. The [four-hour experiment](../../docs/planetary-climate-plan.md#m5-four-hour-transport)
 requires its own saves and remains opt-in.
 
+### Transport saturation
+
+Repeat the four-hour commands with `WeatherProbe__AirFlow=saturation` and
+partial ice. This headless variant uses the transported local air temperature
+for saturation and holds excess water out of the next donor field. It returns
+the vapour common to donor (after ridge lift) and receiver with the existing
+compensating air mass, so only the moist excess travels downwind. It does
+not repeat the daily rain roll or release latent heat during transport. It
+needs its own cold start and saves. Compare `faces`, `four-hour`, `saturation`
+in that order, with neither moving pressure nor directional heat enabled.
+
+With a daily window, both subdaily modes emit six `IntervalMoisture` rows
+per selected cell-day. `opening_c` is yesterday's air (the old daily
+saturation input); `air_c`, `capacity_mm` and `available_mm` are interval
+closes **before** the next pass or daily settlement. Ridge and saturation
+holds are cumulative, excluded from available vapour and included in the
+daily water accounting; don't sum them over intervals. `above_h` samples
+mobile donors at pass start weighted by 4 h / passes. `excess_export_mm`
+is gross advective excess after ridge removal, not net mixing, diffusion
+or a count of unique parcels. `convergence_permille` accumulates across
+intervals. Compare the final value with `DailyRainRoll` and `DailyMoisture`.
+Clear `DailyFrom`, `DailyThrough` and `GlobalHeat` before timing. Calibration
+also reports each cap's MAE and `ClimateRain` January/July precipitation
+and normals for the regional Earth controls outside the timed loop.
+
 ### Offline frozen-column comparison
 
 To reproduce the [polar replay](../../docs/planetary-climate-plan.md#m5-seasonal-sunlight-and-polar-replay)

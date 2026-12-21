@@ -12,6 +12,7 @@ internal static partial class WeatherProbe
         uint[] ids, ulong seed, DateOnly last, bool globalHeat)
     {
         var simulation = map.Simulation;
+        var intervals = map.FourHourTransport ? ids.ToDictionary(id => id, model.TrackMoistureIntervals) : null;
         model.AdvanceTo(last, onDay: current =>
         {
             var date = Iso(current.LastSettledDate);
@@ -27,6 +28,20 @@ internal static partial class WeatherProbe
                 var day = current.HasComparison ? current.ComparisonWeather(id) : current.Weather(id);
                 Report("physics", day);
                 var b = current.PhysicsBudget(id);
+                if (intervals != null)
+                {
+                    var rows = intervals[id].Span;
+                    for (int j = 0; j < rows.Length; j++)
+                    {
+                        var r = rows[j];
+                        Interval(logger, id, date, seed, j + 1, r.Passes, r.OpeningAirC10 / 10d, r.AirC10 / 10d,
+                            r.CapacityMm10 / 10d, r.AvailableMm10 / 10, r.RidgeMm10 / 10, r.SaturationMm10 / 10, r.ConvergencePermille,
+                            r.AboveHours, r.ExcessExportMm10 / 10);
+                    }
+                    var observation = current.Inspect(id).Observation;
+                    RainRoll(logger, id, date, seed, Math.Clamp((int)Math.Round(rows[^1].ConvergencePermille), -100, 200),
+                        observation.WetChanceE6, observation.RollE6);
+                }
                 int residual = b.OpeningMm10 + b.PrevailingMm10 + b.OnshoreMm10 + b.PressureMixMm10 + day.EvaporationMm10
                     - day.RainMm10 - day.SnowfallMm10 - b.VentilationMm10 - b.OverflowMm10 - b.ClosingMm10;
                 DailyMoisture(logger, id, seed, date, b.OpeningMm10 / 10d, b.PrevailingMm10 / 10d, b.OnshoreMm10 / 10d,
@@ -49,6 +64,13 @@ internal static partial class WeatherProbe
 
     [LoggerMessage(19, LogLevel.Information, "DailyTransport {Date} seed={Seed} interval_hours=4 passes={Passes}")]
     private static partial void DailyTransport(ILogger logger, string date, ulong seed, int passes);
+
+    [LoggerMessage(21, LogLevel.Information, "IntervalMoisture {CellId} {Date} seed={Seed} interval={Number} passes={Passes} opening_c={Opening} air_c={Air} capacity_mm={Capacity} available_mm={Available} ridge_mm={Ridge} saturation_mm={Held} convergence_permille={Convergence} above_h={Hours} excess_export_mm={Export}")]
+    private static partial void Interval(ILogger logger, uint cellId, string date, ulong seed, int number, int passes,
+        double opening, double air, double capacity, double available, double ridge, double held, double convergence, double hours, double export);
+
+    [LoggerMessage(22, LogLevel.Information, "DailyRainRoll {CellId} {Date} seed={Seed} convergence_lift={Lift} chance_e6={Chance} roll_e6={Roll}")]
+    private static partial void RainRoll(ILogger logger, uint cellId, string date, ulong seed, int lift, int chance, int roll);
 
     private struct HeatTotals
     {
