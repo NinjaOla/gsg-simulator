@@ -29,7 +29,7 @@ switch (args)
             int.Parse(columns, CultureInfo.InvariantCulture)).Save(file);
         break;
     case ["fork", var source, var id, var file]:
-        WorldProject.Fork(source, id).Save(file);
+        WorldProject.Fork(source, id).SaveCopy(file);
         break;
     case ["export", var file, var output, .. var root] when root.Length <= 1:
         Console.WriteLine(PackExporter.Export(WorldProject.Load(file), output, root.FirstOrDefault()));

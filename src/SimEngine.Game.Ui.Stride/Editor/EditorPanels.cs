@@ -25,6 +25,7 @@ internal sealed partial class WorldEditorScene
     private bool _showLayers;
     private IReadOnlyList<WorldAssetInfo>? _baselines;
     private int _baseline;
+    private Action? _browseProjects;
     private int _layerPage;
     private readonly TextBlock _progress = new();
     private enum HeatPanel { None, Planet, Land, Ocean, Field }
@@ -33,6 +34,7 @@ internal sealed partial class WorldEditorScene
     private void Layout()
     {
         _updateDropdown = null;
+        _browseProjects = null;
         foreach (var field in _fields) field.IsSelectionActive = false;
         _fields.Clear();
         if (_page.RootElement is UniformGrid old)
@@ -240,18 +242,23 @@ internal sealed partial class WorldEditorScene
         if (_baselines is { } catalog)
         {
             var source = catalog[_baseline];
-            Label(p, $"Installed scenarios ({_baseline + 1}/{catalog.Count})");
+            Dropdown(p, $"Installed scenarios ({_baseline + 1}/{catalog.Count})", catalog.Count, _baseline,
+                i => $"{catalog[i].WorldId}  {catalog[i].DisplayName}", i => _baseline = i);
             Label(p, source.DisplayName, 19);
             Label(p, $"{source.WorldId} / {source.RadiusKm:N0} km");
             Label(p, Path.GetFileName(source.ProvinceFileName));
             Pair(p, "Previous", () => Browse(-1), "Next", () => Browse(1));
-            var copy = Field(p, "New pack / scenario ID", source.WorldId + "_copy");
+            var copy = Field(p, "New pack / scenario ID", SuggestId(source.WorldId, catalog));
             Button(p, "Create editable copy", () =>
             {
-                CheckNewId(copy.Text);
-                New(WorldProject.Fork(source.WorldId, copy.Text));
+                var newId = copy.Text.Trim();
+                CheckNewId(newId, catalog);
+                var path = NewPath(newId);
+                var project = WorldProject.Fork(source, newId);
+                project.SaveCopy(path);
+                Open(project, path);
             });
-            Label(p, "Copies the world and scenario into a separate project. Save project to keep it.");
+            Label(p, "Saves and opens a new project next to the current project. Installed files stay unchanged.");
             Button(p, "Back", () => { _baselines = null; _refresh = true; });
             return;
 
@@ -263,26 +270,47 @@ internal sealed partial class WorldEditorScene
         }
         Button(p, "Browse installed scenarios", () =>
         {
-            var installed = WorldCatalog.All;
-            if (installed.Count == 0) throw new InvalidDataException("No installed scenarios found.");
-            _baselines = installed;
+            _baselines = WorldCatalog.Browse();
+            _baseline = Math.Min(_baseline, _baselines.Count - 1);
             _refresh = true;
         });
         var file = Field(p, "Project path", _path);
-        Pair(p, "Open", () => Open(WorldProject.Load(file.Text), file.Text), "Save as", () =>
+        var files = new UniformGrid { Columns = 3, Rows = 1 };
+        _browseProjects = () =>
         {
-            if (File.Exists(file.Text)) throw new IOException("Choose an unused project path.");
-            _world.Save(file.Text);
-            _path = file.Text;
+            var path = Path.GetFullPath(file.Text.Trim());
+            BrowseFolder(Directory.Exists(path) ? new DirectoryInfo(path) : new FileInfo(path).Directory!);
+        };
+        Button(files, "Browse", _browseProjects);
+        Button(files, "Open", () => LoadProject(file.Text.Trim()));
+        Button(files, "Save as", () =>
+        {
+            var path = file.Text.Trim();
+            _world.SaveCopy(path);
+            _path = path;
             _backedUp = _world;
             _message.Text = $"Saved {_path}";
         });
-        var id = Field(p, "New pack / scenario ID", _world.Id);
+        files.Children[1].SetGridColumn(1);
+        files.Children[2].SetGridColumn(2);
+        p.Children.Add(files);
+        Dropdown(p, "Project scenario", _world.Scenarios.Length, _scenario,
+            i => $"{_world.Scenarios[i].Id}  {_world.Scenarios[i].Name}", i =>
+        {
+            _scenario = i;
+            SetWorld();
+        });
+        var id = Field(p, "New pack / scenario ID", SuggestId(Current.Id, []));
         var km = Field(p, "Radius (km)", _world.RadiusKm.ToString(CultureInfo.InvariantCulture));
         var cols = Field(p, "Grid columns (0 = off)", (Current.Environment?.GridColumns ?? 0).ToString(CultureInfo.InvariantCulture));
         int Radius() => Number(km, 1, 800_000);
         int Columns() => Number(cols, 0, 360);
-        Pair(p, "New globe", () => New(WorldProject.Create(id.Text, Radius(), Columns())), "Resize", () =>
+        Pair(p, "New globe", () =>
+        {
+            var newId = id.Text.Trim();
+            CheckNewId(newId, []);
+            Open(WorldProject.Create(newId, Radius(), Columns()), NewPath(newId));
+        }, "Resize", () =>
             Edit(_world with { RadiusKm = Radius(), RebuildGrid = true }));
         Button(p, "Replace grid", () =>
         {
@@ -298,34 +326,90 @@ internal sealed partial class WorldEditorScene
             _output = output.Text;
             Edit(_world.SetScenario(_scenario, Current with { Name = name.Text, StartDate = start }));
         });
-        Pair(p, "Next scenario", () =>
+        Pair(p, "Clone as ID", () =>
         {
-            _scenario = (_scenario + 1) % _world.Scenarios.Length;
-            SetWorld();
-        }, "Clone as ID", () =>
-        {
-            CheckNewId(id.Text);
-            var clone = Current with { Id = id.Text, Name = id.Text,
-                Environment = Current.Environment is { } e ? e with { WorldId = id.Text } : null };
-            _edits.Apply(_world with { Scenarios = _world.Scenarios.Add(clone) });
+            var newId = id.Text.Trim();
+            CheckNewId(newId, WorldCatalog.Browse());
+            _edits.Apply(_world.CloneScenario(_scenario, newId));
             _scenario = _world.Scenarios.Length - 1;
             SetWorld();
+        }, "Delete...", () =>
+        {
+            var scenario = Current;
+            var remaining = _world.DeleteScenario(_scenario);
+            ConfirmDelete(p, $"Delete scenario {scenario.Name} ({scenario.Id})? Shared geography stays. You can undo this edit.", () =>
+            {
+                Edit(remaining);
+                _message.Text = $"Deleted scenario {scenario.Id}. Undo to restore, or save to keep the change.";
+            });
         });
 
-        void CheckNewId(string value, bool requireUnused = true)
+        void BrowseFolder(DirectoryInfo directory)
+        {
+            var entries = WorldProject.Browse(directory);
+            Dropdown(p, $"Projects: {directory.Name}", entries.Count, -1,
+                i => entries[i].FullName == directory.Parent?.FullName ? ".. (parent folder)" :
+                    entries[i] is DirectoryInfo ? $"[{entries[i].Name}]" : WorldProject.IsAutosave(entries[i].Name)
+                        ? $"Backup: {Path.GetFileNameWithoutExtension(entries[i].Name)}" : entries[i].Name,
+                i =>
+                {
+                    if (entries[i] is DirectoryInfo folder) BrowseFolder(folder);
+                    else LoadProject(entries[i].FullName);
+                }, delete: i =>
+                {
+                    var entry = entries[i];
+                    if (entry is not FileInfo) throw new InvalidDataException("Highlight a project or backup, not a folder.");
+                    var backup = WorldProject.IsAutosave(entry.Name);
+                    var prompt = backup
+                        ? $"Delete backup {entry.FullName}? It may contain unsaved edits. The main project will not change."
+                        : $"Delete project {entry.FullName}? Autosaves stay untouched.";
+                    ConfirmDelete(p, prompt + " The file will be renamed with a .deleted suffix.", () =>
+                    {
+                        if (backup) WorldProject.DeleteAutosave(entry.FullName, _path);
+                        else WorldProject.DeleteProject(entry.FullName, _path);
+                        _message.Text = $"Deleted {entry.Name}. Rename the .deleted file to restore it.";
+                        BrowseFolder(directory);
+                    });
+                });
+        }
+
+        void LoadProject(string path)
+        {
+            // Open backs up the outgoing edits. Never replace the file we're about to recover.
+            if (!ReferenceEquals(_world, _backedUp) && Path.GetFullPath(path).Equals(Path.GetFullPath(_path + ".autosave"),
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                throw new IOException("Save your current edits before opening this backup.");
+            Open(WorldProject.Load(path), path);
+        }
+
+        bool InUse(string value, IReadOnlyList<WorldAssetInfo> installed) =>
+            _world.Scenarios.Any(s => s.Id.Equals(value, StringComparison.OrdinalIgnoreCase)) ||
+            installed.Any(s => s.WorldId.Equals(value, StringComparison.OrdinalIgnoreCase));
+
+        string SuggestId(string source, IReadOnlyList<WorldAssetInfo> installed)
+        {
+            var value = source + "_copy";
+            for (var suffix = 2; InUse(value, installed) || Taken(ProjectPath(value)); suffix++)
+                value = $"{source}_copy{suffix}";
+            return value;
+        }
+
+        void CheckNewId(string value, IReadOnlyList<WorldAssetInfo> installed)
         {
             if (string.IsNullOrWhiteSpace(value) || !value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
                 throw new InvalidDataException("Choose a new ID with letters, digits, '-' or '_'.");
-            if (requireUnused && (_world.Scenarios.Any(s => s.Id == value) || WorldCatalog.Find(value) != null))
+            if (InUse(value, installed))
                 throw new InvalidDataException("Scenario ID already in use. Choose another ID.");
         }
 
-        void New(WorldProject project)
+        string ProjectPath(string value) => Path.Combine(Path.GetDirectoryName(_path) ?? "", $"{value}.world.json");
+        static bool Taken(string path) => Path.Exists(path) || Path.Exists(path + ".autosave");
+
+        string NewPath(string value)
         {
-            if (project.Source == null) CheckNewId(project.Id, requireUnused: false);
-            var path = Path.Combine(Path.GetDirectoryName(_path) ?? "", $"{project.Id}.world.json");
-            if (File.Exists(path) || File.Exists(path + ".autosave")) throw new IOException("Project or backup exists. Choose another ID.");
-            Open(project, path);
+            var path = ProjectPath(value);
+            if (Taken(path)) throw new IOException("Project or backup exists. Choose another ID.");
+            return path;
         }
 
         void Open(WorldProject project, string path)
@@ -338,11 +422,15 @@ internal sealed partial class WorldEditorScene
             _state = _country = _scenario = _normal = _layer = 0;
             _mapZoom = 1;
             _mapCenter = Vector2.Zero;
+            _atlas.Invalidate();
             _path = path;
             SetWorld(true);
             _backedUp = File.Exists(path) ? project : null;
             if (project.Source == "grid4") _orbit.FocusLocation(1, 1);
-            _message.Text = $"Editing {path}";
+            else _orbit.Focus(0);
+            _message.Text = WorldProject.IsAutosave(path)
+                ? "Opened a recovery backup. Use Save as to keep a separate project."
+                : $"Editing {path}";
         }
     }
 

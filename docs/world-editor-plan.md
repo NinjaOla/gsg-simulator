@@ -56,9 +56,10 @@ captures the flat editor without keeping a container running.
    physics enabled, **Climate → Use predefined only** keeps the presets, effects,
    report cells and weather inputs. Physics-only crossings stay stored but inactive.
 5. **Save project** writes editable source. Ctrl+Z/Y undo/redo; Ctrl+S saves
-   outside text fields. Modified work is periodically backed up beside the
-   project with suffix `.autosave`. Open that file and use **Save as** to
-   recover. **Validate and export** writes `exports/<pack-id>` beside the
+   outside text fields. The editor checks for changes every minute, when
+   switching projects and on exit. It writes unsaved changes to a separate
+   `.autosave` recovery file beside the project. Open the **Backup:** entry
+   and use **Save as** with a new name to recover it. **Validate and export** writes `exports/<pack-id>` beside the
    project, never overwriting an existing export. Set another output under
    **World → Apply scenario and folder**.
 6. Copy the exported directory to `src/SimEngine.Game/data/mods/` and add its
@@ -66,11 +67,26 @@ captures the flat editor without keeping a container running.
    `Worlds/mods/` instead. Restart both client and server with matching
    content. Select the scenario in the normal new-game menu.
 
-To start from existing data choose **World → Browse installed scenarios**.
-Use **Previous / Next** to select a baseline such as `grid4` or `world_admin1`,
-enter an unused ID, then **Create editable copy** and **Save project**.
-The installed files stay unchanged. For another scenario sharing the same
-geography, enter a new ID under **World → Clone as ID**. A cyan square marks
+Under **World → Project path**, choose **Browse** (Ctrl+O) to search the current folder
+for `.world.json` projects and `.world.json.autosave` backups. Select a folder
+to navigate, or a file to open it. You can also type a path and choose **Open**.
+To delete a closed project or backup, highlight it with the arrow keys or search,
+choose **Delete highlighted...**, and confirm. Only the selected file is renamed
+with a `.deleted` suffix. Restore it by renaming it back to the original name.
+Deleting a backup leaves the main project untouched. Later edits can create
+a fresh backup. Installed scenarios cannot be deleted here.
+
+For installed content choose **World → Browse installed scenarios**. Search
+by name or ID, or use **Previous / Next** to select `grid4` or `world_admin1`.
+Choose an unused ID and **Create editable copy** to save and open a new project
+beside the current one. Installed files are unchanged, and mods targeting only
+the original scenario are not required by the copy. **Save as** and CLI `fork`
+also refuse to replace a project or its backup.
+
+For another scenario sharing the same geography, enter a new ID and choose
+**Clone as ID**. Switch between them using **Project scenario**. **Delete...**
+beside **Clone as ID** removes the selected scenario after confirmation. Undo
+restores it. Each project must keep at least one scenario. A cyan square marks
 the last map click in either view; Esc or switching tools clears it. Polygon
 and vertex tools use their own handles instead. The CLI equivalent is:
 

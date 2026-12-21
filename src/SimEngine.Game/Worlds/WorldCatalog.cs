@@ -17,10 +17,12 @@ public sealed record WorldAssetInfo(string WorldId, string DisplayName, string P
     public string? MarinePath { get; init; }
     public DateOnly? StartDate { get; init; }
     public IReadOnlyList<string> PackVersions { get; init; } = [];
+    public IReadOnlyList<string> TargetedPacks { get; init; } = [];
     public IReadOnlyList<string> LocalizationRoots { get; init; } = [];
     internal IReadOnlyList<string> EventFiles { get; init; } = [];
     internal IReadOnlyList<string> ManifestFiles { get; init; } = [];
     internal string? DefaultsPath { get; init; }
+    public DateOnly DefaultStartDate => StartDate ?? GameSetup.Load(DefaultsPath ?? WorldCatalog.SetupPath).StartDate;
     public string? EnvironmentPath { get; init; }
     public string? PhysicalLandPath { get; init; }
     public IReadOnlyList<string> MaterialFiles { get; init; } = [];
@@ -79,6 +81,10 @@ public static class WorldCatalog
 
     private static readonly Lazy<IReadOnlyList<WorldAssetInfo>> Catalog = new(() => ContentPacks.Discover(Root));
     public static IReadOnlyList<WorldAssetInfo> All => Catalog.Value;
+
+    /// <summary>Rescan installed scenarios without changing the running game's catalog.</summary>
+    public static IReadOnlyList<WorldAssetInfo> Browse(string? installedRoot = null) =>
+        ContentPacks.Discover(installedRoot ?? Root);
 
     public static WorldAssetInfo ValidateStagedPack(string folder, string scenarioId, string? installedRoot = null)
     {

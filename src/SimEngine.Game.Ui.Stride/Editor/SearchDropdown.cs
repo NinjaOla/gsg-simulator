@@ -8,10 +8,46 @@ internal sealed partial class WorldEditorScene
 {
     private Action? _updateDropdown;
 
-    private void Dropdown(StackPanel panel, string title, int count, int selected, Func<int, string> name, Action<int> select)
+    private void ConfirmDelete(StackPanel panel, string prompt, Action delete)
     {
-        Label(panel, title);
-        Button(panel, $"{Short(name(selected))}   [v]", Open, true);
+        foreach (var field in _fields) field.IsSelectionActive = false;
+        foreach (var item in panel.Children) item.Visibility = Visibility.Collapsed;
+        var menu = new StackPanel { Orientation = Orientation.Vertical };
+        panel.Children.Add(menu);
+        Label(menu, "Confirm deletion", 22);
+        Label(menu, prompt);
+        Button(menu, "Cancel (Esc)", Close);
+        Button(menu, "Confirm delete", Confirm);
+        Label(menu, "Ctrl+Enter to confirm.");
+        _updateDropdown = () =>
+        {
+            if (_game.Input.IsKeyPressed(Keys.Escape)) Close();
+            else if (_game.Input.IsKeyDown(Keys.LeftCtrl) && _game.Input.IsKeyPressed(Keys.Enter)) Perform(Confirm);
+        };
+
+        void Confirm()
+        {
+            Close();
+            delete();
+        }
+
+        void Close()
+        {
+            _updateDropdown = null;
+            panel.Children.Remove(menu);
+            foreach (var item in panel.Children) item.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void Dropdown(StackPanel panel, string title, int count, int selected, Func<int, string> name, Action<int> select,
+        Action<int>? delete = null)
+    {
+        if (selected < 0) Open();
+        else
+        {
+            Label(panel, title);
+            Button(panel, $"{Short(name(selected))}   [v]", Open, true);
+        }
 
         void Open()
         {
@@ -20,7 +56,8 @@ internal sealed partial class WorldEditorScene
             var menu = new StackPanel { Orientation = Orientation.Vertical };
             panel.Children.Add(menu);
             Label(menu, title, 22);
-            Label(menu, $"Current: {name(selected)}");
+            if (delete != null) Label(menu, "Backup = automatic recovery copy of unsaved edits (.autosave).");
+            if (selected >= 0) Label(menu, $"Current: {name(selected)}");
             var search = Field(menu, title switch
             {
                 "Country" => "Search by name or tag",
@@ -32,10 +69,10 @@ internal sealed partial class WorldEditorScene
             Button(menu, "Cancel (Esc)", Close);
             Label(menu, "Up / Down to navigate. Enter to select.");
 
-            const int pageSize = 9;
+            var pageSize = delete == null ? 9 : 6;
             var names = Enumerable.Range(0, count).Select(name).ToArray();
             var matches = Enumerable.Range(0, count).ToArray();
-            var cursor = selected;
+            var cursor = Math.Max(0, selected);
             var query = "";
             var focus = true;
             Draw();
@@ -68,7 +105,12 @@ internal sealed partial class WorldEditorScene
                 if (matches.Length == 0) return;
                 if (input.IsKeyPressed(Keys.Down)) Move(1);
                 if (input.IsKeyPressed(Keys.Up)) Move(-1);
-                if (input.IsKeyPressed(Keys.Enter)) Choose(matches[cursor]);
+                if (delete != null && input.IsKeyPressed(Keys.Delete) && search.Text.Length == 0)
+                {
+                    Perform(DeleteHighlighted);
+                    return;
+                }
+                if (input.IsKeyPressed(Keys.Enter)) Perform(() => Choose(matches[cursor]));
             }
 
             void Move(int delta)
@@ -98,6 +140,14 @@ internal sealed partial class WorldEditorScene
                     Pair(results, "Previous", () => Move(-pageSize), "Next", () => Move(pageSize));
                 var highlighted = names[matches[cursor]];
                 if (highlighted.Length > 22) Label(results, highlighted);
+                if (delete != null) Button(results, "Delete highlighted...", DeleteHighlighted);
+            }
+
+            void DeleteHighlighted()
+            {
+                var index = matches[cursor];
+                Close();
+                delete?.Invoke(index);
             }
 
             void Choose(int index)
@@ -105,7 +155,7 @@ internal sealed partial class WorldEditorScene
                 Close();
                 if (index == selected) return;
                 select(index);
-                _refresh = true;
+                if (selected >= 0) _refresh = true;
             }
 
             void Close()

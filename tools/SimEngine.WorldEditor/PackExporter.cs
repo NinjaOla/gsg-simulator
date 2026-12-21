@@ -99,7 +99,7 @@ public static class PackExporter
         }
     }
 
-    private static void CheckId(string id)
+    internal static void CheckId(string id)
     {
         if (string.IsNullOrWhiteSpace(id) || !id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
             throw new InvalidDataException("Use only letters, numbers, '-' or '_' in pack and scenario IDs.");

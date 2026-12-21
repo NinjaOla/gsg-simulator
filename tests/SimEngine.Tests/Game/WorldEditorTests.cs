@@ -274,6 +274,169 @@ public sealed class WorldEditorTests : IDisposable
         Assert.Equal(new AirCrossing(16, 8, 70, 3000), Assert.Single(erased.Scenarios[0].Environment!.Crossings));
     }
 
+    [Fact]
+    public void BrowserRescansWithoutMakingSourceOnlyModsRequiredByCopies()
+    {
+        var root = _temp.FullName;
+        var grid = WorldCatalog.Find("grid4")!;
+        Write("packs/core/pack.json", """{"id":"core","version":"1.0"}""");
+        Write("packs/core/setup/defaults.json", File.ReadAllText(WorldCatalog.SetupPath));
+        Write("packs/base/pack.json", """{"id":"base","version":"1.0"}""");
+        Write("packs/base/worlds/globe/world.json", """{"provinces":"map.geojson"}""");
+        Write("packs/base/worlds/globe/map.geojson", File.ReadAllText(WorldCatalog.ResolvePath(grid)));
+        Write("packs/base/countries.json", File.ReadAllText(WorldCatalog.ResolveCountriesPath(grid)));
+        Write("packs/base/scenarios/first/scenario.json",
+            """{"id":"first","name":"First","world":"base:globe","countries":"countries.json"}""");
+        Directory.CreateDirectory(Path.Combine(root, "packs", "base", "scenarios", "stale"));
+        Assert.Empty(Assert.Single(WorldCatalog.Browse(root)).TargetedPacks);
+        Write("mods/enabled.json", """["season"]""");
+        Write("mods/season/pack.json", """{"id":"season","version":"1.0","targets":["first"]}""");
+        var asset = Assert.Single(WorldCatalog.Browse(root));
+        Assert.Contains("season", asset.TargetedPacks);
+        var copy = WorldProject.Fork(asset, "second");
+        Assert.Equal("base", Assert.Single(copy.Requires));
+        var exported = PackExporter.Export(copy, Path.Combine(root, "out"), root);
+        Assert.Equal("second", WorldCatalog.ValidateStagedPack(exported, "second", root).WorldId);
+        Write("packs/base/scenarios/stale/countries.json", "{}");
+        Assert.Throws<FileNotFoundException>(() => WorldCatalog.Browse(root));
+
+        void Write(string file, string contents)
+        {
+            var path = Path.Combine(root, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, contents);
+        }
+    }
+
+    [Fact]
+    public void MalformedMapReportsTheSourceInsteadOfCrashingDuringCopy()
+    {
+        var path = Path.Combine(_temp.FullName, "invalid.geojson");
+        File.WriteAllText(path, """{"features":[{"properties":{}}]}""");
+        var asset = WorldCatalog.Find("grid4")! with { ProvinceFileName = path };
+        var error = Assert.Throws<InvalidDataException>(() => WorldProject.Fork(asset, "copy"));
+        Assert.Contains(path, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BrowseFindsProjectsAndAutosavesAndCopiesCannotOverwriteEither()
+    {
+        var path = Path.Combine(_temp.FullName, "original.world.json");
+        var backup = Path.Combine(_temp.FullName, "unsaved.world.json");
+        var folder = _temp.CreateSubdirectory("nested");
+        var original = WorldProject.Create("original", columns: 0);
+        original.Save(path);
+        original.Save(backup + ".autosave");
+        File.WriteAllText(Path.Combine(_temp.FullName, "scenario.json"), "{}");
+        var entries = WorldProject.Browse(_temp);
+        Assert.Equal([_temp.Parent!.FullName, path, backup + ".autosave", folder.FullName], entries.Select(e => e.FullName));
+        var copy = WorldProject.Create("copy", columns: 0);
+        Assert.Throws<IOException>(() => copy.SaveCopy(path));
+        Assert.Throws<IOException>(() => copy.SaveCopy(backup));
+        Assert.False(File.Exists(backup));
+        Assert.Equal("original", WorldProject.Load(path).Id);
+        Assert.Equal("original", WorldProject.Load(backup + ".autosave").Id);
+    }
+
+    [Fact]
+    public void ScenarioDeletionRespectsLocksAndRestoresItsLayersOnUndo()
+    {
+        var project = WorldProject.Create("first", columns: 8).CloneScenario(0, "second");
+        var edits = new WorldEdits(project);
+        var weather = new EditLayer(LayerKind.Weather, "first");
+        edits.SetDisplay(new(weather, Locked: true));
+        Assert.Throws<InvalidDataException>(() => edits.Apply(edits.Current.DeleteScenario(0)));
+        edits.SetDisplay(new(weather, Opacity: 50));
+        edits.Apply(edits.Current.DeleteScenario(0));
+        Assert.Equal("second", Assert.Single(edits.Current.Scenarios).Id);
+        Assert.Empty(edits.Current.Layers);
+        Assert.Throws<InvalidDataException>(() => edits.Current.DeleteScenario(0));
+        var land = new EditLayer(LayerKind.Land);
+        edits.SetDisplay(new(land, Opacity: 75));
+        Assert.True(edits.Undo());
+        Assert.Equal(50, edits.Current.Display(weather).Opacity);
+        Assert.Equal(75, edits.Current.Display(land).Opacity);
+        Assert.True(edits.Redo());
+        var path = Path.Combine(_temp.FullName, "first.world.json");
+        edits.Current.Save(path);
+        var reopened = WorldProject.Load(path);
+        Assert.Equal("second", Assert.Single(reopened.Scenarios).Id);
+        Assert.Equal(land, Assert.Single(reopened.Layers).Layer);
+    }
+
+    [Fact]
+    public void ProjectDeletionIsRecoverableAndProtectsOpenProjectsAndBackups()
+    {
+        var open = Path.Combine(_temp.FullName, "active.world.json");
+        var path = Path.Combine(_temp.FullName, "copy.world.json");
+        WorldProject.Create("active", columns: 0).Save(open);
+        WorldProject.Create("copy", columns: 0).Save(path);
+        WorldProject.Create("backup", columns: 0).Save(path + ".autosave");
+        Assert.Throws<InvalidDataException>(() => WorldProject.DeleteProject(open, open));
+        Assert.Throws<InvalidDataException>(() => WorldProject.DeleteProject(path + ".autosave", open));
+        WorldProject.DeleteProject(path, open);
+        Assert.DoesNotContain(WorldProject.Browse(_temp), entry => entry.FullName == path);
+        Assert.Equal("backup", WorldProject.Load(path + ".autosave").Id);
+        WorldProject.Create("replacement", columns: 0).Save(path);
+        Assert.Throws<IOException>(() => WorldProject.DeleteProject(path, open));
+        Assert.Equal("copy", WorldProject.Load(path + ".deleted").Id);
+        Assert.Equal("replacement", WorldProject.Load(path).Id);
+    }
+
+    [Fact]
+    public void DeleteAutosaveProtectsMainProjectAndEarlierRecoveryCopies()
+    {
+        var path = Path.Combine(_temp.FullName, "main.world.json");
+        var backup = path + ".autosave";
+        WorldProject.Create("main", columns: 0).Save(path);
+        WorldProject.Create("unsaved", columns: 0).Save(backup);
+        Assert.Throws<InvalidDataException>(() => WorldProject.DeleteAutosave(path, backup));
+        Assert.Throws<InvalidDataException>(() => WorldProject.DeleteAutosave(backup, backup));
+        WorldProject.DeleteAutosave(backup, path);
+        Assert.Equal(path, Assert.Single(WorldProject.Browse(_temp).OfType<FileInfo>()).FullName);
+        File.WriteAllText(backup, "truncated");
+        WorldProject.DeleteAutosave(backup, path);
+        Assert.False(File.Exists(backup));
+        Assert.Equal("unsaved", WorldProject.Load(backup + ".deleted").Id);
+        Assert.Equal("main", WorldProject.Load(path).Id);
+    }
+
+    [Fact]
+    public void LoadRejectsAmbiguousOwnershipAndMissingClimatePresetsBeforeRendering()
+    {
+        var path = Path.Combine(_temp.FullName, "broken.world.json");
+        var project = WorldProject.Create("broken", columns: 8);
+        var scenario = project.Scenarios[0];
+        project.SetScenario(0, scenario with { Countries = scenario.Countries.Add(new("BET", "Beta", 1, [1])) }).Save(path);
+        Assert.Throws<InvalidDataException>(() => WorldProject.Load(path));
+        var profile = scenario.Environment!;
+        project.SetScenario(0, scenario with { Environment = profile with { Normals = profile.Normals.RemoveAt(0) } }).Save(path);
+        Assert.Throws<InvalidDataException>(() => WorldProject.Load(path));
+    }
+
+    [Fact]
+    public void ClonedScenariosKeepIndependentWeatherAndOwnershipAfterReload()
+    {
+        var project = WorldProject.Fork("grid4", "first").ReplaceGrid(0, 8);
+        Assert.Throws<InvalidDataException>(() => project.CloneScenario(0, "FIRST"));
+        var edits = new WorldEdits(project);
+        edits.Apply(project.CloneScenario(0, "second"));
+        Assert.True(edits.Undo());
+        Assert.Single(edits.Current.Scenarios);
+        Assert.True(edits.Redo());
+        var path = Path.Combine(_temp.FullName, "shared.world.json");
+        edits.Current.Assign(1, 2, 1, false).ToggleStation(1, 2).SaveCopy(path);
+        var reopened = WorldProject.Load(path);
+        var first = reopened.Scenarios[0];
+        var second = reopened.Scenarios[1];
+        Assert.Contains(2u, first.Countries[0].Owns);
+        Assert.Contains(2u, second.Countries[1].Owns);
+        Assert.Empty(first.Environment!.Stations);
+        Assert.Contains(2u, second.Environment!.Stations);
+        Assert.Equal(second.Id, second.Environment.WorldId);
+        Assert.Equal(first.StartDate, second.StartDate);
+    }
+
     [Theory]
     [InlineData("grid4")]
     [InlineData("climate")]

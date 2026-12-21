@@ -326,7 +326,14 @@ public sealed class WorldEdits(WorldProject project)
                         Require(Current, new(LayerKind.Ownership, scenario.Id), $"erase state {change.Id}");
         if (changes.RadiusChanged && value.Scenarios.FirstOrDefault(s => s.Environment is { GridColumns: null }) is { } fixture)
             throw new InvalidDataException($"{fixture.Id}: replace the authored fixture grid before resizing.");
-        Current = value with { Layers = Current.Layers };
+        // Keep live display settings for surviving scenarios; restore a deleted scenario's own settings on undo.
+        var layers = Current.Layers;
+        if (value.Scenarios.Length != Current.Scenarios.Length)
+        {
+            layers = layers.RemoveAll(l => l.Layer.Scenario is { } id && !value.Scenarios.Any(s => s.Id == id));
+            layers = layers.AddRange(value.Layers.Where(l => l.Layer.Scenario is { } id && !Current.Scenarios.Any(s => s.Id == id)));
+        }
+        Current = value with { Layers = layers };
         LastChange = changes;
         Revision++;
     }

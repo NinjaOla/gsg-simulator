@@ -56,49 +56,121 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
             [new(id, id, new DateOnly(2023, 12, 31), [new("ALP", "Alpha", 1, [1])],
                 ClimateGrid.Create(id, columns, planetary: true))]) { RebuildGrid = true };
 
-    public static WorldProject Fork(string source, string id)
+    public static WorldProject Fork(string source, string id) =>
+        Fork(WorldCatalog.Browse().FirstOrDefault(a => a.WorldId == source)
+            ?? throw new InvalidDataException($"Unknown scenario: {source}"), id);
+
+    public static WorldProject Fork(WorldAssetInfo asset, string id)
     {
-        var asset = WorldCatalog.Find(source) ?? throw new InvalidDataException($"Unknown scenario: {source}");
-        using var stream = File.OpenRead(WorldCatalog.ResolvePath(asset));
-        using var features = JsonDocument.Parse(stream);
-        var reader = new GeoJsonReader();
-        var states = features.RootElement.GetProperty("features").EnumerateArray().Select(f =>
-        {
-            var props = f.GetProperty("properties");
-            var key = props.GetProperty("province_id").GetUInt32();
-            var name = props.TryGetProperty("name", out var label) ? label.GetString() : null;
-            var shape = reader.Read<Geometry>(f.GetProperty("geometry").GetRawText());
-            return new StateShape(key, name ?? $"State {key}", props.GetProperty("population").GetInt64(), shape);
-        }).OrderBy(s => s.Id).ToImmutableArray();
+        ArgumentNullException.ThrowIfNull(asset);
+        PackExporter.CheckId(id);
+        var source = asset.WorldId;
+        if (id.Equals(source, StringComparison.OrdinalIgnoreCase) || asset.PackVersions.Any(p =>
+            p.Split('@')[0].Equals(id, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException($"Choose a new ID for the copy of {source}.");
+        var states = ReadStates(WorldCatalog.ResolvePath(asset));
         var countries = Read<CountryFile>(WorldCatalog.ResolveCountriesPath(asset));
         var profile = asset.ReadEnvironment() is not { } original ? null : original with
         {
             WorldId = id,
             InitialClimate = null,
         };
-        if (source == "world_admin1" && profile != null) profile = profile with { GridColumns = 192 };
+        if (source == "world_admin1" && profile is { GridColumns: null }) profile = profile with { GridColumns = 192 };
         var space = SpaceMap.Load(asset);
         var last = Math.Max(states.Max(s => s.Id), space?.Bodies.Values.Max(b => b.Gateway) ?? 0);
-        return new(1, id, asset.RadiusKm, checked(last + 1), states,
-            [new(id, $"{asset.DisplayName} - {id}", asset.StartDate ?? Game.Seeding.GameSetup.Load().StartDate,
+        // Scenario-targeted mods cannot be required by a new ID. Keep their resolved materials inline.
+        var inherited = asset.MaterialFiles.Where(file => !asset.TargetedPacks.Contains(Path.GetFileName(Path.GetDirectoryName(file))!));
+        var project = new WorldProject(1, id, asset.RadiusKm, checked(last + 1), states,
+            [new(id, $"{asset.DisplayName} - {id}", asset.DefaultStartDate,
                 countries.Countries, profile)])
         {
             Source = source,
             PhysicalLand = asset.PhysicalLandPath == null ? null : Read<Geometry>(asset.PhysicalLandPath),
-            Requires = [.. asset.PackVersions.Select(p => p.Split('@')[0]).Where(p => p != "core")],
+            Requires = [.. asset.PackVersions.Select(p => p.Split('@')[0]).Where(p => p != "core" && !asset.TargetedPacks.Contains(p))],
             InheritedMaterials = asset.MaterialFiles.Count == 0 ? null :
-                [.. asset.MaterialFiles.SelectMany(file => EnvironmentProfile.ReadMaterials(file)).Select(m => m.Id)],
+                [.. inherited.SelectMany(file => EnvironmentProfile.ReadMaterials(file)).Select(m => m.Id)],
             Space = asset.SpacePath == null ? null : Read<JsonElement>(asset.SpacePath),
         };
+        return Validate(project, source);
     }
 
-    public void Save(string path)
+    private static ImmutableArray<StateShape> ReadStates(string path)
+    {
+        using var stream = File.OpenRead(path);
+        using var features = JsonDocument.Parse(stream);
+        var reader = new GeoJsonReader();
+        try
+        {
+            var states = features.RootElement.GetProperty("features").EnumerateArray().Select(f =>
+            {
+                var props = f.GetProperty("properties");
+                var key = props.GetProperty("province_id").GetUInt32();
+                var name = props.TryGetProperty("name", out var label) ? label.GetString() : null;
+                var shape = reader.Read<Geometry>(f.GetProperty("geometry").GetRawText());
+                return new StateShape(key, name ?? $"State {key}", props.GetProperty("population").GetInt64(), shape);
+            }).OrderBy(s => s.Id).ToImmutableArray();
+            if (states.IsEmpty) throw new InvalidDataException($"{path}: no states to copy.");
+            return states;
+        }
+        catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException or Newtonsoft.Json.JsonException)
+        {
+            throw new InvalidDataException($"{path}: invalid state data: {ex.Message}", ex);
+        }
+    }
+
+    public static IReadOnlyList<FileSystemInfo> Browse(DirectoryInfo directory)
+    {
+        ArgumentNullException.ThrowIfNull(directory);
+        var entries = directory.EnumerateFileSystemInfos()
+            .Where(item => item is DirectoryInfo || item.Name.EndsWith(".world.json", StringComparison.OrdinalIgnoreCase) ||
+                IsAutosave(item.Name))
+            .OrderBy(item => item is DirectoryInfo).ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        if (directory.Parent is { } parent) entries.Insert(0, parent);
+        return entries;
+    }
+
+    public static void DeleteProject(string path, string openProject)
+    {
+        var target = Path.GetFullPath(path);
+        if (!target.EndsWith(".world.json", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Only saved world projects can be deleted.");
+        if (target.Equals(Path.GetFullPath(openProject), OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            throw new InvalidDataException("Open another project before deleting this one.");
+        _ = Load(target);
+        File.Move(target, target + ".deleted", overwrite: false);
+    }
+
+    public static bool IsAutosave(string path) => path.EndsWith(".world.json.autosave", StringComparison.OrdinalIgnoreCase);
+
+    public static void DeleteAutosave(string path, string openProject)
+    {
+        var target = Path.GetFullPath(path);
+        if (!IsAutosave(target)) throw new InvalidDataException("Select a world project backup.");
+        if (target.Equals(Path.GetFullPath(openProject), OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            throw new InvalidDataException("Use Save as or open another project before deleting this backup.");
+        var deleted = target + ".deleted";
+        for (var i = 2; Path.Exists(deleted); i++) deleted = $"{target}.{i}.deleted";
+        File.Move(target, deleted, overwrite: false);
+    }
+
+    public void Save(string path) => Save(path, overwrite: true);
+
+    public void SaveCopy(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (Path.Exists(path + ".autosave")) throw new IOException($"Backup already exists for {path}.");
+        Save(path, overwrite: false);
+    }
+
+    private void Save(string path, bool overwrite)
     {
         var temp = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
             using (var output = File.Create(temp)) JsonSerializer.Serialize(output, this, Json);
-            File.Move(temp, path, true);
+            File.Move(temp, path, overwrite);
         }
         finally
         {
@@ -106,14 +178,19 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
         }
     }
 
-    public static WorldProject Load(string path)
+    public static WorldProject Load(string path) => Validate(Read<WorldProject>(path), path);
+
+    private static WorldProject Validate(WorldProject project, string path)
     {
-        var project = Read<WorldProject>(path);
         if (project.Version != 1 || project.Scenarios.IsDefaultOrEmpty || project.States.IsDefaultOrEmpty ||
             project.States.Any(s => s == null || s.Id == 0 || s.Shape is not (null or Polygon or MultiPolygon)) ||
             project.States.DistinctBy(s => s.Id).Count() != project.States.Length ||
             project.NextId <= project.States.Max(s => s.Id) || project.RadiusKm is < 1 or > 800_000 ||
-            project.Scenarios.Any(s => s == null || s.Countries.IsDefaultOrEmpty) ||
+            project.Scenarios.Any(s => s == null || string.IsNullOrWhiteSpace(s.Id) || s.Countries.IsDefaultOrEmpty ||
+                s.Countries.Any(n => n == null || n.Owns.IsDefault) ||
+                s.Countries.SelectMany(n => n.Owns).Count() != s.Countries.SelectMany(n => n.Owns).Distinct().Count() ||
+                s.Environment != null && s.Environment.WorldId != s.Id) ||
+            project.Scenarios.DistinctBy(s => s.Id, StringComparer.OrdinalIgnoreCase).Count() != project.Scenarios.Length ||
             project.Layers.IsDefault || project.Layers.Any(s => s == null || s.Opacity is < 0 or > 100) ||
             project.Layers.DistinctBy(s => s.Layer).Count() != project.Layers.Length)
             throw new InvalidDataException($"{path}: invalid project version, states, scenario or radius.");
@@ -126,17 +203,21 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
             {
                 profile.Planet?.Validate(path);
                 if (project.PhysicalLand is not (null or Polygon or MultiPolygon) || scenario.Overrides.IsDefault ||
-                    profile.WorldId != scenario.Id || profile.GridColumns is not >= 3 || profile.Cells.IsDefaultOrEmpty ||
+                    profile.GridColumns is not >= 3 || profile.Cells.IsDefaultOrEmpty ||
                     profile.Materials.IsDefaultOrEmpty || profile.Materials.Any(m => m == null) ||
                     profile.Crossings.IsDefault || profile.Cells.Any(c => c?.Physical == null || c.Neighbors.IsDefault))
                     throw new InvalidDataException($"{path}: invalid planetary grid or land.");
                 _ = new EnvironmentMap(ClimateGrid.Resolve(project, scenario)!, path);
                 continue;
             }
-            if (profile.Version != 1 || profile.Normals.IsDefaultOrEmpty || profile.Normals.Any(n => n.Months.Length != 12) ||
-                profile.Cells.IsDefaultOrEmpty || profile.GridColumns is { } columns &&
+            if (profile.Version != 1 || profile.Normals.IsDefaultOrEmpty || profile.Normals.Any(n => n == null || n.Months.Length != 12) ||
+                profile.Cells.IsDefaultOrEmpty || profile.Cells.Any(c => c == null) || profile.GridColumns is { } columns &&
                 (columns < 3 || profile.Cells.Length % columns != 0))
                 throw new InvalidDataException($"{path}: invalid climate grid or monthly normals.");
+            var normals = profile.Normals.Select(n => n.Id).ToHashSet(StringComparer.Ordinal);
+            if (normals.Count != profile.Normals.Length || profile.GridColumns != null &&
+                profile.Cells.Any(c => c.Normal == null || !normals.Contains(c.Normal)))
+                throw new InvalidDataException($"{path}: duplicate or missing climate preset.");
         }
         return project;
     }
@@ -155,6 +236,31 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
 
     public WorldProject SetScenario(int index, Scenario scenario) =>
         this with { Scenarios = Scenarios.SetItem(index, scenario) };
+
+    public WorldProject CloneScenario(int index, string id)
+    {
+        PackExporter.CheckId(id);
+        if (Scenarios.Any(s => s.Id.Equals(id, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("Choose a unique scenario ID.");
+        var source = Scenarios[index];
+        var clone = source with
+        {
+            Id = id, Name = id,
+            Environment = source.Environment is { } profile ? profile with { WorldId = id, InitialClimate = null } : null,
+        };
+        return this with { Scenarios = Scenarios.Add(clone) };
+    }
+
+    public WorldProject DeleteScenario(int index)
+    {
+        if (Scenarios.Length <= 1) throw new InvalidDataException("A project must keep at least one scenario.");
+        var id = Scenarios[index].Id;
+        return this with
+        {
+            Scenarios = Scenarios.RemoveAt(index),
+            Layers = Layers.RemoveAll(setting => setting.Layer.Scenario == id),
+        };
+    }
 
     public WorldProject ReplaceGrid(int index, int columns)
     {
@@ -248,7 +354,14 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
         public override Geometry Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
             using var doc = JsonDocument.ParseValue(ref reader);
-            return new GeoJsonReader().Read<Geometry>(doc.RootElement.GetRawText());
+            try
+            {
+                return new GeoJsonReader().Read<Geometry>(doc.RootElement.GetRawText());
+            }
+            catch (Newtonsoft.Json.JsonException ex)
+            {
+                throw new JsonException($"Invalid project geometry: {ex.Message}", ex);
+            }
         }
 
         public override void Write(Utf8JsonWriter writer, Geometry value, JsonSerializerOptions options) =>

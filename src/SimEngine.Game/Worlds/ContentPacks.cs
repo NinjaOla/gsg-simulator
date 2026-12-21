@@ -45,6 +45,8 @@ internal static class ContentPacks
         foreach (var folder in Directories(Path.Combine(pack.Root, "scenarios")))
         {
             var path = Path.Combine(folder, "scenario.json");
+            // Incremental builds can leave empty directories for removed scenarios.
+            if (!File.Exists(path) && !Directory.EnumerateFileSystemEntries(folder).Any()) continue;
             var spec = Read(path, PackJson.Default.ScenarioSpec);
             if (!scenarios.TryAdd(Identifier(spec.Id), (spec.Order, Resolve(pack, path, spec, packs, mods))))
                 throw new InvalidDataException($"{path}: duplicate scenario '{spec.Id}'.");
@@ -90,6 +92,7 @@ internal static class ContentPacks
             StartDate = scenario.StartDate,
             EventFiles = events.ToArray(),
             PackVersions = active.Select(p => $"{p.Spec.Id}@{p.Spec.Version}").ToArray(),
+            TargetedPacks = active.Where(p => p.Spec.Targets != null).Select(p => p.Spec.Id).ToArray(),
             ManifestFiles = [path, mapPath, .. active.Select(p => Path.Combine(p.Root, "pack.json"))],
             LocalizationRoots = active.Select(p => Path.Combine(p.Root, "localization")).Where(Directory.Exists).ToArray(),
             DefaultsPath = Asset(packs["core"].Root, "setup/defaults.json"),

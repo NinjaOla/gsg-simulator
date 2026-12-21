@@ -72,10 +72,22 @@ internal sealed partial class WorldEditorScene : IDisposable
         using var editor = new WorldEditorScene();
         if (args.Length > 1) throw new ArgumentException("Use --editor [project.world.json].", nameof(args));
         if (args.Length == 1) editor._path = args[0];
-        if (File.Exists(editor._path)) editor._edits = new(WorldProject.Load(editor._path));
+        if (File.Exists(editor._path))
+        {
+            try
+            {
+                editor._edits = new(WorldProject.Load(editor._path));
+            }
+            catch (Exception ex) when (IsEditorError(ex))
+            {
+                Console.Error.WriteLine(ex);
+                editor._message.Text = $"Could not open {Path.GetFileName(editor._path)}. Started a separate blank project. {ex.Message}";
+                editor._path = Path.Combine(Path.GetDirectoryName(editor._path) ?? "", $"untitled-{Guid.NewGuid():N}.world.json");
+            }
+        }
         editor._backedUp = editor._world;
         editor._game.Run(start: editor.Start, update: editor.Update);
-        editor.Recover();
+        editor.Perform(editor.Recover);
     }
 
     public void Dispose()
@@ -111,7 +123,9 @@ internal sealed partial class WorldEditorScene : IDisposable
         _inspect.TextSize = _message.TextSize = 16;
         _inspect.TextColor = Color.White;
         _message.TextColor = Gold;
-        _message.Text = "Start with Land. Drag to paint; right drag to orbit; wheel to zoom.";
+        if (string.IsNullOrEmpty(_message.Text)) _message.Text = WorldProject.IsAutosave(_path)
+            ? "Opened a recovery backup. Use Save as to keep a separate project."
+            : "Start with Land. Drag to paint; right drag to orbit; wheel to zoom.";
         if (_world.Source == "grid4") _orbit.FocusLocation(1, 1);
         ScheduleBuild();
         scene.Entities.Add(new Entity("Editor") { new UIComponent
@@ -132,7 +146,7 @@ internal sealed partial class WorldEditorScene : IDisposable
     private void Recover()
     {
         if (ReferenceEquals(_world, _backedUp)) return;
-        _world.Save(_path + ".autosave");
+        _world.Save(WorldProject.IsAutosave(_path) ? _path : _path + ".autosave");
         _backedUp = _world;
     }
 
@@ -197,6 +211,9 @@ internal sealed partial class WorldEditorScene : IDisposable
         _dirty = true;
     }
 
+    private static bool IsEditorError(Exception ex) => ex is IOException or UnauthorizedAccessException or InvalidDataException or
+        JsonException or ArgumentException or FormatException or OverflowException or TopologyException;
+
     private void Perform(Action action)
     {
         try
@@ -204,8 +221,7 @@ internal sealed partial class WorldEditorScene : IDisposable
             _message.Text = "";
             action();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or
-            JsonException or ArgumentException or FormatException or OverflowException or TopologyException)
+        catch (Exception ex) when (IsEditorError(ex))
         {
             _message.Text = ex.Message;
             Console.Error.WriteLine(ex.Message);
@@ -250,7 +266,7 @@ internal sealed partial class WorldEditorScene : IDisposable
                 }
                 else _progress.Text = _options == null ? "Rebuilding grid..." : "Preview pending...";
             }
-            catch (Exception ex) when (ex is InvalidDataException or ArgumentException or TopologyException or OverflowException)
+            catch (Exception ex) when (IsEditorError(ex))
             {
                 _progress.Text = "Build failed";
                 _message.Text = ex.Message;
@@ -280,6 +296,7 @@ internal sealed partial class WorldEditorScene : IDisposable
         }
         if (_fields.All(f => !f.IsSelectionActive) && input.IsKeyDown(Keys.LeftCtrl))
         {
+            if (input.IsKeyPressed(Keys.O) && _browseProjects != null) Perform(_browseProjects);
             if (input.IsKeyPressed(Keys.Z)) Perform(() => History(true));
             if (input.IsKeyPressed(Keys.Y)) Perform(() => History(false));
             if (input.IsKeyPressed(Keys.S)) Perform(Save);
