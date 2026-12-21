@@ -1,17 +1,23 @@
 namespace SimEngine.Game.Weather;
 
 public readonly record struct MoistureInterval(int Passes, int OpeningAirC10, int AirC10, int CapacityMm10,
-    double AvailableMm10, double RidgeMm10, double SaturationMm10, double ConvergencePermille, double AboveHours, double ExcessExportMm10);
+    double AvailableMm10, double RidgeMm10, double SaturationMm10, double ConvergencePermille, double AboveHours, double ExcessExportMm10)
+{
+    public double LowLevelMm10 { get; init; }
+    public double ReturnMm10 { get; init; }
+    public double MixingMm10 { get; init; }
+}
 
-public sealed partial class EarthWeather
+internal sealed partial class PhysicsWeatherEngine
 {
     private const int Intervals = 6, MaxPasses = 512;
     internal const int MaxDailyCrossingPermille = Intervals * MaxPasses * 600;
     internal int TransportPasses { get; private set; }
     private FourHourState? _fourHour;
 
-    private sealed class FourHourState(int cells, int faces, bool saturation)
+    private sealed class FourHourState(int cells, int faces, bool saturation, bool moistAscent)
     {
+        internal readonly bool MoistAscent = moistAscent;
         internal readonly Int128[]? Saturation = saturation ? new Int128[cells] : null;
         internal readonly (double East, double North)[] Travel = new (double, double)[cells];
         internal readonly double[] Incident = new double[cells];
@@ -38,9 +44,9 @@ public sealed partial class EarthWeather
     private Int128 Available(int i, int vapour, FourHourState state) =>
         (Int128)vapour * _area[i] + _remainder[i] + _transport[i].Net - state.Reserved[i];
 
-    internal void EnableFourHourTransport(BodyMap body, bool saturation)
+    internal void EnableFourHourTransport(BodyMap body, bool saturation, bool moistAscent)
     {
-        _fourHour = new(_area.Length, _boundaries.Length, saturation);
+        _fourHour = new(_area.Length, _boundaries.Length, saturation, moistAscent);
         Heat!.MultiPass = true;
         for (int i = 0; i < _momentum.Length; i++) _momentum[i] = Momentum(body, i, 86400d / Intervals);
     }
@@ -111,7 +117,11 @@ public sealed partial class EarthWeather
                     Int128 held = state.Saturation?[i] ?? 0;
                     rows[interval] = new(passes, _today[i].TemperatureC10, air, CapacityAt(i, air),
                         (double)Available(i, vapour[i], state) / _area[i], (double)(state.Reserved[i] - held) / _area[i], (double)held / _area[i],
-                        state.Convergence[i], rows[interval].AboveHours, rows[interval].ExcessExportMm10);
+                        state.Convergence[i], rows[interval].AboveHours, rows[interval].ExcessExportMm10)
+                    {
+                        LowLevelMm10 = rows[interval].LowLevelMm10, ReturnMm10 = rows[interval].ReturnMm10,
+                        MixingMm10 = rows[interval].MixingMm10,
+                    };
                 }
         }
         for (int i = 0; i < _travel.Length; i++)
@@ -172,8 +182,17 @@ public sealed partial class EarthWeather
         int cooling = wind >= 0 ? edge.CoolingFromA : edge.CoolingFromB;
         if (cooling > 0 && wind != 0)
         {
-            int crest = CapacityAt(source, Heat.TransportedAirC10(source, state.Air[source]) - cooling);
+            int air = Heat.TransportedAirC10(source, state.Air[source]);
+            int crest = CapacityAt(source, air - cooling);
             double condensed = Math.Max(0, moving - crest) / 2;
+            if (state.MoistAscent && moving > crest)
+            {
+                // Invert the doubling per 100 tenths to reach saturation dry, then
+                // cool the rest of the climb at 6.5 K/km and retain all condensate.
+                double dry = Math.Clamp(100 * Math.Log2(CapacityAt(source, air) / moving), 0, cooling);
+                int loss = (int)Math.Round(dry + (cooling - dry) * (6.5 / 9.8));
+                condensed = Math.Max(0, moving - CapacityAt(source, air - loss));
+            }
             moving -= condensed;
             // Reserve exact volume before the next pass. Keep fractional depths
             // separate for the two slopes if the wind turns during the day.
@@ -197,10 +216,24 @@ public sealed partial class EarthWeather
         // Fixed-mass columns already return air at the receiver's temperature.
         // Return the humidity common to both streams, leaving the moist anomaly
         // to travel downwind. Only the low-level stream climbs the ridge.
-        if (state.Saturation != null) moving -= Math.Min(moving, state.Moisture[wind >= 0 ? b : a]);
-        double depth = moving * wind + (state.Moisture[a] - state.Moisture[b]) * mixing;
+        double returning = state.Saturation == null ? 0 : Math.Min(moving, state.Moisture[wind >= 0 ? b : a]);
+        double diffusion = (state.Moisture[a] - state.Moisture[b]) * mixing;
+        double depth = (moving - returning) * wind + diffusion;
+        if (state.Trace != null)
+        {
+            TraceFlux(state, a, -(double)edge.Area / _area[a], moving * wind, -returning * wind, diffusion);
+            TraceFlux(state, b, (double)edge.Area / _area[b], moving * wind, -returning * wind, diffusion);
+        }
         var volume = checked((Int128)(depth * edge.Area));
         _transport[a].Net -= volume;
         _transport[b].Net += volume;
+    }
+
+    private static void TraceFlux(FourHourState state, int i, double scale, double low, double upper, double mixing)
+    {
+        if (!state.Trace!.TryGetValue(i, out var rows)) return;
+        ref var row = ref rows[state.Interval];
+        row = row with { LowLevelMm10 = row.LowLevelMm10 + scale * low,
+            ReturnMm10 = row.ReturnMm10 + scale * upper, MixingMm10 = row.MixingMm10 + scale * mixing };
     }
 }

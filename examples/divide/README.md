@@ -346,8 +346,9 @@ daily structured logs on `CellId`, `Date` and `Seed` within one run:
   Divide J/m² by 86,400 for daily mean W/m². Surface–air exchange is internal;
   do not add it to net column energy. Runoff is in `DailyWeather`.
 
-Expect four rows per cell-day for physical Earth, three for shipped dual
-Earth. Check counts before summing: large traces are better captured from
+Expect four rows per cell-day for physical Earth without extra diagnostics,
+three for an [opt-in v1 comparison](../../docs/world-weather-model.md#scenario-simulation-settings)
+and one for shipped baseline Earth. Check counts before summing: large traces are better captured from
 the standalone console than a bounded telemetry buffer. Daily options are
 rejected during calibration; no tracing is enabled in normal campaigns.
 
@@ -484,6 +485,43 @@ intervals. Compare the final value with `DailyRainRoll` and `DailyMoisture`.
 Clear `DailyFrom`, `DailyThrough` and `GlobalHeat` before timing. Calibration
 also reports each cap's MAE and `ClimateRain` January/July precipitation
 and normals for the regional Earth controls outside the timed loop.
+
+### M5 moisture and climate diagnostics
+
+Use the [physical Earth export](../../docs/planetary-climate-plan.md#m5-signed-bias-and-moist-ascent)
+in a fresh shell, without a daily window. Run the control and then replace
+`saturation` with `moist-ascent`. Repeat with seed 43.
+
+```powershell
+$env:WeatherProbe__Profile = (Resolve-Path "$env:TEMP\earth-v2.json").Path
+$env:WeatherProbe__SeaIce = 'partial'
+$env:WeatherProbe__AirFlow = 'saturation'
+$env:WeatherProbe__Seed = '42'
+$env:WeatherProbe__GlobalHeat = 'true'
+dotnet run -c Release --project src\SimEngine.Game.Ui.Console -- --weather-calibration
+```
+
+`GlobalHeat=true` in calibration requires four-hour transport and normals.
+It collects detailed budgets instead of reporting settlement cost. Turn it
+off for timing. The experimental `moist-ascent` solver uses separate saves:
+climb dry until saturated, then cool at 6.5 K/km rather than 9.8 K/km and
+reserve the full condensate on the windward side instead of half the
+dry-ascent excess. Blocked water stays local; no lateral deflection is modelled.
+
+- `ClimateSkill` uses area-weighted cell-month climatologies. Bias is model
+  minus normal. Precipitation correlation pools the monthly fields, not annual
+  totals. Polar groups use majority land (high at >=1,500 m), otherwise mean
+  monthly marine ice coverage >=50% or open water. High land is not an ice mask.
+- `ClimateBudget` reports area/day means. CRH is closing column depth divided
+  by the capacity used at settlement, not the pre-rain roll. `ClimateZone`
+  reports last-interval reduced pressure, daily wind and P-E, and implied
+  northward PW at the northern edge. Integrate absorbed minus outgoing minus
+  the global mean imbalance from the south pole. This is an equilibrium proxy,
+  not a measured atmospheric flux or a storage-corrected circulation.
+- `ClimateFlow` gives daily means by Earth control and calendar month. In
+  `IntervalMoisture`, sum signed `low_mm`, `return_mm` and `mixing_mm` over
+  intervals (positive imports). They split pressure mixing before volume and
+  depth rounding. Don't add them to the daily budget again.
 
 ### Offline frozen-column comparison
 

@@ -36,7 +36,7 @@ internal static partial class WeatherProbe
                         var r = rows[j];
                         Interval(logger, id, date, seed, j + 1, r.Passes, r.OpeningAirC10 / 10d, r.AirC10 / 10d,
                             r.CapacityMm10 / 10d, r.AvailableMm10 / 10, r.RidgeMm10 / 10, r.SaturationMm10 / 10, r.ConvergencePermille,
-                            r.AboveHours, r.ExcessExportMm10 / 10);
+                            r.AboveHours, r.ExcessExportMm10 / 10, r.LowLevelMm10 / 10, r.ReturnMm10 / 10, r.MixingMm10 / 10);
                     }
                     var observation = current.Inspect(id).Observation;
                     RainRoll(logger, id, date, seed, Math.Clamp((int)Math.Round(rows[^1].ConvergencePermille), -100, 200),
@@ -65,9 +65,10 @@ internal static partial class WeatherProbe
     [LoggerMessage(19, LogLevel.Information, "DailyTransport {Date} seed={Seed} interval_hours=4 passes={Passes}")]
     private static partial void DailyTransport(ILogger logger, string date, ulong seed, int passes);
 
-    [LoggerMessage(21, LogLevel.Information, "IntervalMoisture {CellId} {Date} seed={Seed} interval={Number} passes={Passes} opening_c={Opening} air_c={Air} capacity_mm={Capacity} available_mm={Available} ridge_mm={Ridge} saturation_mm={Held} convergence_permille={Convergence} above_h={Hours} excess_export_mm={Export}")]
+    [LoggerMessage(21, LogLevel.Information, "IntervalMoisture {CellId} {Date} seed={Seed} interval={Number} passes={Passes} opening_c={Opening} air_c={Air} capacity_mm={Capacity} available_mm={Available} ridge_mm={Ridge} saturation_mm={Held} convergence_permille={Convergence} above_h={Hours} excess_export_mm={Export} low_mm={Low} return_mm={Upper} mixing_mm={Mixing}")]
     private static partial void Interval(ILogger logger, uint cellId, string date, ulong seed, int number, int passes,
-        double opening, double air, double capacity, double available, double ridge, double held, double convergence, double hours, double export);
+        double opening, double air, double capacity, double available, double ridge, double held, double convergence, double hours, double export,
+        double low, double upper, double mixing);
 
     [LoggerMessage(22, LogLevel.Information, "DailyRainRoll {CellId} {Date} seed={Seed} convergence_lift={Lift} chance_e6={Chance} roll_e6={Roll}")]
     private static partial void RainRoll(ILogger logger, uint cellId, string date, ulong seed, int lift, int chance, int roll);

@@ -76,7 +76,7 @@ internal sealed record EnvironmentSnapshot(int Version, string WorldId, DateOnly
         for (var i = 0; i < Bodies.Length; i++)
         {
             var body = model.Bodies[i];
-            if (body.Weather.Heat is { } heat)
+            if (body.Heat is { } heat)
                 foreach (var layer in body.Layers)
                     if (layer.Rule is DecayingField { EffectsAtCapacity: not null } field)
                         foreach (var (id, m) in layer.Field)

@@ -1,12 +1,45 @@
-# World weather: one day at a time
+# Weather engine solution
+
+**Earth uses monthly climate normals and seeded daily weather.** The 1981–2010
+reference supplies the seasons, not a script of historic weather. Persistent
+temperature departures, wet spells, regional signals and soil and snow stores
+carry yesterday's weather into today. See [Climate baseline](#climate-baseline).
+
+Git reference: `9a8c292` introduced real-world normals; `09131d4` is the last
+pre-physics revision before `c2025b5`. The Earth cells and normals survived
+unchanged. The later dual profile still used the baseline for gameplay, so
+only the comparison needs switching off. Retain terrain for offline experiments.
+
+## Engine boundary
+
+- `BodyState` chooses the primary [IWeatherEngine](../src/SimEngine.Game/Weather/IWeatherEngine.cs)
+  and optional comparison once per body. [PredefinedModel](../src/SimEngine.Game/Weather/PredefinedModel/EarthWeather.cs)
+  implements the normals model; [Physics](../src/SimEngine.Game/Weather/Physics/PhysicsWeatherEngine.cs)
+  owns atmospheric and planetary state.
+- [WeatherEngine](../src/SimEngine.Game/Weather/WeatherEngine.cs) shares the clock, seeded streams, double buffers, water
+  settlement and common save state. Each implementation fills the next day
+  and owns its additional replay data. Spans are borrowed, not history.
+- `EnvironmentModel` applies layers, publishes hazard changes and aggregates
+  province exposure from the primary engine. Consumers keep `IEnvironmentView`
+  and the existing weather projection. Don't select solvers in gameplay or UI.
+- A save requires the same content and model selection. Keep the original
+  dual profile and matching pack for old dual runs; start a new campaign with
+  the new Earth default. No automatic state conversion or mid-game switching.
 
 For regional elevation, drawable mountain ranges and simulated ocean currents
 on Earth and fantasy maps, see the [regional climate plan](planetary-climate-plan.md).
 
 ## Scenario simulation settings
 
-The environment profile can include `"simulation": { "climateBaseline": true, "physicsFirst": true }`.
-Omission preserves the baseline alone. At least one model must be enabled. In dual mode
+| Profile | `climateBaseline` | `physicsFirst` |
+| --- | --- | --- |
+| Earth v1 default (also when `simulation` is omitted) | true | false |
+| v1 comparison | true | true |
+| v1 physics only or v2 planetary (including Divide) | false | true |
+
+To compare offline, copy the v1 environment outside shipped data, set
+`"simulation": { "climateBaseline": true, "physicsFirst": true }` there and
+point `WeatherProbe__Profile` at the copy. At least one model must be enabled. In dual mode
 both advance daily with separate buffers and random streams. Only baseline supplies
 province exposure, hazard events and station reports. Physics-first supplies these
 instead when running alone. Both runs persist across saves.
@@ -75,7 +108,7 @@ The [World campaign](../src/SimEngine.Game/data/README.md#earth-climate) uses 19
 normals for Earth's land provinces. The [environmental layers specification](environmental-layers-spec.md)
 describes how two Grid 4 sandboxes change those inputs over time.
 
-The standalone [weather model](../src/SimEngine.Game/Weather/EarthWeather.cs)
+The standalone [weather model](../src/SimEngine.Game/Weather/PredefinedModel/EarthWeather.cs)
 demo uses five real station profiles, not a full Earth dataset.
 From the repository root with .NET 10:
 
@@ -104,7 +137,7 @@ to playing through the preceding eight months. History matters.
 
 ## What comes from observations?
 
-The [example profiles](../src/SimEngine.Game/Weather/EarthExamples.cs) use the
+The [example profiles](../src/SimEngine.Game/Weather/PredefinedModel/EarthExamples.cs) use the
 Japan Meteorological Agency's [ClimatView 1991–2020 normals](https://www.data.jma.go.jp/tcc/tcc/products/climate/climatview/outline.html).
 Each month supplies a mean air temperature and a **monthly total** of
 precipitation, including snow as liquid water. Sample inputs:

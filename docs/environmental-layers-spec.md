@@ -52,7 +52,7 @@ An empty layer set must reproduce the unmodified weather model.
 ### Starting point
 
 The [weather model](world-weather-model.md) currently has five station profiles.
-[EarthWeather](../src/SimEngine.Game/Weather/EarthWeather.cs) owns the daily
+[EarthWeather](../src/SimEngine.Game/Weather/PredefinedModel/EarthWeather.cs) owns the daily
 buffers, regional signals and three random streams. Its state lives in an
 object, not a campaign save. [EarthTemperature](../src/SimEngine.Game/Weather/EarthTemperature.cs)
 samples a local hour or returns the daily mean. The [Stride overlay](../src/SimEngine.Game.Ui.Stride/WeatherOverlay.cs)

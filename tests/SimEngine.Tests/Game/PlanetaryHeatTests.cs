@@ -196,11 +196,11 @@ public sealed class PlanetaryHeatTests
         var body = EnvironmentMap.ForFaceExperiment(Profile()).Bodies.Single();
         int n = body.Columns, last = body.Cells.Length - 1;
         double step = Math.Tau * body.Planet!.RadiusKm * 1000 / n;
-        Assert.Equal(step, EarthWeather.FaceLengthM(body, 0, n - 1), 6);
-        Assert.Equal(step, EarthWeather.FaceLengthM(body, last, last - 1), 6);
-        Assert.Equal(step * Math.Sin(Math.Tau / n), EarthWeather.FaceLengthM(body, 0, n), 6);
-        Assert.Equal(EarthWeather.FaceLengthM(body, 0, n), EarthWeather.FaceLengthM(body, n, 0));
-        Assert.Throws<InvalidDataException>(() => EarthWeather.FaceLengthM(body, 0, n + 1));
+        Assert.Equal(step, PhysicsWeatherEngine.FaceLengthM(body, 0, n - 1), 6);
+        Assert.Equal(step, PhysicsWeatherEngine.FaceLengthM(body, last, last - 1), 6);
+        Assert.Equal(step * Math.Sin(Math.Tau / n), PhysicsWeatherEngine.FaceLengthM(body, 0, n), 6);
+        Assert.Equal(PhysicsWeatherEngine.FaceLengthM(body, 0, n), PhysicsWeatherEngine.FaceLengthM(body, n, 0));
+        Assert.Throws<InvalidDataException>(() => PhysicsWeatherEngine.FaceLengthM(body, 0, n + 1));
     }
 
     [Theory]
@@ -227,16 +227,19 @@ public sealed class PlanetaryHeatTests
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public void SphericalFacesReplayOnlyWithMatchingGeometry(bool fourHours, bool saturation)
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(true, true, true)]
+    public void SphericalFacesReplayOnlyWithMatchingGeometry(bool fourHours, bool saturation, bool moistAscent)
     {
         var profile = Profile();
-        var map = saturation ? EnvironmentMap.ForSaturationExperiment(profile) :
+        var map = moistAscent ? EnvironmentMap.ForMoistAscentExperiment(profile) :
+            saturation ? EnvironmentMap.ForSaturationExperiment(profile) :
             fourHours ? EnvironmentMap.ForFourHourExperiment(profile) : EnvironmentMap.ForFaceExperiment(profile);
         var resumed = WorldEditorTests.Reload(map, Start, 31);
-        var control = saturation ? EnvironmentMap.ForFourHourExperiment(profile) :
+        var control = moistAscent ? EnvironmentMap.ForSaturationExperiment(profile) :
+            saturation ? EnvironmentMap.ForFourHourExperiment(profile) :
             fourHours ? EnvironmentMap.ForFaceExperiment(profile) : EnvironmentMap.ForSeaIceExperiment(profile, partialCover: true);
         Assert.Throws<InvalidDataException>(() => new EnvironmentModel(control, Start, 42, EnvironmentSnapshot.Capture(resumed)));
         var model = new EnvironmentModel(map, Start, 42);
@@ -493,8 +496,13 @@ public sealed class PlanetaryHeatTests
         body.Wind![0] = new WindVelocity(40, 0);
         var model = new EnvironmentModel(map, Start, 42, saved, detailedHeat: true);
         var trace = model.TrackMoistureIntervals(2);
+        var upwind = model.TrackMoistureIntervals(192);
         model.AdvanceTo(Start.AddDays(1));
         Assert.True(trace.Span[^1].ConvergencePermille > 0);
+        Assert.True(trace.Span[0].LowLevelMm10 > 0);
+        Assert.True(upwind.Span[0].ReturnMm10 > 0);
+        Assert.Equal(trace.Span[0].LowLevelMm10, upwind.Span[0].ReturnMm10, 8);
+        Assert.All(trace.ToArray(), row => Assert.Equal(0d, row.LowLevelMm10 + row.ReturnMm10 + row.MixingMm10, 8));
         Assert.All(trace.ToArray(), row => Assert.Equal(100d, row.AvailableMm10, 8));
     }
 
@@ -525,6 +533,36 @@ public sealed class PlanetaryHeatTests
         Assert.True(precipitation >= (int)rows[^1].SaturationMm10);
         Assert.Equal(precipitation * 250_000d, model.Heat(2)!.Value.Budget!.Value.CondensationJm2);
     }
+
+    [Fact]
+    public void MoistAscentReservesCondensateOnlyOnTheWetWindwardSide()
+    {
+        static double Lift(bool moist, int vapour, int block, int wind, uint cell)
+        {
+            var profile = OceanRing() with { Crossings = [new AirCrossing(1, 2, block, 0) { CrestM = 2500 }] };
+            var map = moist ? EnvironmentMap.ForMoistAscentExperiment(profile) : EnvironmentMap.ForSaturationExperiment(profile);
+            var saved = EnvironmentSnapshot.Capture(new EnvironmentModel(map, Start, 42, detailedHeat: true));
+            var body = saved.Bodies.Single();
+            SetOceanPulse(body, 0);
+            Array.Fill(body.Wind!, new WindVelocity(wind, 0));
+            Array.Fill(body.VapourMm10!, vapour);
+            Array.Clear(body.VapourRemainder!);
+            var model = new EnvironmentModel(map, Start, 42, saved, detailedHeat: true);
+            var rows = model.TrackMoistureIntervals(cell);
+            model.AdvanceTo(Start.AddDays(1));
+            return rows.Span[0].RidgeMm10;
+        }
+        double windward = Lift(true, 400, 0, 40, 1);
+        Assert.True(windward > Lift(false, 400, 0, 40, 1));
+        Assert.Equal(windward, Lift(true, 400, 0, -40, 2), 7);
+        Assert.Equal(0, Lift(true, 400, 0, 40, 2));
+        Assert.Equal(0, Lift(true, 1, 0, 40, 1));
+        Assert.Equal(0, Lift(true, 400, 100, 40, 1));
+    }
+
+    [Fact]
+    public void MoistAscentConservesHeatAndWaterAcrossUnequalAreas() =>
+        CheckTransfers(EnvironmentMap.ForMoistAscentExperiment(Profile()));
 
     [Fact]
     public void SaturationConservesHeatAndWaterAcrossUnequalAreas() =>

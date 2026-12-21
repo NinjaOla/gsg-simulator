@@ -38,6 +38,7 @@ public sealed class WireCodecTests
         var encoded = WireCodec.Encode(new ServerMessages.StreamUpdatePush(update));
         var received = Assert.IsType<ServerMessages.StreamUpdatePush>(WireCodec.DecodeServer(encoded));
         var grid = Assert.IsType<WeatherGrid>(received.Update.Weather!.Grid);
+        Assert.Null(received.Update.Weather.PhysicsComparison);
         Assert.True(map.WeatherCells.Length > map.Stations.Length);
         Assert.Equal(map.WeatherCells.Length, grid.TemperatureC10.Length);
         var west = map.WeatherCellIndex(-69, -4);

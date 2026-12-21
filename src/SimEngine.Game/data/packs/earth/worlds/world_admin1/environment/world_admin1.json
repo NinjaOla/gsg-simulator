@@ -5,7 +5,7 @@
   "disabledProvinces":[5001,5002],
   "simulation": {
     "climateBaseline": true,
-    "physicsFirst": true
+    "physicsFirst": false
   },
   "crossings":[
     {"a":114003,"b":114004,"blockPercent":45,"liftMetres":1200},

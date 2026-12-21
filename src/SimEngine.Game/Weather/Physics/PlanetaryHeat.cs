@@ -369,7 +369,7 @@ internal sealed class PlanetaryHeat
         }
         else
         {
-            day = EarthWeather.SettleWater(prior, temperature, anomaly, landPrecipitation, false, 50,
+            day = WeatherEngine.SettleWater(prior, temperature, anomaly, landPrecipitation, false, 50,
                 soilCapacity: soilCapacity, potentialEvaporation: terrestrial, meltLimit: melt);
             if (sea == 0)
             {
@@ -477,7 +477,7 @@ internal sealed class PlanetaryHeat
         {
             var flow = saved.Crossings[i];
             // Multiple passes can cross the same ridge in both directions in one day.
-            long limit = MultiPass ? EarthWeather.MaxDailyCrossingPermille : 600;
+            long limit = MultiPass ? PhysicsWeatherEngine.MaxDailyCrossingPermille : 600;
             if (Math.Abs((long)flow.FromAToBPermille) > limit || flow.UpliftMm10 < 0 ||
                 !MultiPass && flow.FromAToBPermille == 0 && flow.UpliftMm10 != 0 || _body.Crossings[i].BlockPercent == 100 && flow != default)
                 throw new InvalidDataException("Invalid ridge transport report.");

@@ -1,6 +1,6 @@
 namespace SimEngine.Game.Weather;
 
-public sealed partial class EarthWeather
+internal sealed partial class PhysicsWeatherEngine
 {
     private readonly record struct AirLink(int Index, int East, int North, int Km);
     private AirLink[][] _airLinks = [];

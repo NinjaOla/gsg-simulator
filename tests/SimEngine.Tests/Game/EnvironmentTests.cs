@@ -144,6 +144,24 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void ClimateSkillSeparatesSignedBiasFromAreaWeightedAbsoluteAndSquaredErrors()
+    {
+        var errors = new WeatherProbe.ClimateErrors();
+        errors.Add(3, -2, 30, 10);
+        errors.Add(1, 6, 10, 20);
+        var log = new ProbeLog();
+        errors.Report(log, "test");
+        var mae = Assert.Single(log.Rows, r => r.Name == "Error").Fields;
+        Assert.Equal(3d, mae["Heat"]);
+        Assert.Equal(17.5, mae["Water"]);
+        var skill = Assert.Single(log.Rows, r => r.Name == "Skill").Fields;
+        Assert.Equal(0d, skill["Bias"]);
+        Assert.Equal(Math.Sqrt(12), skill["Heat"]);
+        Assert.Equal(Math.Sqrt(325), skill["Water"]);
+        Assert.Equal(-1d, skill["Correlation"]);
+    }
+
+    [Fact]
     public void CellTelemetryCountsSnowAsWetAndReportsClosingSoilNotCumulativeSoil()
     {
         var month = new SimEngine.Game.Ui.Console.WeatherProbe.Month();
@@ -253,7 +271,7 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
             Crossings = [new(2, 3, 20, 1000)],
         };
         var body = Assert.Single(new EnvironmentMap(profile).Bodies);
-        var weather = EarthWeather.CreatePhysics(body, Start, 42);
+        var weather = PhysicsWeatherEngine.Create(body, Start, 42);
         long Volume(WeatherSnapshot state) => body.Cells.Select((cell, i) =>
             cell.AreaM2 * state.VapourMm10![i] + state.VapourRemainder![i]).Sum();
         var expected = Volume(weather.Capture(body));
@@ -269,11 +287,32 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
         }
         var snapshot = weather.Capture(body);
         Assert.Contains(snapshot.VapourRemainder!, r => r > 0);
-        var restored = EarthWeather.CreatePhysics(body, Start, 42);
+        var restored = PhysicsWeatherEngine.Create(body, Start, 42);
         restored.Restore(body, snapshot, weather.NextDate.AddDays(-1));
         for (var day = 0; day < 30; day++)
             Assert.Equal(weather.Step().ToArray(), restored.Step().ToArray());
         Assert.Equal(Volume(weather.Capture(body)), Volume(restored.Capture(body)));
+    }
+
+    [Fact]
+    public void ShippedEarthUsesOnlySeededMonthlyNormals()
+    {
+        var map = WorldCatalog.Find("world_admin1")!.LoadEnvironment()!;
+        var model = new EnvironmentModel(map, Start, 42);
+        var body = Assert.Single(map.Bodies);
+        var reference = new EarthWeather(body.Regions, Start, 42, body.HasGulf);
+        var through = new DateOnly(2024, 2, 29);
+        while (reference.NextDate <= through) reference.Step();
+        model.AdvanceTo(through);
+        Assert.Equal(reference.Today.ToArray(), body.Cells.Select(c => model.Weather(c.CellId)));
+        Assert.False(model.HasComparison);
+        Assert.Throws<InvalidOperationException>(model.EnableMoistureTracking);
+        var saved = EnvironmentSnapshot.Capture(model);
+        Assert.Null(saved.Comparison);
+        Assert.Null(Assert.Single(saved.Bodies).VapourMm10);
+        var resumed = new EnvironmentModel(map, Start, 42, saved);
+        resumed.AdvanceTo(through.AddDays(1));
+        Assert.Equal(reference.Step().ToArray(), body.Cells.Select(c => resumed.Weather(c.CellId)));
     }
 
     [Fact]

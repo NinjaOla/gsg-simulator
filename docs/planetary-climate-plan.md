@@ -1,6 +1,19 @@
 # Regional climate simulation for Earth and fantasy worlds
 
-**Status: [M1–M3 implemented, opt-in](../examples/divide/README.md); [M4 evaluated: retain the thermal ocean](#coupled-ocean-decision); [M5 in progress: no rollout](#m5-readiness-results).** Simulate how mountain ranges, continents and
+**Decision: pause M5; no Earth rollout.** Use the [weather engine solution](world-weather-model.md)
+with predefined climate and seeded variability for Earth. Keep [Divide](../examples/divide/README.md)
+and the physics probes opt-in. The experiments below describe the previous
+dual Earth configuration, not the current default.
+
+[M5 measurements](#m5-signed-bias-and-moist-ascent) show that a conserving,
+replayable solver need not produce a believable climate. Winter caps were about
+32 C too cold and the monsoon was too weak. Heat transport cut global air RMSE
+from 12.44 to 6.73 C but raised precipitation RMSE from 83.73 to 89.76 mm/month.
+Moist ascent barely changed global errors. The four-hour solver also missed
+the daily cost budget. Revisit physics offline when temperature, rainfall and
+cost can improve together without regional tuning or loss of replay fidelity.
+
+**Original research goal:** Simulate how mountain ranges, continents and
 oceans shape regional climate, not the weather in every valley. Author the
 geography and materials; let the solver determine winds, currents and rain.
 Earth and a fictional map run as separate scenarios using the same code.
@@ -40,7 +53,7 @@ optional moisture diagnostics. Keep those invariants. The [environmental
 layers](environmental-layers-spec.md) already separate completed gameplay inputs
 from their delayed effects.
 
-| Today | Proposed change |
+| Original starting point | Proposed change |
 | --- | --- |
 | Earth runs climate baseline and physics-first side by side; baseline owns gameplay. | Evolve physics-first behind an opt-in profile version. Compare offline, not by adding a third live model. |
 | `EnvironmentMap` supports a single displayed grid. | Keep one grid per scenario. Use the existing custom grid dimensions and neighbour links for fantasy maps. No changes to space maps or gateways. |
@@ -65,7 +78,7 @@ physical result for fixed geography, materials, forcing and seed.
 
 | Input | Responsibility in the new profile | What must change |
 | --- | --- | --- |
-| Physical mask | Supplies land fraction, open-water connectivity and coastal thermal and evaporation weights. | [ClimateGrid](../tools/SimEngine.WorldEditor/ClimateGrid.cs) currently treats cells without province links as ocean. Compile the mask independently. In [physics](../src/SimEngine.Game/Weather/EarthWeather.Physics.cs), stop inferring water percentage from uncovered province area. |
+| Physical mask | Supplies land fraction, open-water connectivity and coastal thermal and evaporation weights. | [ClimateGrid](../tools/SimEngine.WorldEditor/ClimateGrid.cs) currently treats cells without province links as ocean. Compile the mask independently. In [physics](../src/SimEngine.Game/Weather/Physics/PhysicsWeatherEngine.cs), stop inferring water percentage from uncovered province area. |
 | Province intersections | Weight cell observations for each province. Unmapped land still participates in heat, wind and water exchange. | Allow land cells without province links in [EnvironmentMap](../src/SimEngine.Game/Weather/EnvironmentProfile.cs). Keep the requirement that each gameplay province is covered or explicitly disabled. |
 | Surface materials | Supply physical properties independently of reference temperatures and rain. | The [Earth builder](../tools/world_climate.py) currently assigns desert and forest from those same normals. Start the experimental export with generic land and open ocean. Add independent land-cover data or explicit material overrides later; record the source. |
 | Historical normals | Optional reference for reports and offline evaluation, never initial conditions or solver inputs. | For the first new profile, accept either a complete reference grid or none. Reject partial or malformed series. Keep the legacy baseline's twelve-month requirement. |
@@ -351,7 +364,7 @@ against a shorter-step reference: stable end velocities alone do not prove
 that the air moved the right distance. Select the simplest bounded method
 that passes these checks within the performance budget.
 
-Reuse the [existing flux accounting](../src/SimEngine.Game/Weather/EarthWeather.Physics.cs):
+Reuse the [existing flux accounting](../src/SimEngine.Game/Weather/Physics/PhysicsWeatherEngine.cs):
 exchange the same volume at both ends of a link, retain fractional remainders
 and bound total exports by the donor's inventory. Use signed energy transfers
 as well. Replace Earth-specific temperature, soil and vapour limits in the new
@@ -473,7 +486,7 @@ shipped dual Earth p95 was 3.907 ms/day (median of three runs). Even 4A on
 the cost fixture exceeded it. Repeat on the physical Earth export in M5;
 neither version is ready to replace the shipped Earth solver.
 
-The [experiment](../src/SimEngine.Game/Weather/OceanTransport.cs) uses 12
+The [experiment](../src/SimEngine.Game/Weather/Physics/OceanTransport.cs) uses 12
 Jacobi passes from rest for a daily wind-curl streamfunction. Only corners
 surrounded by open ocean participate; differences across faces close the
 volume budget without a prognostic height field. Move donor heat through
@@ -1280,6 +1293,70 @@ overall readiness score. Global errors still exceed 3 C and 45 mm/month,
 and p95 exceeds shipped dual Earth (2.83 ms/day). Keep shipped Earth as is,
 currents experimental and these modes headless only. Native editor and
 shared-session visual checks remain pending on an isolated client.
+
+#### M5 signed bias and moist ascent
+
+[Reproduction and field definitions](../examples/divide/README.md#m5-moisture-and-climate-diagnostics).
+Physical NOAA Earth, 18,048 cells, partial ice, start 2023-12-31, warm through
+2024, measure 2025–34. The earlier 20.566 C polar error is **MAE**, not RMSE.
+Seed 42 saturation global MAE reproduced at 9.204 C / 60.918 mm per month.
+All 120 selected 2024 control cell-months matched before and after adding
+diagnostics, with continuous atmospheric water, zero atmospheric and land
+residuals, ventilation and overflow.
+
+**The winter poles are cold.** Mean signed air errors in C:
+
+| Cap and season | Overall | Sea ice | Low land | High land |
+| --- | ---: | ---: | ---: | ---: |
+| North DJF | -31.98 | -30.22 | -32.68 | -46.20 |
+| North JJA | -4.30 | -8.34 | -0.59 | -1.02 |
+| South JJA | -31.88 | -26.43 | -37.94 | -41.95 |
+| South DJF | +4.78 | -3.01 | +7.99 | +21.30 |
+
+Tropical bias +6.34 C. An inversion making model air too warm cannot explain
+the widespread winter deficit. Sea ice already conducts at 2.2 W/(m K).
+The profile lacks independent observation elevations and ice-sheet labels;
+no lapse correction or independent ERA5, CERES or GPCP validation here.
+Absorbed/outgoing 250.26/248.76 W/m², net +1.51, storage +1.47, latent -0.034,
+surface-to-air sensible exchange +29.02. Not equilibrium. Implied poleward
+peaks only 0.44 PW at 43.8 N and 0.40 PW at 55.2 S. The pressure reference
+is a fixed initial radiative estimate, not the actual annual mean. Pressure
+does vary systematically (1008.98 hPa at 0.95 N, 1014.28 at 44.76 N), but
+both midlatitude winds near 45 degrees are easterly, not westerly.
+
+**The Sahara control is not getting a net return import.** At 134005 the
+June/July/August return terms were -0.34/-0.51/-0.51 mm/day. July low-level
+import +0.72, mixing +0.06, evaporation 2.60, precipitation 2.82, mean CRH
+0.53 and positive convergence. Offshore India 137038 in July had +0.35 low,
+-1.24 return, -0.36 mixing, 2.42 evaporation and 1.01 precipitation. Ocean
+evaporation already depends on wind. Global column water 31.80 mm, CRH 0.707,
+P/E 1.586/1.588 mm/day. Rain is too low globally despite a wet Sahara.
+
+**Separate builds against saturation, seed 42.** RMSE columns are distinct
+from the historical MAE targets. Only moist ascent remains selectable.
+
+| Trial | Air RMSE C | Precipitation RMSE mm/month | July Sahara mm | July Mumbai mm |
+| --- | ---: | ---: | ---: | ---: |
+| Saturation | 12.436 | 83.73 | 87.49 | 112.04 |
+| Return 10% of receiver humidity, suppress divergent rain roll | 15.013 | 159.46 | 0.74 | 104.74 |
+| Global reduced air, -1.2 hPa/K, one-row adjustment length | 11.810 | 107.56 | 107.70 | 198.70 |
+| Convergent 75% CRH relaxation per pass, one day, no extra roll rain | 12.069 | 95.72 | 40.53 | 16.51 |
+| Meridional sensible and vapour diffusion, 1.06 million m²/s | 6.729 | 89.76 | 80.14 | 127.10 |
+| Same, 0.30 million m²/s | 8.269 | 88.18 | 76.75 | 132.44 |
+| Linear outgoing, max(0, 200 + 2 T in C) | 20.819 | 106.85 | 118.23 | 184.02 |
+| Diagnostic cloud (31% shortwave reduction, up to 45 W/m² less air loss) | 9.386 | 89.84 | 46.43 | 37.02 |
+| Moist ascent | 12.435 | 83.68 | 87.47 | 112.21 |
+
+The dry trial left all ten offshore Julys dry. Stronger diffusion raised
+implied peaks to 2.53/2.16 PW north/south but reversed polar bias to +6.92 C.
+The cloud trial reduced absorbed solar to 200.46 W/m²; near balance alone is
+not success. None of these tests establishes a universal coefficient.
+
+**Keep moist ascent headless, M5 open.** July southern Himalayan precipitation
+rose 55.84 → 60.65 mm (normal 420.7), but northern fell from about 12.3 to
+9.76 (386.1). Seed 43 reproduced the trade-off: 53.15 → 57.59 south, 12.12 →
+9.53 north, global RMSE 12.437 → 12.435 C and 83.72 → 83.67 mm/month. This
+is a small redistribution, not a monsoon fix. No shipped solver change.
 
 ### Calibration and regression checks
 

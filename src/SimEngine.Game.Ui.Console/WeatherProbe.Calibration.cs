@@ -9,10 +9,11 @@ namespace SimEngine.Game.Ui.Console;
 
 internal static partial class WeatherProbe
 {
-    private static void Measure(ILogger logger, EnvironmentMap map, ulong seed, DateOnly start)
+    private static void Measure(ILogger logger, EnvironmentMap map, ulong seed, DateOnly start, bool diagnose = false)
     {
-        var model = new EnvironmentModel(map, start, seed);
+        var model = new EnvironmentModel(map, start, seed, detailedHeat: diagnose);
         model.AdvanceTo(new(2024, 12, 31));
+        var diagnostics = diagnose ? new ClimateDiagnostics(map, model) : null;
         var cells = map.WeatherCells;
         if (cells.IsEmpty) throw new InvalidDataException("Calibration requires a global grid.");
         var heat = new double[cells.Length * 12];
@@ -43,7 +44,9 @@ internal static partial class WeatherProbe
                 {
                     if (map.Planet != null)
                     {
-                        var air = model.Heat(cells[i])!.Value.Air;
+                        var thermal = model.Heat(cells[i])!.Value;
+                        diagnostics?.Observe(i, month, thermal);
+                        var air = thermal.Air;
                         double squared = (double)air.EastMs10 * air.EastMs10 + (double)air.NorthMs10 * air.NorthMs10;
                         if (squared >= 500 * 500) extremeDays++;
                         if (squared > maxSquared) (maxSquared, peak, peakCell, peakDate) = (squared, air, cells[i], date);
@@ -58,6 +61,20 @@ internal static partial class WeatherProbe
             }
             if (month == 7 && dry) dryJuly++;
         }
+        if (diagnostics == null) ReportCost(logger, map, model, start, seed, samples, bytes);
+        else diagnostics.Report(logger, samples.Count);
+        if (maxSquared >= 0)
+            Wind(logger, peakCell, peakDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                Math.Sqrt(maxSquared) / 10, peak.EastMs10 / 10d, peak.NorthMs10 / 10d, extremeDays, (long)cells.Length * samples.Count);
+        if (!map.HasNormals || model.HasComparison) return;
+        ReportErrors(logger, map, heat, precipitation, diagnostics);
+        if (map.WorldId is "world_admin1" or "earth-planetary" && cells.Contains(137038) && cells.IndexOf(131045) is >= 0 and var himalaya)
+            Controls(logger, heat[himalaya * 12], dryJuly);
+    }
+
+    private static void ReportCost(ILogger logger, EnvironmentMap map, EnvironmentModel model, DateOnly start, ulong seed,
+        List<double> samples, long bytes)
+    {
         samples.Sort();
         var engine = new SimulationEngine(new SimulationEngineOptions
         {
@@ -69,7 +86,7 @@ internal static partial class WeatherProbe
         static int Length(WeatherSummary? weather) => WireCodec.Encode(
             new ServerMessages.StreamUpdatePush(new SessionStreamUpdate { Weather = weather })).Length;
         using var process = Process.GetCurrentProcess();
-        var mode = map.TransportSaturation ? "saturation" : map.FourHourTransport ? "four-hour" : map.SphericalFaces ? "spherical-faces" :
+        var mode = map.MoistAscent ? "moist-ascent" : map.TransportSaturation ? "saturation" : map.FourHourTransport ? "four-hour" : map.SphericalFaces ? "spherical-faces" :
             map.MovingPressure ? "moving-pressure" : map.DirectionalHeat ? "directional-heat" :
             map.PartialIceCover ? "partial-ice" : map.SeaIceExperiment ? "sea-ice" :
             model.HasComparison ? "dual" : map.Simulation.PhysicsFirst ? "physics" : "baseline";
@@ -77,39 +94,48 @@ internal static partial class WeatherProbe
             samples[samples.Count / 2], samples[(int)Math.Ceiling(samples.Count * .95) - 1],
             1000 / samples.Average(), bytes / samples.Count, stream.Length,
             Length(WeatherProjection.Project(model)) - Length(null), process.PeakWorkingSet64, seed);
-        if (maxSquared >= 0)
-            Wind(logger, peakCell, peakDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
-                Math.Sqrt(maxSquared) / 10, peak.EastMs10 / 10d, peak.NorthMs10 / 10d, extremeDays, (long)cells.Length * samples.Count);
-        if (!map.HasNormals || model.HasComparison) return;
-        var groups = new Dictionary<string, (double Area, double Heat, double Water)>();
+    }
+
+    private static void ReportErrors(ILogger logger, EnvironmentMap map, double[] heat, double[] precipitation, ClimateDiagnostics? diagnostics)
+    {
+        var cells = map.WeatherCells;
+        var groups = new Dictionary<string, ClimateErrors>();
         for (var i = 0; i < cells.Length; i++)
         {
             var cell = map.Cell(cells[i]);
             var normals = map.Region(cell.CellId).Months;
-            var band = Math.Abs(cell.LatitudeE6) / 30_000_000;
+            var band = Math.Min(2, Math.Abs(cell.LatitudeE6) / 30_000_000);
             Add("global");
             Add(cell.Surface == ThermalSurface.Ocean ? "ocean" : "land");
             Add($"latitude-{band}");
             if (band >= 2) Add(cell.LatitudeE6 > 0 ? "north-cap" : "south-cap");
-            if (map.WorldId == "earth-planetary" && cells[i] is 137038 or 137039 or 137040 or 137041 or 136041 or 134005 or 132045 or 131045)
+            if (RainCell(map, cells[i]))
                 RainControl(logger, cells[i], precipitation[12 * i], precipitation[12 * i + 6],
                     normals[0].PrecipitationMm10 / 10d, normals[6].PrecipitationMm10 / 10d);
 
-            void Add(string group)
+            if (diagnostics != null)
+                for (int m = 0; m < 12; m++)
+                {
+                    string season = Seasons[m];
+                    Add($"latitude-{band}-{season}", m, m + 1);
+                    if (band == 2)
+                    {
+                        string cap = cell.LatitudeE6 > 0 ? "north" : "south";
+                        Add($"{cap}-{season}", m, m + 1);
+                        Add($"{cap}-{season}-{diagnostics.Surface(i, m)}", m, m + 1);
+                    }
+                }
+
+            void Add(string group, int first = 0, int end = 12)
             {
                 var sum = groups.GetValueOrDefault(group);
-                for (var m = 0; m < 12; m++)
-                {
-                    sum.Area += cell.AreaM2;
-                    sum.Heat += cell.AreaM2 * Math.Abs(heat[12 * i + m] - normals[m].TemperatureC10 / 10d);
-                    sum.Water += cell.AreaM2 * Math.Abs(precipitation[12 * i + m] - normals[m].PrecipitationMm10 / 10d);
-                }
+                for (var m = first; m < end; m++)
+                    sum.Add(cell.AreaM2, heat[12 * i + m] - normals[m].TemperatureC10 / 10d,
+                        precipitation[12 * i + m], normals[m].PrecipitationMm10 / 10d);
                 groups[group] = sum;
             }
         }
-        foreach (var (group, sum) in groups) Error(logger, group, sum.Heat / sum.Area, sum.Water / sum.Area);
-        if (map.WorldId is "world_admin1" or "earth-planetary" && cells.Contains(137038) && cells.IndexOf(131045) is >= 0 and var himalaya)
-            Controls(logger, heat[himalaya * 12], dryJuly);
+        foreach (var (group, sum) in groups) sum.Report(logger, group);
     }
 
     [LoggerMessage(5, LogLevel.Information, "Settlement {World} {Mode} median_ms={Median} p95_ms={P95} days_s={Rate} bytes_day={Allocated} initial_save_bytes={Save} weather_bytes={Wire} peak_bytes={Peak} seed={Seed}")]

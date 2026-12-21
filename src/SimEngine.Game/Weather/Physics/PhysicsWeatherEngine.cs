@@ -2,10 +2,17 @@ namespace SimEngine.Game.Weather;
 
 public readonly record struct MoistureBudget(int OpeningMm10, int PrevailingMm10, int OnshoreMm10,
     int VentilationMm10, int OverflowMm10, int ClosingMm10, int UpliftMm10,
-    int PressureMixMm10, int PressureHpa10, int EastMs10, int NorthMs10);
-
-public sealed partial class EarthWeather
+    int PressureMixMm10, int PressureHpa10, int EastMs10, int NorthMs10)
 {
+    public int ReducedPressureHpa10 { get; init; }
+    public int CapacityMm10 { get; init; }
+}
+
+internal sealed partial class PhysicsWeatherEngine : WeatherEngine
+{
+    private PhysicsWeatherEngine(BodyMap body, DateOnly start, ulong seed)
+        : base(body.Regions, start, seed, !body.Materials.IsEmpty) { }
+
     private MoistureBudget[]? _budgets;
     internal void EnableBudgets()
     {
@@ -13,7 +20,7 @@ public sealed partial class EarthWeather
         _components ??= new (Int128 Prevailing, Int128 Maritime)[_regions.Length];
     }
     internal MoistureBudget Budget(int index) => (_budgets ?? throw new InvalidOperationException("Enable moisture tracking first."))[index];
-    private int[]? _vapour;
+    private int[] _vapour = [];
     private int[] _nextVapour = [];
     private int[] _waterPercent = [];
     private readonly record struct Ground(int SoilMm10, int EvaporationE6, int MarineE6, int RootE6, int LandE6);
@@ -99,13 +106,57 @@ public sealed partial class EarthWeather
 
     internal PlanetaryHeat? Heat { get; private init; }
 
-    internal static EarthWeather CreatePhysics(BodyMap body, DateOnly start, ulong seed, bool detailedHeat = false)
+    internal override WeatherSnapshot Capture(BodyMap body) => base.Capture(body) with
+    {
+        VapourMm10 = [.. _vapour], VapourRemainder = [.. _remainder], Heat = Heat?.Capture(),
+        Wind = _velocity?.ToArray(), AdvectedPressurePa = _advectedPressure?.ToArray(),
+    };
+
+    internal override void Restore(BodyMap body, WeatherSnapshot saved, DateOnly date)
+    {
+        if (saved.VapourMm10?.Length != _vapour.Length || saved.VapourMm10.Any(v => v is < 0 or > 2000))
+            throw new InvalidDataException("Invalid atmospheric moisture or climate model mismatch.");
+        saved.VapourMm10.CopyTo(_vapour, 0);
+        if (saved.VapourRemainder is { } remainder)
+        {
+            if (remainder.Length != _area.Length)
+                throw new InvalidDataException("Invalid atmospheric remainder length.");
+            for (var i = 0; i < remainder.Length; i++)
+                if (remainder[i] < 0 || remainder[i] >= _area[i])
+                    throw new InvalidDataException("Invalid atmospheric remainder.");
+            remainder.CopyTo(_remainder, 0);
+        }
+        else if (!body.Materials.IsEmpty) throw new InvalidDataException("Missing atmospheric remainders.");
+        else Array.Clear(_remainder);
+        base.Restore(body, saved, date);
+        if ((saved.Heat == null) != (Heat == null)) throw new InvalidDataException("Heat solver mismatch.");
+        if (saved.Wind?.Length != _velocity?.Length || saved.Wind?.Any(v =>
+            !double.IsFinite(v.East) || !double.IsFinite(v.North) || Math.Abs(v.East) > 400000 || Math.Abs(v.North) > 400000) == true)
+            throw new InvalidDataException("Invalid planetary wind state.");
+        saved.Wind?.CopyTo(_velocity!, 0);
+        if (saved.AdvectedPressurePa?.Length != _advectedPressure?.Length ||
+            saved.AdvectedPressurePa?.Any(p => !double.IsFinite(p) || Math.Abs(p) > 3500.000001) == true)
+            throw new InvalidDataException("Invalid advected pressure state.");
+        saved.AdvectedPressurePa?.CopyTo(_advectedPressure!, 0);
+        Heat?.Restore(saved.Heat!, saved.Cells);
+    }
+
+    internal void Configure(EnvironmentMap map, BodyMap body)
+    {
+        if (map.OceanExperiment) Heat!.EnableCirculation();
+        if (map.SeaIceExperiment) Heat!.EnableSeaIce(map.PartialIceCover);
+        if (map.DirectionalHeat) EnableDirectionalHeat(map.MovingPressure);
+        if (map.SphericalFaces) EnableSphericalFaces(body);
+        if (map.FourHourTransport) EnableFourHourTransport(body, map.TransportSaturation, map.MoistAscent);
+    }
+
+    internal static PhysicsWeatherEngine Create(BodyMap body, DateOnly start, ulong seed, bool detailedHeat = false)
     {
         var regions = body.Regions;
         var count = regions.Length;
         var indices = body.Cells.Select((cell, i) => (cell.CellId, i)).ToDictionary(x => x.CellId, x => x.i);
         var planetary = !body.Materials.IsEmpty;
-        var weather = new EarthWeather(regions, start, seed, false, planetary)
+        var weather = new PhysicsWeatherEngine(body, start, seed)
         {
             _vapour = new int[count],
             _nextVapour = new int[count],
@@ -228,7 +279,7 @@ public sealed partial class EarthWeather
     }
 
     private static int SoilCapacity(ThermalSurface surface) => surface == ThermalSurface.Forest ? 3000 : 1500;
-    private int SoilLimit(int i) => _ground.Length == 0 ? SoilCapacity(_regions[i].Surface) : _ground[i].SoilMm10;
+    private protected override int SoilLimit(int i) => _ground.Length == 0 ? SoilCapacity(_regions[i].Surface) : _ground[i].SoilMm10;
 
     private static int AnnualBalanceC10(WeatherRegion region)
     {
@@ -350,9 +401,9 @@ public sealed partial class EarthWeather
         return (int)Math.Clamp(Math.Round(80 * pressure * Math.Pow(2, temperature / 100d)), 1, 2000);
     }
 
-    private ReadOnlySpan<WeatherDay> StepPhysics(DateOnly date, WeatherFactors global, ReadOnlySpan<WeatherFactors> local)
+    private protected override void CalculateDay(DateOnly date, WeatherFactors global, ReadOnlySpan<WeatherFactors> local, long riskE6)
     {
-        var vapour = _vapour!;
+        var vapour = _vapour;
         var next = _nextVapour;
         var season = Heat?.Season(date) ?? Season(date);
         if (_fourHour != null) TransportFourHours(vapour, _fourHour);
@@ -433,7 +484,8 @@ public sealed partial class EarthWeather
                 var afterOnshore = (int)((opening + prevailing + maritime) / _area[i]);
                 _budgets[i] = new(vapour[i], afterPrevailing - vapour[i], afterOnshore - afterPrevailing,
                     0, 0, next[i], uplift, moisture - afterOnshore,
-                    Heat?.SurfacePressureHpa10(i, _pressure[i]) ?? _pressure[i], drift.EastMs10, drift.NorthMs10);
+                    Heat?.SurfacePressureHpa10(i, _pressure[i]) ?? _pressure[i], drift.EastMs10, drift.NorthMs10)
+                { ReducedPressureHpa10 = _pressure[i], CapacityMm10 = capacity };
             }
             _next[i] = day;
             _observations[i] = new(region.Months.IsEmpty ? null : region.Months[date.Month - 1].TemperatureC10,
@@ -441,8 +493,6 @@ public sealed partial class EarthWeather
         }
         Heat?.Circulate();
         (_vapour, _nextVapour) = (next, vapour);
-        (_today, _next) = (_next, _today);
-        return _today;
     }
 
     private WeatherDay SettleSurface(int i, int temperature, int balance, int moisture, int rain, int potential, int shiftMC)

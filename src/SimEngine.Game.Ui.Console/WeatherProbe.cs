@@ -18,8 +18,8 @@ internal static partial class WeatherProbe
         var start = Date("Start") ?? new DateOnly(2023, 12, 31);
         var from = Date("DailyFrom");
         var through = Date("DailyThrough");
-        if (!bool.TryParse(config["GlobalHeat"] ?? "false", out var globalHeat) || globalHeat && !from.HasValue)
-            throw new InvalidDataException("WeatherProbe__GlobalHeat requires true/false; enable only with a daily window.");
+        if (!bool.TryParse(config["GlobalHeat"] ?? "false", out var globalHeat) || globalHeat && !calibrate && !from.HasValue)
+            throw new InvalidDataException("WeatherProbe__GlobalHeat requires true/false; enable with a daily window or four-hour calibration.");
         if (from.HasValue != through.HasValue || calibrate && from.HasValue)
             throw new InvalidDataException("Set DailyFrom and DailyThrough together for --weather-probe only.");
         if (from <= start || through < from || through == DateOnly.MaxValue ||
@@ -29,8 +29,8 @@ internal static partial class WeatherProbe
         var profile = EnvironmentProfile.Read(path ?? Path.Combine(AppContext.BaseDirectory, "Worlds", "packs", "earth",
             "worlds", "world_admin1", "environment", "world_admin1.json"));
         var flow = config["AirFlow"]?.Trim().ToLowerInvariant() ?? "control";
-        if (flow is not ("control" or "directional" or "moving" or "faces" or "four-hour" or "saturation"))
-            throw new InvalidDataException("WeatherProbe__AirFlow requires control, directional, moving, faces, four-hour or saturation.");
+        if (flow is not ("control" or "directional" or "moving" or "faces" or "four-hour" or "saturation" or "moist-ascent"))
+            throw new InvalidDataException("WeatherProbe__AirFlow requires control, directional, moving, faces, four-hour, saturation or moist-ascent.");
         var ice = config["SeaIce"]?.Trim().ToLowerInvariant();
         if (flow != "control" && ice != "partial")
             throw new InvalidDataException("The air flow experiment requires WeatherProbe__SeaIce=partial.");
@@ -41,6 +41,7 @@ internal static partial class WeatherProbe
             "partial" when flow == "faces" => EnvironmentMap.ForFaceExperiment(profile),
             "partial" when flow == "four-hour" => EnvironmentMap.ForFourHourExperiment(profile),
             "partial" when flow == "saturation" => EnvironmentMap.ForSaturationExperiment(profile),
+            "partial" when flow == "moist-ascent" => EnvironmentMap.ForMoistAscentExperiment(profile),
             "partial" when flow != "control" => EnvironmentMap.ForAirExperiment(profile, flow == "moving"),
             "partial" => EnvironmentMap.ForSeaIceExperiment(profile, partialCover: true),
             _ => throw new InvalidDataException("WeatherProbe__SeaIce requires false, true or partial."),
@@ -51,7 +52,9 @@ internal static partial class WeatherProbe
             Iso(through ?? new DateOnly(calibrate ? 2034 : 2024, 12, 31)), map.SeaIceExperiment, map.PartialIceCover, flow);
         if (calibrate)
         {
-            Measure(logger, map, seed, start);
+            if (globalHeat && (!map.FourHourTransport || !map.HasNormals))
+                throw new InvalidDataException("Global heat calibration requires four-hour transport and reference normals.");
+            Measure(logger, map, seed, start, globalHeat);
             if (map.Simulation.ClimateBaseline && map.Simulation.PhysicsFirst)
                 Measure(logger, new EnvironmentMap(profile with { Simulation = profile.Simulation with { ClimateBaseline = false } }), seed, start);
             return;
