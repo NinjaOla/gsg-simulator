@@ -6,7 +6,7 @@ namespace SimEngine.Game.Worlds;
 
 internal sealed record PackSpec(string Id, string Version, string[]? Requires = null, string[]? Targets = null);
 internal sealed record MapSpec(string Provinces, string? Space = null, string? Environment = null, string? Marine = null,
-    int RadiusKm = State.SimulationState.DefaultRadiusKm);
+    int RadiusKm = State.SimulationState.DefaultRadiusKm, string? PhysicalLand = null);
 internal sealed record ScenarioSpec(string Id, string Name, string World, string Countries,
     string[]? Requires = null, string? Environment = null, DateOnly? StartDate = null, int Order = 100);
 
@@ -81,6 +81,8 @@ internal static class ContentPacks
         return new WorldAssetInfo(scenario.Id, scenario.Name, Asset(mapRoot, map.Provinces), Asset(owner.Root, scenario.Countries))
         {
             RadiusKm = map.RadiusKm,
+            PhysicalLandPath = map.PhysicalLand == null ? null : Asset(mapRoot, map.PhysicalLand),
+            MaterialFiles = active.Select(p => Path.Combine(p.Root, "materials.json")).Where(File.Exists).ToArray(),
             SpacePath = map.Space is null ? null : Asset(mapRoot, map.Space),
             MarinePath = map.Marine is null ? null : Asset(mapRoot, map.Marine),
             EnvironmentPath = scenario.Environment is not null ? Asset(owner.Root, scenario.Environment)

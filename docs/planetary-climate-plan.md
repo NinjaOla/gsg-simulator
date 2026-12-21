@@ -1,23 +1,28 @@
 # Regional climate simulation for Earth and fantasy worlds
 
-**Status: proposed, opt-in.** Simulate how mountain ranges, continents and
+**Status: [M1 implemented, opt-in](../examples/divide/README.md); M2–M5 proposed.** Simulate how mountain ranges, continents and
 oceans shape regional climate, not the weather in every valley. Author the
 geography and materials; let the solver determine winds, currents and rain.
 Earth and a fictional map run as separate scenarios using the same code.
 
-**Ready to start:** measure the existing model (Phase 0), then separate
-physical geography from province coverage and historical data (Phase 1A).
-Wind and ocean circulation are experiments, not prerequisites for those steps.
+**Development order:** measure the existing model (Phase 0), then build a
+[playable fictional world](#4-playable-development-world) as the primary
+fixture. Use it to isolate physical effects and inspect them in Stride from
+the first milestone. Use Earth for comparison and calibration, not as the
+first place to debug new equations. Wind and ocean circulation are experiments,
+not prerequisites for playing the map.
 
 ## What the first release should demonstrate
 
-1. Sketch a continent, a plateau and a mountain range in the editor. Run it
-   with an Earth-like preset, no heightmap and no historical climate data.
+1. Sketch a continent, a plateau and a mountain range in the editor. Export it,
+   start a normal Stride game, play a country and inspect the globe with an
+   Earth-like preset, no heightmap and no historical climate data.
 2. Reverse moist flow across the range in a controlled experiment. The wet
    side changes without repainting a rain shadow. The plateau stays cooler
    than comparable lowlands even where there is no ridge.
-3. Generate broad ocean circulation from wind, rotation and coastlines using
-   one water material. No current routes or ocean depth map are supplied.
+3. Demonstrate thermal buffering with one ocean material. Test whether wind,
+   rotation and coastlines generate useful circulation without current routes
+   or a depth map. Currents are optional; the thermal ocean is required.
 4. Inspect why a cell changed, save, reload and continue with identical results.
 5. Run one daily settlement within a measured game-speed budget. No campaign
    startup should have to simulate centuries of climate.
@@ -42,7 +47,10 @@ from their delayed effects.
 | Every cell requires twelve monthly normals, including in physics-first mode. | Make normals optional for the new solver. Missing reference values are unavailable, not zero. Keep normals for Earth evaluation only. |
 | The Earth builder uses coarse NOAA elevations to derive crossings, then discards the heights. | Retain regional land elevation and preserve manual crossings. Natural Earth supplies land geometry, not elevation. |
 
-Introduce a new profile version and a separate experimental scenario. Do not
+Introduce a new profile version and a separate experimental scenario. Evolve
+physics-first behind that version, sharing the existing daily scheduler,
+topology, layer and exposure infrastructure. Run only the selected solver in
+the experimental scenario; compare revisions in separate offline runs. Do not
 rewrite the shipped Earth pack, change v1 defaults, reinterpret old saves or
 alter their random draw order. The new solver must not read `HasGulf`,
 `LouisianaCoast`, `Monsoon`, `AtlanticExposurePercent` or authored `Upwind`.
@@ -80,8 +88,8 @@ cells. Inspect narrow waterways lost at this resolution before adding complexity
    `StationReading` without changing v1 interpretation. Console `weather`,
    province reports and Stride's `ClimateOverlay` must still show live weather
    without inventing a zero normal or hiding the entire overlay.
-4. Run the same fixture with and without normals, then split a province and
-   leave one land cell unmapped. Compare physical fields per cell over a year
+4. Run the same fixture with and without normals. In a test-only copy, split
+   the province and leave one land cell unmapped. Compare physical fields per cell over a year
    and across save/load. Only reference diagnostics and exposure aggregation
    may differ. Also test a genuine 0 C / 0 mm normal to distinguish it from
    missing data.
@@ -365,7 +373,7 @@ cells this is about 160 KiB before working buffers, links and remainders.
 Compare 4A and 4B with identical geography, initial heat, atmospheric forcing
 and seed. Report heat transported across latitudes, coastal temperature and
 rainfall changes, drift, internal step count and p95 cost. If no method meets
-the stability and performance gates, retain 4A for development and report 4B
+the stability and performance gates, retain 4A for release and report 4B
 as unresolved. Do not substitute scripted currents or claim circulation works.
 
 ### Hydrology stops at runoff
@@ -377,12 +385,56 @@ precipitation and evaporation as exchanges with an external water reservoir.
 They do not alter the current displacement field. Check atmospheric and land
 budgets separately; do not claim a closed global water cycle.
 
-## 4. First end-to-end scenario: a fictional continent
+## 4. Playable development world
 
 Build a small, longitude-wrapped map with ocean on both sides of a continent,
 a north-south mountain range and an inland plateau. Use one land material and
 one ocean material so differences are attributable to geography. No climate
 normals, region-specific rules, initial currents or painted wind directions.
+
+### Playable from M1
+
+Keep an editable [world project](world-editor-plan.md) and a reproducible
+export as an opt-in mod named **Divide (Experimental)**, scenario ID `divide`.
+Include the pack and instructions for enabling it with the development build;
+no hand-editing geometry or running a probe to see the world. Use **one country
+and one populated state (province)**, its capital. The state spans many climate
+cells from the coast across the range to the inland plateau. Leave one physical
+land cell outside the state, visible and pickable without a dummy province.
+Keep province splits in automated tests, not in the playable export.
+
+Use the ordinary new-game menu, country selection, time controls, commands
+and save/load path. The session engine owns the run, including experimental
+weather. Do not create a separate demo renderer, a client-side simulation or
+an editor-only substitute for play. Keep unfinished physics confined to this
+explicitly enabled development scenario and offline experiments. Do not change
+the shipped Earth scenario, existing saves or default campaign behaviour.
+
+### Repeatable visual check
+
+1. Enable the exported pack, start Stride **without** `--editor`, select
+   **Divide (Experimental)** and start on 2023-12-31 with seed 42. Select the
+   country, advance time, change speed and pause to inspect a settled day.
+2. Publish a small locator map with stable report cell IDs for open water,
+   coast, both sides of the range, plateau, same-latitude lowland and unmapped
+   land. Toggle climate overlays and click each location. Show
+   cell ID, settled date, units and a legend; distinguish missing data from
+   zero. Province exposure is separate from the selected cell's reading.
+3. Save at the end of January, advance to the end of July, then reload and
+   repeat. Compare the same views at the same dates and camera position.
+   Record the pack revision, seed, dates and screenshots with each milestone.
+   Check values against the offline run and uninterrupted replay; screenshots
+   alone cannot establish conservation or determinism.
+
+| Milestone | What to inspect in the running game |
+| --- | --- |
+| M1 | Compare coastlines, land fractions, material, elevation and ridge links with the editor. Pick coastal and inland cells in the same state and verify each shows its own readings, not the state average or invented normals. |
+| M2 | Toggle air and surface temperature. Compare January and July, plateau and lowland, and the seasonal swings of land and water. |
+| M3 | Inspect wind arrows across the range alongside precipitation, snow and soil moisture. Show the incoming flow, blocking and uplift for a selected crossing. |
+| M4 | If circulation passes its gates, compare current arrows and coastal temperatures with the same map in thermal-only mode. Otherwise label currents unavailable and keep the thermal ocean playable. |
+| M5 | Repeat the route in a local game and a shared session with matching content. Compare readings at the same settled dates and verify reload continuity. |
+
+### Controlled experiments
 
 | Experiment | Expected result |
 | --- | --- |
@@ -397,6 +449,11 @@ Use the same editor export, solver, save path and diagnostics for Earth and
 the fictional map.
 
 ## 5. Persistence, UI and cost
+
+**From the first field, not deferred to rollout:** each phase adds its own
+save/load coverage, inspection values and cost measurements. A new evolving
+field is not finished until it survives a mid-run reload and its contribution
+can be explained. Expose each completed feature in Divide as it lands.
 
 - **Replay:** extend [EnvironmentCodec](../src/SimEngine.Game/Weather/EnvironmentCodec.cs)
   with a versioned solver payload. Save applied layer state, heat, wind,
@@ -436,21 +493,43 @@ more material types or increasing the update frequency.
 
 ## 6. Implementation order and release gates
 
-Each phase ends with a runnable fixture. Keep unfinished physics out of
-authoritative campaigns until the final gate. Phase 4A starts alongside Phase 2;
-4B requires the wind prototype and the thermal control.
+Each phase ends with a runnable experiment. Each milestone ends with a
+playable build of Divide and the visual check above. The tiny round-trip
+fixture and isolated physics tests complement that build, never replace it.
+
+**World editor updates are part of the same milestone.** Follow the
+[world editor plan for Divide](world-editor-plan.md#planned-planetary-profile-playable-divide)
+alongside this plan. When a phase adds an authorable input, update the
+headless project format, validation, import/export and Stride editor controls
+together. Expose simulated fields as read-only preview layers and inspector
+values, not paint tools. Before closing the milestone, save and reopen Divide,
+export it, then compare the same cells in the editor and the running game at
+the same seed and settled date. Preserve v1 project behaviour.
+
+| Milestone | Phases | Exit condition |
+| --- | --- | --- |
+| M1. Authorable worlds | 0, 1A, 1B | Capture the Earth baseline. Export, enable, play, inspect and reload Divide without normals. |
+| M2. Living temperatures | 2 and 4A in parallel | Demonstrate seasons, altitude cooling and ocean thermal inertia with balanced heat accounts. |
+| M3. Living atmosphere | 3A, then 3B using 4A | Establish pressure, drag and rotation independently of rain, then demonstrate conserved moisture and reversible rain shadows. |
+| M4. Ocean circulation experiment | 4B after 3A and 4A | Measure currents against 4A. Adopt only if stable, useful and within budget; otherwise document the failure and proceed with 4A. |
+| M5. Production readiness | 5 | Verify spin-up, hosting parity, replay, visual checks, Earth calibration and cost before proposing wider use. |
+
+Phase 4B can be prototyped independently while 3B is underway. Do not tune
+wind to reproduce specific Earth rainfall patterns before the isolated
+circulation checks pass. A missing large-scale flow is a model limitation to
+investigate, not a reason to add regional rules.
 
 | Phase | Deliverable | Exit criterion |
 | --- | --- | --- |
 | 0. Baseline | Extend the standalone [weather probe](../src/SimEngine.Game.Ui.Console/WeatherProbe.cs) with temperature, elapsed time and annual aggregates. | Capture Earth climate and cost. Preserve v1 sequences and save round trips. |
 | 1A. Physical map | Independent land mask, JSON material library, editor palette and no-normal path through editor, solver and UI. | A map with a mod-defined material and no normals round-trips. Changing province coverage or reference data leaves cell physics unchanged. |
-| 1B. Regional relief | Elevation zones, range brush and compiled crossings. | Export the fictional continent without a heightmap. Preserve overrides and verify directional ascent on both sides. |
+| 1B. Regional relief | Elevation zones, range brush, compiled crossings and playable Divide export. | Complete the M1 in-game check without a heightmap. Preserve overrides and verify directional ascent on both sides. |
 | 2. Land and air heat | Solar balance, altitude correction, material heat storage and shared heat and radiation channels. | Opposite seasons, polar night and cooler plateaus. External energy balances through layer activation and decay. |
 | 3A. Wind | Specify and prototype pressure, rotation, drag and return flow independently of rain. | Pass resting, turning, decay and shorter-step transport checks. Record the chosen equations and coefficients. |
 | 3B. Moisture | Couple wind and 4A evaporation to conservative transport, lift, condensation, snow, unrouted runoff and explicit water sources and sinks. | Reverse-flow and dry controls pass. Account for transfers and external volumes across unequal cells and saves. |
 | 4A. Thermal ocean | One water material, local heat storage and surface exchange, no currents. | Water heats and cools more slowly than land. Capture a reproducible no-current control. |
 | 4B. Ocean circulation | Test an isolated wind-driven ocean before coupling it to the atmosphere. | No drift at rest, no cross-land flux, bounded motion, gyre response and measured cost versus 4A. |
-| 5. Rollout | Editor spin-up, cause overlays, Earth comparison and opt-in scenarios. | Same content and seed reproduce the run in both hosting modes. Publish climate errors, performance and limitations before changing defaults. |
+| 5. Rollout | Editor spin-up, review of accumulated diagnostics, Earth comparison and release decision. | Same content and seed reproduce the run in both hosting modes. Publish climate errors, performance, ocean decision and limitations before changing defaults. |
 
 ### Calibration and regression checks
 
@@ -501,4 +580,5 @@ dual-mode Earth control. No special cases keyed to names or coordinates.
 **First implementation slice:** capture Phase 0 measurements, then export
 and reload a tiny fictional grid with no normals and one unassigned land cell.
 Prove the physical map survives a province edit before adding range brushes,
-new wind equations or ocean currents.
+new wind equations or ocean currents. This is an intermediate check; M1
+ends only when Divide is playable in Stride.

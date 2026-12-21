@@ -132,6 +132,29 @@ different owners, paint a rainy coast and a dry interior, then see what
 happens over a year. This does not require a solar system, navigable sea
 provinces or a new weather simulator.
 
+### Planned planetary profile: playable Divide
+
+The [M1 editor, playable pack and locator](../examples/divide/README.md) are available
+in development builds. Use **New planetary** for a new physics-only project.
+
+The [planetary climate milestones](planetary-climate-plan.md#6-implementation-order-and-release-gates)
+extend the editor behind a new opt-in profile. Keep the existing monthly
+preset and weather brushes for v1. In the new profile, edit physical land
+independently of states, paint materials and elevation, draw ridge crossings
+and mark report cells without creating monthly normals or prescribing wind.
+Show generated values, overrides and the effective result. A border edit
+must not regenerate the coastline or erase hand-drawn ranges.
+
+Use **Divide (Experimental)** as the first playable export. Keep the editable
+project, reproducible mod export and report-cell locator together. Use one
+country with one populated state as its capital. Mark coastal, mountain and
+plateau cells within that state for individual inspection, not just a state average.
+Render and allow picking of physical land even where no state polygon exists.
+Compare editor preview and game readings at the same seed and settled date.
+The [M1 acceptance check](planetary-climate-plan.md#repeatable-visual-check)
+requires starting a game from the normal Stride menu, controlling a country,
+advancing time and reloading a save. Repeat it as each new overlay arrives.
+
 ## What creating a world feels like
 
 1. **New globe** or **Fork existing world**. Set the name, stable IDs, physical
@@ -184,8 +207,10 @@ rebuildable caches, not the source of truth.
 
 **Keep geography independent of climate.** Use shared vector boundaries for
 land and provinces. A brush adds or subtracts a geographic footprint rather
-than painting a display texture. All exported land must belong to a province,
-though the province need not have an owner. Removing land clips the affected
+than painting a display texture. In v1 all exported land must belong to a
+province, though the province need not have an owner. In the planetary
+profile the physical mask may extend beyond province coverage; every gameplay
+province still needs coverage or explicit exclusion. Removing land clips the affected
 provinces. Show a preview before deleting
 a province or invalidating a capital. On split or merge, require an explicit
 ID survivor, population allocation and repair of affected scenarios.

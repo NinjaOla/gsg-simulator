@@ -52,5 +52,5 @@ public readonly record struct WeatherFactors(int ShiftMC, int ChancePointsE6, in
 }
 
 [method: System.Text.Json.Serialization.JsonConstructor]
-public readonly record struct WeatherObservation(int NormalC10, int MaritimeC10, int BaseChanceE6,
+public readonly record struct WeatherObservation(int? NormalC10, int MaritimeC10, int BaseChanceE6,
     int WetChanceE6, int RollE6);

@@ -41,6 +41,7 @@ public sealed class GridCache
     private readonly Quadtree<ClimateGrid.Part> _index = new();
     private readonly Dictionary<uint, ClimateGrid.Part[]> _parts = [];
     private ImmutableArray<StateShape> _states = [];
+    private Geometry? _land;
     public int RebuiltCells { get; private set; }
     public int ProjectedStates { get; private set; }
 
@@ -51,7 +52,7 @@ public sealed class GridCache
         ArgumentNullException.ThrowIfNull(scenario);
         RebuiltCells = ProjectedStates = 0;
         var profile = scenario.Environment;
-        if (profile == null || !project.RebuildGrid && !scenario.RebuildGrid) return profile;
+        if (profile == null || profile.Version == 1 && !project.RebuildGrid && !scenario.RebuildGrid) return profile;
         if (profile.GridColumns is not { } columns)
             throw new InvalidDataException("This fixture has authored intersections. Choose a global grid before editing land.");
         if (columns < 3 || profile.Cells.Length % columns != 0)
@@ -59,6 +60,11 @@ public sealed class GridCache
 
         _layouts.RemoveAll(grid => !project.Scenarios.Any(s => s.Environment is { } e && EditChanges.SameLayout(grid.Source, e)));
         var changes = EditChanges.Shapes(_states, project.States, edit);
+        if (!ReferenceEquals(_land, project.PhysicalLand))
+        {
+            changes = changes.Add(new(0, _land, project.PhysicalLand));
+            _land = project.PhysicalLand;
+        }
         foreach (var change in changes)
         {
             if (_layouts.Count > 0)
@@ -87,6 +93,6 @@ public sealed class GridCache
         layout.Resolved = result;
         layout.Radius = project.RadiusKm;
         layout.Dirty.Clear();
-        return result;
+        return profile.Version == 2 ? PlanetaryGrid.Compile(result, scenario.Overrides) : result;
     }
 }

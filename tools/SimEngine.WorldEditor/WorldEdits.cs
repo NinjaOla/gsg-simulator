@@ -135,14 +135,21 @@ public sealed record EditChanges(ImmutableArray<EditLayer> Authored, ImmutableAr
                 if (!old.Remove(state.Id, out var prior) || !ReferenceEquals(prior, state)) states.Add(state.Id);
             states.UnionWith(old.Keys);
             layers.Add(new(LayerKind.States));
-            if (!SameLand(geometry)) layers.Add(new(LayerKind.Land));
+            if (!before.Planetary && !SameLand(geometry)) layers.Add(new(LayerKind.Land));
         }
+        var landChanged = !ReferenceEquals(before.PhysicalLand, after.PhysicalLand);
+        if (landChanged) layers.Add(new(LayerKind.Land));
         var radius = before.RadiusKm != after.RadiusKm;
         foreach (var id in before.Scenarios.Concat(after.Scenarios).Select(s => s.Id).Distinct())
         {
             var a = before.Scenarios.FirstOrDefault(s => s.Id == id);
             var b = after.Scenarios.FirstOrDefault(s => s.Id == id);
-            if (!geometry.IsEmpty || radius || a != b) scenarios.Add(id);
+            if (landChanged || !geometry.IsEmpty || radius || a != b) scenarios.Add(id);
+            if (a?.Overrides != b?.Overrides)
+            {
+                layers.Add(new(LayerKind.Climate, id));
+                cells.UnionWith((a?.Overrides ?? []).Concat(b?.Overrides ?? []).Select(o => o.CellId));
+            }
             if (a?.Countries != b?.Countries && (a == null || b == null || !a.Countries.SequenceEqual(b.Countries)))
             {
                 layers.Add(new(LayerKind.Ownership, id));
@@ -171,11 +178,12 @@ public sealed record EditChanges(ImmutableArray<EditLayer> Authored, ImmutableAr
                 if (b != null) layers.UnionWith(EditLayer.Grid(b));
                 continue;
             }
+            if (x.Materials != y.Materials) layers.Add(new(LayerKind.Climate, id));
             if (x.Normals != y.Normals)
             {
                 layers.Add(new(LayerKind.Climate, id));
                 var presets = y.Normals.Except(x.Normals).Select(n => n.Id).ToHashSet();
-                cells.UnionWith(y.Cells.Where(c => presets.Contains(c.Normal)).Select(c => c.CellId));
+                cells.UnionWith(y.Cells.Where(c => c.Normal != null && presets.Contains(c.Normal)).Select(c => c.CellId));
             }
             if (x.Crossings != y.Crossings)
             {
@@ -212,7 +220,7 @@ public sealed record EditChanges(ImmutableArray<EditLayer> Authored, ImmutableAr
                 var d = y.Cells[i];
                 if (c == d) continue;
                 cells.Add(c.CellId);
-                if (c.Region != d.Region || c.Normal != d.Normal || c.Surface != d.Surface)
+                if (c.Region != d.Region || c.Normal != d.Normal || c.Surface != d.Surface || c.Physical != d.Physical)
                     layers.Add(new(LayerKind.Climate, id));
                 if (c.Region != d.Region)
                     foreach (var rule in x.Layers)

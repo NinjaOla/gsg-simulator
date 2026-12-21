@@ -49,6 +49,7 @@ var page = new UIPage();
 Task? pending = null;
 Task? closing = null;
 string? error = null;
+string? savedName = null;
 int lobbyIndex = 0;
 int countryIndex = 0;
 CountryState[] countries = [];
@@ -248,6 +249,7 @@ void Update(Scene _, GameTime gameTime)
         connection = new StrideSession(loggerFactory);
         setup = null;
         error = null;
+        savedName = null;
         countries = [];
         lobbyIndex = countryIndex = 0;
         if (globes.Count > 0)
@@ -281,6 +283,8 @@ void Update(Scene _, GameTime gameTime)
         overlay!.Visibility = Visibility.Visible;
         date!.Visibility = Visibility.Collapsed;
         overlay.VerticalAlignment = VerticalAlignment.Center;
+        overlay.BackgroundColor = Color.Transparent;
+        status!.TextSize = 22f;
         menu!.ShowMain();
         page.RootElement = menu.Root;
         inMainMenu = true;
@@ -346,7 +350,7 @@ void UpdateSession(TextBlock text, SessionSetup options)
         }
     }
 
-    var notice = error is null ? "" : $"\n{error}";
+    var notice = error != null ? $"\n{error}" : savedName == null ? "" : $"\nSaved {savedName}";
     var ct = shutdown.Token;
     if (connection.State is not { } state || connection.Session is not { } session)
     {
@@ -418,6 +422,11 @@ void UpdateSession(TextBlock text, SessionSetup options)
     {
         StartGameScene(connection.MapPath!, connection.Space);
         overlay!.VerticalAlignment = VerticalAlignment.Top;
+        if (connection.ClimateMap?.Planetary == true)
+        {
+            overlay.BackgroundColor = new Color(9, 20, 38, 205);
+            text.TextSize = 17f;
+        }
     }
 
     var news = state.News is { Count: > 0 } headlines ? $"\n{labels.FormatEvent(headlines[^1])}" : "";
@@ -427,18 +436,28 @@ void UpdateSession(TextBlock text, SessionSetup options)
     {
         if (climate != null)
             readings = climate.Readings(summary);
-        var time = new EarthTemperature(state.CurrentDate, state.TickDuration);
-        foreach (var s in summary.Stations)
+        if (!map.Planetary)
         {
-            var station = map.Region(s.CellId);
-            var temperature = time.TemperatureC10(station, s.TemperatureC10, s.SoilMm10, s.RainMm10 + s.SnowfallMm10 > 0);
-            readings += $"\n{station.Name} [{s.CellId}]: {temperature / 10m:F1} C   rain {s.RainMm10 / 10m:F1} mm   snow {s.SnowfallMm10 / 10m:F1} mm   {s.Hazards}";
+            var time = new EarthTemperature(state.CurrentDate, state.TickDuration);
+            foreach (var s in summary.Stations)
+            {
+                var station = map.Region(s.CellId);
+                var temperature = time.TemperatureC10(station, s.TemperatureC10, s.SoilMm10, s.RainMm10 + s.SnowfallMm10 > 0);
+                readings += $"\n{station.Name} [{s.CellId}]: {temperature / 10m:F1} C   rain {s.RainMm10 / 10m:F1} mm   snow {s.SnowfallMm10 / 10m:F1} mm   {s.Hazards}";
+            }
         }
     }
     overlay!.Visibility = showUiText || error is not null ? Visibility.Visible : Visibility.Collapsed;
+    var canSave = connection.ClimateMap?.Planetary == true && state.HostPlayerId == session.PlayerId;
+    var saveHelp = canSave ? "   F5: save" : "";
     text.Text = $"{role}   Tick {state.TickNumber}   {state.Stage}   Speed {state.Speed}\n" +
-        $"Space: pause/resume   Up/Down: speed   Esc: main menu\n{CameraHelp}{orbit?.TargetHelp}{readings}{news}{notice}";
-    if (game.Input.IsKeyPressed(Keys.Space))
+        $"Space: pause/resume   Up/Down: speed{saveHelp}   Esc: main menu\n{CameraHelp}{orbit?.TargetHelp}{readings}{news}{notice}";
+    if (canSave && game.Input.IsKeyPressed(Keys.F5))
+    {
+        savedName = null;
+        pending = SaveAsync();
+    }
+    else if (game.Input.IsKeyPressed(Keys.Space))
     {
         UiTelemetry.RecordAction("stride", "Toggle pause");
         pending = session.SendCommandAsync(state.Stage == SessionStage.Paused ? new ResumePlayerCommand() : new PausePlayerCommand(), ct);
@@ -451,6 +470,12 @@ void UpdateSession(TextBlock text, SessionSetup options)
         {
             pending = session.SendCommandAsync(new SetSpeedPlayerCommand(speed), ct);
         }
+    }
+
+    async Task SaveAsync()
+    {
+        var name = $"{state.WorldId}-{state.CurrentDate:yyyyMMdd}-{DateTime.UtcNow:yyyyMMddHHmmssfff}";
+        savedName = Path.GetFileName(await session.SaveAsync(name, ct).ConfigureAwait(false));
     }
 }
 
@@ -468,6 +493,7 @@ void StartGameScene(string geoJsonPath, SpaceMap? space)
     }
 
     var provinceIndex = GeoJsonProvinceIndex.Load(geoJsonPath);
+    var land = connection.PhysicalLandPath is { } path ? GeoJsonProvinceIndex.LoadLand(path) : null;
     if (starfield is null)
     {
         starfield = Texture.NewCube(game.GraphicsDevice, 1024, PixelFormat.R8G8B8A8_UNorm_SRgb);
@@ -476,7 +502,7 @@ void StartGameScene(string geoJsonPath, SpaceMap? space)
 
     var targets = new List<GlobeTarget>();
     var earth = AddGlobe(new GlobeTarget(Vector3.Zero, GlobeRadius, space?.Bodies["earth"]),
-        GlobeSurface.CreateTexture(game.GraphicsDevice, provinceIndex, out var backdrop));
+        GlobeSurface.CreateTexture(game.GraphicsDevice, land ?? provinceIndex, out var backdrop));
     earth.Add(new BackgroundComponent { Texture = starfield, Is2D = false, Intensity = 1f });
     if (space is not null)
     {
@@ -530,6 +556,7 @@ void StartGameScene(string geoJsonPath, SpaceMap? space)
         {
             Camera = cameraComponent,
             ProvinceIndex = provinceIndex,
+            PhysicalLand = land,
             Orbit = orbit,
         };
         activeCameraEntity.Add(picker);

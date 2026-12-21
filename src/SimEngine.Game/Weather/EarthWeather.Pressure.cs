@@ -45,7 +45,7 @@ public sealed partial class EarthWeather
         {
             // A local weather innovation does not heat the whole air column.
             var shift = (local.IsEmpty ? global : local[i]).ShiftMC;
-            var target = SolarBalanceC10(_regions[i], season) + WeatherFactors.Round(shift, 100);
+            var target = SolarBalanceC10(i, season) + WeatherFactors.Round(shift, 100);
             _balance[i] = target;
             // Seasonal land-sea heating contrast at the same latitude, including equatorial trade inflow.
             var latitude = Math.Abs(_regions[i].LatitudeE6 / 1_000_000);

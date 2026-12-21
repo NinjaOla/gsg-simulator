@@ -20,6 +20,29 @@ internal static class GlobeSurface
         const int stride = Width / WeatherOverlay.Width;
         backdrop = new BackdropPixel[WeatherOverlay.Width * WeatherOverlay.Height];
         var pixels = new Color[Width * Height];
+        if (climate is { Planetary: true })
+        {
+            var edges = climate.Crossings.Select(e => (Math.Min(e.A, e.B), Math.Max(e.A, e.B))).ToHashSet();
+            var above = new uint[Width / stride];
+            for (var y = 0; y < Height; y += stride)
+            {
+                var lat = 90 - (y + stride / 2d) * 180 / Height;
+                uint At(int x) => climate.WeatherCells[climate.WeatherCellIndex((x + stride / 2d) * 360 / Width, lat)];
+                var left = At(Width - stride);
+                for (var x = 0; x < Width; x += stride)
+                {
+                    var id = At(x);
+                    var top = above[x / stride];
+                    var tint = PhysicalTint(climate.Cell(id).Physical!);
+                    if (left != id && edges.Contains((Math.Min(left, id), Math.Max(left, id))) ||
+                        y > 0 && top != id && edges.Contains((Math.Min(top, id), Math.Max(top, id)))) tint = Color.Gold;
+                    else if (left != id || y > 0 && top != id) tint = Color.Lerp(tint, Color.Black, 0.22f);
+                    for (var row = 0; row < stride; row++) pixels.AsSpan((y + row) * Width + x, stride).Fill(tint);
+                    above[x / stride] = left = id;
+                }
+            }
+            return Texture.New2D(device, Width, Height, PixelFormat.R8G8B8A8_UNorm_SRgb, pixels);
+        }
         for (var y = 0; y < Height; y++)
         {
             var polar = MathF.Abs(2f * y / Height - 1f);
@@ -115,6 +138,10 @@ internal static class GlobeSurface
             }
         }
     }
+
+    internal static Color PhysicalTint(PhysicalSurface surface) =>
+        Color.Lerp(new(25, 77, 133), Color.Lerp(new(78, 170, 105), new(230, 174, 110),
+            Math.Min(1, surface.ElevationM / 2000f)), surface.LandFractionE6 / 1_000_000f);
 
     public static Texture CreateRockyTexture(GraphicsDevice device, bool mars)
     {

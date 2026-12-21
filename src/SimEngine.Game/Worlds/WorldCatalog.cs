@@ -22,12 +22,29 @@ public sealed record WorldAssetInfo(string WorldId, string DisplayName, string P
     internal IReadOnlyList<string> ManifestFiles { get; init; } = [];
     internal string? DefaultsPath { get; init; }
     public string? EnvironmentPath { get; init; }
+    public string? PhysicalLandPath { get; init; }
+    public IReadOnlyList<string> MaterialFiles { get; init; } = [];
     internal IReadOnlyList<string> DefaultFeatures => EnvironmentPath == null ? ["movement"] : ["movement", "environment"];
+
+    public EnvironmentProfile? ReadEnvironment()
+    {
+        if (EnvironmentPath == null) return null;
+        var profile = EnvironmentProfile.Read(EnvironmentPath);
+        if (profile.Version != 2 || MaterialFiles.Count == 0) return profile;
+        var materials = profile.Materials.IsDefault ? [] : profile.Materials;
+        foreach (var path in MaterialFiles)
+        {
+            materials = materials.AddRange(EnvironmentProfile.ReadMaterials(path));
+            SurfaceMaterial.Validate(materials, path);
+        }
+        profile = profile with { Materials = materials };
+        return profile;
+    }
 
     public EnvironmentMap? LoadEnvironment()
     {
-        if (EnvironmentPath == null) return null;
-        var map = EnvironmentProfile.Load(EnvironmentPath);
+        if (ReadEnvironment() is not { } profile) return null;
+        var map = new EnvironmentMap(profile, EnvironmentPath!);
         return map.WorldId == WorldId ? map : throw new InvalidDataException($"{EnvironmentPath}: incorrect worldId.");
     }
 }
@@ -45,6 +62,7 @@ public static class WorldCatalog
     public static string ComputeContentHash(WorldAssetInfo asset) =>
         ContentHasher.ComputeFromFiles(
             [ResolvePath(asset), ResolveCountriesPath(asset), asset.DefaultsPath ?? SetupPath, .. asset.EventFiles, .. asset.ManifestFiles,
+                .. asset.MaterialFiles, .. asset.PhysicalLandPath is { } land ? new[] { land } : Array.Empty<string>(),
                 .. asset.SpacePath is { } path ? new[] { path } : Array.Empty<string>(),
                 .. asset.EnvironmentPath is { } profile ? new[] { profile } : Array.Empty<string>()],
             $"{GameContentDefaults.ContentVersion}:{asset.WorldId}:{string.Join(',', asset.PackVersions)}", asset.DefaultFeatures);

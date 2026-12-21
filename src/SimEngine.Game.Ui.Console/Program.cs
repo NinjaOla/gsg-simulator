@@ -15,11 +15,12 @@ using SimEngine.Telemetry;
 using var telemetry = TelemetryHost.Start();
 var loggerFactory = telemetry?.Services.GetRequiredService<ILoggerFactory>();
 
-if (args is ["--weather-probe"])
+if (args is ["--weather-probe" or "--weather-calibration"])
 {
     using var fallback = loggerFactory == null ? LoggerFactory.Create(builder => builder.AddSimpleConsole()) : null;
     WeatherProbe.Run((loggerFactory ?? fallback!).CreateLogger("SimEngine.WeatherProbe"),
-        Environment.GetEnvironmentVariable("WeatherProbe__Cells") ?? "137038,137039,137040,137041,136041,134005");
+        Environment.GetEnvironmentVariable("WeatherProbe__Cells"), args[0] == "--weather-calibration",
+        Environment.GetEnvironmentVariable("WeatherProbe__Profile"));
     if (telemetry != null) await telemetry.StopAsync();
     return 0;
 }

@@ -16,6 +16,15 @@ internal sealed class GeoJsonProvinceIndex
         this.features = features;
     }
 
+    public static GeoJsonProvinceIndex LoadLand(string path)
+    {
+        using var file = File.OpenRead(path);
+        using var doc = JsonDocument.Parse(file);
+        var polygons = ParseGeometry(doc.RootElement);
+        if (polygons.Count == 0) throw new InvalidDataException($"Empty physical land mask: {path}");
+        return new([new("", "Land", ComputeCentroid(polygons), polygons)]);
+    }
+
     public static GeoJsonProvinceIndex Load(string geoJsonPath)
     {
         using var stream = File.OpenRead(geoJsonPath);

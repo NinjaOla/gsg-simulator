@@ -3,7 +3,7 @@ using SimEngine.Game.Weather;
 namespace SimEngine.WorldEditor;
 
 public sealed record PreviewOptions(ulong Seed, int Days, bool Effects);
-public sealed record PreviewResult(long Revision, EnvironmentModel? Model, int RebuiltCells);
+public sealed record PreviewResult(long Revision, EnvironmentModel? Model, int RebuiltCells, EnvironmentProfile? Profile);
 
 // The UI thread owns the queue. Only one worker uses the cache, even when
 // several edits arrive while a full grid is being intersected.
@@ -69,7 +69,7 @@ public sealed class PreviewBuilder : IDisposable
                 model.AdvanceTo(scenario.StartDate.AddDays(day));
             }
         }
-        return new(revision, model, cache.RebuiltCells);
+        return new(revision, model, cache.RebuiltCells, profile);
     }
 
     public void Dispose()

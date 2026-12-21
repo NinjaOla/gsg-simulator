@@ -30,8 +30,17 @@ public static class PackExporter
             var pack = Path.Combine(staging.FullName, project.Id);
             var map = Directory.CreateDirectory(Path.Combine(pack, "worlds", "globe")).FullName;
             Write(pack, "pack.json", new { project.Id, version = "1.0.0", project.Requires });
-            Write(map, "world.json", new { provinces = "states.geojson", project.RadiusKm,
-                space = project.Space == null ? null : "space.json" });
+            var spacePath = project.Space == null ? null : "space.json";
+            if (project.Planetary)
+            {
+                if (project.PhysicalLand == null || project.States.Any(s => !project.PhysicalLand.Covers(s.Shape)))
+                    throw new InvalidDataException("Planetary states must lie inside physical land.");
+                Write(map, "world.json", new { provinces = "states.geojson", project.RadiusKm,
+                    physicalLand = "land.geojson", space = spacePath });
+            }
+            else Write(map, "world.json", new { provinces = "states.geojson", project.RadiusKm, space = spacePath });
+            if (project.PhysicalLand is { } land)
+                Write<NetTopologySuite.Geometries.Geometry>(map, "land.geojson", land);
             if (project.Space is { } space) Write(map, "space.json", space);
             Write(map, "states.geojson", new
             {
@@ -55,7 +64,11 @@ public static class PackExporter
                 });
                 Write(folder, "countries.json", new CountryFile(scenario.Countries));
                 if (ClimateGrid.Resolve(project, scenario) is { } profile)
+                {
+                    if (profile.Version == 2 && project.InheritedMaterials is { } inherited)
+                        profile = profile with { Materials = [.. profile.Materials.Where(m => !inherited.Contains(m.Id))] };
                     Write(folder, "environment.json", profile);
+                }
             }
             foreach (var scenario in project.Scenarios)
                 WorldCatalog.ValidateStagedPack(pack, scenario.Id, installedRoot);

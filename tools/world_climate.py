@@ -77,7 +77,7 @@ def equal_area(points):
     return RADIUS_M * np.column_stack((lon, np.sin(lat)))
 
 
-def intersections(latitudes, longitudes):
+def intersections(latitudes, longitudes, planetary=False):
     features = json.loads((WORLD / "states/world_admin1.geojson").read_bytes())["features"]
     ids, parts = [], []
     louisiana = next(f["properties"]["province_id"] for f in features if f["properties"]["iso_3166_2"] == "US-LA")
@@ -100,10 +100,15 @@ def intersections(latitudes, longitudes):
             # The cell centred on the dateline intersects both ends of the map.
             spans = [(-180, -180 + half), (180 - half, 180)] if lon == -180 else [(lon - half, lon + half)]
             areas = defaultdict(float)
+            land_area = 0
             for west, east in spans:
                 box = geo.box(RADIUS_M * np.deg2rad(west), y[row + 1], RADIUS_M * np.deg2rad(east), y[row])
-                for i in tree.query(box):
-                    areas[ids[i]] += box.intersection(parts[i]).area
+                pieces = [(i, box.intersection(parts[i])) for i in tree.query(box)]
+                if planetary:
+                    # Dissolve overlaps before assigning any exposure weights.
+                    land_area += geo.union_all([part for _, part in pieces]).area
+                for i, part in pieces:
+                    areas[ids[i]] += part.area
             areas = {key: value for key, value in areas.items() if value >= 1}
             area = round((y[row] - y[row + 1]) * RADIUS_M * np.deg2rad(2 * half))
             # Normalize overlapping border slivers before quantizing to square metres.
@@ -111,7 +116,7 @@ def intersections(latitudes, longitudes):
             links = [{"provinceId": key, "areaM2": int(value * scale)} for key, value in sorted(areas.items())
                      if value * scale >= 1]
             mapped.update(p["provinceId"] for p in links)
-            yield row, col, area, links, latitudes[row] < 31 and louisiana in areas
+            yield row, col, area, links, latitudes[row] < 31 and louisiana in areas, land_area
     if len(mapped) != len(features):
         raise ValueError(f"Missing provinces: {set(ids) - mapped}")
 
@@ -120,7 +125,7 @@ def cell_id(row, col):
     return 100_000 + row * 1000 + col
 
 
-def terrain_crossings(directory, cells, existing):
+def terrain_crossings(directory, cells, existing, planetary=False):
     name = "hgt.sfc.gauss.nc"
     path = directory / name
     if path.exists():
@@ -144,8 +149,18 @@ def terrain_crossings(directory, cells, existing):
                     abs((lon[col] + 180) % 360 - 180 - cell["longitudeE6"] / 1e6) > 0.0001):
                 raise ValueError(f"Terrain grid mismatch at {key}")
             elevations[key] = max(0, round(float(height[row, col])))
+            if planetary:
+                if cell["surface"] == "ocean":
+                    elevations[key] = 0
+                cell["physical"]["elevationM"] = elevations[key]
     # Preserve editor overrides. Grid mean relief is a proxy for unresolved crest height.
-    edges = {tuple(sorted((e["a"], e["b"]))): e for e in existing}
+    edges = {}
+    for edge in existing:
+        a, b = sorted((edge["a"], edge["b"]))
+        if planetary and ((a, b) in edges or a not in cells or b not in {n["cellId"] for n in cells[a]["neighbors"]}
+                          or not 0 <= edge["crestM"] <= 9000 or not 0 <= edge["blockPercent"] <= 100):
+            raise ValueError(f"Invalid or stale manual crossing: {edge}")
+        edges[a, b] = edge
     for a, cell in cells.items():
         for link in cell["neighbors"]:
             b = link["cellId"]
@@ -154,10 +169,15 @@ def terrain_crossings(directory, cells, existing):
             lift = abs(elevations[a] - elevations[b])
             if lift >= 500 and not (cell["surface"] == cells[b]["surface"] == "ocean"):
                 edges[a, b] = dict(a=a, b=b, blockPercent=min(70, lift // 40), liftMetres=lift)
+                if planetary:
+                    edges[a, b].update(crestM=max(elevations[a], elevations[b]), liftMetres=0)
     return list(edges.values())
 
 
-def build(directory):
+def build(directory, planetary_output=None, overrides=None):
+    planetary = planetary_output is not None
+    if planetary and planetary_output.resolve().is_relative_to(ROOT.resolve()):
+        raise ValueError("Write the experimental Earth profile outside shipped game data")
     lat, lon, air = read_grid(directory, "air.2m", "degK",
         "d6bab996c276bd1364f1448df50b9e5088a7236facba8cc907b3fcffec748160")
     y, x, rate = read_grid(directory, "prate.sfc", "Kg/m^2/s",
@@ -168,25 +188,30 @@ def build(directory):
     stations = {cell_id(int(np.argmin(abs(lat - y))), int(np.argmin(abs(lon - x)))): name
                 for name, (x, y) in STATIONS.items()}
     normals, cells = [], {}
-    for row, col, area, links, gulf_coast in intersections(lat, lon):
+    for row, col, area, links, gulf_coast, land_area in intersections(lat, lon, planetary):
         key = cell_id(row, col)
         t = (air[:, row, col] - 273.15).tolist()
         p = (rate[:, row, col] * 86400 * MONTH_DAYS).tolist()
-        zone = classify(t, p, lat[row])
-        coast = sum(link["areaM2"] for link in links) < area * 0.5
-        surface = "coast" if coast else "desert" if zone == "Desert" else (
-            "forest" if zone in ("Tropical rainforest", "Tropical monsoon", "Subarctic") else "grassland")
-        monsoon = zone in ("Tropical monsoon", "Dry winter")
-        if not links:
-            surface = "ocean"
-            if max(t) < 10:
-                zone = "Polar ocean"
-            elif min(t) < 18:
-                zone = "Temperate ocean"
-            elif monsoon:
-                zone = "Monsoon ocean"
-            else:
-                zone = "Tropical ocean"
+        if planetary:
+            fraction = min(1_000_000, max(1, round(land_area * 1_000_000 / area))) if land_area >= 1 else 0
+            surface = "grassland" if fraction == 1_000_000 else "coast" if fraction else "ocean"
+            zone = "Land" if surface == "grassland" else surface.title()
+        else:
+            zone = classify(t, p, lat[row])
+            coast = sum(link["areaM2"] for link in links) < area * 0.5
+            surface = "coast" if coast else "desert" if zone == "Desert" else (
+                "forest" if zone in ("Tropical rainforest", "Tropical monsoon", "Subarctic") else "grassland")
+            monsoon = zone in ("Tropical monsoon", "Dry winter")
+            if not links:
+                surface = "ocean"
+                if max(t) < 10:
+                    zone = "Polar ocean"
+                elif min(t) < 18:
+                    zone = "Temperate ocean"
+                elif monsoon:
+                    zone = "Monsoon ocean"
+                else:
+                    zone = "Tropical ocean"
         normals.append(dict(id=str(key), months=[
             dict(temperatureC10=round(a * 10), precipitationMm10=round(b * 10)) for a, b in zip(t, p)]))
         cell = dict(cellId=key, bodyId=0, region=zone, areaM2=area, normal=str(key),
@@ -194,9 +219,11 @@ def build(directory):
                     surface=surface, provinces=links, neighbors=[])
         if key in stations:
             cell["stationName"] = stations[key]
-        if monsoon:
+        if planetary:
+            cell["physical"] = dict(landFractionE6=fraction, materialId="land" if fraction else "ocean")
+        elif monsoon:
             cell["monsoon"] = True
-        if gulf_coast:
+        if not planetary and gulf_coast:
             cell["louisianaCoast"] = True
         cells[key] = cell
     for key, cell in cells.items():
@@ -206,7 +233,7 @@ def build(directory):
             if other in cells:
                 cell["neighbors"].append(dict(cellId=other, weight=1))
         upwind = west if 30 <= abs(lat[row]) < 60 else east
-        if upwind in cells:
+        if not planetary and upwind in cells:
             cell["upwind"] = upwind
     if not stations.keys() <= cells.keys():
         raise ValueError("Station outside mapped cells")
@@ -214,13 +241,23 @@ def build(directory):
     profile = dict(version=1, worldId="world_admin1", stations=sorted(stations),
                    disabledProvinces=sorted(body["gateway"] for body in bodies if body["id"] != "earth"),
                    layers=[], bindings=[], normals=normals, cells=list(cells.values()))
-    output = WORLD / "environment/world_admin1.json"
-    if output.exists():
+    output = planetary_output or WORLD / "environment/world_admin1.json"
+    if planetary:
+        profile.update(version=2, worldId="earth-planetary", gridColumns=len(lon),
+                       simulation=dict(climateBaseline=False, physicsFirst=True),
+                       materials=[
+                           dict(id="land", labelKey="material.land", albedo=0.25, heatCapacityJm2K=2500000,
+                                evaporationFactor=0.85, windDrag=0.5, soilCapacityMm=150, rootAccessFactor=1),
+                           dict(id="ocean", labelKey="material.ocean", albedo=0.06, heatCapacityJm2K=205000000,
+                                evaporationFactor=1.5, windDrag=0.1, soilCapacityMm=0, rootAccessFactor=0, ocean=True)])
+        if overrides:
+            profile["crossings"] = json.loads(overrides.read_bytes())
+    elif output.exists():
         previous = json.loads(output.read_bytes())
         for setting in ("simulation", "crossings"):
             if setting in previous:
                 profile[setting] = previous[setting]
-    profile["crossings"] = terrain_crossings(directory, cells, profile.get("crossings", []))
+    profile["crossings"] = terrain_crossings(directory, cells, profile.get("crossings", []), planetary)
     with output.open("w", encoding="utf8", newline="\n") as file:
         # One line per spatial record keeps regenerated diffs local.
         encoder = json.JSONEncoder(separators=(",", ":"))
@@ -240,6 +277,11 @@ def build(directory):
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("cache", type=Path, help="directory for the NOAA NetCDF source files")
-    cache = parser.parse_args().cache
+    parser.add_argument("--planetary", type=Path, help="write a separate v2 reference profile to this file")
+    parser.add_argument("--overrides", type=Path, help="manual v2 crossing array; kept separate from generated relief")
+    args = parser.parse_args()
+    if args.overrides and not args.planetary:
+        parser.error("--overrides requires --planetary")
+    cache = args.cache
     cache.mkdir(parents=True, exist_ok=True)
-    build(cache)
+    build(cache, args.planetary, args.overrides)

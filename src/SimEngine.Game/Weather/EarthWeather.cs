@@ -62,6 +62,9 @@ public sealed partial class EarthWeather
     private bool _nearLouisiana;
 
     public EarthWeather(ImmutableArray<WeatherRegion> regions, DateOnly start, ulong seed, bool hasGulf = true)
+        : this(regions, start, seed, hasGulf, false) { }
+
+    private EarthWeather(ImmutableArray<WeatherRegion> regions, DateOnly start, ulong seed, bool hasGulf, bool planetary)
     {
         if (regions.IsDefaultOrEmpty)
         {
@@ -70,7 +73,7 @@ public sealed partial class EarthWeather
 
         foreach (var region in regions)
         {
-            if (region.Months.IsDefaultOrEmpty || region.Months.Length != 12 ||
+            if (region.Months.IsDefault || region.Months.Length != 12 && !(planetary && region.Months.IsEmpty) ||
                 region.Months.Any(m => m.PrecipitationMm10 is < 0 or > 100_000 ||
                     m.TemperatureC10 is < -1_000 or > 600) ||
                 region.LongitudeE6 is < -180_000_000 or > 180_000_000 || region.LatitudeE6 is < -90_000_000 or > 90_000_000 ||
@@ -126,6 +129,7 @@ public sealed partial class EarthWeather
             }
             remainder.CopyTo(_remainder, 0);
         }
+        else if (!body.Materials.IsEmpty) throw new InvalidDataException("Missing atmospheric remainders.");
         else Array.Clear(_remainder);
         if (saved.BodyId != body.Id || saved.Cells.Length != _today.Length || saved.Episode is < 0 or > 3 ||
             (saved.Near && saved.Episode == 0) || saved.Pulse is < -200 or > 200 ||
@@ -134,7 +138,10 @@ public sealed partial class EarthWeather
         for (var i = 0; i < _today.Length; i++)
         {
             var (id, day, observation) = saved.Cells[i];
-            var soilLimit = _vapour == null ? 1500 : SoilCapacity(_regions[i].Surface);
+            var soilLimit = _vapour == null ? 1500 : SoilLimit(i);
+            if (!body.Materials.IsEmpty && (saved.Episode != 0 || observation.NormalC10 !=
+                (_regions[i].Months.IsEmpty ? null : _regions[i].Months[date.Month - 1].TemperatureC10)))
+                throw new InvalidDataException($"Invalid planetary observation {id}.");
             if (id != body.Cells[i].CellId || day.SoilMm10 < 0 || day.SoilMm10 > soilLimit || day.RainMm10 < 0 ||
                 day.SnowfallMm10 < 0 || (_regions[i].Surface == ThermalSurface.Ocean
                     ? day.SnowpackMm10 != 0 || day.SoilMm10 != 0 || day.RunoffMm10 != 0 || day.DrySoilDays != 0

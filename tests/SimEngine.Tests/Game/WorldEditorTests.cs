@@ -1,7 +1,11 @@
+using System.Text.Json;
 using NetTopologySuite.Geometries;
 using SimEngine.Game.Weather;
 using SimEngine.Game.Worlds;
+using SimEngine.Contracts;
+using SimEngine.Contracts.Wire;
 using SimEngine.Ids;
+using SimEngine.Server;
 using SimEngine.State.Loading;
 using SimEngine.State.Movement;
 using SimEngine.State.Pathfinding;
@@ -14,6 +18,166 @@ public sealed class WorldEditorTests : IDisposable
 {
     private readonly DirectoryInfo _temp = Directory.CreateTempSubdirectory();
     public void Dispose() => _temp.Delete(true);
+
+    [Fact]
+    public void PlanetaryPhysicsIgnoresProvinceSplitsAndReferenceAvailabilityAcrossReload()
+    {
+        var land = ClimateGrid.Outline([new(-79, -20), new(70, -20), new(70, 35), new(-79, 35)]);
+        var world = WorldProject.CreatePlanetary("tiny", columns: 8).Paint(land, 1)
+            .Paint(ClimateGrid.Brush(116, 25, 6), null, unassigned: true);
+        var scenario = world.Scenarios[0];
+        var source = scenario.Environment!;
+        var forest = SurfaceMaterial.EarthLike[0] with { Id = "mod.forest", SoilCapacityMm = 220, EvaporationFactor = 0.3 };
+        world = world.SetScenario(0, scenario with { Environment = source with { Materials = source.Materials.Add(forest) } })
+            .PaintSurface(0, [11], forest.Id, 700).ToggleStation(0, 12);
+        var file = Path.Combine(_temp.FullName, "tiny.world.json");
+        world.Save(file);
+        var reopened = WorldProject.Load(file);
+        var pack = PackExporter.Export(reopened, _temp.FullName);
+        var map = WorldCatalog.ValidateStagedPack(pack, "tiny").LoadEnvironment()!;
+        Assert.False(map.HasNormals);
+        Assert.Equal(forest.Id, map.Cell(12).Physical!.MaterialId);
+        Assert.Contains(map.Cells.Values, c => c.Physical!.LandFractionE6 > 0 && c.Provinces.IsEmpty);
+        var split = reopened.AddState("East", 500).Paint(ClimateGrid.Brush(25, 20, 18), 2, landOnly: true);
+        var profile = ClimateGrid.Resolve(split, split.Scenarios[0])!;
+        Assert.Contains(profile.Cells, c => c.Provinces.Length == 2);
+        var reference = new EnvironmentMap(profile with
+        {
+            Normals = [ClimateGrid.Preset("zero", 0, 0)],
+            Cells = [.. profile.Cells.Select(c => c with { Normal = "zero", Monsoon = true,
+                LouisianaCoast = true, AtlanticExposurePercent = 100, Upwind = c.Neighbors[0].CellId })],
+        });
+        Assert.Equal(new MonthlyNormal(0, 0), reference.ProvinceNormal(2, 1));
+        var original = new EnvironmentModel(map, scenario.StartDate, 42);
+        var other = new EnvironmentModel(reference, scenario.StartDate, 42);
+        Assert.Null(original.Inspect(12).Observation.NormalC10);
+        Assert.Equal(0, other.Inspect(12).Observation.NormalC10);
+        Assert.Null(Station(original).ReferenceDepartureC10);
+        Assert.Equal(other.Weather(12).TemperatureC10, Station(other).ReferenceDepartureC10);
+        var resumed = original;
+        for (var day = 1; day <= 366; day++)
+        {
+            var date = scenario.StartDate.AddDays(day);
+            original.AdvanceTo(date);
+            other.AdvanceTo(date);
+            if (day == 31) resumed = Reload(map, scenario.StartDate, day);
+            resumed.AdvanceTo(date);
+            foreach (var id in map.WeatherCells)
+            {
+                Assert.Equal(original.Weather(id), other.Weather(id));
+                Assert.Equal(original.Weather(id), resumed.Weather(id));
+            }
+        }
+        Assert.NotEqual(original.Exposure(1), other.Exposure(1));
+        Assert.Equal(original.Exposure(1), resumed.Exposure(1));
+        var saved = EnvironmentSnapshot.Capture(original);
+        var comparison = EnvironmentSnapshot.Capture(other);
+        var continued = EnvironmentSnapshot.Capture(resumed);
+        Assert.Equal(saved.Bodies[0].VapourMm10, comparison.Bodies[0].VapourMm10);
+        Assert.Equal(saved.Bodies[0].VapourRemainder, comparison.Bodies[0].VapourRemainder);
+        Assert.Equal(saved.Bodies[0].VapourRemainder, continued.Bodies[0].VapourRemainder);
+        Assert.Throws<InvalidDataException>(() => new EnvironmentModel(reference, scenario.StartDate, 42, saved));
+
+        static StationReading Station(EnvironmentModel model)
+        {
+            var update = new SessionStreamUpdate { Weather = WeatherProjection.Project(model) };
+            var bytes = WireCodec.Encode(new ServerMessages.StreamUpdatePush(update));
+            return Assert.Single(Assert.IsType<ServerMessages.StreamUpdatePush>(WireCodec.DecodeServer(bytes)).Update.Weather!.Stations);
+        }
+    }
+
+    private static EnvironmentModel Reload(EnvironmentMap map, DateOnly start, int days)
+    {
+        var options = new SimulationEngineOptions
+        {
+            StartDate = new DateTimeOffset(start.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
+            Seed = 42, StateSectionCodecs = [new EnvironmentCodec(map)],
+        };
+        var engine = new SimulationEngine(options, [new EnvironmentSystem(map)]);
+        engine.Step(TimeSpan.FromDays(days));
+        using var stream = new MemoryStream();
+        engine.Save(stream);
+        stream.Position = 0;
+        var loaded = SimulationEngine.Load(stream, [new EnvironmentSystem(map)], options.ComponentCodecs,
+            options.StateSectionCodecs, options.SaveMetadata);
+        return Assert.IsType<EnvironmentModel>(EnvironmentState.For(loaded.State));
+    }
+
+    [Fact]
+    public void DivideExportsReproduciblyWithDirectionalReliefAndUnassignedIsland()
+    {
+        var project = Divide.Create();
+        var path = Path.Combine(_temp.FullName, "divide.world.json");
+        project.Save(path);
+        var reopened = WorldProject.Load(path);
+        var pack = PackExporter.Export(reopened, _temp.FullName);
+        var shipped = Path.Combine(AppContext.BaseDirectory, "Worlds", "mods", "divide");
+        foreach (var file in Directory.EnumerateFiles(pack, "*", SearchOption.AllDirectories))
+            Assert.Equal(File.ReadAllBytes(file), File.ReadAllBytes(Path.Combine(shipped, Path.GetRelativePath(pack, file))));
+        var asset = WorldCatalog.ValidateStagedPack(pack, "divide");
+        var map = asset.LoadEnvironment()!;
+        Assert.Equal(114u, Assert.Single(map.Cells.Values.Where(c => c.Physical!.LandFractionE6 > 0 && c.Provinces.IsEmpty)).CellId);
+        Assert.Single(map.Provinces);
+        var edge = Assert.Single(map.Crossings, e => e.A == 84 && e.B == 85);
+        Assert.Equal(1800, edge.Ascent(map.Cell(84).Physical!.ElevationM));
+        Assert.Equal(0, edge.Ascent(map.Cell(85).Physical!.ElevationM));
+        Assert.DoesNotContain(map.Crossings, e => e.A == 85 && e.B == 86);
+        var edited = reopened.DrawRange(0, [new(0, 31), new(0, 44)], 3000, 75)
+            .PaintSurface(0, [84], null, 2000);
+        var manual = Assert.Single(ClimateGrid.Resolve(edited, edited.Scenarios[0])!.Crossings, e => e.A == 84 && e.B == 85);
+        Assert.Equal(1000, manual.Ascent(2000));
+        var reset = edited.DrawRange(0, [new(0, 31), new(0, 44)], 0, 0);
+        Assert.Equal(2000, Assert.Single(ClimateGrid.Resolve(reset, reset.Scenarios[0])!.Crossings,
+            e => e.A == 84 && e.B == 85).CrestM);
+        var date = new DateOnly(2024, 7, 31);
+        var live = Reload(map, asset.StartDate!.Value, 31);
+        live.AdvanceTo(date);
+        var preview = new EnvironmentModel(new(ClimateGrid.Resolve(project, project.Scenarios[0])!), asset.StartDate.Value, 42);
+        preview.AdvanceTo(date);
+        Assert.NotEqual(live.Weather(81), live.Weather(85));
+        foreach (var id in map.WeatherCells) Assert.Equal(preview.Weather(id), live.Weather(id));
+    }
+
+    [Fact]
+    public void ActivePackMaterialsParticipateInValidationAndTheContentHash()
+    {
+        var project = WorldProject.CreatePlanetary("materials", columns: 8)
+            .Paint(ClimateGrid.Brush(20, 20, 10), 1);
+        var pack = PackExporter.Export(project, _temp.FullName);
+        var before = WorldCatalog.ValidateStagedPack(pack, project.Id);
+        var hash = WorldCatalog.ComputeContentHash(before);
+        var path = Path.Combine(pack, "materials.json");
+        var forest = SurfaceMaterial.EarthLike[0] with { Id = "mod.forest" };
+        File.WriteAllText(path, JsonSerializer.Serialize(new[] { forest }, JsonSerializerOptions.Web));
+        var after = WorldCatalog.ValidateStagedPack(pack, project.Id);
+        Assert.NotEqual(hash, WorldCatalog.ComputeContentHash(after));
+        Assert.Contains(forest, after.ReadEnvironment()!.Materials);
+        File.WriteAllText(path, JsonSerializer.Serialize(new[] { SurfaceMaterial.EarthLike[0] }, JsonSerializerOptions.Web));
+        Assert.Contains("land", Assert.Throws<InvalidDataException>(() => after.LoadEnvironment()).Message);
+        File.WriteAllText(path, """[{"id":"mod.forest","unsupportedFlux":1}]""");
+        Assert.Contains("unsupportedFlux", Assert.Throws<InvalidDataException>(() => after.LoadEnvironment()).Message);
+    }
+
+    [Fact]
+    public void PlanetaryProfileRejectsPartialReferencesAndInvalidMaterialsAndWrapsRange()
+    {
+        var project = WorldProject.CreatePlanetary("seam", columns: 8)
+            .DrawRange(0, [new(179, 2), new(-179, 35)], 2200, 45);
+        var profile = ClimateGrid.Resolve(project, project.Scenarios[0])!;
+        var edge = Assert.Single(profile.Crossings);
+        Assert.Equal((9u, 16u), (edge.A, edge.B));
+        Assert.Throws<InvalidDataException>(() => new EnvironmentMap(profile with { Simulation = new() }));
+        Assert.Throws<InvalidDataException>(() => new EnvironmentMap(profile with
+        {
+            Normals = [ClimateGrid.Preset("zero", 0, 0)],
+            Cells = profile.Cells.SetItem(0, profile.Cells[0] with { Normal = "zero" }),
+        }));
+        Assert.Throws<InvalidDataException>(() => new EnvironmentMap(profile with { Materials = profile.Materials.Add(profile.Materials[0]) }));
+        Assert.Throws<InvalidDataException>(() => new EnvironmentMap(profile with
+        {
+            Materials = profile.Materials.SetItem(0, profile.Materials[0] with { Albedo = double.NaN }),
+        }));
+    }
 
     [Fact]
     public void CrossingBrushWrapsAtDateLineAndOnlyErasesTheSelectedEdge()

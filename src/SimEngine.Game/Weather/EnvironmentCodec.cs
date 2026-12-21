@@ -42,8 +42,10 @@ internal sealed record EnvironmentSnapshot(int Version, string WorldId, DateOnly
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public WeatherSnapshot[]? Comparison { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ProfileHash { get; init; }
 
-    internal static EnvironmentSnapshot Capture(EnvironmentModel model) => new(1, model.Map.WorldId,
+    internal static EnvironmentSnapshot Capture(EnvironmentModel model) => new(model.Map.Planetary ? 2 : 1, model.Map.WorldId,
         model.Start, model.LastSettledDate, [.. model.Bodies.Select(b => b.Weather.Capture(b.Body))],
         [.. model.Layers.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => new LayerSnapshot(p.Key,
             p.Value.Carbon, p.Value.Emitted, p.Value.Removed,
@@ -51,11 +53,13 @@ internal sealed record EnvironmentSnapshot(int Version, string WorldId, DateOnly
         [.. model.Queues.Select(p => new QueueSnapshot(p.Key, p.Value.Last, [.. p.Value.Lines]))])
     {
         Comparison = model.HasComparison ? [.. model.Bodies.Select(b => b.Comparison!.Capture(b.Body))] : null,
+        ProfileHash = model.Map.ProfileHash,
     };
 
     internal void Restore(EnvironmentModel model)
     {
-        if (Version != 1 || Start > LastSettledDate || LastSettledDate == DateOnly.MaxValue ||
+        if (Version != (model.Map.Planetary ? 2 : 1) || ProfileHash != model.Map.ProfileHash ||
+            Start > LastSettledDate || LastSettledDate == DateOnly.MaxValue ||
             Comparison?.Length != (model.HasComparison ? Bodies.Length : (int?)null) ||
             WorldId != model.Map.WorldId || Bodies.Length != model.Bodies.Length ||
             !Layers.Select(l => l.Id).SequenceEqual(model.Layers.Keys.Order(StringComparer.Ordinal)) ||

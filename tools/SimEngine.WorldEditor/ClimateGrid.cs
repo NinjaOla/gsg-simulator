@@ -11,7 +11,7 @@ public static class ClimateGrid
 {
     private const double Rad = Math.PI / 180;
 
-    public static EnvironmentProfile Create(string id, int columns)
+    public static EnvironmentProfile Create(string id, int columns, bool planetary = false)
     {
         if (columns is < 4 or > 360 || columns % 2 != 0)
             throw new ArgumentException("Use an even grid width of 4..360.", nameof(columns));
@@ -26,10 +26,17 @@ public static class ClimateGrid
             List<Link> neighbors = [new(Key(row, col - 1), 1), new(Key(row, col + 1), 1)];
             if (row > 0) neighbors.Add(new(Key(row - 1, col), 1));
             if (row + 1 < columns / 2) neighbors.Add(new(Key(row + 1, col), 1));
-            cells.Add(new(Key(row, col), 0, "Oceanic", 0, "Oceanic", (int)Math.Round(lat * 1e6),
-                (int)Math.Round(lon * 1e6), ThermalSurface.Grassland, [], [.. neighbors.OrderBy(n => n.CellId)],
-                Key(row, col - 1)));
+            cells.Add(new(Key(row, col), 0, planetary ? "Ocean" : "Oceanic", 0, planetary ? null : "Oceanic",
+                (int)Math.Round(lat * 1e6), (int)Math.Round(lon * 1e6),
+                planetary ? ThermalSurface.Ocean : ThermalSurface.Grassland, [], [.. neighbors.OrderBy(n => n.CellId)],
+                planetary ? null : Key(row, col - 1)) { Physical = planetary ? new(0, "ocean") : null });
         }
+        if (planetary)
+            return new(2, id, [], cells.MoveToImmutable(), [], [])
+            {
+                GridColumns = columns, Materials = SurfaceMaterial.EarthLike,
+                Simulation = new() { ClimateBaseline = false, PhysicsFirst = true },
+            };
         return new(1, id, [Preset("Oceanic", 15, 80), Preset("Desert", 29, 5),
             Preset("Tropical rainforest", 27, 240), Preset("Tundra", -4, 25)], cells.MoveToImmutable(), [], [])
         { GridColumns = columns };
@@ -72,7 +79,8 @@ public static class ClimateGrid
             if (previous != null && !dirty.Contains(i))
             {
                 var cached = previous.Cells[i];
-                cells[i] = ReferenceEquals(c, source.Cells[i]) ? cached : Combine(c, cached.AreaM2, cached.Provinces);
+                cells[i] = ReferenceEquals(c, source.Cells[i]) ? cached :
+                    Combine(c, cached.AreaM2, cached.Provinces, cached.Physical?.LandFractionE6 ?? 0);
                 continue;
             }
             var north = i < columns ? 1 : Edge(i - columns);
@@ -95,14 +103,24 @@ public static class ClimateGrid
                     areas[key] = areas.GetValueOrDefault(key) + overlap * radius * radius;
                 }
             }
+            areas.Remove(0, out var land);
+            var fraction = land < 1 ? 0 : Math.Clamp((int)Math.Round(land / area * 1_000_000), 1, 1_000_000);
             var scale = area / Math.Max(area, areas.Values.Sum());
             ImmutableArray<Intersection> links = [.. areas.OrderBy(a => a.Key)
                 .Select(a => new Intersection(a.Key, (long)(a.Value * scale))).Where(a => a.AreaM2 > 0)];
-            cells[i] = Combine(c, area, links);
+            cells[i] = Combine(c, area, links, fraction);
         }
 
-        static ClimateCell Combine(ClimateCell c, long area, ImmutableArray<Intersection> links)
+        static ClimateCell Combine(ClimateCell c, long area, ImmutableArray<Intersection> links, int fraction)
         {
+            if (c.Physical is { } original)
+            {
+                var physical = fraction == 0 ? new PhysicalSurface(0, "ocean") :
+                    original.LandFractionE6 == 0 ? new PhysicalSurface(fraction, "land") :
+                    original with { LandFractionE6 = fraction };
+                return c with { AreaM2 = area, Provinces = links, Surface = physical.Surface, Physical = physical,
+                    Region = physical.Surface == ThermalSurface.Grassland ? "Land" : physical.Surface.ToString() };
+            }
             var surface = links.IsEmpty ? ThermalSurface.Ocean :
                 links.Sum(a => a.AreaM2) < area / 2 ? ThermalSurface.Coast :
                 c.Surface is ThermalSurface.Ocean or ThermalSurface.Coast ? ThermalSurface.Grassland : c.Surface;

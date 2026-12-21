@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using SimEngine.Game.Weather;
 
@@ -5,16 +6,28 @@ namespace SimEngine.Game.Ui.Console;
 
 internal static partial class WeatherProbe
 {
-    internal static void Run(ILogger logger, string selection)
+    internal static void Run(ILogger logger, string? selection, bool calibrate, string? path)
     {
-        var map = EnvironmentProfile.Load(Path.Combine(AppContext.BaseDirectory, "Worlds", "packs", "earth",
+        var profile = EnvironmentProfile.Read(path ?? Path.Combine(AppContext.BaseDirectory, "Worlds", "packs", "earth",
             "worlds", "world_admin1", "environment", "world_admin1.json"));
+        var map = new EnvironmentMap(profile);
+        if (calibrate)
+        {
+            Measure(logger, map);
+            if (map.Simulation.ClimateBaseline && map.Simulation.PhysicsFirst)
+                Measure(logger, new EnvironmentMap(profile with { Simulation = profile.Simulation with { ClimateBaseline = false } }));
+            return;
+        }
+        selection ??= path == null ? "137038,137039,137040,137041,136041,134005" : string.Join(',', map.Stations.Take(16));
+        if (string.IsNullOrWhiteSpace(selection)) throw new InvalidDataException("Select report cells with WeatherProbe__Cells.");
         var ids = selection.Split(',', StringSplitOptions.TrimEntries).Select(uint.Parse).Distinct().ToArray();
         if (ids.Length is < 1 or > 16 || ids.Any(id => !map.WeatherCells.Contains(id)))
-            throw new InvalidDataException("WeatherProbe__Cells requires 1-16 existing Earth cell IDs.");
+            throw new InvalidDataException("WeatherProbe__Cells requires 1-16 existing cell IDs.");
 
         var model = new EnvironmentModel(map, new DateOnly(2023, 12, 31), 42);
         if (map.Simulation.PhysicsFirst) model.EnableMoistureTracking();
+        var annual = new Dictionary<(uint Cell, string Model), Month>();
+        var timer = Stopwatch.StartNew();
         for (var month = 1; month <= 12; month++)
         {
             var end = new DateOnly(2024, month, DateTime.DaysInMonth(2024, month));
@@ -33,9 +46,12 @@ internal static partial class WeatherProbe
             {
                 var region = map.Region(cell);
                 var period = end.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture);
+                var closing = name == "physics" && model.HasComparison ? model.ComparisonWeather(cell) : model.Weather(cell);
                 Write(logger, cell, name, period,
                     region.Surface.ToString(), sum.Rain / 10d, sum.Snow / 10d, sum.WetDays, sum.Evaporation / 10d,
-                    sum.Soil / 10d, region.Months[month - 1].PrecipitationMm10 / 10d);
+                    sum.Soil / 10d, region.Months.IsEmpty ? null : region.Months[month - 1].PrecipitationMm10 / 10d,
+                    sum.Temperature / (10d * end.Day), region.Months.IsEmpty ? null : region.Months[month - 1].TemperatureC10 / 10d,
+                    closing.TemperatureC10 / 10d, (closing.RainMm10 + closing.SnowfallMm10) / 10d, map.HasNormals);
                 if (sum.Opening is { } opening)
                 {
                     var residual = opening + sum.Prevailing + sum.Onshore + sum.PressureMix + sum.Evaporation - sum.Rain - sum.Snow
@@ -52,12 +68,18 @@ internal static partial class WeatherProbe
             {
                 if (!totals.TryGetValue((cell, name), out var sum)) totals[(cell, name)] = sum = new Month();
                 sum.Observe(day, budget);
+                if (!annual.TryGetValue((cell, name), out var year)) annual[(cell, name)] = year = new Month();
+                year.Observe(day);
             }
         }
+        timer.Stop();
+        foreach (var ((id, name), year) in annual)
+            Annual(logger, id, name, year.Temperature / 3660d, (year.Rain + year.Snow) / 10d, timer.Elapsed.TotalSeconds);
     }
 
     internal sealed class Month
     {
+        public int Temperature { get; private set; }
         public int Rain { get; private set; }
         public int Snow { get; private set; }
         public int WetDays { get; private set; }
@@ -78,6 +100,7 @@ internal static partial class WeatherProbe
 
         internal void Observe(WeatherDay day, MoistureBudget? budget = null)
         {
+            Temperature += day.TemperatureC10;
             Rain += day.RainMm10;
             Snow += day.SnowfallMm10;
             if (day.Wet) WetDays++;
@@ -98,9 +121,13 @@ internal static partial class WeatherProbe
         }
     }
 
-    [LoggerMessage(1, LogLevel.Information, "WeatherCell {CellId} {Model} {Month} {Surface} rain_mm={RainMm} snow_mm={SnowMm} wet_days={WetDays} evaporation_mm={EvaporationMm} end_soil_mm={SoilMm} normal_mm={NormalMm}")]
+    [LoggerMessage(1, LogLevel.Information, "WeatherCell {CellId} {Model} {Month} {Surface} rain_mm={RainMm} snow_mm={SnowMm} wet_days={WetDays} evaporation_mm={EvaporationMm} end_soil_mm={SoilMm} normal_mm={NormalMm} air_c={AirC} normal_c={NormalC} end_air_c={EndAirC} end_precip_mm={EndPrecipMm} reference={HasReference}")]
     private static partial void Write(ILogger logger, uint cellId, string model, string month, string surface,
-        double rainMm, double snowMm, int wetDays, double evaporationMm, double soilMm, double normalMm);
+        double rainMm, double snowMm, int wetDays, double evaporationMm, double soilMm, double? normalMm, double airC, double? normalC,
+        double endAirC, double endPrecipMm, bool hasReference);
+
+    [LoggerMessage(4, LogLevel.Information, "WeatherYear {CellId} {Model} 2024 air_c={AirC} precipitation_mm={Mm} elapsed_s={Seconds}")]
+    private static partial void Annual(ILogger logger, uint cellId, string model, double airC, double mm, double seconds);
 
     [LoggerMessage(2, LogLevel.Information, "PhysicsMoisture {CellId} {Month} opening_mm={OpeningMm} prevailing_mm={PrevailingMm} onshore_mm={OnshoreMm} ventilation_mm={VentilationMm} overflow_mm={OverflowMm} closing_mm={ClosingMm} residual_mm={ResidualMm} uplift_mm={UpliftMm}")]
     private static partial void WriteBudget(ILogger logger, uint cellId, string month, double openingMm,

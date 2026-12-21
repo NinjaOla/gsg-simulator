@@ -54,6 +54,12 @@ internal sealed partial class WorldEditorScene : IDisposable
     private Vector3? _last;
     private PaintTool _tool;
     private EnvironmentModel? _preview;
+    private EnvironmentProfile? _compiled;
+    private bool RangeTool => _world.Planetary && _tool == PaintTool.Weather;
+    private bool _unassigned;
+    private int _elevation, _material;
+    private enum SurfaceBrush { Elevation, Material, Reset }
+    private SurfaceBrush _surfaceBrush;
     private bool _physicsView;
     private Scenario Current => _world.Scenarios[_scenario];
     private EnvironmentProfile Profile => Current.Environment ?? throw new InvalidDataException("Create a grid first.");
@@ -135,11 +141,13 @@ internal sealed partial class WorldEditorScene : IDisposable
         _state = Math.Min(_state, _world.States.Length - 1);
         _scenario = Math.Min(_scenario, _world.Scenarios.Length - 1);
         _country = Math.Min(_country, Current.Countries.Length - 1);
-        _normal = Math.Min(_normal, (Current.Environment?.Normals.Length ?? 1) - 1);
+        _normal = Math.Max(0, Math.Min(_normal, (Current.Environment?.Normals.Length ?? 1) - 1));
         _layer = Math.Max(0, Math.Min(_layer, (Current.Environment?.Layers.Length ?? 0) - 1));
         if (rebuild || _requested?.Id != Current.Id || _requested.StartDate != Current.StartDate ||
             !ReferenceEquals(_requested.Environment, Current.Environment) ||
-            _edits.LastChange is { RadiusChanged: true } or { Geometry.IsEmpty: false })
+            _edits.LastChange is { RadiusChanged: true } or { Geometry.IsEmpty: false } ||
+            _world.Planetary && (_requested.Overrides != Current.Overrides ||
+                _edits.LastChange?.Authored.Contains(new(LayerKind.Land)) == true))
         {
             _preview = null;
             if (Current.Environment == null) _options = null;
@@ -152,6 +160,7 @@ internal sealed partial class WorldEditorScene : IDisposable
     {
         _buildStart = _release == 0 ? Stopwatch.GetTimestamp() : _release;
         _requested = Current;
+        _compiled = null;
         _buildTiles = null;
         _builds.Schedule(_world, Current, _options, rebuild, _edits.LastChange);
     }
@@ -213,7 +222,8 @@ internal sealed partial class WorldEditorScene : IDisposable
                 if (_builds.Poll() is { } result)
                 {
                     _preview = result.Model;
-                    _dirty |= _preview != null;
+                    _compiled = result.Profile;
+                    _dirty |= _preview != null || _world.Planetary;
                     var elapsed = Stopwatch.GetElapsedTime(_buildStart).TotalMilliseconds;
                     _progress.Text = $"{(_preview == null ? "Ready" : $"Preview {_preview.LastSettledDate:yyyy-MM-dd}")}" +
                         $" / cells: {result.RebuiltCells:N0} / tiles: {_buildTiles ?? 0} / {elapsed:N0} ms";
@@ -258,10 +268,17 @@ internal sealed partial class WorldEditorScene : IDisposable
         var upload = _dirty;
         if (_dirty)
         {
-            _atlas.Redraw(_world, Current, _tool, _state, _layer, _preview, _flat, _edits.LastChange, _physicsView);
+            var display = _world.Planetary && _compiled != null ? Current with { Environment = _compiled } : Current;
+            _atlas.Redraw(_world, display, _tool, _state, _layer, _preview, _flat, _edits.LastChange, _physicsView);
             UpdateBorders(scene);
             _buildTiles ??= _atlas.RedrawnTiles;
-            _atlas.Outline(_vertices, _flat);
+            _atlas.Outline(_vertices, _flat, !RangeTool);
+            if (RangeTool && _vertices.Count >= 2)
+            {
+                var links = PlanetaryGrid.CrossedLinks(Profile, _vertices);
+                _atlas.HighlightLinks(Profile, links, _flat);
+                _message.Text = $"Range preview: {links.Count} crossed links. Apply to commit, Esc to cancel.";
+            }
             _dirty = false;
         }
         if (_flat) NavigateMap();
@@ -271,22 +288,41 @@ internal sealed partial class WorldEditorScene : IDisposable
             var (lon, lat) = location;
             var state = _atlas.StateAt(lon, lat);
             var cell = _atlas.CellAt(lon, lat);
-            var name = state < 0 ? "Ocean" : _world.States[state].Name;
+            var name = state >= 0 ? _world.States[state].Name : _atlas.IsLand(lon, lat) ? "Unassigned" : "Ocean";
             _inspect.Text = $"{lon:F1} / {lat:F1}    {name}";
             if (state >= 0)
                 _inspect.Text += $"   {Current.Countries.FirstOrDefault(n => n.Owns.Contains(_world.States[state].Id))?.Tag ?? "Unowned"}";
             if (cell >= 0)
             {
-                var c = Profile.Cells[cell];
-                _inspect.Text += $"    #{c.CellId}   {c.Region}   wind from {c.Upwind}";
+                var c = (_compiled ?? Profile).Cells[cell];
+                if (c.Physical is { } ground)
+                {
+                    var edit = Current.Overrides.FirstOrDefault(o => o.CellId == c.CellId);
+                    _inspect.Text += $"   #{c.CellId}   {ground.LandFractionE6 / 10000m:F1}% land   {ground.MaterialId}" +
+                        $"{(edit?.MaterialId == null ? "" : "*")}   {ground.ElevationM} m{(edit?.ElevationM == null ? "" : "*")}";
+                    if (_tool == PaintTool.Climate && edit != null)
+                    {
+                        var source = Profile.Cells[cell].Physical!;
+                        var generated = source.LandFractionE6 == 0 ? "land" : source.MaterialId;
+                        _inspect.Text += ground.LandFractionE6 == 0 ? "\nLand overrides inactive over ocean" :
+                            $"\nGenerated: {generated}, {source.ElevationM} m   Override: {edit.MaterialId ?? "unchanged"}, " +
+                            (edit.ElevationM is { } metres ? $"{metres} m" : "unchanged");
+                    }
+                    if (RangeTool && _compiled != null)
+                        foreach (var edge in _compiled.Crossings.Where(e => e.A == c.CellId || e.B == c.CellId))
+                            _inspect.Text += $"\n{(Profile.Crossings.Contains(edge) ? "Manual" : "Relief")} {edge.A}-{edge.B}   crest {edge.CrestM} m   ascent {edge.Ascent(ground.ElevationM)} m   {edge.BlockPercent}% block";
+                }
+                else _inspect.Text += $"    #{c.CellId}   {c.Region}   wind from {c.Upwind}";
                 if (_preview != null)
                 {
                     var report = _preview.Inspect(c.CellId);
                     var compare = _physicsView && _preview.HasComparison;
                     var day = compare ? _preview.ComparisonWeather(c.CellId) : report.Day;
                     var model = compare || !Profile.Simulation.ClimateBaseline ? "Physics-first" : "Baseline";
-                    _inspect.Text += $"\n{model} {report.Date:yyyy-MM-dd}   {day.TemperatureC10 / 10m:F1} C" +
-                        $"   {day.RainMm10 / 10m:F1} mm rain   effects {report.Applied.ShiftMC / 1000m:F2} C";
+                    _inspect.Text += $"\n{model} {report.Date:yyyy-MM-dd}   {day.TemperatureC10 / 10m:F1} C";
+                    _inspect.Text += _world.Planetary
+                        ? $"   {(day.RainMm10 + day.SnowfallMm10) / 10m:F1} mm precip   soil {day.SoilMm10 / 10m:F1} mm"
+                        : $"   {day.RainMm10 / 10m:F1} mm rain   effects {report.Applied.ShiftMC / 1000m:F2} C";
                 }
             }
             if (input.IsMouseButtonPressed(MouseButton.Left))
@@ -326,7 +362,7 @@ internal sealed partial class WorldEditorScene : IDisposable
                     Perform(() =>
                     {
                         CheckPaint();
-                        if (_polygon)
+                        if (_polygon || RangeTool)
                         {
                             _vertices.Add(new(lon, lat));
                             _dirty = true;
@@ -402,7 +438,7 @@ internal sealed partial class WorldEditorScene : IDisposable
         CheckPaint();
         var shape = ClimateGrid.Outline(_vertices);
         if (_tool < PaintTool.Climate)
-            Edit(_world.Paint(shape, _tool == PaintTool.Ocean ? null : _world.States[_state].Id, _tool == PaintTool.States));
+            PaintGeography(shape);
         else
         {
             _cells.Clear();
@@ -422,7 +458,9 @@ internal sealed partial class WorldEditorScene : IDisposable
 
     private void CheckPaint()
     {
-        if (_tool < PaintTool.Climate) WorldEdits.CheckGeography(_world, _tool != PaintTool.States);
+        if (_world.Planetary && _tool == PaintTool.Land && _unassigned)
+            WorldEdits.Require(_world, new(LayerKind.Land), "paint land");
+        else if (_tool < PaintTool.Climate) WorldEdits.CheckGeography(_world, _tool != PaintTool.States);
         else
         {
             var layer = _tool switch
@@ -436,16 +474,22 @@ internal sealed partial class WorldEditorScene : IDisposable
         }
     }
 
+    private void PaintGeography(Geometry shape) =>
+        Edit(_world.Paint(shape, _tool == PaintTool.Ocean ? null : _world.States[_state].Id,
+            _tool == PaintTool.States, _world.Planetary && _tool == PaintTool.Land && _unassigned));
+
     private void CommitStroke()
     {
         if (_stroke.Count > 0)
         {
-            Edit(_world.Paint(UnaryUnionOp.Union(_stroke), _tool == PaintTool.Ocean ? null : _world.States[_state].Id,
-                _tool == PaintTool.States));
+            PaintGeography(UnaryUnionOp.Union(_stroke));
             return;
         }
         Edit(_tool switch
         {
+            PaintTool.Climate when _world.Planetary => _world.PaintSurface(_scenario, _cells,
+                _surfaceBrush == SurfaceBrush.Material ? Profile.Materials.Where(m => !m.Ocean).ElementAt(_material).Id : null,
+                _surfaceBrush == SurfaceBrush.Elevation ? _elevation : null),
             PaintTool.Climate => _world.PaintClimate(_scenario, _cells, _normal),
             PaintTool.Weather => _world.PaintWeather(_scenario, _cells, (WindInput)_wind, _edgeBlock, _edgeLift),
             PaintTool.Effects => _world.PaintEffect(_scenario, _cells, _layer, _mask, _erase),

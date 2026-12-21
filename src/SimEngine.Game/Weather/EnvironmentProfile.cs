@@ -13,11 +13,15 @@ public readonly record struct Link(uint CellId, long Weight);
 public readonly record struct Knot(long X, int MC);
 [method: JsonConstructor]
 public readonly record struct Deposit(uint CellId, long Units);
-public sealed record ClimateCell(uint CellId, uint BodyId, string Region, long AreaM2, string Normal,
+public sealed record ClimateCell(uint CellId, uint BodyId, string Region, long AreaM2, string? Normal,
     int LatitudeE6, int LongitudeE6, ThermalSurface Surface, ImmutableArray<Intersection> Provinces,
     ImmutableArray<Link> Neighbors, uint? Upwind = null, int RidgeBlockPercent = 0,
     int AtlanticExposurePercent = 0, bool Monsoon = false, bool LouisianaCoast = false, int NewWetDayMm10 = 0,
-    string? StationName = null);
+    string? StationName = null)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PhysicalSurface? Physical { get; init; }
+}
 public sealed record NormalSeries(string Id, ImmutableArray<MonthlyNormal> Months);
 public sealed record InputBinding(string ProducerId, string InputKind, string Scope, string LayerId);
 
@@ -70,7 +74,13 @@ public sealed record DecayingField : EnvironmentLayer
     public ImmutableArray<Deposit> Initial { get; init; } = [];
 }
 
-public sealed record AirCrossing(uint A, uint B, int BlockPercent, int LiftMetres);
+public sealed record AirCrossing(uint A, uint B, int BlockPercent, int LiftMetres)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? CrestM { get; init; }
+
+    public int Ascent(int elevationM) => CrestM is { } crest ? Math.Max(0, crest - elevationM) : LiftMetres;
+}
 
 public sealed record SimulationSettings
 {
@@ -86,6 +96,8 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
     public int? GridColumns { get; init; }
     public SimulationSettings Simulation { get; init; } = new();
     public ImmutableArray<AirCrossing> Crossings { get; init; } = [];
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public ImmutableArray<SurfaceMaterial> Materials { get; init; }
     private static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -97,7 +109,12 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
         Converters = { new JsonStringEnumConverter<ThermalSurface>(JsonNamingPolicy.CamelCase, false) },
     };
 
-    public static EnvironmentMap Load(string path)
+    public static EnvironmentMap Load(string path) => new(Read(path), path);
+
+    internal string Fingerprint() => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+        JsonSerializer.SerializeToUtf8Bytes(this, Json)));
+
+    public static ImmutableArray<SurfaceMaterial> ReadMaterials(string path)
     {
         using var file = File.OpenRead(path);
         JsonDocument document;
@@ -110,10 +127,48 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
             throw new InvalidDataException($"{path}: {e.Message}", e);
         }
         using (document)
-            return Parse(document, path);
+        {
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException($"{path}: expected an array of materials.");
+            var materials = ImmutableArray.CreateBuilder<SurfaceMaterial>(document.RootElement.GetArrayLength());
+            foreach (var item in document.RootElement.EnumerateArray())
+            {
+                var id = item.ValueKind == JsonValueKind.Object && item.TryGetProperty("id", out var key) ? key.ToString() : "?";
+                try
+                {
+                    materials.Add(item.Deserialize<SurfaceMaterial>(Json)
+                        ?? throw new InvalidDataException($"{path}: null material."));
+                }
+                catch (JsonException e)
+                {
+                    throw new InvalidDataException($"{path}: material '{id}' {e.Path}: {e.Message}", e);
+                }
+            }
+            var library = materials.MoveToImmutable();
+            SurfaceMaterial.Validate(library, path);
+            return library;
+        }
     }
 
-    internal static EnvironmentMap Parse(JsonDocument document, string path)
+    public static EnvironmentProfile Read(string path)
+    {
+        using var file = File.OpenRead(path);
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(file);
+        }
+        catch (JsonException e)
+        {
+            throw new InvalidDataException($"{path}: {e.Message}", e);
+        }
+        using (document)
+            return Read(document, path);
+    }
+
+    internal static EnvironmentMap Parse(JsonDocument document, string path) => new(Read(document, path), path);
+
+    private static EnvironmentProfile Read(JsonDocument document, string path)
     {
         if (document.RootElement.ValueKind == JsonValueKind.Object &&
             document.RootElement.TryGetProperty("layers", out var layers) && layers.ValueKind == JsonValueKind.Array)
@@ -124,29 +179,39 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
         }
         try
         {
-            return new EnvironmentMap(document.Deserialize<EnvironmentProfile>(Json)
-                ?? throw new InvalidDataException("Empty profile."), path);
+            return document.Deserialize<EnvironmentProfile>(Json)
+                ?? throw new InvalidDataException("Empty profile.");
         }
         catch (JsonException e)
         {
             var id = "";
-            if (e.Path?.StartsWith("$.layers[", StringComparison.Ordinal) == true &&
-                e.Path.IndexOf(']') is var end && end > 9 &&
-                int.TryParse(e.Path.AsSpan(9, end - 9), out var i) &&
-                document.RootElement.GetProperty("layers")[i] is { ValueKind: JsonValueKind.Object } layer &&
-                layer.TryGetProperty("id", out var name))
-                id = name.ToString();
+            foreach (var collection in new[] { "layers", "materials" })
+            {
+                var prefix = $"$.{collection}[";
+                if (e.Path?.StartsWith(prefix, StringComparison.Ordinal) == true &&
+                    e.Path.IndexOf(']') is var end && end > prefix.Length &&
+                    int.TryParse(e.Path.AsSpan(prefix.Length, end - prefix.Length), out var i) &&
+                    document.RootElement.GetProperty(collection)[i] is { ValueKind: JsonValueKind.Object } item &&
+                    item.TryGetProperty("id", out var name))
+                    id = name.ToString();
+            }
             throw new InvalidDataException($"{path}: {id} {e.Path}: {e.Message}", e);
         }
     }
 }
 
 internal sealed record BodyMap(uint Id, ImmutableArray<ClimateCell> Cells, ImmutableArray<WeatherRegion> Regions,
-    ImmutableArray<EnvironmentLayer> Layers, bool HasGulf, ImmutableArray<AirCrossing> Crossings);
+    ImmutableArray<EnvironmentLayer> Layers, bool HasGulf, ImmutableArray<AirCrossing> Crossings,
+    ImmutableArray<SurfaceMaterial> Materials, SurfaceMaterial? Ocean);
 
 /// <summary>Validated, immutable topology shared by simulations and local static views.</summary>
 public sealed class EnvironmentMap
 {
+    public bool HasNormals { get; }
+    public bool Planetary => ProfileHash != null;
+    internal string? ProfileHash { get; }
+    public ImmutableArray<AirCrossing> Crossings { get; }
+    public ClimateCell Cell(uint cellId) => Cells[cellId];
     public string WorldId { get; }
     public ImmutableArray<uint> Stations { get; }
     public ImmutableArray<uint> WeatherCells { get; }
@@ -171,15 +236,22 @@ public sealed class EnvironmentMap
             if (!ok) throw new InvalidDataException($"{file}: invalid {field}.");
         }
 
-        Require(profile.Version == 1 && !string.IsNullOrWhiteSpace(profile.WorldId), "version/worldId");
+        Require(profile.Version is 1 or 2 && !string.IsNullOrWhiteSpace(profile.WorldId), "version/worldId");
+        var planetary = profile.Version == 2;
+        Crossings = profile.Crossings;
         WorldId = profile.WorldId;
+        HasNormals = !profile.Normals.IsDefaultOrEmpty;
         Simulation = profile.Simulation ?? throw new InvalidDataException($"{file}: missing simulation settings.");
         Require(Simulation.ClimateBaseline || Simulation.PhysicsFirst, "simulation: select at least one climate model");
-        Require(!profile.Cells.IsDefaultOrEmpty && !profile.Normals.IsDefaultOrEmpty &&
+        Require(!planetary || !Simulation.ClimateBaseline && profile.GridColumns != null, "planetary simulation requires physics only and gridColumns");
+        Require(!profile.Cells.IsDefaultOrEmpty && !profile.Normals.IsDefault && (planetary || HasNormals) &&
             !profile.Layers.IsDefault && !profile.Bindings.IsDefault, "cells/normals/layers/bindings");
         Require(profile.Cells.All(c => c != null) && profile.Layers.All(l => l != null) &&
             profile.Normals.All(n => n != null) && profile.Bindings.All(b => b != null), "null entry");
         var normals = new Dictionary<string, ImmutableArray<MonthlyNormal>>(StringComparer.Ordinal);
+        var materials = planetary ? SurfaceMaterial.Validate(profile.Materials, file) : null;
+        Require(!planetary || profile.Materials.Count(m => m.Ocean) == 1, "expected one ocean material");
+        Require(planetary || profile.Materials.IsDefault, "materials require version 2");
         foreach (var n in profile.Normals)
             Require(!string.IsNullOrWhiteSpace(n.Id) && normals.TryAdd(n.Id, n.Months) && !n.Months.IsDefault && n.Months.Length == 12 &&
                 n.Months.All(m => m.PrecipitationMm10 is >= 0 and <= 100_000 && m.TemperatureC10 is >= -1000 and <= 600),
@@ -195,9 +267,10 @@ public sealed class EnvironmentMap
                 Cells.TryGetValue(edge.B, out var b) && a.BodyId == b.BodyId && !a.Neighbors.IsDefault &&
                 !b.Neighbors.IsDefault && a.Neighbors.Any(n => n.CellId == edge.B) && b.Neighbors.Any(n => n.CellId == edge.A)
                 && edge.BlockPercent is >= 0 and <= 100 && edge.LiftMetres is >= 0 and <= 9000 &&
+                (planetary ? edge.CrestM is >= 0 and <= 9000 && edge.LiftMetres == 0 : edge.CrestM == null) &&
                 edges.Add((Math.Min(edge.A, edge.B), Math.Max(edge.A, edge.B))), $"crossing {edge}");
         }
-        var earth = WorldId == "world_admin1";
+        var earth = !planetary && WorldId == "world_admin1";
         _columns = earth ? 192 : profile.GridColumns ?? 0;
         Require(profile.GridColumns is null or >= 3 && (!earth || profile.GridColumns is null or 192), "gridColumns");
         WeatherCells = _columns > 0 ? [.. Cells.Keys.Order()] : [];
@@ -230,15 +303,27 @@ public sealed class EnvironmentMap
         {
             var id = $"cell {cell.CellId}";
             bool Linked(uint other) => other != cell.CellId && Cells.TryGetValue(other, out var c) && c.BodyId == cell.BodyId;
-            Require(cell.AreaM2 > 0 && !string.IsNullOrWhiteSpace(cell.Region) && normals.ContainsKey(cell.Normal),
+            Require(cell.AreaM2 > 0 && !string.IsNullOrWhiteSpace(cell.Region) &&
+                (HasNormals ? cell.Normal != null && normals.ContainsKey(cell.Normal) : cell.Normal == null),
                 $"{id} areaM2/region/normal");
+            Require(planetary == (cell.Physical != null), $"{id} physical");
+            if (cell.Physical is { } physical)
+            {
+                Require(physical.LandFractionE6 is >= 0 and <= Climate.One && physical.ElevationM is >= 0 and <= 9000 &&
+                    (physical.LandFractionE6 > 0 || physical.ElevationM == 0) && physical.Surface == cell.Surface,
+                    $"{id} physical landFractionE6/elevationM/surface");
+                Require(!string.IsNullOrWhiteSpace(physical.MaterialId) &&
+                    materials!.TryGetValue(physical.MaterialId, out var material) &&
+                    material.Ocean == (physical.LandFractionE6 == 0), $"{id} physical.materialId '{physical.MaterialId}'");
+            }
             Require(cell.LatitudeE6 is >= -90_000_000 and <= 90_000_000 && cell.LongitudeE6 is >= -180_000_000 and <= 180_000_000 &&
                 Enum.IsDefined(cell.Surface), $"{id} latitudeE6/longitudeE6/surface");
             Require(cell.NewWetDayMm10 is >= 0 and <= 100_000 && cell.RidgeBlockPercent is >= 0 and <= 100 &&
                 cell.AtlanticExposurePercent is >= 0 and <= 100, $"{id} newWetDayMm10/ridgeBlockPercent/atlanticExposurePercent");
             Require(!cell.Neighbors.IsDefault && (cell.Upwind is not { } upwind || Linked(upwind)) && cell.Neighbors.All(n => Linked(n.CellId) && n.Weight > 0)
                 && cell.Neighbors.DistinctBy(n => n.CellId).Count() == cell.Neighbors.Length, $"{id} upwind/neighbors");
-            Require(!cell.Provinces.IsDefault && (!cell.Provinces.IsEmpty || cell.Surface == ThermalSurface.Ocean) &&
+            Require(!cell.Provinces.IsDefault && (planetary || !cell.Provinces.IsEmpty || cell.Surface == ThermalSurface.Ocean) &&
+                (cell.Physical?.LandFractionE6 != 0 || cell.Provinces.IsEmpty) &&
                 cell.Provinces.All(p => p.ProvinceId > 0 && p.AreaM2 > 0) &&
                 cell.Provinces.Sum(p => (decimal)p.AreaM2) <= cell.AreaM2 &&
                 cell.Provinces.DistinctBy(p => p.ProvinceId).Count() == cell.Provinces.Length, $"{id} provinces/areaM2");
@@ -294,7 +379,7 @@ public sealed class EnvironmentMap
                     Require(f.Cadence == "daily" && f.CapacityUnitsPerCell > 0 && f.DecayE6 is >= 0 and <= Climate.One &&
                         f.SpreadE6 is >= 0 and <= Climate.One, $"{id} cadence/capacityUnitsPerCell/decayE6/spreadE6");
                     Require(f.BasinAggregation is null or "coastalAreaMean" && (f.AtCapacity.StormRiskE6 == 0 ||
-                        (f.BasinAggregation != null && Cells.Values.Any(c => f.Includes(c) && c.LouisianaCoast))),
+                        (!planetary && f.BasinAggregation != null && Cells.Values.Any(c => f.Includes(c) && c.LouisianaCoast))),
                         $"{id} stormRiskE6/basinAggregation");
                     Require(!f.Initial.IsDefault && f.Initial.All(d => d.Units > 0 && Cells.TryGetValue(d.CellId, out var cell) && f.Includes(cell))
                         && f.Initial.DistinctBy(d => d.CellId).Count() == f.Initial.Length, $"{id} initial");
@@ -317,16 +402,22 @@ public sealed class EnvironmentMap
         {
             var cells = group.OrderBy(c => c.CellId).ToImmutableArray();
             var indices = cells.Select((c, i) => (c.CellId, i)).ToDictionary(x => x.CellId, x => x.i);
-            var regions = cells.Select(c => new WeatherRegion(c.StationName ?? c.Region, normals[c.Normal],
+            var regions = cells.Select(c => planetary
+                ? new WeatherRegion(c.StationName ?? c.Region, c.Normal == null ? [] : normals[c.Normal],
+                    LongitudeE6: c.LongitudeE6, LatitudeE6: c.LatitudeE6, Surface: c.Surface)
+                : new WeatherRegion(c.StationName ?? c.Region, normals[c.Normal!],
                 c.Upwind is { } u ? indices[u] : -1, c.RidgeBlockPercent, c.AtlanticExposurePercent, c.Monsoon,
                 c.LouisianaCoast, c.LongitudeE6, c.LatitudeE6, c.Surface, c.NewWetDayMm10)).ToImmutableArray();
             return new BodyMap(group.Key, cells, regions,
                 [.. layers.Values.Where(l => l.BodyId == group.Key).OrderBy(l => l.Id, StringComparer.Ordinal)],
-                profile.GridColumns == null || cells.Any(c => c.LouisianaCoast),
-                [.. profile.Crossings.Where(e => indices.ContainsKey(e.A))]);
+                !planetary && (profile.GridColumns == null || cells.Any(c => c.LouisianaCoast)),
+                [.. profile.Crossings.Where(e => indices.ContainsKey(e.A))],
+                planetary ? [.. cells.Select(c => materials![c.Physical!.MaterialId])] : [],
+                planetary ? profile.Materials.Single(m => m.Ocean) : null);
         })];
         Locations = Bodies.SelectMany((b, body) => b.Cells.Select((c, index) => (c.CellId, body, index)))
             .ToFrozenDictionary(x => x.CellId, x => (x.body, x.index));
+        if (planetary) ProfileHash = profile.Fingerprint();
     }
 
     public string LabelKey(string sourceId) => Layers[sourceId].LabelKey;
@@ -334,18 +425,42 @@ public sealed class EnvironmentMap
     /// <summary>Area-weighted normal, not a weather observation. January is month 1.</summary>
     public MonthlyNormal ProvinceNormal(uint provinceId, int month)
     {
+        if (!HasNormals) throw new InvalidOperationException("Reference normals unavailable.");
         ArgumentOutOfRangeException.ThrowIfLessThan(month, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(month, 12);
-        long area = 0;
-        Int128 heat = 0, precipitation = 0;
-        foreach (var (cell, weight) in Provinces[provinceId])
+        var mean = ProvinceMean(provinceId, cell =>
         {
             var normal = Region(cell).Months[month - 1];
+            return (normal.TemperatureC10, normal.PrecipitationMm10);
+        });
+        return new(mean.TemperatureC10, mean.PrecipitationMm10);
+    }
+
+    public (int TemperatureC10, int PrecipitationMm10) ProvinceWeather(uint provinceId, int[] temperature, int[] precipitation)
+    {
+        ArgumentNullException.ThrowIfNull(temperature);
+        ArgumentNullException.ThrowIfNull(precipitation);
+        if (temperature.Length != WeatherCells.Length || precipitation.Length != WeatherCells.Length || WeatherCells.IsEmpty)
+            throw new InvalidDataException("Weather grid does not match the local map.");
+        return ProvinceMean(provinceId, cell =>
+        {
+            var i = Locations[cell].Index;
+            return (temperature[i], precipitation[i]);
+        });
+    }
+
+    private (int TemperatureC10, int PrecipitationMm10) ProvinceMean(uint provinceId, Func<uint, (int Heat, int Water)> read)
+    {
+        long area = 0;
+        Int128 heat = 0, water = 0;
+        foreach (var (cell, weight) in Provinces[provinceId])
+        {
+            var sample = read(cell);
             area += weight;
-            heat += (Int128)normal.TemperatureC10 * weight;
-            precipitation += (Int128)normal.PrecipitationMm10 * weight;
+            heat += (Int128)sample.Heat * weight;
+            water += (Int128)sample.Water * weight;
         }
-        return new((int)Climate.Round(heat, area), (int)Climate.Round(precipitation, area));
+        return ((int)Climate.Round(heat, area), (int)Climate.Round(water, area));
     }
 
     internal InputBinding Validate(EnvironmentalInput line)

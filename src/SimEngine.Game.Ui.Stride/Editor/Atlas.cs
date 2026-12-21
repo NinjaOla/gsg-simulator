@@ -15,6 +15,8 @@ internal sealed class Atlas : IDisposable
     internal const int Width = 360 * PixelsPerDegree;
     internal const int Height = Width / 2;
     private readonly int[] _states = new int[Width * Height];
+    private Geometry? _land;
+    private bool[]? _mask;
     private readonly int[] _cells = new int[Width * Height];
     private readonly Color[] _pixels = new Color[Width * Height];
     private readonly List<double>[] _rows = Enumerable.Range(0, Height).Select(_ => new List<double>()).ToArray();
@@ -98,12 +100,20 @@ internal sealed class Atlas : IDisposable
 
     public int StateAt(double lon, double lat) => _states[Pixel(lon, lat)];
     public int CellAt(double lon, double lat) => _cells[Pixel(lon, lat)];
+    public bool IsLand(double lon, double lat) => _mask?[Pixel(lon, lat)] == true;
 
     public void Redraw(WorldProject project, Scenario scenario, PaintTool tool, int selected,
         int layer, EnvironmentModel? preview, bool flat, EditChanges? edit, bool physicsView = false)
     {
         var initial = _lastStates.IsDefault;
         Geography(project.States, edit);
+        if (!ReferenceEquals(_land, project.PhysicalLand))
+        {
+            _land = project.PhysicalLand;
+            _mask = _land == null ? null : new bool[Width * Height];
+            if (_land != null) Rasterize(_land, (start, count) => Array.Fill(_mask!, true, start, count));
+            _damage.UnionWith(Enumerable.Range(0, TileCount));
+        }
         _damage.UnionWith(_temporary);
         _temporary.Clear();
         float Opacity(EditLayer key)
@@ -167,6 +177,7 @@ internal sealed class Atlas : IDisposable
             var mask = effect?.CellIds?.ToHashSet();
             tints = [.. profile.Cells.Select(c => tool switch
             {
+                PaintTool.Climate or PaintTool.Weather when c.Physical != null => GlobeSurface.PhysicalTint(c.Physical),
                 PaintTool.Climate => GlobeSurface.ClimateTint(c.Region),
                 PaintTool.Weather when crossings.Contains(c.CellId) => Color.Gold,
                 PaintTool.Weather => c.Monsoon ? new Color(73, 197, 188) : c.RidgeBlockPercent > 0 ?
@@ -203,6 +214,7 @@ internal sealed class Atlas : IDisposable
             var above = i < Width ? i : i - Width;
             var state = _states[i];
             var color = state < 0 ? Water : colors[state];
+            if (state < 0 && _mask?[i] == true) color = Color.Lerp(Water, landColor, land);
             if (overlay > 0 && _cells[i] >= 0)
             {
                 color = Color.Lerp(color, tints[_cells[i]], overlay * (state < 0 ? 0.6f : 0.86f));
@@ -216,6 +228,8 @@ internal sealed class Atlas : IDisposable
         }
         _upload.UnionWith(_damage);
         _damage.Clear();
+        if (tool == PaintTool.Weather && profile?.Version == 2 && overlay > 0)
+            HighlightLinks(profile, profile.Crossings.Select(e => (e.A, e.B)), flat);
     }
 
     private static int DisplayIndex(int i, bool flat) => !flat ? i :
@@ -233,19 +247,40 @@ internal sealed class Atlas : IDisposable
         _upload.Add(TileAt(i));
     }
 
-    public void Outline(IReadOnlyList<Coordinate> points, bool flat)
+    public void HighlightLinks(EnvironmentProfile profile, IEnumerable<(uint A, uint B)> links, bool flat)
+    {
+        var cells = profile.Cells.ToDictionary(c => c.CellId);
+        foreach (var (a, b) in links)
+        {
+            var left = cells[a];
+            var right = cells[b];
+            var lon = left.LongitudeE6 / 1e6 + Math.IEEERemainder((right.LongitudeE6 - left.LongitudeE6) / 1e6, 360) / 2;
+            var lat = (left.LatitudeE6 + right.LatitudeE6) / 2e6;
+            var half = 180d / profile.GridColumns!.Value;
+            var dx = left.LongitudeE6 == right.LongitudeE6 ? half : 0;
+            var dy = dx == 0 ? half : 0;
+            Line(new(lon - dx, Math.Max(-90, lat - dy)), new(lon + dx, Math.Min(90, lat + dy)), flat);
+        }
+    }
+
+    public void Outline(IReadOnlyList<Coordinate> points, bool flat, bool close = true)
     {
         for (var i = 0; i < points.Count; i++)
         {
             var a = points[i];
-            var b = points[(i + 1) % points.Count];
-            var dx = Math.IEEERemainder(b.X - a.X, 360);
-            var dy = b.Y - a.Y;
-            var steps = 1 + (int)(Math.Max(Math.Abs(dx), Math.Abs(dy)) * Width / 360);
-            for (var j = 0; j < steps; j++)
-                Mark(Pixel(a.X + dx * j / steps, a.Y + dy * j / steps), flat);
-            Highlight(ClimateGrid.Brush(a.X, a.Y, 0.7), flat);
+            var b = !close && i == points.Count - 1 ? a : points[(i + 1) % points.Count];
+            Line(a, b, flat);
+            Highlight(ClimateGrid.Brush(Math.IEEERemainder(a.X, 360), a.Y, 0.7), flat);
         }
+    }
+
+    private void Line(Coordinate a, Coordinate b, bool flat)
+    {
+        var dx = Math.IEEERemainder(b.X - a.X, 360);
+        var dy = b.Y - a.Y;
+        var steps = 1 + (int)(Math.Max(Math.Abs(dx), Math.Abs(dy)) * Width / 360);
+        for (var j = 0; j < steps; j++)
+            Mark(Pixel(a.X + dx * j / steps, a.Y + dy * j / steps), flat);
     }
 
     public void Upload(CommandList commands)

@@ -3,6 +3,13 @@ using SimEngine.WorldEditor;
 
 switch (args)
 {
+    case ["planetary", var id, var radius, var columns, var file]:
+        WorldProject.CreatePlanetary(id, int.Parse(radius, CultureInfo.InvariantCulture),
+            int.Parse(columns, CultureInfo.InvariantCulture)).Save(file);
+        break;
+    case ["divide", var file]:
+        Divide.Create().Save(file);
+        break;
     case ["new", var id, var radius, var columns, var file]:
         WorldProject.Create(id, int.Parse(radius, CultureInfo.InvariantCulture),
             int.Parse(columns, CultureInfo.InvariantCulture)).Save(file);
@@ -14,7 +21,7 @@ switch (args)
         Console.WriteLine(PackExporter.Export(WorldProject.Load(file), output, root.FirstOrDefault()));
         break;
     default:
-        Console.Error.WriteLine("new ID RADIUS_KM COLUMNS FILE | fork SCENARIO ID FILE | export FILE OUTPUT [WORLDS_ROOT]");
+        Console.Error.WriteLine("new|planetary ID RADIUS_KM COLUMNS FILE | divide FILE | fork SCENARIO ID FILE | export FILE OUTPUT [WORLDS_ROOT]");
         return 2;
 }
 return 0;

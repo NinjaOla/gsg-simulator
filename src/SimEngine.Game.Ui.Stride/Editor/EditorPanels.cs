@@ -71,7 +71,15 @@ internal sealed partial class WorldEditorScene
             var path = PackExporter.Export(_world, Path.Combine(Path.GetDirectoryName(_path) ?? "", _output));
             _message.Text = $"Exported {path}";
         });
-        if (_tool is PaintTool.Land or PaintTool.Ocean or PaintTool.States or PaintTool.Climate or PaintTool.Weather or PaintTool.Effects)
+        if (RangeTool)
+        {
+            Pair(left, "Back one", () =>
+            {
+                if (_vertices.Count > 0) _vertices.RemoveAt(_vertices.Count - 1);
+                _dirty = true;
+            }, "Apply", () => Edit(_world.DrawRange(_scenario, _vertices, _edgeLift, _edgeBlock)));
+        }
+        else if (_tool is PaintTool.Land or PaintTool.Ocean or PaintTool.States or PaintTool.Climate or PaintTool.Weather or PaintTool.Effects)
         {
             Button(left, _polygon ? "Use brush" : "Draw polygon", () =>
             {
@@ -107,14 +115,16 @@ internal sealed partial class WorldEditorScene
                 else if (_tool == PaintTool.Climate) ClimatePanel(right);
                 else if (_tool == PaintTool.Weather)
                 {
-                    Dropdown(right, "Weather preset", Winds.Length, _wind, i => Winds[i], i => _wind = i);
-                    if ((WindInput)_wind is WindInput.EastEdge or WindInput.NorthEdge)
+                    if (!RangeTool) Dropdown(right, "Weather preset", Winds.Length, _wind, i => Winds[i], i => _wind = i);
+                    if (RangeTool || (WindInput)_wind is WindInput.EastEdge or WindInput.NorthEdge)
                     {
                         var block = Field(right, "Cross-flow blocking %", _edgeBlock.ToString(CultureInfo.InvariantCulture));
-                        var lift = Field(right, "Lift (metres)", _edgeLift.ToString(CultureInfo.InvariantCulture));
+                        var lift = Field(right, RangeTool ? "Crest above sea level (m)" : "Lift (metres)", _edgeLift.ToString(CultureInfo.InvariantCulture));
                         Button(right, "Set edge brush", () =>
                             (_edgeBlock, _edgeLift) = (Number(block, 0, 100), Number(lift, 0, 9000)));
-                        Label(right, "Physics only. Paint the chosen edge of each cell. Set both to 0 to erase. Gold marks edge owners.");
+                        Label(right, RangeTool
+                            ? "Set the brush, then click a line across links and Apply. Gold shows ridges. Set both to 0 to reset crossed edges to generated relief."
+                            : "Physics only. Paint the chosen edge of each cell. Set both to 0 to erase. Gold marks edge owners.");
                     }
                     else Label(right, "Paint wind, monsoon or 85% ridge blocking. Each stroke replaces the previous wind zone.");
                     Button(right, "Mark report cells", () => SelectTool(PaintTool.Reports));
@@ -268,7 +278,7 @@ internal sealed partial class WorldEditorScene
         int Columns() => Number(cols, 0, 360);
         Pair(p, "New globe", () => New(WorldProject.Create(id.Text, Radius(), Columns())), "Resize", () =>
             Edit(_world with { RadiusKm = Radius(), RebuildGrid = true }));
-        Button(p, "Replace climate grid", () =>
+        Pair(p, "New planetary", () => New(WorldProject.CreatePlanetary(id.Text, Radius(), Columns())), "Replace grid", () =>
         {
             Edit(_world.ReplaceGrid(_scenario, Columns()));
             _message.Text = "Replaced climate, report cells and effects in this scenario. Undo to restore.";
@@ -332,6 +342,12 @@ internal sealed partial class WorldEditorScene
 
     private void StatesPanel(StackPanel p)
     {
+        if (_world.Planetary && _tool == PaintTool.Land)
+            Button(p, _unassigned ? "Mask only (unassigned)" : "Mask + state", () =>
+            {
+                _unassigned = !_unassigned;
+                _refresh = true;
+            });
         var state = _world.States[_state];
         StateDropdown(p);
         var name = Field(p, "State name", state.Name);
@@ -359,6 +375,7 @@ internal sealed partial class WorldEditorScene
         {
             PaintTool.Ocean => "Erase land from any state. Paint inside an island to make a lake.",
             PaintTool.States => "Paint existing land into this state. Coastlines stay fixed.",
+            _ when _world.Planetary && _unassigned => "Add physical land without changing state boundaries.",
             _ => "Paint into this state, including over water. Overlapping land changes state.",
         });
         Label(p, "Shift-click to pick a state. Right drag to orbit. Wheel to zoom.");
@@ -396,6 +413,36 @@ internal sealed partial class WorldEditorScene
 
     private void ClimatePanel(StackPanel p)
     {
+        if (_world.Planetary)
+        {
+            Label(p, "Physics only / Earth-like", 18);
+            Label(p, "Blue ocean, green land, tan highlands. * = override. Open water uses the ocean material.");
+            var materials = Profile.Materials.Where(m => !m.Ocean).ToArray();
+            _material = Math.Min(_material, materials.Length - 1);
+            Dropdown(p, "Land material", materials.Length, _material, i => materials[i].Id, i => _material = i);
+            var m = materials[_material];
+            Label(p, $"Soil {m.SoilCapacityMm} mm / roots {m.RootAccessFactor} / evaporation {m.EvaporationFactor}");
+            Label(p, $"Albedo {m.Albedo} / drag {m.WindDrag} / {m.HeatCapacityJm2K} J/m2/K");
+            var elevation = Field(p, "Regional elevation (m)", _elevation.ToString(CultureInfo.InvariantCulture));
+            Button(p, "Paint elevation", () => Select(SurfaceBrush.Elevation), _surfaceBrush == SurfaceBrush.Elevation);
+            Button(p, "Paint material", () => Select(SurfaceBrush.Material), _surfaceBrush == SurfaceBrush.Material);
+            Button(p, "Reset to generated", () => Select(SurfaceBrush.Reset), _surfaceBrush == SurfaceBrush.Reset);
+            var path = Field(p, "Import material library", "materials.json");
+            Button(p, "Add materials", () =>
+            {
+                var library = EnvironmentProfile.ReadMaterials(path.Text);
+                if (library.Any(item => item.Ocean || Profile.Materials.Any(existing => existing.Id == item.Id)))
+                    throw new InvalidDataException("Import unique land material IDs only.");
+                Change(Profile with { Materials = Profile.Materials.AddRange(library) });
+            });
+            void Select(SurfaceBrush brush)
+            {
+                _elevation = Number(elevation, 0, 9000);
+                _surfaceBrush = brush;
+                _refresh = true;
+            }
+            return;
+        }
         var settings = Profile.Simulation;
         Label(p, "Simulation settings - climate models");
         Button(p, $"Climate baseline: {(settings.ClimateBaseline ? "on" : "off")}", () =>
@@ -502,7 +549,7 @@ internal sealed partial class WorldEditorScene
             _physicsView = physics;
             _dirty = true;
         }
-        var seed = Field(p, "Seed", (_options?.Seed ?? 7).ToString(CultureInfo.InvariantCulture));
+        var seed = Field(p, "Seed", (_options?.Seed ?? (_world.Planetary ? 42UL : 7UL)).ToString(CultureInfo.InvariantCulture));
         var days = Field(p, "Days after start", (_options?.Days ?? 365).ToString(CultureInfo.InvariantCulture));
         Pair(p, "With effects", () => Preview(true), "Without", () => Preview(false));
         Button(p, "Rebuild all", () => { _atlas.Invalidate(); SetWorld(true); });

@@ -32,6 +32,16 @@ public sealed class WeatherCommand : ICommand
                 AnsiConsole.WriteLine($"Weather is disabled for {province.Name}.");
                 return;
             }
+            if (map.Planetary && summary.Grid is { } grid)
+            {
+                var day = map.ProvinceWeather(id.Value, grid.TemperatureC10, grid.PrecipitationMm10);
+                AnsiConsole.WriteLine($"{province.Name}: {summary.Date:yyyy-MM-dd} mean {day.TemperatureC10 / 10m:F1} C, precipitation {day.PrecipitationMm10 / 10m:F1} mm.");
+            }
+            if (!map.HasNormals)
+            {
+                AnsiConsole.WriteLine("Monthly normals unavailable.");
+                return;
+            }
             AnsiConsole.WriteLine($"{province.Name}: {region}. Monthly normals (mean C, precipitation mm):");
             for (var month = 1; month <= 12; month++)
             {
@@ -65,7 +75,8 @@ public sealed class WeatherCommand : ICommand
                     $"noise {source.VariabilityE6 / 10000m}%, evaporation {source.EvaporationE6 / 10000m}%, " +
                     $"storm risk {source.StormRiskE6 / 10000m}%{(source.Saturated ? " (saturated)" : "")}");
             }
-            AnsiConsole.WriteLine($"  Normal {(s.TemperatureC10 - s.ReferenceDepartureC10) / 10m} C, maritime {s.MaritimeC10 / 10m} C, " +
+            var reference = s.ReferenceDepartureC10 is { } departure ? $"{(s.TemperatureC10 - departure) / 10m} C" : "unavailable";
+            AnsiConsole.WriteLine($"  Normal {reference}, maritime {s.MaritimeC10 / 10m} C, " +
                 $"applied shift {s.AppliedShiftMC} mC, anomaly {s.AnomalyC10 / 10m} C -> {s.TemperatureC10 / 10m} C.");
             AnsiConsole.WriteLine($"  Wet odds {s.BaseChanceE6 / 10000m}% -> {s.WetChanceE6 / 10000m}% (draw {s.RollE6 / 10000m}%). " +
                 $"Intensity x{s.IntensityE6 / 1000000m}, noise x{s.VariabilityE6 / 1000000m}, evaporation x{s.EvaporationE6 / 1000000m}.");

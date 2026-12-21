@@ -6,7 +6,7 @@ namespace SimEngine.Game.Weather;
 public sealed record SourceReading(string Id, string LabelKey, DateOnly Effective, long Input, string Unit,
     Climate Contribution, bool Saturated);
 public sealed record ClimateReport(DateOnly Date, uint CellId, WeatherDay Day, WeatherObservation Observation,
-    ImmutableArray<SourceReading> Sources, Climate Raw, WeatherFactors Applied, int ReferenceDepartureC10);
+    ImmutableArray<SourceReading> Sources, Climate Raw, WeatherFactors Applied, int? ReferenceDepartureC10);
 
 internal sealed class BodyState
 {
@@ -29,7 +29,7 @@ internal sealed class BodyState
         Layers = [.. body.Layers.Select(rule => new LayerState(rule, body, start))];
         _local = Layers.Any(l => l.Rule.Region != null || l.Rule.CellIds != null || l.Rule is DecayingField)
             ? new WeatherFactors[body.Cells.Length] : [];
-        _coastalArea = body.Cells.Where(c => c.LouisianaCoast).Sum(c => c.AreaM2);
+        _coastalArea = body.Materials.IsEmpty ? body.Cells.Where(c => c.LouisianaCoast).Sum(c => c.AreaM2) : 0;
     }
 
     internal void Step(EnvironmentMap map, IEventBus? events)
@@ -48,7 +48,7 @@ internal sealed class BodyState
                     var index = map.Locations[id].Index;
                     var value = LayerState.Strength(field, m.Units);
                     _fields[index] = _fields.GetValueOrDefault(index) + value;
-                    if (Body.Cells[index].LouisianaCoast)
+                    if (_coastalArea > 0 && Body.Cells[index].LouisianaCoast)
                         coastal += (Int128)value.StormRiskE6 * Body.Cells[index].AreaM2;
                 }
                 if (coastal != 0) basinRisk = checked(basinRisk + Climate.Round(coastal, _coastalArea));

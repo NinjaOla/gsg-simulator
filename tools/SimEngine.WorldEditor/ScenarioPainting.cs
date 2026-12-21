@@ -1,3 +1,4 @@
+using NetTopologySuite.Geometries;
 using SimEngine.Game.Weather;
 
 namespace SimEngine.WorldEditor;
@@ -6,6 +7,47 @@ public enum WindInput { FromWest, FromEast, Monsoon, RainShadow, EastEdge, North
 
 public sealed partial record WorldProject
 {
+    public WorldProject PaintSurface(int scenario, IEnumerable<int> indices, string? materialId, int? elevationM)
+    {
+        ArgumentNullException.ThrowIfNull(indices);
+        var profile = EditableProfile(scenario, LayerKind.Climate);
+        if (profile.Version != 2 || elevationM is < 0 or > 9000 ||
+            materialId != null && !profile.Materials.Any(m => !m.Ocean && m.Id == materialId))
+            throw new InvalidDataException("Choose a planetary land material and elevation in 0..9000 m.");
+        var current = Scenarios[scenario];
+        var edits = current.Overrides.ToDictionary(o => o.CellId);
+        foreach (var i in indices)
+        {
+            var id = profile.Cells[i].CellId;
+            if (materialId == null && elevationM == null) edits.Remove(id);
+            else
+            {
+                var prior = edits.GetValueOrDefault(id);
+                edits[id] = new(id, materialId ?? prior?.MaterialId, elevationM ?? prior?.ElevationM);
+            }
+        }
+        return SetScenario(scenario, current with { Overrides = [.. edits.Values.OrderBy(o => o.CellId)] });
+    }
+
+    public WorldProject DrawRange(int scenario, IReadOnlyList<Coordinate> path, int crestM, int blockPercent)
+    {
+        var profile = EditableProfile(scenario, LayerKind.Weather);
+        if (profile.Version != 2 || crestM is < 0 or > 9000 || blockPercent is < 0 or > 100)
+            throw new InvalidDataException("Use a planetary grid, 0..9000 m crest and 0..100% blocking.");
+        var links = PlanetaryGrid.CrossedLinks(profile, path);
+        if (links.Count == 0) throw new InvalidDataException("The line did not cross any neighbour links.");
+        var edges = profile.Crossings.ToDictionary(e => PlanetaryGrid.Pair(e.A, e.B));
+        foreach (var (a, b) in links)
+        {
+            if (crestM == 0 && blockPercent == 0) edges.Remove((a, b));
+            else edges[(a, b)] = new(a, b, blockPercent, 0) { CrestM = crestM };
+        }
+        return SetScenario(scenario, Scenarios[scenario] with
+        {
+            Environment = profile with { Crossings = [.. edges.OrderBy(e => e.Key).Select(e => e.Value)] },
+        });
+    }
+
     public WorldProject ToggleStation(int scenario, uint id)
     {
         var profile = EditableProfile(scenario, LayerKind.Stations);
@@ -18,6 +60,7 @@ public sealed partial record WorldProject
     {
         ArgumentNullException.ThrowIfNull(indices);
         var profile = EditableProfile(scenario, LayerKind.Climate);
+        if (profile.Version == 2) throw new InvalidDataException("Use the planetary surface brush.");
         var preset = profile.Normals[normal].Id;
         var region = profile.Cells.FirstOrDefault(sample => sample.Normal == preset)?.Region ?? preset;
         var cells = profile.Cells.ToBuilder();
@@ -39,6 +82,7 @@ public sealed partial record WorldProject
     {
         ArgumentNullException.ThrowIfNull(indices);
         var profile = EditableProfile(scenario, LayerKind.Weather);
+        if (profile.Version == 2) throw new InvalidDataException("Use the planetary range tool.");
         var columns = profile.GridColumns!.Value;
         if (wind is WindInput.EastEdge or WindInput.NorthEdge)
         {

@@ -11,10 +11,12 @@ internal sealed class GlobePickScript : SyncScript
 {
     public required CameraComponent Camera { get; init; }
     public required GeoJsonProvinceIndex ProvinceIndex { get; init; }
+    public GeoJsonProvinceIndex? PhysicalLand { get; init; }
     public required GlobeOrbitCameraController Orbit { get; init; }
     public UIElement? MapModes { get; set; }
     public (uint Id, string Name)? SelectedProvince { get; private set; }
     public (double Longitude, double Latitude)? SelectedLocation { get; private set; }
+    public bool OnLand { get; private set; }
 
     public override void Update()
     {
@@ -59,6 +61,7 @@ internal sealed class GlobePickScript : SyncScript
         var result = ProvinceIndex.Lookup(lon, lat);
         SelectedLocation = (lon, lat);
         SelectedProvince = result.IsInside && uint.TryParse(result.Id, out var id) ? (id, result.Name) : null;
+        OnLand = result.IsInside || PhysicalLand?.Lookup(lon, lat).IsInside == true;
 
         var mode = result.IsInside ? "inside" : "nearest";
         var message =
