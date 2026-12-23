@@ -1,4 +1,4 @@
-﻿<Solution>
+<Solution>
   <Configurations>
     <Platform Name="Any CPU" />
     <Platform Name="x64" />
@@ -55,5 +55,11 @@
     <Project Path="tools/SimEngine.MpSpike/SimEngine.MpSpike.csproj" />
     <Project Path="tools/SimEngine.WorldEditor/SimEngine.WorldEditor.csproj" />
     <Project Path="tools/SimEngine.WorldGen/SimEngine.WorldGen.csproj" />
+  </Folder>
+  <Folder Name="/tools/WeatherSim/" />
+  <Folder Name="/tools/WeatherSim/src/">
+    <Project Path="tools/WeatherSim/src/WeatherSim.Core/WeatherSim.Core.csproj" />
+    <Project Path="tools/WeatherSim/src/WeatherSim.Proofs/WeatherSim.Proofs.csproj" />
+    <Project Path="tools/WeatherSim/src/WeatherSim.Web/WeatherSim.Web.csproj" />
   </Folder>
 </Solution>
