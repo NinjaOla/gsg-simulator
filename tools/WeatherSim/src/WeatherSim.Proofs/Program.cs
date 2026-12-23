@@ -1,0 +1,73 @@
+using WeatherSim;
+using WeatherSim.Proofs;
+
+// dotnet run -c Release --project src/WeatherSim.Proofs            quick proofs, about a minute
+// dotnet run -c Release --project src/WeatherSim.Proofs -- full    also re-runs Earth with one cause removed at a time
+// dotnet run -c Release --project src/WeatherSim.Proofs -- full sinking    only that rerun (seasons, mountains, ghats, sinking or currents)
+// dotnet run -c Release --project src/WeatherSim.Proofs -- spinup 6 out.state    makes a new starting state
+var report = new Report();
+switch (args.FirstOrDefault() ?? "quick")
+{
+    case "quick":
+        QuickProofs.Run(report);
+        ClimateProofs.Baseline(report);
+        break;
+    case "full":
+        QuickProofs.Run(report);
+        ClimateProofs.Baseline(report);
+        ClimateProofs.Counterfactuals(report, args.Skip(1).FirstOrDefault());
+        break;
+    case "spinup":
+        SpinUp.Run(int.Parse(args[1]), args[2], args.Skip(3).FirstOrDefault());
+        return 0;
+    default:
+        Console.WriteLine("Use: quick, full, or spinup <years> <file>");
+        return 2;
+}
+return report.Finish();
+
+namespace WeatherSim.Proofs
+{
+    public sealed class Report
+    {
+        int _passed, _failed;
+
+        public void Title(string text) => Console.WriteLine($"\n{text}\n{new string('-', text.Length)}");
+        public void Note(string text) => Console.WriteLine($"     {text}");
+        public void Check(string claim, bool ok, string evidence)
+        {
+            if (ok) _passed++; else _failed++;
+            Console.WriteLine($"{(ok ? "PASS" : "FAIL")} {claim}\n     {evidence}");
+        }
+        public int Finish()
+        {
+            Console.WriteLine($"\n{_passed} passed, {_failed} failed");
+            return _failed == 0 ? 0 : 1;
+        }
+    }
+
+    public static class SpinUp
+    {
+        /// <summary>Runs from still air to a settled climate. Currents get extra passes, because real gyres take decades to form.</summary>
+        public static void Run(int years, string file, string? from)
+        {
+            var sim = new Simulation();
+            if (from != null) sim.World.Load(from);
+            Layers.OceanLayer.SpinUpFactor = 8;
+            var end = sim.World.Clock.Now.AddYears(years);
+            while (sim.World.Clock.Now < end)
+            {
+                sim.RunDays(Math.Min(30, (end - sim.World.Clock.Now).TotalDays));
+                var w = sim.World;
+                Console.WriteLine($"{w.Clock.Now:yyyy-MM-dd}  air {Grid.SphereGrid.GlobalMean(c => w.AirT[c]) - 273.15f:F1} C  rain {Grid.SphereGrid.GlobalMean(c => w.Climate.Rain[w.Clock.Now.AddDays(-1).Month - 1][c]):F2} mm/day");
+                w.Save(file + ".partial");        // so a long run can be picked up again
+            }
+            // Finish on 1 January and stamp it with the usual start date.
+            while (sim.World.Clock.Now.Day != 1 || sim.World.Clock.Now.Month != 1 || sim.World.Clock.Now.Hour != 0) sim.Tick();
+            sim.World.SetDate(new SimOptions().Start);
+            sim.World.Save(file);
+            File.Delete(file + ".partial");
+            Console.WriteLine($"Saved {file}, {new FileInfo(file).Length / 1e6:F1} MB");
+        }
+    }
+}

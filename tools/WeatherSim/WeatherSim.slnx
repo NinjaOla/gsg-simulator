@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WeatherSim.Core/WeatherSim.Core.csproj" />
+    <Project Path="src/WeatherSim.Proofs/WeatherSim.Proofs.csproj" />
+    <Project Path="src/WeatherSim.Web/WeatherSim.Web.csproj" />
+  </Folder>
+</Solution>
