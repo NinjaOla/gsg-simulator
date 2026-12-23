@@ -1,0 +1,202 @@
+using WeatherSim.Geography;
+using WeatherSim.Grid;
+using static WeatherSim.Grid.SphereGrid;
+
+namespace WeatherSim;
+
+/// <summary>
+/// The whole state of the planet as flat arrays. Layers read and write this; nothing else is shared.
+/// Air fields are [level][field index], level 0 at the top. Surface fields are [cell] or [tile].
+/// </summary>
+public sealed class World
+{
+    /// <summary>Level edges as a fraction of surface pressure. The lowest level is roughly the lowest 850 m. Eight levels are the fewest that give storm tracks at the right latitude.</summary>
+    public static readonly float[] Edge = [0f, 0.09f, 0.19f, 0.31f, 0.46f, 0.62f, 0.77f, 0.90f, 1f];
+    public static readonly int Levels = Edge.Length - 1;
+    public static readonly float[] Thick = new float[Levels];   // share of the air mass in each level
+    public static readonly float[] Mid = new float[Levels];     // mid-level pressure fraction
+    /// <summary>Exner function of a level = ExnerK[k] * (ps/p0)^kappa. T = theta * Exner.</summary>
+    public static readonly float[] ExnerK = new float[Levels];
+
+    /// <summary>Can be swapped while running, to switch rotation, seasons or currents on and off.</summary>
+    public SimOptions Options { get; set; }
+    /// <summary>Speed of rotation, 1 = Earth's. Follows <see cref="SimOptions.Rotation"/> over ten days so the air can adjust.</summary>
+    public float Spin { get; internal set; }
+    public readonly SimClock Clock;
+    public readonly Terrain Terrain;
+
+    // --- air ---
+    public readonly float[][] U = Field3D(), V = Field3D();     // wind on cell faces, m/s (U eastward, V northward)
+    public readonly float[][] Theta = Field3D();                // potential temperature, K
+    public readonly float[][] Q = Field3D();                    // specific humidity, kg/kg
+    public readonly float[] Ps = new float[FieldSize];          // surface pressure, Pa
+    public readonly float[] ExnerS = new float[FieldSize];      // (ps/p0)^kappa
+    public readonly float[] GroundPhi = new float[Cells];       // terrain height x gravity
+    /// <summary>Fraction of the momentum contrast across the edge below level k that turbulence mixes away per hour.</summary>
+    public readonly float[][] Mixing = Field3D();
+
+    // --- sun and sky ---
+    public readonly float[] SunNow = new float[Cells];          // mean cos(zenith) over this hour; 0 at night
+    public readonly float[] SunTop = new float[Cells];          // sunlight arriving at the top of the air, W/m2
+    public readonly float[] SunGround = new float[Cells];       // sunlight reaching the ground, W/m2 (before reflection)
+    public readonly float[] SkyGlow = new float[Cells];         // infrared from the sky to the ground, W/m2
+    public readonly float[] HeatOut = new float[Cells];         // infrared escaping to space, W/m2
+    public readonly float[] SunReflected = new float[Cells];    // sunlight sent back to space, W/m2
+    public readonly float[] Cloud = new float[Cells];           // total cloud cover 0..1
+    public readonly float[] ConvCloud = new float[Cells];
+
+    // --- surface, per cell ---
+    public readonly float[] Albedo = new float[Cells], SurfaceT = new float[Cells];
+    /// <summary>Surface infrared emission averaged over tiles, W/m2.</summary>
+    public readonly float[] GroundGlow = new float[Cells];
+    public readonly float[] AirT = new float[Cells];            // 2 m air temperature, K
+    public readonly float[] StressX = new float[Cells], StressY = new float[Cells]; // wind drag on the surface, N/m2
+    /// <summary>Share of the lowest level's momentum lost to surface friction per hour.</summary>
+    public readonly float[] Friction = new float[Cells];
+    public readonly float[] Sensible = new float[Cells], Evaporation = new float[Cells]; // W/m2, mm/h
+    public readonly float[] Rain = new float[Cells], Snow = new float[Cells];       // mm water this hour
+
+    // --- surface, per tile ---
+    public readonly float[] SkinT, SoilT, SoilWater, SnowPack, Greenness, TileAirT, TileRain, TileSnow;
+
+    // --- sea ---
+    public readonly float[] SeaT = new float[FieldSize];        // mixed-layer temperature, K
+    public readonly float[] DeepT = new float[FieldSize];       // thermocline layer below it, K
+    public readonly float[] SeaU = new float[FieldSize], SeaV = new float[FieldSize]; // upper-ocean current, faces
+    public readonly float[] SeaDepth = new float[FieldSize];    // thickness of the warm upper ocean, m
+    public readonly float[] DriftU = new float[FieldSize], DriftV = new float[FieldSize]; // surface = current + wind drift
+    public readonly float[] StressDayX = new float[Cells], StressDayY = new float[Cells];
+    public readonly float[] Ice = new float[Cells], IceT = new float[Cells], IceHeat = new float[Cells]; // m, K, J/m2 owed
+
+    public readonly Climate Climate = new();
+
+    static World()
+    {
+        for (int k = 0; k < Levels; k++)
+        {
+            Thick[k] = Edge[k + 1] - Edge[k];
+            ExnerK[k] = (MathF.Pow(Edge[k + 1], Physics.Kappa + 1) - MathF.Pow(Edge[k], Physics.Kappa + 1)) / ((Physics.Kappa + 1) * Thick[k]);
+            Mid[k] = MathF.Pow(ExnerK[k], 1 / Physics.Kappa);
+        }
+    }
+
+    public World(SimOptions options)
+    {
+        Options = options;
+        Spin = options.Rotation ? 1 : 0;
+        Clock = new SimClock(options.Start);
+        Terrain = new Terrain(options);
+        int n = Terrain.TileCount;
+        SkinT = new float[n]; SoilT = new float[n]; SoilWater = new float[n]; SnowPack = new float[n];
+        Greenness = new float[n]; TileAirT = new float[n]; TileRain = new float[n]; TileSnow = new float[n];
+        ColdStart();
+    }
+
+    static float[][] Field3D()
+    {
+        var a = new float[Levels][];
+        for (int k = 0; k < Levels; k++) a[k] = new float[FieldSize];
+        return a;
+    }
+
+    public float ThetaToT(int k, int f) => Theta[k][f] * ExnerK[k] * ExnerS[f];
+    public float WindEast(int k, int f) => 0.5f * (U[k][f] + U[k][f - 1]);
+    public float WindNorth(int k, int f) => 0.5f * (V[k][f] + V[k][f - Stride]);
+    public float SeaEast(int f) => 0.5f * (SeaU[f] + SeaU[f - 1] + DriftU[f] + DriftU[f - 1]);
+    public float SeaNorth(int f) => 0.5f * (SeaV[f] + SeaV[f - Stride] + DriftV[f] + DriftV[f - Stride]);
+    public float Precip(int c) => Rain[c] + Snow[c];
+
+    /// <summary>Still air, no weather, temperature that depends only on latitude and height. Everything else must emerge.</summary>
+    void ColdStart()
+    {
+        var rng = new Random(Options.Seed);
+        for (int j = 0; j < NY; j++)
+        {
+            float sin2 = MathF.Pow(MathF.Sin(Lat[j]), 2), absLat = MathF.Abs(LatDeg(j));
+            float seaLevelT = 300f - 42f * MathF.Pow(sin2, 1.15f);
+            for (int i = 0; i < NX; i++)
+            {
+                int c = C(i, j), f = F(i, j);
+                float z = Terrain.Height[c];
+                GroundPhi[c] = z * Physics.Gravity;
+                // Pressure in balance with the temperature profile below, so the air starts at rest over mountains too.
+                Ps[f] = 101000f * MathF.Pow(1 - 0.19f * Physics.Gravity * z / (Physics.Rd * seaLevelT), 1 / 0.19f);
+                ExnerS[f] = MathF.Pow(Ps[f] / Physics.P0, Physics.Kappa);
+                for (int k = 0; k < Levels; k++)
+                {
+                    float p = Mid[k] * Ps[f];
+                    float t = MathF.Max(seaLevelT * MathF.Pow(p / 101000f, 0.19f), 205f);
+                    t += (float)(rng.NextDouble() - 0.5) * 0.5f;
+                    Theta[k][f] = t / (ExnerK[k] * ExnerS[f]);
+                    Q[k][f] = 0.7f * Mid[k] * Physics.Qsat(t, p);
+                }
+                SeaT[f] = MathF.Max(301f - 33f * MathF.Pow(sin2, 0.95f), Physics.SeaFreezing);
+                // Water below the mixed layer: warm under the subtropics, near freezing at the poles.
+                DeepT[f] = MathF.Max(273.15f + 17f * MathF.Exp(-MathF.Pow(absLat / 43f, 4)) + 4f * (1 - sin2) - 1.5f, 271.6f);
+                SeaDepth[f] = 500f;
+                Ice[c] = seaLevelT < 262f && !Terrain.IsLand[c] ? 1f : 0f;
+                IceT[c] = 265f;
+                AirT[c] = SurfaceT[c] = seaLevelT;
+                for (int t = Terrain.TileStart[c]; t < Terrain.TileStart[c + 1]; t++)
+                {
+                    float tt = seaLevelT - 0.0065f * Terrain.TileHeight[t];
+                    SkinT[t] = SoilT[t] = TileAirT[t] = tt;
+                    SoilWater[t] = 120f; Greenness[t] = 0.7f;
+                    SnowPack[t] = Terrain.TileIsIceSheet[t] ? 10000f : tt < 262 ? 50f : 0f;
+                    if (Terrain.TileIsIceSheet[t]) SkinT[t] = SoilT[t] = MathF.Min(tt, 270f);
+                }
+                Albedo[c] = 0.15f;
+                GroundGlow[c] = Physics.StefanBoltzmann * MathF.Pow(seaLevelT, 4);
+            }
+        }
+        FillHalo(Ps); FillHalo(ExnerS); FillHalo(SeaT); FillHalo(DeepT); FillHalo(SeaDepth);
+        for (int k = 0; k < Levels; k++) { FillHalo(Theta[k]); FillHalo(Q[k]); }
+    }
+
+    IEnumerable<float[]> SavedArrays()
+    {
+        foreach (var set in new[] { U, V, Theta, Q }) foreach (var a in set) yield return a;
+        foreach (var a in new[] { Ps, ExnerS, Cloud, ConvCloud, Albedo, SurfaceT, GroundGlow, AirT, Rain, Snow, SkinT, SoilT, SoilWater,
+                     SnowPack, Greenness, TileAirT, SeaT, DeepT, SeaU, SeaV, SeaDepth, DriftU, DriftV, StressDayX, StressDayY, Ice, IceT, IceHeat })
+            yield return a;
+        foreach (var a in Climate.SavedArrays()) yield return a;
+    }
+
+    public void SetDate(DateTime utc) => Clock.Now = utc;
+
+    /// <summary>Writes a restart file. Half precision plus an offset per array keeps it small enough to ship.</summary>
+    public void Save(string path)
+    {
+        using var w = new BinaryWriter(new System.IO.Compression.BrotliStream(File.Create(path), System.IO.Compression.CompressionLevel.Optimal));
+        w.Write(0x57534D31); w.Write(Clock.Now.Ticks); w.Write(Terrain.TileCount); w.Write(Levels); w.Write(Climate.DaysRecorded);
+        foreach (var a in SavedArrays())
+        {
+            float lo = a.Min(), hi = a.Max(), scale = hi > lo ? (hi - lo) / 65535f : 1;
+            w.Write(lo); w.Write(scale);
+            var hiBytes = new byte[a.Length]; var loBytes = new byte[a.Length]; ushort prev = 0;
+            for (int i = 0; i < a.Length; i++)
+            {
+                ushort v = (ushort)Math.Clamp((a[i] - lo) / scale + 0.5f, 0, 65535), d = (ushort)(v - prev);
+                prev = v; hiBytes[i] = (byte)(d >> 8); loBytes[i] = (byte)d;
+            }
+            w.Write(hiBytes); w.Write(loBytes);
+        }
+    }
+
+    public void Load(string path)
+    {
+        using var r = new BinaryReader(new System.IO.Compression.BrotliStream(File.OpenRead(path), System.IO.Compression.CompressionMode.Decompress));
+        if (r.ReadInt32() != 0x57534D31) throw new InvalidDataException($"{path} is not a WeatherSim state file.");
+        var now = new DateTime(r.ReadInt64(), DateTimeKind.Utc);
+        if (r.ReadInt32() != Terrain.TileCount || r.ReadInt32() != Levels)
+            throw new InvalidDataException($"{path} was saved with a different grid or terrain.");
+        Climate.DaysRecorded = r.ReadInt32();
+        foreach (var a in SavedArrays())
+        {
+            float lo = r.ReadSingle(), scale = r.ReadSingle();
+            var hiBytes = r.ReadBytes(a.Length); var loBytes = r.ReadBytes(a.Length); ushort prev = 0;
+            for (int i = 0; i < a.Length; i++) { prev = (ushort)(prev + (hiBytes[i] << 8 | loBytes[i])); a[i] = lo + prev * scale; }
+        }
+        Clock.Now = now;
+    }
+}

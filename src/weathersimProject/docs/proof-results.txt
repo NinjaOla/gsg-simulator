@@ -1,0 +1,110 @@
+
+Sun, latitude and seasons
+-------------------------
+PASS Oslo has the right day length on 21 June
+     18 h 49 min simulated, 18 h 49 min in the almanac
+PASS Oslo has the right day length on 21 December
+     5 h 53 min simulated, 5 h 54 min in the almanac
+PASS Quito has the right day length on 21 June
+     12 h 07 min simulated, 12 h 07 min in the almanac
+PASS Tromso has the right day length on 21 June
+     24 h 00 min simulated, 24 h 00 min in the almanac
+PASS Tromso has the right day length on 21 December
+     0 h 00 min simulated, 0 h 00 min in the almanac
+PASS Oslo gets far more sun in June than in December
+     476 against 25 W/m2, averaged over the day
+PASS At the equinox the equator gets the most sun
+     437, 377 and 215 W/m2 at 0, 30 and 60 degrees
+
+Coriolis effect
+---------------
+PASS Air circles a northern low anticlockwise
+     +7.7 m/s after two days (positive = anticlockwise)
+PASS Air circles a southern low clockwise
+     -7.7 m/s
+PASS Without rotation the air does not circle at all
+     -+0.00 and +0.00 m/s
+
+Gulf Stream and Kuroshio, from wind and rotation alone
+------------------------------------------------------
+PASS Gulf Stream: the sea runs poleward in a narrow jet by the western shore
+     0.10 m/s off the south-eastern US, at most 0.01 m/s in the eastern half of the basin
+PASS Gulf Stream: the lopsidedness goes when the Coriolis effect is the same at every latitude
+     0.05 m/s in the west and 0.05 m/s in the east
+PASS Kuroshio: the sea runs poleward in a narrow jet by the western shore
+     0.17 m/s off southern Japan, at most 0.01 m/s in the eastern half of the basin
+PASS Kuroshio: the lopsidedness goes when the Coriolis effect is the same at every latitude
+     0.07 m/s in the west and 0.05 m/s in the east
+PASS Water sinking in the far north speeds up the Gulf Stream
+     0.21 m/s after six years, against 0.10 from wind alone
+PASS The Kuroshio, in the other ocean, hardly notices
+     0.18 m/s, against 0.17
+
+One simulated year of Earth
+---------------------------
+     World average: 15.9 C, 3.9 mm of rain a day. Observed: about 14 to 15 C and 2.7 mm.
+PASS Trade winds blow from the east on both sides of the equator
+     -2.3 m/s at 15 N, -3.2 m/s at 15 S (negative = from the east)
+PASS Westerlies blow at middle latitudes
+     +1.2 m/s at 48 N, +1.9 m/s at 48 S. Observed: about 2 and 6, so they are too weak here
+
+Monsoons
+--------
+PASS South Asia with its seas has a wet summer and a dry winter
+     6.9 mm/day in summer, 2.5 in winter
+PASS West Africa has a wet summer and a dry winter
+     5.6 mm/day in summer, 0.5 in winter
+PASS Northern Australia has a wet summer and a dry winter
+     7.1 mm/day in summer, 2.3 in winter
+     On Indian land alone the contrast is too weak: 2.6 mm/day in summer and 2.2 in winter. Observed: roughly 7 and under 1.
+PASS The wind over the Arabian Sea turns around
+     January from the north-east at 7.6 m/s, July from the south-west at 4.8 m/s
+     601 cells meet both the rain test and the wind test for a monsoon.
+
+Mountains and rain
+------------------
+PASS The Norwegian coast is much wetter than the land behind the mountains
+     2691 mm a year in western Norway, 1013 mm in Sweden at the same latitude
+PASS The Himalaya and Tibet leave a desert behind them
+     1492 mm a year on the southern slopes, 450 mm in the Taklamakan
+
+Currents driven by the simulation's own winds
+---------------------------------------------
+PASS Gulf Stream is there
+     0.18 m/s poleward off the south-eastern US, at most 0.01 m/s in the eastern half of the basin
+PASS Kuroshio is there
+     0.11 m/s poleward off southern Japan, at most 0.03 m/s in the eastern half of the basin
+
+Same 14 months without a tilted axis
+------------------------------------
+PASS The South Asian monsoon disappears
+     summer minus winter rain: -0.3 mm/day, against +4.5 with seasons
+PASS Monsoon regions shrink worldwide
+     42 cells, against 601 with seasons
+
+Same 14 months with every mountain range flattened
+--------------------------------------------------
+PASS Norway's wet coast and dry lee side even out
+     the coast gets 1.1 times the rain of the lee side, against 2.7 with mountains
+FAIL Rain reaches the Taklamakan
+     479 mm a year, against 450 with mountains
+     South Asian summer rain: 5.4 mm/day, against 6.9 with mountains.
+
+Same 14 months without sinking water in the North Atlantic
+----------------------------------------------------------
+     Where the water sinks is an assumption in the model. The effects below are not.
+NOTE The Gulf Stream has not slowed yet after 14 months; it needs years (see the six-year check above)
+     0.19 m/s, against 0.18 with sinking
+PASS Norwegian winters turn colder
+     -4.7 C from December to February, against -2.0 with sinking
+
+Same 14 months with ocean currents stopped
+------------------------------------------
+PASS The sea along the Gulf Stream cools
+     18.7 C, against 19.7 with currents
+PASS The sea along the Kuroshio cools
+     18.6 C, against 20.2 with currents
+PASS The equatorial Pacific loses its cold tongue
+     28.5 C, against 24.8 with currents
+
+33 passed, 1 failed

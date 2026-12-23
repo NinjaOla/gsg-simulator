@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WeatherSim</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav id="layers" aria-label="Map layers"></nav>
+<main>
+  <div id="stage">
+    <canvas id="map" tabindex="0" aria-label="World weather map. Click a place to inspect it. Scroll to zoom, drag to move."></canvas>
+    <canvas id="flow" aria-hidden="true"></canvas>
+    <div id="tip" role="status"></div>
+    <div id="legend"><div id="legendTitle"></div><canvas id="ramp" width="260" height="10"></canvas><div id="ticks"></div></div>
+  </div>
+  <section id="bar" aria-label="Time">
+    <div id="clock"><strong id="date">Starting</strong><span id="time"></span></div>
+    <button id="play">Pause</button>
+    <button id="step" title="Advance one hour">+1 hour</button>
+    <label>Speed
+      <select id="speed">
+        <option value="1">1 hour per second</option><option value="6" selected>6 hours per second</option>
+        <option value="24">1 day per second</option><option value="100000">As fast as possible</option>
+      </select></label>
+    <label class="check"><input type="checkbox" id="showIso" checked> Pressure lines</label>
+    <label class="check"><input type="checkbox" id="showFlow" checked> Flow</label>
+    <label class="check"><input type="checkbox" id="showNight" checked> Night</label>
+    <label class="check"><input type="checkbox" id="showCells"> Cells</label>
+    <span id="global"></span>
+  </section>
+</main>
+<aside>
+  <section id="place"></section>
+  <section id="whatif"></section>
+</aside>
+<script src="app.js" type="module"></script>
+</body>
+</html>
