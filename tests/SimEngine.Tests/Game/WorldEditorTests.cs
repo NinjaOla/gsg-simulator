@@ -220,6 +220,59 @@ public sealed class WorldEditorTests : IDisposable
     }
 
     [Fact]
+    public void WorldMaterialIsSharedButOnlyPaintedScenariosUseItAfterExport()
+    {
+        var world = WorldProject.CreatePlanetary("biomes", columns: 8)
+            .Paint(ClimateGrid.Outline([new(-60, -5), new(15, -5), new(15, 55), new(-60, 55)]), 1)
+            .CloneScenario(0, "control");
+        var material = SurfaceMaterial.EarthLike[0] with
+        {
+            Id = "white.sand", LabelKey = "material.white.sand", Albedo = 0.8, SoilCapacityMm = 45,
+            HeatCapacityJm2K = 4_000_000, RootAccessFactor = 0.1, EvaporationFactor = 0.25, WindDrag = 0.2,
+        };
+        var edits = new WorldEdits(world);
+        edits.Apply(world.AddMaterial(material));
+        Assert.True(edits.Undo());
+        Assert.Throws<InvalidDataException>(() => edits.Current.PaintSurface(0, [11], material.Id, null));
+        Assert.True(edits.Redo());
+        edits.Apply(edits.Current.PaintSurface(0, [11], material.Id, null));
+        var path = Path.Combine(_temp.FullName, "biomes.world.json");
+        edits.Current.Save(path);
+        var reopened = WorldProject.Load(path);
+        var pack = PackExporter.Export(reopened, _temp.FullName);
+        foreach (var scenario in reopened.Scenarios)
+        {
+            var asset = WorldCatalog.ValidateStagedPack(pack, scenario.Id);
+            Assert.Contains(material, asset.ReadEnvironment()!.Materials);
+            var map = asset.LoadEnvironment()!;
+            var expected = scenario.Id == "control" ? SurfaceMaterial.EarthLike[0] : material;
+            Assert.Equal(expected.Id, map.Cell(12).Physical!.MaterialId);
+            var model = new EnvironmentModel(map, scenario.StartDate, 42, detailedHeat: true);
+            model.AdvanceTo(scenario.StartDate.AddDays(1));
+            Assert.Equal(expected.HeatCapacityJm2K, model.Heat(12)!.Value.Budget!.Value.CapacityJm2K, 5);
+        }
+    }
+
+    [Fact]
+    public void WorldMaterialCreationRejectsInvalidOrConflictingDefinitionsBeforeEditing()
+    {
+        var material = SurfaceMaterial.EarthLike[0] with { Id = "forest" };
+        var world = WorldProject.CreatePlanetary("first", columns: 8).CloneScenario(0, "second");
+        Assert.Throws<InvalidDataException>(() => WorldProject.Create("legacy").AddMaterial(material));
+        Assert.Throws<InvalidDataException>(() => world.AddMaterial(SurfaceMaterial.EarthLike[1]));
+        Assert.Throws<InvalidDataException>(() => world.AddMaterial(material with { Id = "bad id" }));
+        Assert.Throws<InvalidDataException>(() => world.AddMaterial(material with { WindDrag = double.NaN }));
+        Assert.Throws<InvalidDataException>(() => world.AddMaterial(material with { HeatCapacityJm2K = 1000 }));
+        var second = world.Scenarios[1];
+        var conflict = world.SetScenario(1, second with { Environment = second.Environment!.AddLandMaterials([material]) });
+        Assert.Throws<InvalidDataException>(() => conflict.AddMaterial(material));
+        Assert.DoesNotContain(material, conflict.Scenarios[0].Environment!.Materials);
+        var edits = new WorldEdits(world);
+        edits.SetDisplay(new(new(LayerKind.Climate, second.Id), Locked: true));
+        Assert.Throws<InvalidDataException>(() => edits.Current.AddMaterial(material));
+    }
+
+    [Fact]
     public void ActivePackMaterialsParticipateInValidationAndTheContentHash()
     {
         var project = WorldProject.CreatePlanetary("materials", columns: 8)

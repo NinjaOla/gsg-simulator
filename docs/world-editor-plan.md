@@ -158,6 +158,20 @@ provinces or a new weather simulator.
 The [M3 editor, playable pack and locator](../examples/divide/README.md) are available
 in development builds. Open an existing planetary project or create one with
 `dotnet run --project tools/SimEngine.WorldEditor -- planetary my-world 6371 24 my-world.world.json`.
+In a preset-based project, **World → Materials → New planetary globe** starts a
+separate blank world with the same radius, without converting the current one.
+
+In a planetary project, **World → Materials** searches the active scenario's
+library by ID or label key. Select a land material as a template and choose
+**New land material**. Enter a unique ID, adjust albedo, heat capacity,
+evaporation, wind drag, soil capacity and root access, then choose **Create**.
+The label key defaults to `material.<id>`. Copies retain thermal effects and
+leave inherited materials untouched. The new definition is added to every
+scenario in one undoable edit; their Climate layers must be visible and unlocked.
+**Paint material** switches to the Climate brush for the current scenario only.
+Open water keeps its single ocean material. Save and export include the new
+material without a separate library file.
+
 **Climate → Planet settings** controls the solar cycle. **Preview → Air / Surface**
 compares the two temperatures without changing the project. **Preview → Wind +
 precipitation** draws daily wind arrows over rain plus snow. Inspect either

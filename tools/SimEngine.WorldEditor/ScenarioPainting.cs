@@ -7,6 +7,19 @@ public enum WindInput { FromWest, FromEast, Monsoon, RainShadow, EastEdge, North
 
 public sealed partial record WorldProject
 {
+    public WorldProject AddMaterial(SurfaceMaterial material)
+    {
+        ArgumentNullException.ThrowIfNull(material);
+        if (!Planetary) throw new InvalidDataException("Surface materials require a planetary world.");
+        var scenarios = Scenarios.ToBuilder();
+        for (var i = 0; i < scenarios.Count; i++)
+        {
+            var profile = EditableProfile(i, LayerKind.Climate);
+            scenarios[i] = scenarios[i] with { Environment = profile.AddLandMaterials([material]) };
+        }
+        return this with { Scenarios = scenarios.MoveToImmutable() };
+    }
+
     public WorldProject PaintSurface(int scenario, IEnumerable<int> indices, string? materialId, int? elevationM)
     {
         ArgumentNullException.ThrowIfNull(indices);

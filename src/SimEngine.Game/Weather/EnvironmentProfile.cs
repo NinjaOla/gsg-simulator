@@ -134,6 +134,31 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
 
     public static EnvironmentMap Load(string path) => new(Read(path), path);
 
+    public EnvironmentProfile AddLandMaterials(ImmutableArray<SurfaceMaterial> additions)
+    {
+        if (Version != 2 || Materials.IsDefaultOrEmpty)
+            throw new InvalidDataException("Surface materials require a planetary world.");
+        if (additions.IsDefaultOrEmpty || additions.Any(m => m == null || m.Ocean))
+            throw new InvalidDataException("Add one or more land materials. Open water uses the existing ocean material.");
+        var updated = this with { Materials = Materials.AddRange(additions), InitialClimate = null };
+        updated.ValidateMaterials(WorldId);
+        return updated;
+    }
+
+    internal Dictionary<string, SurfaceMaterial> ValidateMaterials(string file)
+    {
+        var library = SurfaceMaterial.Validate(Materials, file);
+        if (Materials.Count(m => m.Ocean) != 1) throw new InvalidDataException($"{file}: expected one ocean material.");
+        foreach (var material in Materials)
+        {
+            if (Planet == null && material.Effects != null)
+                throw new InvalidDataException($"{file}: material '{material.Id}' effects require planet.");
+            if (Planet != null && material.HeatCapacityJm2K < 2_000_000)
+                throw new InvalidDataException($"{file}: material '{material.Id}' heatCapacityJm2K must be at least 2000000 for daily heat.");
+        }
+        return library;
+    }
+
     internal string Fingerprint() => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
         JsonSerializer.SerializeToUtf8Bytes(this, Json)));
 
@@ -330,15 +355,7 @@ public sealed class EnvironmentMap
         Require(profile.Cells.All(c => c != null) && profile.Layers.All(l => l != null) &&
             profile.Normals.All(n => n != null) && profile.Bindings.All(b => b != null), "null entry");
         var normals = new Dictionary<string, ImmutableArray<MonthlyNormal>>(StringComparer.Ordinal);
-        var materials = planetary ? SurfaceMaterial.Validate(profile.Materials, file) : null;
-        Require(!planetary || profile.Materials.Count(m => m.Ocean) == 1, "expected one ocean material");
-        if (planetary)
-            foreach (var material in profile.Materials)
-            {
-                Require(Planet != null || material.Effects == null, $"material '{material.Id}' effects require planet");
-                Require(Planet == null || material.HeatCapacityJm2K >= 2_000_000,
-                    $"material '{material.Id}' heatCapacityJm2K must be at least 2000000 for daily heat");
-            }
+        var materials = planetary ? profile.ValidateMaterials(file) : null;
         Require(planetary || profile.Materials.IsDefault, "materials require version 2");
         foreach (var n in profile.Normals)
             Require(!string.IsNullOrWhiteSpace(n.Id) && normals.TryAdd(n.Id, n.Months) && !n.Months.IsDefault && n.Months.Length == 12 &&

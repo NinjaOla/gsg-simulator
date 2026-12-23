@@ -28,8 +28,9 @@ internal sealed partial class WorldEditorScene
     private Action? _browseProjects;
     private int _layerPage;
     private readonly TextBlock _progress = new();
-    private enum HeatPanel { None, Planet, Land, Ocean, Field }
+    private enum HeatPanel { None, Planet, Land, Ocean, Field, Materials, NewMaterial }
     private HeatPanel _heatPanel;
+    private int _libraryIndex;
 
     private void Layout()
     {
@@ -103,6 +104,7 @@ internal sealed partial class WorldEditorScene
         }
         Label(right, _showLayers ? "Layers" : _tool.ToString(), 22);
         if (_showLayers) LayersPanel(right);
+        else if (_heatPanel is HeatPanel.Materials or HeatPanel.NewMaterial) WorldPanel(right);
         else if (_heatPanel != HeatPanel.None && _world.Planetary) ThermalPanel(right);
         else switch (_tool)
         {
@@ -239,6 +241,17 @@ internal sealed partial class WorldEditorScene
 
     private void WorldPanel(StackPanel p)
     {
+        if (_heatPanel is HeatPanel.Materials or HeatPanel.NewMaterial)
+        {
+            MaterialsPanel(p, (newId, radius, columns) =>
+            {
+                CheckNewId(newId, WorldCatalog.Browse());
+                Open(WorldProject.CreatePlanetary(newId, radius, columns), NewPath(newId));
+                _libraryIndex = 0;
+                OpenHeat(HeatPanel.Materials);
+            });
+            return;
+        }
         if (_baselines is { } catalog)
         {
             var source = catalog[_baseline];
@@ -312,10 +325,14 @@ internal sealed partial class WorldEditorScene
             Open(WorldProject.Create(newId, Radius(), Columns()), NewPath(newId));
         }, "Resize", () =>
             Edit(_world with { RadiusKm = Radius(), RebuildGrid = true }));
-        Button(p, "Replace grid", () =>
+        Pair(p, "Replace grid", () =>
         {
             Edit(_world.ReplaceGrid(_scenario, Columns()));
             _message.Text = "Replaced climate, report cells and effects in this scenario. Undo to restore.";
+        }, "Materials", () =>
+        {
+            _libraryIndex = 0;
+            OpenHeat(HeatPanel.Materials);
         });
         var name = Field(p, "Scenario name", Current.Name);
         var date = Field(p, "Start date", Current.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
@@ -505,6 +522,72 @@ internal sealed partial class WorldEditorScene
         Label(p, "Shift-click or search for a state to select it without changing ownership.");
     }
 
+    private void MaterialsPanel(StackPanel panel, Action<string, int, int> createPlanet)
+    {
+        var library = _world.Planetary ? Profile.Materials : SurfaceMaterial.EarthLike;
+        var selected = library[_libraryIndex];
+        if (_heatPanel == HeatPanel.NewMaterial)
+        {
+            var template = selected.Ocean ? SurfaceMaterial.EarthLike[0] : selected;
+            Label(panel, $"New land material from {template.Id}", 18);
+            var id = Field(panel, "Unique ID", "");
+            var label = Field(panel, "Label key (optional)", "");
+            EditText Value(string name, double value) => Field(panel, name, value.ToString(CultureInfo.InvariantCulture));
+            var albedo = Value("Albedo (0..1)", template.Albedo);
+            var capacity = Value("Heat capacity (J/m2/K)", template.HeatCapacityJm2K);
+            var evaporation = Value("Evaporation (0..3)", template.EvaporationFactor);
+            var drag = Value("Wind drag (0..1)", template.WindDrag);
+            var soil = Value("Soil capacity (mm)", template.SoilCapacityMm);
+            var roots = Value("Root access (0..1)", template.RootAccessFactor);
+            Label(panel, "Adds to all scenarios. ID: letters, digits, dot, dash or underscore.");
+            Pair(panel, "Cancel", () => OpenHeat(HeatPanel.Materials), "Create", () =>
+            {
+                var key = id.Text.Trim();
+                var material = template with
+                {
+                    Id = key, LabelKey = string.IsNullOrWhiteSpace(label.Text) ? $"material.{key}" : label.Text.Trim(),
+                    Albedo = Read(albedo), HeatCapacityJm2K = Number(capacity, Profile.Planet == null ? 1000 : 2_000_000, 1_000_000_000),
+                    EvaporationFactor = Read(evaporation), WindDrag = Read(drag),
+                    SoilCapacityMm = Number(soil, 1, 10000), RootAccessFactor = Read(roots),
+                };
+                Edit(_world.AddMaterial(material));
+                _libraryIndex = Profile.Materials.Length - 1;
+                _material = Profile.Materials.Count(m => !m.Ocean) - 1;
+                OpenHeat(HeatPanel.Materials);
+                _message.Text = $"Created {key}. Choose Paint material to use it in {Current.Id}.";
+            });
+            return;
+        }
+
+        Button(panel, "Back to World", () => OpenHeat(HeatPanel.None));
+        Dropdown(panel, _world.Planetary ? $"Materials in {Current.Id}" : "Planetary defaults", library.Length,
+            _libraryIndex, i => $"{library[i].Id}  {library[i].LabelKey}", i => _libraryIndex = i);
+        Label(panel, selected.Id, 18);
+        Label(panel, $"{(selected.Ocean ? "Ocean" : "Land")} / {selected.LabelKey}");
+        Label(panel, $"Albedo {selected.Albedo} / heat capacity {selected.HeatCapacityJm2K} J/m2/K");
+        Label(panel, $"Evaporation {selected.EvaporationFactor} / wind drag {selected.WindDrag}");
+        Label(panel, $"Soil {selected.SoilCapacityMm} mm / root access {selected.RootAccessFactor}");
+        if (!_world.Planetary)
+        {
+            Label(panel, "This project uses presets. Create a separate blank planetary globe to paint materials. Your current project is not converted.");
+            var id = Field(panel, "New planetary project ID", _world.Id + "_planet");
+            var columns = Field(panel, "Grid columns (even, 4..360)", "24");
+            Button(panel, "New planetary globe", () => createPlanet(id.Text.Trim(), _world.RadiusKm, Number(columns, 4, 360)));
+            return;
+        }
+        if (_world.InheritedMaterials?.Contains(selected.Id) == true) Label(panel, "Inherited from a pack (read-only).");
+        if (selected.Effects != null) Label(panel, "Includes thermal effects. A copy keeps these effects.");
+        if (selected.Ocean) Label(panel, "Open water uses this material automatically.");
+        else Button(panel, "Paint material", () =>
+        {
+            _material = library.Take(_libraryIndex).Count(m => !m.Ocean);
+            _surfaceBrush = SurfaceBrush.Material;
+            _tool = PaintTool.Climate;
+            OpenHeat(HeatPanel.None);
+        });
+        Button(panel, "New land material", () => OpenHeat(HeatPanel.NewMaterial));
+    }
+
     private void ClimatePanel(StackPanel p)
     {
         if (_world.Planetary)
@@ -524,15 +607,7 @@ internal sealed partial class WorldEditorScene
             Button(p, "Paint material", () => Select(SurfaceBrush.Material), _surfaceBrush == SurfaceBrush.Material);
             Button(p, "Reset to generated", () => Select(SurfaceBrush.Reset), _surfaceBrush == SurfaceBrush.Reset);
             var path = Field(p, "Import material library", "materials.json");
-            Button(p, "Add materials", () =>
-            {
-                var library = EnvironmentProfile.ReadMaterials(path.Text);
-                if (library.Any(item => item.Ocean || Profile.Materials.Any(existing => existing.Id == item.Id)))
-                    throw new InvalidDataException("Import unique land material IDs only.");
-                if (Profile.Planet != null && library.Any(item => item.HeatCapacityJm2K < 2_000_000))
-                    throw new InvalidDataException("Daily heat requires at least 2000000 J/m2/K.");
-                Change(Profile with { Materials = Profile.Materials.AddRange(library) });
-            });
+            Button(p, "Add materials", () => Change(Profile.AddLandMaterials(EnvironmentProfile.ReadMaterials(path.Text))));
             void Select(SurfaceBrush brush)
             {
                 _elevation = Number(elevation, 0, 9000);
@@ -706,12 +781,13 @@ internal sealed partial class WorldEditorScene
         _refresh = true;
     }
 
+    private static double Read(EditText input) =>
+        double.TryParse(input.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && double.IsFinite(n)
+            ? n : throw new InvalidDataException($"{input.Name}: enter a finite number.");
+
     private void ThermalPanel(StackPanel panel)
     {
         EditText Value(string name, double value) => Field(panel, name, value.ToString(CultureInfo.InvariantCulture));
-        static double Read(EditText input) =>
-            double.TryParse(input.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && double.IsFinite(n)
-                ? n : throw new InvalidDataException($"{input.Name}: enter a finite number.");
         void Apply(EnvironmentProfile changed)
         {
             Change(changed);
