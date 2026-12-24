@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <EmbeddedResource Include="Data/earth.bin.gz" LogicalName="earth.bin.gz" />
+    <EmbeddedResource Include="Data/earth.bin.gz" LogicalName="earth.bin.gz" WithCulture="false" />
   </ItemGroup>
 </Project>
