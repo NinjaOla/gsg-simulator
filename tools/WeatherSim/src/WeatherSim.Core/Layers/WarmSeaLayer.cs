@@ -73,9 +73,11 @@ public sealed class WarmSeaLayer : ILayer
     /// <summary>Spreads a change made by the currents over the slabs without losing heat.</summary>
     public static void Shift(World w, int f, float top, float below)
     {
-        float h = w.MixDepth[f];
+        float h = w.MixDepth[f], slabs = SlabHeat(w, f);
         w.SeaT[f] += h <= Top ? top : (top * Top + below * (h - Top)) / h;
         for (int k = 0; k < Slabs; k++) w.SeaSlab[k][f] += k < TopSlabs ? top : below;
+        // A layer stirred past 50 m shares the change with the water below. DeepT already has its own part; give it what crossed over.
+        w.DeepT[f] += (SlabHeat(w, f) - slabs - below * (Edge[Slabs] - Top)) / Below;
     }
 
     public void Update(World w)

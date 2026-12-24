@@ -138,7 +138,7 @@ public sealed class SurfaceLayer : ILayer
     const float SurfaceLayerTop = 60;
     const float DampBottom = 0.7f;                                                  // 400 m of drier air above 600 m of damp air
     /// <summary>How strongly leaves and drying soil hold water back, s/m. Without it the ground dries out in days and India bakes in its own monsoon.</summary>
-    const float LeafResistance = 120;
+    const float LeafResistance = 50;
 
     /// <summary>
     /// How fast the sea trades heat and moisture with the well-mixed air above the surface layer, and the wind at 10 m.
@@ -158,10 +158,13 @@ public sealed class SurfaceLayer : ILayer
     static float NearSea(float q, float above, float air, float ps) =>
         MathF.Max(q, MathF.Min(q + DampBottom * MathF.Max(0, q - above), 0.92f * Physics.Qsat(air, ps)));
 
+    /// <summary>Share of the usual exchange that is left when cold ground has shut turbulence down.</summary>
+    const float Calm = 0.05f;
+
     /// <summary>Cold ground under warm air shuts turbulence down; hot ground stirs it up.</summary>
     static float Stability(float airMinusGround, float speed)
     {
         float ri = 9.81f * 60f * airMinusGround / (285f * speed * speed);
-        return ri > 0 ? MathF.Max(0.2f, 1 / ((1 + 5 * ri) * (1 + 5 * ri))) : MathF.Min(2.5f, MathF.Sqrt(1 - 12 * ri));
+        return ri > 0 ? MathF.Max(Calm, 1 / ((1 + 5 * ri) * (1 + 5 * ri))) : MathF.Min(2.5f, MathF.Sqrt(1 - 12 * ri));
     }
 }

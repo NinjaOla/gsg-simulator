@@ -17,7 +17,7 @@ namespace WeatherSim.Grid;
 public sealed class PolarFilter
 {
     const float RefCos = 0.84f;             // rows poleward of ~33 degrees get the Waves filter
-    const float MinResolved = 80_000f;      // m
+    const float MinResolved = 80_000f / Finer;      // m
 
     public static readonly PolarFilter Waves = new((j, sin) => Math.Min(1, MathF.Cos(Lat[j]) / RefCos / sin));
     public static readonly PolarFilter Detail = new((j, sin) => sin * MinResolved <= Dx[j] ? 1 : 0);

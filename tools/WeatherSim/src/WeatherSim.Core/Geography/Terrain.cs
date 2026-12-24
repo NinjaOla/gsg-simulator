@@ -7,7 +7,7 @@ namespace WeatherSim.Geography;
 
 /// <summary>
 /// The ground the weather runs over. A cell is land or ocean. Cells on coastlines and in mountains are refined
-/// into 4 x 4 subcells ("tiles"), each with its own height, surface type, temperature, soil and snow.
+/// into 4 x 4 subcells ("tiles", fewer on finer grids), each with its own height, surface type, temperature, soil and snow.
 /// </summary>
 public sealed class Terrain
 {
@@ -15,7 +15,7 @@ public sealed class Terrain
 
     public readonly bool[] IsLand = new bool[Cells];
     public readonly float[] LandFraction = new float[Cells];
-    /// <summary>Tiles of cell c are [TileStart[c], TileStart[c + 1]): one if uniform, 16 if refined.</summary>
+    /// <summary>Tiles of cell c are [TileStart[c], TileStart[c + 1]): one if uniform, Sub x Sub if refined.</summary>
     public readonly int[] TileStart = new int[Cells + 1];
     public readonly int TileCount;
     public readonly bool[] TileIsLand;
@@ -92,7 +92,7 @@ public sealed class Terrain
                 }
                 if (!salt && lakeDepth > 0) { IsLake[c] = true; SeaFloor[c] = lakeDepth; }
                 else if (salt) SeaFloor[c] = MathF.Max(SeaFloor[c], 15);
-                bool refine = inRange || wet is > 0 and < Sub * Sub || hi - lo > 300;
+                bool refine = inRange || wet > 0 && wet < Sub * Sub || hi - lo > 300;
                 for (int k = 0; k < (refine ? Sub * Sub : 1); k++)
                 {
                     int s = SubIndex(i, j, k);
@@ -221,7 +221,7 @@ public sealed class Terrain
             for (int i = 0; i < NX; i++)
             {
                 int c = C(i, j), start = TileStart[c];
-                if (TileStart[c + 1] - start == 1) continue;
+                if (TileStart[c + 1] - start == 1 && Sub > 1) continue;
                 for (int k = 0; k < Sub * Sub; k++)
                 {
                     int x = i * Sub + k % Sub, y = j * Sub + k / Sub;

@@ -1,4 +1,3 @@
-
 Sun, latitude and seasons
 -------------------------
 PASS Oslo has the right day length on 21 June
@@ -23,7 +22,7 @@ PASS Air circles a northern low anticlockwise
 PASS Air circles a southern low clockwise
      -7.7 m/s
 PASS Without rotation the air does not circle at all
-     -+0.00 and +0.00 m/s
+     +0.00 and +0.00 m/s
 
 Gulf Stream and Kuroshio, from wind and rotation alone
 ------------------------------------------------------
@@ -40,95 +39,94 @@ PASS Water sinking in the far north speeds up the Gulf Stream
 PASS The Kuroshio, in the other ocean, hardly notices
      0.13 m/s, against 0.13
 
+Heat in the sea
+---------------
+PASS Mixing moves heat around the sea without losing any
+     +0.03 W/m2 over ten days
+
 One simulated year of Earth
 ---------------------------
-     World average: 16.3 C, 3.1 mm of rain a day. Observed: about 14 to 15 C and 2.7 mm.
+     World average: 16.9 C, 3.1 mm of rain a day. Observed: about 14 to 15 C and 2.7 mm.
 PASS Trade winds blow from the east on both sides of the equator
-     -2.6 m/s at 15 N, -4.3 m/s at 15 S (negative = from the east)
+     -2.3 m/s at 15 N, -4.1 m/s at 15 S (negative = from the east)
 PASS Westerlies blow at middle latitudes
-     +1.6 m/s at 48 N, +3.3 m/s at 48 S. Observed: about 2 and 6, so they are too weak here
+     +1.9 m/s at 48 N, +2.9 m/s at 48 S. Observed: about 2 and 6, so they are too weak here
 
 Monsoons
 --------
 PASS South Asia with its seas has a wet summer and a dry winter
-     6.2 mm/day in summer, 1.3 in winter
+     6.9 mm/day in summer, 1.7 in winter
 PASS West Africa has a wet summer and a dry winter
-     5.0 mm/day in summer, 0.2 in winter
+     6.1 mm/day in summer, 0.9 in winter
 PASS Northern Australia has a wet summer and a dry winter
-     6.4 mm/day in summer, 1.0 in winter
+     7.8 mm/day in summer, 0.1 in winter
 PASS The monsoon reaches Indian land, and winters are dry
-     3.5 mm/day from June to September, 0.9 from December to March. Observed: about 7 and under 1
+     4.0 mm/day from June to September, 0.9 from December to March. Observed: about 7 and under 1
 PASS The Western Ghats catch the monsoon on their seaward side
-     12 mm/day on the coast in July and August, 8 over the sea in front, 6 on the plateau behind
+     14 mm/day on the coast in July and August, 11 over the sea in front, 6 on the plateau behind
 PASS The wind over the Arabian Sea turns around
-     January from the north-east at 8.1 m/s, July from the south-west at 12.4 m/s
-     587 cells meet both the rain test and the wind test for a monsoon.
+     January from the north-east at 6.7 m/s, July from the south-west at 9.7 m/s
+     697 cells meet both the rain test and the wind test for a monsoon.
 
 The sea against real measurements (NOAA ERSST v5, 1991 to 2020)
 ---------------------------------------------------------------
 PASS Tropical seas are within 1.5 C of the measured average
-     27.6 C, measured 27.4
-FAIL The northern Arabian Sea is warm enough before the monsoon, within 3 C
-     26.0 C in May, measured 29.3
+     27.8 C, measured 27.4
+PASS The northern Arabian Sea is warm enough before the monsoon, within 3 C
+     27.3 C in May, measured 29.3
 PASS Northern seas warm and cool as much over the year as measured, within 1.5 C
-     9.3 C from winter to summer at 45 to 60 N, measured 8.4
-PASS The winter sea around Japan and off New England is cold enough, within 3 C
-     7.7 and 10.2 C in January and February, measured 7.9 and 7.8
+     9.4 C from winter to summer at 45 to 60 N, measured 8.4
+FAIL The winter sea around Japan and off New England is cold enough, within 3 C
+     8.8 and 11.0 C in January and February, measured 7.9 and 7.8
 
 Mountains and rain
 ------------------
 PASS The Norwegian coast is much wetter than the land behind the mountains
-     2324 mm a year in western Norway, 1086 mm in Sweden at the same latitude
+     2485 mm a year in western Norway, 998 mm in Sweden at the same latitude
 PASS The Himalaya and Tibet leave a desert behind them
-     1316 mm a year on the southern slopes, 134 mm in the Taklamakan
+     1520 mm a year on the southern slopes, 209 mm in the Taklamakan
 
 Currents driven by the simulation's own winds
 ---------------------------------------------
 PASS Gulf Stream is there
-     0.21 m/s at its fastest off the south-eastern US, at most 0.05 m/s in the eastern half of the basin
-PASS Kuroshio is there
-     0.10 m/s at its fastest off southern Japan, at most 0.05 m/s in the eastern half of the basin
-
-31 passed, 1 failed
-
-
-Reruns with one cause removed. Made two versions ago, before the second and third rounds of changes
-=================================================================================================================
+     0.13 m/s at its fastest off the south-eastern US, at most 0.06 m/s in the eastern half of the basin
+FAIL Kuroshio is there
+     0.12 m/s at its fastest off southern Japan, at most 0.08 m/s in the eastern half of the basin
 
 Same 14 months without a tilted axis
 ------------------------------------
 PASS The South Asian monsoon disappears
-     summer minus winter rain: -0.6 mm/day, against +1.8 with seasons
+     summer minus winter rain: -0.4 mm/day, against +5.2 with seasons
 PASS Monsoon regions shrink worldwide
-     57 cells, against 580 with seasons
+     15 cells, against 697 with seasons
 
 Same 14 months with every mountain range flattened
 --------------------------------------------------
 PASS Norway's wet coast and dry lee side even out
-     the coast gets 1.0 times the rain of the lee side, against 2.5 with mountains
+     the coast gets 1.1 times the rain of the lee side, against 2.5 with mountains
 PASS Rain reaches the Taklamakan
-     490 mm a year, against 214 with mountains
-     South Asian summer rain: 6.4 mm/day, against 5.8 with mountains.
+     436 mm a year, against 209 with mountains
+     South Asian summer rain: 8.5 mm/day, against 6.9 with mountains.
 
 Same 14 months without the Ghats
 --------------------------------
-FAIL The coast loses its extra rain
-     the coast gets 1.2 times the rain of the sea in front of it, against 1.4 with the Ghats
-     Coast 7, sea 6, inland 4 mm/day, against 10, 7 and 7.
+PASS The coast loses its extra rain
+     the coast gets 1.1 times the rain of the sea in front of it, against 1.4 with the Ghats
+     Coast 9, sea 9, inland 4 mm/day, against 14, 11 and 6.
 
 Same 14 months without sinking water in the North Atlantic
 ----------------------------------------------------------
      Where the water sinks is an assumption in the model. The effect below is not. The Gulf Stream itself takes years to slow down; the quick proofs cover that.
 FAIL Norwegian winters turn colder
-     -3.4 C from December to February, against -1.8 with sinking
+     -0.6 C from December to February, against 1.1 with sinking
 
 Same 14 months with ocean currents stopped
 ------------------------------------------
 PASS The sea along the Gulf Stream cools
-     18.1 C, against 18.9 with currents
-PASS The sea along the Kuroshio cools
-     18.3 C, against 19.8 with currents
+     19.6 C, against 20.0 with currents
+FAIL The sea along the Kuroshio cools
+     19.2 C, against 18.9 with currents
 PASS The equatorial Pacific loses its cold tongue
-     25.6 C, against 23.0 with currents
+     29.6 C, against 27.6 with currents
 
-34 passed, 3 failed
+38 passed, 4 failed

@@ -1,5 +1,6 @@
 // Live map for WeatherSim. No libraries: one canvas for the map, one for the moving streaks.
-const NX = 192, NY = 94, SUB = 4, SX = NX * SUB, SY = NY * SUB, NONE = -32768;
+const start = await (await fetch("/api/world")).json();              // the server knows which grid it was built with
+const NX = start.nx, NY = start.ny, SUB = start.sub, SX = NX * SUB, SY = NY * SUB, NONE = -32768;
 const CLIMATE = new Set(["sea", "current", "ice", "height", "monsoon"]);   // slow layers: no night shade or pressure lines on top
 const $ = id => document.getElementById(id);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -261,7 +262,7 @@ async function choose(lat, lon) {
 }
 const compass = (e, n) => ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round(((Math.atan2(-e, -n) * 180 / Math.PI + 360) % 360) / 45) % 8];
 async function showPlace() {
-  if (!place) { $("place").innerHTML = "<h2>Pick a place</h2><p>Click the map to see one of the 18,048 cells: its weather now, its subcells, and its last twelve months.</p>"; return; }
+  if (!place) { $("place").innerHTML = `<h2>Pick a place</h2><p>Click the map to see one of the ${(NX * NY).toLocaleString("en")} cells: its weather now, its subcells, and its last twelve months.</p>`; return; }
   const c = await (await fetch(`/api/cell?lat=${place.lat}&lon=${place.lon}`)).json(), f = (v, d = 1) => v.toFixed(d);
   const wind = Math.hypot(c.windE, c.windN), cur = Math.hypot(c.currentE, c.currentN), sum = c.monthlyRain.reduce((a, b) => a + b, 0) * 365 / 12;
   const rows = [["Air", `${f(c.airT)} °C`], [c.land ? "Ground" : "Sea surface", `${f(c.land ? c.groundT : c.seaT)} °C`], ["Wind", `${f(wind)} m/s from the ${compass(c.windE, c.windN)}`], ["Pressure", `${f(c.pressure, 0)} hPa`],
@@ -337,7 +338,7 @@ async function loop() {
   setTimeout(loop, 150);
 }
 
-world = await (await fetch("/api/world")).json();
+world = start;
 playing = world.playing; $("play").textContent = playing ? "Pause" : "Play"; $("speed").value = String(world.hoursPerSecond);
 buildGround(new Uint8Array(await (await fetch("/api/ground")).arrayBuffer()));
 buildLayers(); for (const id of ["showIso", "showNight"]) $(id).disabled = CLIMATE.has(layer); drawLegend(); buildWhatIf(); showPlace(); resize(); loop(); if (!calm) animate();

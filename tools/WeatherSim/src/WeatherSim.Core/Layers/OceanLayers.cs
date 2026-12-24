@@ -37,14 +37,14 @@ public sealed class SeaIceLayer : ILayer
 /// rotation and stopped by coasts (a reduced-gravity shallow-water model). Because the Coriolis effect grows with
 /// latitude, the return flow has to squeeze against western shores: the Gulf Stream and the Kuroshio.
 ///
-/// Runs once a day with 24 one-hour steps, driven by the day's average wind. Then the currents carry heat.
+/// Runs once a day with 24 one-hour steps (shorter on finer grids), driven by the day's average wind. Then the currents carry heat.
 /// </summary>
 public sealed class OceanLayer : ILayer
 {
     public string Name => "Ocean currents";
     public Cadence Every => Cadence.Daily;
 
-    const float Dt = 3600, ReducedGravity = 0.025f, Drag = 1e-7f, Viscosity = 9e4f;
+    const float Dt = 3600f / Finer, ReducedGravity = 0.025f, Drag = 1e-7f, Viscosity = 9e4f / Finer;
     const float Hm = WarmSeaLayer.Top, DeepLayer = WarmSeaLayer.Below;
     const float DriftDrag = 1 / (1f * 86400);
     /// <summary>
@@ -70,8 +70,7 @@ public sealed class OceanLayer : ILayer
     /// <summary>The cold sides of the Kuroshio and the Gulf Stream, from where they leave the coast. Water does not cross these lines.</summary>
     static readonly (float Lat, float Lon)[][] Fronts =
     [
-        [(35.5f, 140), (35.5f, 150), (37.5f, 160), (39.5f, 170), (41.5f, 179)],
-        [(41.5f, -180), (43.5f, -165)],
+        [(35.5f, 140), (35.5f, 150), (37.5f, 160), (39.5f, 170), (41.5f, -180), (43.5f, -165)],
         [(35.5f, -77), (37.5f, -72), (39.5f, -64), (41.5f, -52), (43.5f, -45), (47.5f, -43)],
     ];
 
@@ -106,10 +105,10 @@ public sealed class OceanLayer : ILayer
             foreach (var front in Fronts)
                 for (int p = 1; p < front.Length; p++)
                 {
-                    // the front runs east along the top of a row, then steps north to the next stretch
-                    int j = RowOf(front[p - 1].Lat), i0 = ColOf(front[p - 1].Lon), i1 = ColOf(front[p].Lon), up = RowOf(front[p].Lat);
-                    for (int i = i0; i < i1; i++) { _openN[F(i, j)] = false; _mixN[F(i, j)] = false; }
-                    for (int k = j + 1; k <= up; k++) { _openE[F(i1 - 1, k)] = false; _mixE[F(i1 - 1, k)] = false; }
+                    // the front runs east along the top of a row, across the date line if need be, then steps north to the next stretch
+                    int j = RowOf(front[p - 1].Lat), i0 = ColOf(front[p - 1].Lon), i1 = ColOf(front[p].Lon), up = RowOf(front[p].Lat), last = (i1 - 1 + NX) % NX;
+                    for (int i = i0; i != i1; i = (i + 1) % NX) { _openN[F(i, j)] = false; _mixN[F(i, j)] = false; }
+                    for (int k = j + 1; k <= up; k++) { _openE[F(last, k)] = false; _mixE[F(last, k)] = false; }
                 }
         for (int j = 0; j < NY; j++)
             for (int i = 0; i < NX; i++)
@@ -140,7 +139,7 @@ public sealed class OceanLayer : ILayer
                 }
             FillHalo(_tx); FillHalo(_ty);
             _sinking?.Update(w);
-            for (int s = 0; s < 24 * SpinUpFactor; s++)
+            for (int s = 0; s < 24 * Finer * SpinUpFactor; s++)
             {
                 StepCurrents(w, s % 2 == 0);
                 _sinking?.Step(w.SeaDepth, Dt);
@@ -207,7 +206,7 @@ public sealed class OceanLayer : ILayer
             int r = Row(j); float inv = 1 / Area[j];
             for (int f = r; f < r + NX; f++)
                 // Slow mixing pulls the layer back toward 500 m over about 15 years, standing in for the deep circulation.
-                if (_wet[f]) h[f] = MathF.Max(60, h[f] - inv * (_a[f] - _a[f - 1] + _b[f] - (j == 0 ? 0 : _b[f - Stride])) + (500f - h[f]) * 7.6e-6f);
+                if (_wet[f]) h[f] = MathF.Max(60, h[f] - inv * (_a[f] - _a[f - 1] + _b[f] - (j == 0 ? 0 : _b[f - Stride])) + (500f - h[f]) * 7.6e-6f / Finer);
             FillHalo(h, j);
         }
     }
@@ -233,7 +232,7 @@ public sealed class OceanLayer : ILayer
     /// <summary>Moves heat with the flow in two layers, plus upwelling, winter overturning and eddy mixing.</summary>
     void CarryHeat(World w)
     {
-        const int parts = 4; const float dt = 86400f / parts, eddies = 1500f;
+        const int parts = 4 * Finer; const float dt = 86400f / parts, eddies = 1500f;
         float[] top = _top, deep = w.DeepT;
         for (int f = 0; f < FieldSize; f++) { top[f] = _topWas[f] = WarmSeaLayer.TopTemperature(w, f); _deepWas[f] = deep[f]; _slabs[f] = WarmSeaLayer.SlabHeat(w, f); }
         FillHalo(top); FillHalo(deep);
@@ -297,7 +296,7 @@ public sealed class OceanLayer : ILayer
         }
         for (int j = 0; j < NY; j++)
             for (int i = 0; i < NX; i++) { int f = F(i, j); if (Carries(w, C(i, j))) WarmSeaLayer.Shift(w, f, top[f] - _topWas[f], deep[f] - _deepWas[f]); }
-        FillHalo(w.SeaT);
+        FillHalo(w.SeaT); FillHalo(w.DeepT);
     }
     readonly float[] _top = new float[FieldSize], _topWas = new float[FieldSize], _deepWas = new float[FieldSize], _slabs = new float[FieldSize];
     readonly float[] _phiE = new float[FieldSize], _phiN = new float[FieldSize], _th0 = new float[FieldSize], _th1 = new float[FieldSize];

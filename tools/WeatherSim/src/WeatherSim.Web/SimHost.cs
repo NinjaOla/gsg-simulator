@@ -20,8 +20,9 @@ public sealed class SimHost : BackgroundService
 
     public SimHost(IConfiguration config)
     {
-        string file = config["state"] ?? Path.Combine(AppContext.BaseDirectory, "data", "earth.state");
+        string file = config["state"] ?? Path.Combine(AppContext.BaseDirectory, "data", StateName);
         _state = config["cold"] == "true" ? null : File.Exists(file) ? file : null;
+        if (_state == null && config["cold"] != "true") Console.WriteLine($"No saved world at {file}, so this starts from still air. The {NX} x {NY} grid needs its own; the README shows how to make one.");
         _sim = Create();
         _playing = config["paused"] != "true";
     }

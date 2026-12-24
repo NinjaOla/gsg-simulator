@@ -258,7 +258,7 @@ public sealed class RainLayer : ILayer
     {
         var land = w.Terrain;
         int a = land.TileStart[c], count = land.TileStart[c + 1] - a;
-        if (count == 1) { weight[0] = 1; return 0; }
+        if (count == 1 && Sub > 1) { weight[0] = 1; return 0; }
         int k1 = n - 1, k2 = n - 2;
         float u = 0.5f * (w.WindEast(k1, f) + w.WindEast(k2, f)), v = 0.5f * (w.WindNorth(k1, f) + w.WindNorth(k2, f));
         float rh = Physics.Saturate((q[k1] / Physics.Qsat(t[k1], p[k1]) - 0.55f) / 0.35f);

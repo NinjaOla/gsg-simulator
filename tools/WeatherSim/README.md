@@ -40,6 +40,28 @@ Console.WriteLine($"{sim.World.AirT[bergen] - 273.15f:F1} C, {sim.World.Precip(b
 
 Cells on coastlines and in mountains are split into 4 x 4 subcells of about 50 km. Each subcell has its own height, surface type, temperature, soil water, snow and rainfall. The air itself lives on the 18,048 cells, in 8 levels.
 
+### A finer grid
+
+The grid size is chosen when building. Set `GridScale` in `Directory.Build.props`, or add it to the command:
+
+```
+dotnet run -c Release --project src/WeatherSim.Web -p:GridScale=2
+```
+
+| `GridScale` | Cells | Cell size | Time per simulated day |
+|---|---|---|---|
+| 1 (normal) | 192 x 94 | 1.9 degrees | 2.0 s on 2 threads |
+| 2 | 384 x 188 | 0.9 degrees | 12.5 s on 4 threads |
+| 4 | 768 x 376, as fine as the subcells | 0.5 degrees | about 88 s on 8 threads |
+
+Subcells stay about 50 km, so the map of land and mountains is the same on all three. Time steps, smoothing and small-scale mixing follow the cell size.
+
+Each grid needs its own saved world: `earth.state` for the normal grid, `earth-x2.state` and `earth-x4.state` for the others. Those two are not included, so the viewer starts from still air on a finer grid. To make one (slow: a year on `GridScale=2` takes over an hour):
+
+```
+dotnet run -c Release --project src/WeatherSim.Proofs -p:GridScale=2 -- spinup 3 src/WeatherSim.Web/data/earth-x2.state
+```
+
 ## Layers
 
 Layers run bottom to top and only talk through `World`. Each declares how often it needs to run.
@@ -50,12 +72,12 @@ Layers run bottom to top and only talk through `World`. Each declares how often 
 | Radiation and clouds | hourly | Sunlight reflected and absorbed by cloud, vapour, ozone and dust, infrared trapped by vapour, CO2 and cloud |
 | Surface heat and moisture | hourly | Ground, snow, ice and sea trade heat and water with the air, per subcell |
 | Clouds, rain and snow | hourly | Thunderstorms, frontal rain, mountain rain and rain shadows |
-| Wind and pressure | hourly, in 12 five-minute steps | The equations of motion, including the Coriolis effect |
+| Wind and pressure | hourly, in 16 steps (more on finer grids) | The equations of motion, including the Coriolis effect |
 | Mountain ranges | hourly | 54 named ranges as walls that can be flattened or raised |
 | Vegetation | daily | Land that gets enough rain and warmth over a year stays green and dark, the rest turns to bright desert |
 | Warm sea layer | daily | Depth of the stirred top of the sea: deeper with wind and winter cooling, shallower in sunshine |
 | Sea ice | daily | Freezing and melting, on lakes too |
-| Ocean currents | daily, in 24 one-hour steps | Wind-driven currents, upwelling, heat transport |
+| Ocean currents | daily, in 24 one-hour steps (more on finer grids) | Wind-driven currents, upwelling, heat transport |
 | Atlantic sinking | with the currents | Takes cold water out of the far north and returns it in the far south |
 | Climate record | hourly | Monthly averages and the monsoon finder; only watches |
 
@@ -92,25 +114,28 @@ sim.AddOnTop(new VolcanoLayer());
 
 ## Results
 
-`docs/proof-results.txt` has the full output: 31 of 32 quick checks pass. The one that fails: the northern Arabian Sea is 3.3 C too cold in May, and the limit is 3. The reruns with a cause removed (`-- full`) were last made two versions ago.
+`docs/proof-results.txt` has the full output, all from the fourth round, before the changes in the fifth: 38 of 42 checks pass, 31 of 33 quick ones and 7 of 9 reruns.
 
 | Question | With the cause | Cause removed |
 |---|---|---|
 | Does rotation turn the air around a low? | 7.7 m/s, opposite ways in each hemisphere | 0.0 m/s without rotation |
-| Does the varying Coriolis effect make the Kuroshio? | 0.17 m/s in the west, 0.01 in the east | 0.07 west, 0.05 east |
-| Does sinking water feed the Gulf Stream? | 0.21 m/s after six years | 0.10 from wind alone |
-| Does the Gulf Stream warm its sea? | 18.9 C | 18.1 C without currents |
-| Do seasons make monsoons? | 580 monsoon cells | 57 cells with an upright axis |
-| Do mountains feed the South Asian monsoon? | 5.8 mm/day in summer, land and sea | 6.4 mm/day with every range flattened, so not here |
-| Do the Western Ghats hold rain at the coast? | Coast gets 1.4 times the rain of the sea in front | 1.2 times without the Ghats |
-| Do mountains keep the Taklamakan dry? | 214 mm a year | 490 mm a year |
-| Do the mountains make Norway's coast wet? | Coast gets 2.5 times the rain of the lee side | 1.0 times |
+| Does the varying Coriolis effect make the Kuroshio? | 0.13 m/s in the west, 0.01 in the east | 0.05 west, 0.04 east |
+| Does sinking water feed the Gulf Stream? | 0.18 m/s after six years | 0.10 from wind alone |
+| Does the Gulf Stream warm its sea? | 20.0 C | 19.6 C without currents |
+| Do seasons make monsoons? | 697 monsoon cells | 15 cells with an upright axis |
+| Do mountains feed the South Asian monsoon? | 6.9 mm/day in summer, land and sea | 8.5 mm/day with every range flattened, so not here |
+| Do the Western Ghats hold rain at the coast? | Coast gets 1.4 times the rain of the sea in front | 1.1 times without the Ghats |
+| Do mountains keep the Taklamakan dry? | 209 mm a year | 436 mm a year |
+| Do the mountains make Norway's coast wet? | Coast gets 2.5 times the rain of the lee side | 1.1 times |
 
-**The checks that failed on the previous version** (the first one passes now; the other two have not been rerun):
+**The checks that fail:**
 
-- *South Asia with its seas has a wet summer and a dry winter.* Summer is wetter (5.8 mm/day against 4.0), but the Bay of Bengal and the sea south of India rain too much in winter. The same check for Indian land alone passes.
-- *The coast loses its extra rain without the Ghats.* It loses some, 10 to 7 mm/day, but the coast itself still draws rain, so the ratio only drops from 1.4 to 1.2. The check asks for more.
-- *Norwegian winters turn colder without sinking water.* They do, by 1.6 C in the first 14 months; the check asks for 2. The sea takes years to cool.
+- *The winter sea around Japan and off New England is cold enough.* Japan is 0.9 C too warm, New England 3.2 C, and the limit is 3.
+- *Kuroshio is there.* The current is (0.12 m/s), but the eastern half of the Pacific has sped up to 0.08, and the check wants a clearer difference.
+- *Norwegian winters turn colder without sinking water.* They do, by 1.7 C in the first 14 months; the check asks for 2. The sea takes years to cool.
+- *The sea along the Kuroshio cools without currents.* It warms by 0.3 C instead. The likely reason is that the coast is now cold because currents and the front keep warm water away; this has not been tested.
+
+The first two passed on the world shipped before. The version before the fourth round fails them too after the same three extra years, so they come from slow drift in the sea.
 
 The Gulf Stream does not slow within 14 months of switching sinking off, because the missing water takes years to fill in. The six-year ocean runs show the difference.
 
@@ -232,14 +257,64 @@ So the sea is right, but the winter air over Japan has not followed, and June in
 
 The real Kuroshio and Gulf Stream shoot out to sea near 35 N because of their own momentum. Cells 200 km wide cannot show that, and other coarse ocean models share the problem. `OceanLayer.Fronts` draws two lines that the warm water does not cross. Switch it off with `CurrentsLeaveCoast = false` or in the "What if" panel. The checks for "wind and rotation alone" run without it.
 
+## Lost heat and a blow-up, fourth round
+
+| Fault | Fix | Where |
+|---|---|---|
+| Where the sea was stirred deeper than 50 m, heat moved by currents and overturning was not passed on to the water below. In January about 1.1 to 1.3 PW went missing, some 3 W/m2 over all sea | The water below gets its part | `WarmSeaLayer.Shift` |
+| The line the Kuroshio does not cross had a hole one cell wide at the date line | The line runs across the date line | `OceanLayer.Prepare` |
+| Strong wind over the Antarctic ice could set off ripples that grew until the numbers blew up. It happened after 27 months in one run; the version before did the same when started from that weather | 16 wind steps an hour instead of 12, with the brakes kept as strong per hour | `WindLayer.StepsPerHour` |
+
+The same three years with and without these fixes, last year of each:
+
+| | Without | With | Real |
+|---|---|---|---|
+| World temperature | 16.7 C | 16.9 C | 14 to 15 C |
+| Northern Arabian Sea in May | 26.5 C | 27.3 C | 29.3 C |
+| India, June to September, mm/day | 4.1 | 4.0 | about 7 |
+| Westerlies at 48 N and 48 S | 1.7 and 3.1 m/s | 1.9 and 2.9 m/s | about 2 and 6 |
+| Winter sea around Japan | 8.9 C | 8.8 C | 7.9 C |
+| Winter sea off New England | 11.1 C | 11.0 C | 7.8 C |
+
+Most of these are no larger than one year differs from the next. Both versions end about half a degree warmer than the world shipped before, so the climate had not fully settled.
+
+## Heat from nowhere, fifth round
+
+| Fault | Fix | Where |
+|---|---|---|
+| The ground got extra infrared from the warm bottom of the lowest layer, but the layer never paid for it. That made 4 to 5 W/m2 from nothing | The layer loses what the ground gains | `RadiationLayer` |
+| Wind energy lost to friction vanished, about 1.6 W/m2 | It warms the air | `WindLayer.FrictionHeat` |
+| Too little infrared escaped to space through clear, dry air | `WindowShare` 0.33 instead of 0.30 (tuned) | `RadiationLayer` |
+| Leaves held back too much water | `LeafResistance` 50 instead of 120 s/m (tuned) | `SurfaceLayer` |
+| Cold ground still traded a fifth of the usual heat with calm air | A twentieth (tuned; made almost no difference) | `SurfaceLayer.Calm` |
+
+Two-year runs from the same world, last year of each. "Too warm" is against measured monthly maps, 60 S to 60 N:
+
+| | World | Land air too warm by | Sea too warm by |
+|---|---|---|---|
+| Before | 17.2 C | 4.0 C | 0.9 C |
+| Heat balance closed (the first two) | 16.5 C | 3.0 C | 0.5 C |
+| All five | 16.0 C | 2.1 C | 0.2 C |
+
+Two more years from there, on two grids:
+
+| | World | Land air too warm by | Typical error, land air | Typical error, sea |
+|---|---|---|---|---|
+| Normal grid | 15.7 C | 1.6 C | 3.9 C | 1.9 C |
+| `GridScale=2` | 15.1 C | 0.8 C | 3.7 C | 1.9 C |
+
+Neither the physics nor the finer grid helped the Indian monsoon, and air south of 60 S is still about 7 C too warm.
+
+**The saved world is older than this round.** `earth.state` was made with the previous physics, so the world cools by about a degree over the first years. The numbers in "Results" and "Where it differs" also come from before this round.
+
 ## Where it differs from the real Earth
 
 - **Ocean currents are still too slow**, about five times at best. A cell is about 200 km wide and the real Gulf Stream about 100 km.
-- **Norway is still too cold in winter**, by about 5 C near Bergen (-4 to -3 C in January) and 1 to 2 C near Tromso. London is 2 to 4 C too mild.
-- **India's monsoon starts in July instead of June.** July and August bring 6 to 7.5 mm/day against about 8.5, June almost nothing.
-- **Winter air over Japan and east China is about 6 C too warm at 1.5 to 5 km, and Pakistan about 9 C too cold at the ground.** The cause of what is left has not been found.
-- **Westerlies are weak in the south**, 3.3 to 3.8 m/s at 48 S against about 6 observed. In the north they are nearly right, 1.6 to 1.7 m/s against about 2.
-- **It is about 1.5 C too warm**, mostly over land, and rains 3.1 mm a day against 2.7 observed.
+- **Norwegian winters have warmed**, to 1.1 C on average over land from December to February, from -1.8 C two versions ago. The city temperatures further up are from older versions.
+- **India's monsoon starts in July instead of June.** July and August brought 3.2 and 8.1 mm/day in the last year, against about 9 and 8 observed, and June 0.7 against 5.5.
+- **Winter air over Japan and east China is about 6 C too warm at 1.5 to 5 km, and Pakistan about 9 C too cold at the ground.** The cause of what is left has not been found. Measured before the fourth round.
+- **Westerlies are weak in the south**, 2.9 m/s at 48 S against about 6 observed. In the north they are nearly right, 1.9 m/s against about 2.
+- **It is 2 to 3 C too warm**, mostly over land, and rains 3.1 mm a day against 2.7 observed.
 - Rivers, small lakes, the Aral Sea, salt, ozone chemistry and moving dust are left out.
 - Winds above 115 m/s are cut off. Switching rotation off also adds a stronger brake on fast winds, because nothing else holds them in balance.
 
@@ -247,7 +322,7 @@ It is for exploring cause and effect, not for forecasting.
 
 ## Speed
 
-One simulated day takes about 2 seconds on 2 CPU cores, so a year takes about 12 minutes. The work is split across all cores.
+One simulated day takes about 1.1 seconds on 2 cores and 0.75 on 8 (Ryzen 7 5800X), so a year takes about 7 or 4.5 minutes. The work is split across all cores.
 
 ## Sources
 

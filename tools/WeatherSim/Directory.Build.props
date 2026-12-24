@@ -1,6 +1,9 @@
 <Project>
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <!-- Grid size: 1 = 192 x 94 cells (normal), 2 = 384 x 188, 4 = 768 x 376. Change it here, or build with -p:GridScale=2 -->
+    <GridScale Condition="'$(GridScale)' == ''">1</GridScale>
+    <DefineConstants>$(DefineConstants);GRID$(GridScale)</DefineConstants>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -8,4 +11,7 @@
     <ServerGarbageCollector>false</ServerGarbageCollector>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
+  <Target Name="CheckGridScale" BeforeTargets="CoreCompile" Condition="'$(GridScale)' != '1' and '$(GridScale)' != '2' and '$(GridScale)' != '4'">
+    <Error Text="GridScale must be 1, 2 or 4, not '$(GridScale)'." />
+  </Target>
 </Project>

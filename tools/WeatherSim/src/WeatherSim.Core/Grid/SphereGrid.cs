@@ -1,7 +1,7 @@
 namespace WeatherSim.Grid;
 
 /// <summary>
-/// 192 longitudes x 94 latitudes = 18,048 cells.
+/// 192 longitudes x 94 latitudes = 18,048 cells on the normal grid. Build with -p:GridScale=2 or 4 for cells that many times smaller each way.
 ///
 /// Two index spaces:
 ///   cell index  c = j * NX + i                    used by surface, ocean output, UI
@@ -12,10 +12,20 @@ namespace WeatherSim.Grid;
 /// </summary>
 public static class SphereGrid
 {
-    public const int NX = 192, NY = 94, Cells = NX * NY;
+    /// <summary>How many times finer than the normal grid, each way. Set when building: -p:GridScale=1, 2 or 4. Time steps and small-scale mixing follow it.</summary>
+#if GRID4
+    public const int Finer = 4;
+#elif GRID2
+    public const int Finer = 2;
+#else
+    public const int Finer = 1;
+#endif
+    public const int NX = 192 * Finer, NY = 94 * Finer, Cells = NX * NY;
     public const int Halo = 4, Stride = NX + 2 * Halo, FieldSize = Stride * (NY + 2);
-    /// <summary>Subcells per cell side: a refined cell is 4 x 4 (about 50 km each).</summary>
-    public const int Sub = 4;
+    /// <summary>Subcells per cell side: a refined cell is 4 x 4 on the normal grid. Subcells stay about 50 km on every grid.</summary>
+    public const int Sub = 4 / Finer;
+    /// <summary>File name of the saved world for this grid. A world saved on one grid does not load on another.</summary>
+    public static readonly string StateName = Finer == 1 ? "earth.state" : $"earth-x{Finer}.state";
 
     public const float DLon = 2 * MathF.PI / NX, DLat = MathF.PI / NY;
     /// <summary>North-south size of a cell in metres.</summary>
@@ -73,7 +83,7 @@ public static class SphereGrid
     }
 }
 
-/// <summary>Splits the 94 rows across CPU cores.</summary>
+/// <summary>Splits the rows across CPU cores.</summary>
 public static class Rows
 {
     static readonly int Chunks = Math.Min(Environment.ProcessorCount, 16);

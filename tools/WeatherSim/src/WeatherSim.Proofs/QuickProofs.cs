@@ -12,6 +12,72 @@ public static class QuickProofs
         Sunlight(r);
         Coriolis(r);
         WesternBoundaryCurrents(r);
+        SeaKeepsItsHeat(r);
+        SkyCreatesNoHeat(r);
+    }
+
+    /// <summary>What sunlight and infrared leave in the air must equal what came in from space and the ground, minus what went out again.</summary>
+    static void SkyCreatesNoHeat(Report r)
+    {
+        r.Title("Heat in the air");
+        var sim = new Simulation(); var w = sim.World;
+        for (int h = 0; h < 24; h++) sim.Tick();                     // a day, so there are clouds, winds and warm ground
+        double Heat()
+        {
+            double sum = 0;
+            for (int j = 0; j < NY; j++)
+                for (int i = 0; i < NX; i++)
+                    for (int k = 0; k < World.Levels; k++) sum += (double)Area[j] * Physics.Cp * w.ThetaToT(k, F(i, j)) * World.Thick[k] * w.Ps[F(i, j)] / Physics.Gravity;
+            return sum;
+        }
+        double before = Heat(), area = 0, received = 0;
+        new RadiationLayer().Update(w);
+        double gained = Heat() - before;
+        for (int j = 0; j < NY; j++)
+            for (int i = 0; i < NX; i++)
+            {
+                int c = C(i, j); area += Area[j];
+                received += Area[j] * ((double)w.SunTop[c] - w.SunReflected[c] - w.SunGround[c] * (1 - w.Albedo[c]) + w.GroundGlow[c] - w.SkyGlow[c] - w.HeatOut[c]);
+            }
+        double extra = gained / (3600 * area) - received / area;
+        r.Check("Sunlight and infrared create no heat of their own", Math.Abs(extra) < 0.5, $"{extra:+0.00;-0.00} W/m2 more in the air than it received");
+    }
+
+    /// <summary>
+    /// A winter sea: stirred to 120 m and 3 degrees colder on top than below, so it overturns. No currents, no sunshine, no wind.
+    /// Heat may move, but the total must not change.
+    /// </summary>
+    static void SeaKeepsItsHeat(Report r)
+    {
+        r.Title("Heat in the sea");
+        var w = new World(new SimOptions { OceanCurrents = false, AtlanticSinking = false });
+        for (int c = 0; c < Cells; c++) w.Terrain.SeaFloor[c] = 4000;
+        // 40 degrees colder than real, so the slow exchange with the cold deep sea stays out of it
+        for (int f = 0; f < FieldSize; f++)
+        {
+            w.DeepT[f] -= 40; w.SeaT[f] = w.DeepT[f] - 3;
+            foreach (var slab in w.SeaSlab) slab[f] = w.SeaT[f];
+        }
+        Array.Fill(w.MixDepth, 120);
+        double area = 0;
+        double Heat()
+        {
+            double sum = 0; area = 0;
+            for (int j = 0; j < NY; j++)
+                for (int i = 0; i < NX; i++)
+                {
+                    int f = F(i, j), c = C(i, j);
+                    if (w.Terrain.LandFraction[c] >= 0.97f || w.Terrain.IsLake[c]) continue;
+                    sum += Area[j] * WarmSeaLayer.HeatPerMetre * ((double)WarmSeaLayer.TopTemperature(w, f) * WarmSeaLayer.Top + (double)w.DeepT[f] * WarmSeaLayer.Below);
+                    area += Area[j];
+                }
+            return sum;
+        }
+        double before = Heat(); var ocean = new OceanLayer();
+        const int days = 10;
+        for (int d = 0; d < days; d++) ocean.Update(w);
+        double drift = (Heat() - before) / (days * 86400.0 * area);
+        r.Check("Mixing moves heat around the sea without losing any", Math.Abs(drift) < 0.3, $"{drift:+0.00;-0.00} W/m2 over ten days");
     }
 
     static void Sunlight(Report r)

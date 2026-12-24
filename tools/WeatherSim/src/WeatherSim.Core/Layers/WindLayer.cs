@@ -9,7 +9,7 @@ namespace WeatherSim.Layers;
 
 /// <summary>
 /// The moving atmosphere: Newton's second law for a thin shell of air on a rotating sphere (the primitive equations).
-/// Nothing here knows about trade winds, jet streams or monsoons. Per 5-minute step:
+/// Nothing here knows about trade winds, jet streams or monsoons. Per step of under 4 minutes:
 ///
 ///   1. Wind carries air mass, heat and moisture.                  (finite volume, monotone)
 ///   2. New mass and heat give new pressure differences.           (hydrostatic)
@@ -22,8 +22,11 @@ public sealed class WindLayer : ILayer
     public string Name => "Wind and pressure";
     public Cadence Every => Cadence.Hourly;
 
-    public const int StepsPerHour = 12;
+    /// <summary>With 12 steps an hour, strong winds over the Antarctic ice could set off ripples that grew until the numbers blew up. 14 is enough to stop it; 16 leaves a margin.</summary>
+    public const int StepsPerHour = 16 * Finer;
     const float Dt = 3600f / StepsPerHour;
+    /// <summary>The brakes and the polar seep below were tuned with 5-minute steps. This keeps their strength per hour the same for any step.</summary>
+    const float StepShare = Dt / 300f * Finer;
     const float Cp = Physics.Cp;
     // Reference column: theta = RefA + RefB x + RefC x^4 with x = 1 - exner, close to the real atmosphere up to 30 km.
     // Subtracting it keeps still air still over steep mountains.
@@ -33,7 +36,7 @@ public sealed class WindLayer : ILayer
     /// Fourth-order smoothing per second. Removes ripples two cells wide in hours, leaves weather systems alone.
     /// It must act on every step: applied once an hour it falls in rhythm with pressure waves and feeds them.
     /// </summary>
-    const float Smoothing = 0.005f / 3600;
+    const float Smoothing = 0.005f / 3600 * Finer;
 
     /// <summary>Resists pressure while it is changing fast. Quiets sound-like waves that circle the globe in a day and a half; storms do not notice.</summary>
     const float WaveBrake = 0.12f;
@@ -55,6 +58,7 @@ public sealed class WindLayer : ILayer
     readonly float[][] _phi = New(), _thDev = New(), _mass2 = New(), _lapU = New(), _lapV = New();
     readonly float[][] _au = New(), _av = New(), _au1 = New(), _av1 = New(), _au2 = New(), _av2 = New();
     readonly float[] _surf = new float[FieldSize], _still = new float[FieldSize], _rise = new float[FieldSize];
+    readonly float[][] _loseU = New(), _loseV = New();          // wind energy lost to friction this hour, J/kg
     int _steps;
     double _dryMass;
 
@@ -158,7 +162,7 @@ public sealed class WindLayer : ILayer
         }
     }
 
-    static float PolarSeep(int j) => 0.2f * Physics.Saturate((110_000f - Dx[j]) / 50_000f);
+    static float PolarSeep(int j) => 0.2f * StepShare * Physics.Saturate((110_000f - Dx[j] * Finer) / 50_000f);
 
     static void Laplace(float[] a, float[] o, int j)
     {
@@ -215,7 +219,7 @@ public sealed class WindLayer : ILayer
                 var cN = new Vec(0.25f * DxFace[j + 1] / Dx[j]); var cS = new Vec(0.25f * DxFace[j] / Dx[j]);
                 var gx = new Vec(1 / Dx[j]); var gy = new Vec(1 / Dy); var q = new Vec(0.25f); var half = new Vec(0.5f);
                 var vert = new Vec(0.25f / (Dt * World.Thick[k])); var two = new Vec(2f); var smooth = new Vec(Smoothing);
-                var spread = new Vec(SpreadBrake * (k == 0 ? 6 : k == 1 ? 3 : 1) * Dy * Dy / (Dt * Dt * World.Thick[k])); float[] div = _div[k];
+                var spread = new Vec(SpreadBrake * StepShare * (k == 0 ? 6 : k == 1 ? 3 : 1) * Dy * Dy / (Dt * Dt * World.Thick[k])); float[] div = _div[k];
                 for (int i = r; i < r + NX; i += VL)
                 {
                     Vec vN = Ld(v, i) + Ld(v, i + 1), vS = Ld(v, i - Stride) + Ld(v, i + 1 - Stride);
@@ -417,7 +421,7 @@ public sealed class WindLayer : ILayer
                 w.ExnerS[r + i] = e;
                 float x = 1 - e;
                 _surf[r + i] = w.GroundPhi[C(i, j)] - Cp * x * (RefA + x * (0.5f * RefB + 0.2f * RefC * x * x * x))
-                    + WaveBrake * Physics.Rd * 250f * _rise[r + i] / w.Ps[r + i];
+                    + WaveBrake / StepShare * Physics.Rd * 250f * _rise[r + i] / w.Ps[r + i];
             }
             var half = new Vec(0.5f * Cp); var cp = new Vec(Cp); var ra = new Vec(RefA); var rb = new Vec(RefB); var rc = new Vec(RefC);
             for (int i = r; i < r + NX; i += VL)
@@ -477,7 +481,7 @@ public sealed class WindLayer : ILayer
     }
 
     /// <summary>Surface drag, turbulent mixing between levels, the brake that mountain walls put on wind below their crest, and wave drag aloft.</summary>
-    static void Friction(World w)
+    void Friction(World w)
     {
         for (int k = 0; k < N; k++) for (int j = 0; j < NY; j++) FillHalo(w.Mixing[k], j);
         Rows.Parallel((j0, j1) =>
@@ -525,7 +529,8 @@ public sealed class WindLayer : ILayer
                                 x[k] /= 1 + 0.6f * blocked * Math.Clamp(1 - clears, 0.05f, 1f);
                             }
                         }
-                        for (int k = 0; k < N; k++) wind[k][f] = x[k];
+                        var lose = side == 0 ? _loseU : _loseV;
+                        for (int k = 0; k < N; k++) { lose[k][f] = 0.5f * (wind[k][f] * wind[k][f] - x[k] * x[k]); wind[k][f] = x[k]; }
                     }
                 }
         });
@@ -534,12 +539,33 @@ public sealed class WindLayer : ILayer
             for (int j = 0; j < NY; j++) { PolarFilter.Detail.Apply(w.U[k], Row(j), j); PolarFilter.Detail.Apply(w.V[k], Row(j), j); }
             FillHalo(w.U[k]); FillHalo(w.V[k]);
         }
+        FrictionHeat(w);
+    }
+
+    /// <summary>Wind energy lost to friction does not vanish: it warms the air, by about 1.6 W/m2 averaged over the globe.</summary>
+    void FrictionHeat(World w)
+    {
+        Rows.Parallel((j0, j1) =>
+        {
+            for (int k = 0; k < N; k++)
+                for (int j = j0; j < j1; j++)
+                {
+                    FillHalo(_loseU[k], j);
+                    for (int i = 0; i < NX; i++)
+                    {
+                        int f = F(i, j);
+                        float joules = 0.5f * (_loseU[k][f] + _loseU[k][f - 1] + _loseV[k][f] + (j == 0 ? 0 : _loseV[k][f - Stride]));
+                        w.Theta[k][f] += joules / Cp / (World.ExnerK[k] * w.ExnerS[f]);
+                    }
+                    FillHalo(w.Theta[k], j);
+                }
+        });
     }
 
     /// <summary>Eddies too small for the grid mix moisture between neighbours at similar height.</summary>
     void Stir(World w)
     {
-        const float share = 0.008f;                             // per hour between equal neighbours
+        const float share = 0.008f * Finer;                             // per hour between equal neighbours
         for (int k = 1; k < N; k++)
             {
                 float[] x = w.Q[k], fe = _div[k], fn = _kin[k];

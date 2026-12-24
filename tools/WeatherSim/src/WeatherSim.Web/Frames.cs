@@ -10,8 +10,8 @@ namespace WeatherSim.Web;
 /// One picture of the world for the browser, as compact binary:
 ///   int32 header length, JSON header (padded to 4 bytes),
 ///   int16[768 x 376] the chosen layer (value * scale, -32768 = nothing here),
-///   int16[192 x 94] sea-level pressure in 0.1 hPa,
-///   int16[192 x 94] x 2 flow east and north (wind in cm/s, or sea current in mm/s)
+///   int16[NX x NY] sea-level pressure in 0.1 hPa,
+///   int16[NX x NY] x 2 flow east and north (wind in cm/s, or sea current in mm/s)
 /// </summary>
 public static class Frames
 {

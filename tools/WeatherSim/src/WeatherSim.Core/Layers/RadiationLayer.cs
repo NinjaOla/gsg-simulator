@@ -18,7 +18,7 @@ public sealed class RadiationLayer : ILayer
     const float Ozone = 0.035f, SunInAir = 1.3f;
     /// <summary>The bottom of the lowest layer is warmer than its middle, so it glows a little more toward the ground.</summary>
     const float WarmBottom = 0.02f;
-    const float WindowShare = 0.30f;       // part of surface infrared that escapes straight to space in clear, dry air
+    const float WindowShare = 0.33f;       // part of surface infrared that escapes straight to space in clear, dry air
     const float VapourAbsorption = 0.14f;  // m2/kg
     const float Co2Absorption = 1.5e-4f;   // m2/kg of air
 
@@ -95,8 +95,9 @@ public sealed class RadiationLayer : ILayer
                             float next = flux * (1 - e[k]) + e[k] * b;
                             heat[k] += flux - next; flux = next;
                         }
-                        // The ground sees the warmer bottom of the lowest layer, not its middle
-                        sky += flux + e[n - 1] * share * Physics.StefanBoltzmann * t[n - 1] * t[n - 1] * t[n - 1] * t[n - 1] * WarmBottom;
+                        // The ground sees the warmer bottom of the lowest layer, not its middle. The layer pays for that extra glow.
+                        float extra = e[n - 1] * share * Physics.StefanBoltzmann * t[n - 1] * t[n - 1] * t[n - 1] * t[n - 1] * WarmBottom;
+                        sky += flux + extra; heat[n - 1] -= extra;
                         flux = share * glow;
                         for (int k = n - 1; k >= 0; k--)
                         {
