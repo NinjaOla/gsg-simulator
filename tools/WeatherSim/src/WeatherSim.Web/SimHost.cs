@@ -5,14 +5,14 @@ using static WeatherSim.Grid.SphereGrid;
 namespace WeatherSim.Web;
 
 /// <summary>Any field left out keeps its current value.</summary>
-public record WhatIf(bool? Rotation, bool? Seasons, bool? Currents, bool? LeaveCoast, bool? Sinking, string? Range, bool? Standing, bool? Hurricanes);
+public record WhatIf(bool? Rotation, bool? Seasons, bool? Currents, bool? LeaveCoast, bool? Sinking, string? Range, bool? Standing, bool? Hurricanes, bool? Quakes, float? QuakeRate);
 
 /// <summary>Runs the simulation on its own thread. Requests read it between ticks, under one lock.</summary>
 public sealed class SimHost : BackgroundService
 {
     readonly object _gate = new();
     readonly string? _state;
-    readonly bool _hourly, _hurricanes;
+    readonly bool _hourly, _hurricanes, _quakes; readonly float _quakeRate = 1;
     readonly ManualResetEventSlim _wake = new(true);
     Simulation _sim;
     volatile bool _playing;
@@ -22,7 +22,8 @@ public sealed class SimHost : BackgroundService
     public SimHost(IConfiguration config)
     {
         string file = config["state"] ?? Path.Combine(AppContext.BaseDirectory, "data", StateName);
-        _hourly = config["hourly"] == "true"; _hurricanes = config["hurricanes"] == "true";
+        _hourly = config["hourly"] == "true"; _hurricanes = config["hurricanes"] == "true"; _quakes = config["quakes"] == "true";
+        if (float.TryParse(config["quakeRate"], System.Globalization.CultureInfo.InvariantCulture, out float rate)) _quakeRate = Rate(rate);
         _state = config["cold"] == "true" ? null : File.Exists(file) ? file : null;
         if (_state == null && config["cold"] != "true") Console.WriteLine($"No saved world at {file}, so this starts from still air. The {NX} x {NY} grid needs its own; the README shows how to make one.");
         _sim = Create();
@@ -31,7 +32,7 @@ public sealed class SimHost : BackgroundService
 
     Simulation Create()
     {
-        var sim = new Simulation(new SimOptions { EverythingHourly = _hourly, Hurricanes = _hurricanes });
+        var sim = new Simulation(new SimOptions { EverythingHourly = _hourly, Hurricanes = _hurricanes, Quakes = _quakes, QuakeRate = _quakeRate });
         if (_state != null) sim.World.Load(_state);
         sim.Tick();
         return sim;
@@ -57,13 +58,17 @@ public sealed class SimHost : BackgroundService
             {
                 Rotation = q.Rotation ?? w.Options.Rotation,
                 AxialTilt = q.Seasons is { } s ? (s ? 23.44f : 0) : w.Options.AxialTilt,
-                Hurricanes = q.Hurricanes ?? w.Options.Hurricanes,
+                Hurricanes = q.Hurricanes ?? w.Options.Hurricanes, Quakes = q.Quakes ?? w.Options.Quakes, QuakeRate = Rate(q.QuakeRate ?? w.Options.QuakeRate),
                 OceanCurrents = q.Currents ?? w.Options.OceanCurrents,
                 AtlanticSinking = q.Sinking ?? w.Options.AtlanticSinking, CurrentsLeaveCoast = q.LeaveCoast ?? w.Options.CurrentsLeaveCoast,
             };
             if (q.Range != null && w.Terrain.Ranges.Find(r => r.Name == q.Range) is { } range) range.Enabled = q.Standing ?? true;
         }
     }
+
+    static float Rate(float r) => float.IsFinite(r) ? Math.Clamp(r, 0, 1000) : 1;
+
+    public string Command(string text) => Read(w => Commands.Run(w, text));
 
     public object Describe() => Read(w => new
     {
@@ -72,7 +77,7 @@ public sealed class SimHost : BackgroundService
         layers = _sim.Layers.Select(l => new { name = l.Name, every = (w.Options.EverythingHourly ? Cadence.Hourly : l.Every).ToString() }),
         ranges = w.Terrain.Ranges.Select(r => new { r.Name, r.Enabled, cells = r.CellCount }),
         rotation = w.Options.Rotation, seasons = w.Options.AxialTilt > 0, currents = w.Options.OceanCurrents, sinking = w.Options.AtlanticSinking, leaveCoast = w.Options.CurrentsLeaveCoast,
-        hourly = w.Options.EverythingHourly, hurricanes = w.Options.Hurricanes,
+        hourly = w.Options.EverythingHourly, hurricanes = w.Options.Hurricanes, quakes = w.Options.Quakes, quakeRate = w.Options.QuakeRate,
         basins = Layers.HurricaneBasin.Earth.Select(b => new { b.Name, b.South, b.North, b.West, b.East }),
         playing = _playing, hoursPerSecond = _hoursPerSecond,
     });

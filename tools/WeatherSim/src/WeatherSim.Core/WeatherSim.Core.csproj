@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <EmbeddedResource Include="Data/earth.bin.gz" LogicalName="earth.bin.gz" WithCulture="false" />
+    <!-- Which zones shake and erupt, and how often: edit zones.csv. The other two come from tools/build_quake_data.py -->
+    <EmbeddedResource Include="Data/zones.csv" LogicalName="zones.csv" WithCulture="false" />
+    <EmbeddedResource Include="Data/plates.csv" LogicalName="plates.csv" WithCulture="false" />
+    <EmbeddedResource Include="Data/volcanoes.csv" LogicalName="volcanoes.csv" WithCulture="false" />
   </ItemGroup>
 </Project>

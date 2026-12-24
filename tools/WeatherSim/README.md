@@ -15,6 +15,8 @@ Open http://localhost:5080. The map starts from a world that has already been ru
 | `--cold true` | Start from still air instead, and watch the circulation form over about two months |
 | `--hourly true` | Run everything every hour, also the layers that normally run once a day |
 | `--hurricanes true` | Add hurricanes. Also a checkbox under "What if" |
+| `--quakes true` | Add random earthquakes at sea and volcanic eruptions. Also a checkbox under "What if" |
+| `--quakeRate 10` | Ten times as many of them as in nature |
 | `--urls http://localhost:6000` | Use another port |
 | `--state path/to/file` | Start from another saved world |
 
@@ -76,6 +78,7 @@ Layers run bottom to top and only talk through `World`. Each declares how often 
 | Clouds, rain and snow | hourly | Thunderstorms, frontal rain, mountain rain and rain shadows |
 | Wind and pressure | hourly, in 16 steps (more on finer grids) | The equations of motion, including the Coriolis effect |
 | Hurricanes (off unless asked for) | hourly | Starts storms where sea and air allow it, follows them and spins up the wind around them |
+| Quakes and volcanoes (off unless asked for) | hourly | Draws lots for quakes and eruptions, works out tsunamis, warns coasts, carries ash with the wind |
 | Mountain ranges | hourly | 54 named ranges as walls that can be flattened or raised |
 | Vegetation | daily | Land that gets enough rain and warmth over a year stays green and dark, the rest turns to bright desert |
 | Warm sea layer | daily | Depth of the stirred top of the sea: deeper with wind and winter cooling, shallower in sunshine |
@@ -103,18 +106,20 @@ A mountain range is one object covering many cells (`Geography/MountainRange.cs`
 Add your own layer on top:
 
 ```csharp
-public sealed class VolcanoLayer : ILayer
+public sealed class HeatedCityLayer : ILayer
 {
-    public string Name => "Volcano";
+    public string Name => "Heated city";
     public Cadence Every => Cadence.Hourly;
     public void Update(World w)
     {
-        int c = SphereGrid.CellAt(64f, -19f);
-        w.SunGround[c] *= 0.3f;                 // ash dims the ground
+        int c = SphereGrid.CellAt(59.9f, 10.7f);
+        for (int t = w.Terrain.TileStart[c]; t < w.Terrain.TileStart[c + 1]; t++) w.SoilT[t] += 0.05f;    // waste heat, K an hour
     }
 }
 
-sim.AddOnTop(new VolcanoLayer());
+sim.AddOnTop(new HeatedCityLayer());
+
+// A layer on top runs last. Change something the other layers build on, like soil temperature: sunlight, for one, is worked out anew every hour.
 ```
 
 ## Where each effect comes from
@@ -346,6 +351,53 @@ One year from the shipped world. The birth rate and growth were tuned to the wor
 Real numbers: US National Hurricane Center (1991 to 2020) for the first two seas, World Meteorological Organization for the total; the last two are older or rougher. Numbers differ a lot from year to year: two other seeds gave 9 and 17 Atlantic storms before tuning.
 
 The grid sees only about half of a storm's strongest wind. `Hurricane.Wind` has the real one, and the "Hurricanes" map draws it in 50 km subcells. Storms are not kept in a saved world. World temperature and rain over the year stay the same with and without them.
+
+## Quakes, tsunamis and volcanoes
+
+Switch random events on with `new SimOptions { Quakes = true }`, `--quakes true` or in the "What if" panel. Events set off by hand work either way.
+
+**Chance.** 37 zones, such as Japan, Chile, Iceland, Italy and the Grand Canyon, each have their own percentage per day for a quake of magnitude 6 or more at sea and for an eruption of size 2 or more. They are in `src/WeatherSim.Core/Data/zones.csv`; edit it and rebuild. The numbers come from the quakes of 1976 to 2025 and the eruptions since 1900. Zones where nothing has happened since then (the Grand Canyon, Yellowstone, Korea) have a guess: about once in a thousand years, ten thousand for Yellowstone. There are no random quakes on land, no stress that builds up and no aftershocks.
+
+**Tsunamis.** Worked out in full when the quake strikes, on the 50 km subcells. Every cell with a coast in the path is marked at once, hours before the water comes:
+
+```csharp
+float height = world.TsunamiHeight[cell];                                 // m at the coast, 0 = no warning
+double hours = world.TsunamiArrives[cell] - world.Clock.Hour;             // until the first wave
+foreach (var t in world.Tsunamis) foreach (var c in t.Coasts) { }         // each 50 km of coast: Lat, Lon, Height, Hours
+```
+
+The warning stays until six hours after the first wave. Compared with real ones:
+
+| | Simulated | Real |
+|---|---|---|
+| Sumatra 2004: Thailand | 8.9 m after 2.1 h | about 10 m |
+| Sumatra 2004: Sri Lanka | 3.5 m after 1.9 h | 5 to 11 m |
+| Sumatra 2004: Somalia | 1.3 m after 7.0 h | after 7 to 8 h |
+| Chile 1960: Hilo, Hawaii | 3.6 m after 14.4 h | 11 m after 15 h |
+
+Arrival times are good. Heights are typical for a whole stretch of coast; one bay can get three times as much. Islands smaller than a subcell, such as the Maldives, are not there.
+
+**What a tsunami does to the sea.** Almost nothing. The water in the open moves back and forth at 5 cm a second for some minutes, which carries nothing anywhere, so currents are left alone. Breaking waves stir the coast: after a magnitude 9.1, cells hit by 10 m or more were 0.3 C cooler for over a week, cells hit by 2 to 5 m 0.02 C. That rests on a guess that 5% of the energy goes into mixing.
+
+**Volcanoes.** 206 of them. Size 2 only marks the map. From size 3 they blow ash, which drifts with the wind 5 to 10 km up, takes sunlight away and falls out within about two weeks. Not included: the sulphur that stays higher up and cools the whole world for a year or two after the largest ones.
+
+**By hand.** Click the map and use "Set off", type in the window the viewer runs in, or send the same text to `/api/command`:
+
+```
+quake 3.3 96 9.1            latitude, longitude, magnitude
+volcano krakatau 6          name or zone, size 2 to 8
+volcano 36.4 -113.1 5       anywhere
+tsunami                     what is under way
+zones, volcanoes, help
+```
+
+```
+curl -X POST localhost:5080/api/command -H "Content-Type: application/json" -d '{"text":"quake 3.3 96 9.1"}'
+```
+
+In code: `QuakeLayer.Strike(world, 3.3f, 96f, 9.1f)` and `QuakeLayer.Erupt(world, Volcano.Find("Krakatau")!, 6)`. Events, warnings and ash are not kept in a saved world.
+
+Data: plate edges by Peter Bird (2003), converted by Hugo Ahlenius, Nordpil (Open Data Commons Attribution License); quakes from the US Geological Survey; volcanoes and eruptions from the Global Volcanism Program, Smithsonian Institution. `tools/build_quake_data.py` rebuilds the files.
 
 ## Where it differs from the real Earth
 

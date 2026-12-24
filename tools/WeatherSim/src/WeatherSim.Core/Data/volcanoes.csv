@@ -1,0 +1,207 @@
+Zone,Name,Lat,Lon,Weight
+Iceland,Grimsvotn,64.42,-17.32,15
+Iceland,Hekla,63.98,-19.67,9
+Iceland,Askja,65.03,-16.78,5
+Iceland,Thordarhyrna,64.27,-17.62,3
+Iceland,Katla,63.63,-19.08,3
+Iceland,Bardarbunga,64.63,-17.52,3
+Iceland,Vestmannaeyjar,63.42,-20.27,2
+Iceland,Eyjafjallajokull,63.63,-19.63,2
+Iceland,Reykjanes,63.82,-22.72,1
+Iceland,Fagradalsfjall,63.90,-22.26,0.2
+Alaska and Aleutians,Pavlof,55.42,-161.89,37
+Alaska and Aleutians,Shishaldin,54.76,-163.97,30
+Alaska and Aleutians,Akutan,54.13,-165.99,26
+Alaska and Aleutians,Cleveland,52.83,-169.94,16
+Alaska and Aleutians,Veniaminof,56.17,-159.38,14
+Alaska and Aleutians,Trident,58.24,-155.10,12
+Alaska and Aleutians,Okmok,53.43,-168.13,12
+Alaska and Aleutians,Bogoslof,53.93,-168.03,7
+Alaska and Aleutians,Katmai,58.28,-154.95,1
+Kamchatka and Kurils,Klyuchevskoy,56.06,160.64,78
+Kamchatka and Kurils,Bezymianny,55.97,160.59,48
+Kamchatka and Kurils,Karymsky,54.05,159.44,34
+Kamchatka and Kurils,Tolbachik,55.83,160.33,21
+Kamchatka and Kurils,Mutnovsky,52.45,158.20,17
+Kamchatka and Kurils,Chikurachki,50.32,155.46,17
+Kamchatka and Kurils,Sheveluch,56.65,161.36,15
+Kamchatka and Kurils,Avachinsky,53.26,158.84,15
+Japan,Asamayama,36.41,138.52,45
+Japan,Yakedake,36.23,137.59,20
+Japan,Shikotsu,42.69,141.38,17
+Japan,Izu-Oshima,34.72,139.39,13
+Japan,Zaozan [Zaosan],38.14,140.44,10
+Japan,Hokkaido-Komagatake,42.06,140.68,10
+Japan,Miyakejima,34.09,139.53,8
+Japan,Kusatsu-Shiranesan,36.62,138.53,8
+Japan,Fujisan,35.36,138.73,0.2
+Korea and Northeast China,Changbaishan,41.98,128.08,1
+Ryukyu and Taiwan,Asosan,32.88,131.09,75
+Ryukyu and Taiwan,Kirishimayama,31.93,130.86,23
+Ryukyu and Taiwan,Suwanosejima,29.64,129.71,17
+Ryukyu and Taiwan,Kuchinoerabujima,30.44,130.22,15
+Ryukyu and Taiwan,Aira,31.58,130.66,8
+Ryukyu and Taiwan,Kikai,30.79,130.31,7
+Ryukyu and Taiwan,Io-Torishima,27.88,128.22,3
+Ryukyu and Taiwan,Yokoatejima,28.80,129.00,1
+Izu and Marianas,Pagan,18.13,145.80,12
+Izu and Marianas,Farallon de Pajaros,20.55,144.89,11
+Izu and Marianas,Fukutoku-Oka-no-Ba,24.29,141.48,6
+Izu and Marianas,Nishinoshima,27.24,140.88,5
+Izu and Marianas,Myojinsho,31.89,139.92,5
+Izu and Marianas,Izu-Torishima,30.48,140.30,4
+Izu and Marianas,Anatahan,16.35,145.67,4
+Izu and Marianas,Sumisujima,31.44,140.05,1
+Philippines,Mayon,13.26,123.69,40
+Philippines,Kanlaon,10.41,123.13,23
+Philippines,Bulusan,12.77,124.06,21
+Philippines,Taal,14.01,121.00,17
+Philippines,Ragang,7.69,124.51,6
+Philippines,Babuyan Claro,19.52,121.95,6
+Philippines,Didicas,19.08,122.20,4
+Philippines,Camiguin,9.20,124.67,4
+Philippines,Pinatubo,15.13,120.35,1
+Sumatra and Andaman,Marapi,-0.38,100.47,45
+Sumatra and Andaman,Kerinci,-1.70,101.26,29
+Sumatra and Andaman,Dempo,-4.02,103.12,23
+Sumatra and Andaman,Barren Island,12.28,93.86,12
+Sumatra and Andaman,Talang,-0.98,100.68,9
+Sumatra and Andaman,Kaba,-3.52,102.63,9
+Sumatra and Andaman,Sorikmarapi,0.68,99.54,6
+Sumatra and Andaman,Peuet Sague,4.90,96.29,5
+Sumatra and Andaman,Toba,2.58,98.83,0.2
+Java Bali and Banda Sea,Semeru,-8.11,112.92,63
+Java Bali and Banda Sea,Tengger Caldera,-7.94,112.95,56
+Java Bali and Banda Sea,Raung,-8.12,114.06,52
+Java Bali and Banda Sea,Lamongan,-7.98,113.34,40
+Java Bali and Banda Sea,Merapi,-7.54,110.45,37
+Java Bali and Banda Sea,Slamet,-7.24,109.21,35
+Java Bali and Banda Sea,Krakatau,-6.10,105.42,35
+Java Bali and Banda Sea,Guntur,-7.14,107.84,20
+Java Bali and Banda Sea,Agung,-8.34,115.51,4
+Java Bali and Banda Sea,Tambora,-8.25,118.00,3
+Sulawesi and Moluccas,Karangetang,2.78,125.41,45
+Sulawesi and Moluccas,Gamalama,0.81,127.33,37
+Sulawesi and Moluccas,Soputan,1.11,124.74,35
+Sulawesi and Moluccas,Lokon-Empung,1.36,124.80,21
+Sulawesi and Moluccas,Ruang,2.31,125.37,11
+Sulawesi and Moluccas,Awu,3.69,125.45,11
+Sulawesi and Moluccas,Gamkonora,1.38,127.53,8
+Sulawesi and Moluccas,Banua Wuhu,3.15,125.44,6
+New Guinea and Solomons,Ulawun,-5.05,151.33,34
+New Guinea and Solomons,Manam,-4.08,145.04,34
+New Guinea and Solomons,Langila,-5.53,148.42,24
+New Guinea and Solomons,Bagana,-6.14,155.20,22
+New Guinea and Solomons,Bam,-3.61,144.82,14
+New Guinea and Solomons,Rabaul,-4.25,152.19,13
+New Guinea and Solomons,Kavachi,-8.99,157.98,13
+New Guinea and Solomons,Witori,-5.57,150.52,5
+Vanuatu and New Caledonia,Ambrym,-16.25,168.12,44
+Vanuatu and New Caledonia,Lopevi,-16.51,168.35,26
+Vanuatu and New Caledonia,Tinakula,-10.39,165.80,14
+Vanuatu and New Caledonia,Gaua,-14.28,167.51,13
+Vanuatu and New Caledonia,Ambae,-15.39,167.84,8
+Vanuatu and New Caledonia,Kuwae,-16.83,168.52,7
+Vanuatu and New Caledonia,East Epi,-16.68,168.39,4
+Vanuatu and New Caledonia,Suretamatai,-13.80,167.47,3
+Tonga Fiji and Kermadec,Niuafo'ou,-15.60,-175.63,6
+Tonga Fiji and Kermadec,Lateiki,-19.18,-174.87,6
+Tonga Fiji and Kermadec,Tofua,-19.75,-175.07,5
+Tonga Fiji and Kermadec,Hunga Tonga-Hunga Ha'apai,-20.55,-175.38,5
+Tonga Fiji and Kermadec,Home Reef,-18.99,-174.78,5
+Tonga Fiji and Kermadec,Fonuafo'ou,-20.32,-175.42,5
+Tonga Fiji and Kermadec,Raoul Island,-29.27,-177.92,3
+Tonga Fiji and Kermadec,Fonualei,-18.02,-174.32,3
+New Zealand,Tongariro,-39.16,175.63,64
+New Zealand,Whakaari/White Island,-37.52,177.18,30
+New Zealand,Ruapehu,-39.28,175.57,23
+New Zealand,Okataina,-38.16,176.51,1
+New Zealand,Taupo,-38.78,175.89,0.2
+Cascadia,St. Helens,46.20,-122.18,14
+Cascadia,Baker,48.78,-121.81,9
+Cascadia,Hood,45.37,-121.69,2
+Cascadia,Lassen Volcanic Center,40.49,-121.51,1
+Cascadia,Rainier,46.85,-121.76,0.2
+Cascadia,Crater Lake,42.94,-122.11,0.2
+Yellowstone,Yellowstone,44.43,-110.67,0.2
+Grand Canyon and Arizona,Uinkaret Field,36.38,-113.13,0.3
+Grand Canyon and Arizona,San Francisco Volcanic Field,35.35,-111.68,0.2
+Mexico and Central America,Izalco,13.81,-89.63,39
+Mexico and Central America,Fuego,14.47,-90.88,27
+Mexico and Central America,Concepcion,11.54,-85.62,25
+Mexico and Central America,San Miguel,13.43,-88.27,23
+Mexico and Central America,Telica,12.61,-86.84,20
+Mexico and Central America,Cerro Negro,12.51,-86.70,20
+Mexico and Central America,Poas,10.20,-84.23,18
+Mexico and Central America,Colima,19.51,-103.62,18
+Mexico and Central America,Popocatepetl,19.02,-98.62,5
+Mexico and Central America,El Chichon,17.36,-93.23,1
+Colombia Ecuador and Peru,Cotopaxi,-0.68,-78.44,43
+Colombia Ecuador and Peru,Purace,2.31,-76.39,25
+Colombia Ecuador and Peru,Reventador,-0.08,-77.66,22
+Colombia Ecuador and Peru,Galeras,1.22,-77.37,19
+Colombia Ecuador and Peru,Ubinas,-16.34,-70.90,17
+Colombia Ecuador and Peru,Tungurahua,-1.47,-78.44,9
+Colombia Ecuador and Peru,Nevado del Ruiz,4.89,-75.32,9
+Colombia Ecuador and Peru,Sangay,-2.00,-78.34,8
+Colombia Ecuador and Peru,Huaynaputina,-16.61,-70.85,0.2
+Chile,Llaima,-38.69,-71.73,45
+Chile,Villarrica,-39.42,-71.93,42
+Chile,Lascar,-23.37,-67.73,25
+Chile,Tupungatito,-33.42,-69.80,17
+Chile,Nevados de Chillan,-36.87,-71.38,17
+Chile,Copahue,-37.86,-71.18,12
+Chile,Planchon-Peteroa,-35.22,-70.57,11
+Chile,Calbuco,-41.33,-72.62,11
+Galapagos,Fernandina,-0.37,-91.55,17
+Galapagos,Sierra Negra,-0.83,-91.17,9
+Galapagos,Wolf,0.02,-91.35,4
+Galapagos,Cerro Azul,-0.92,-91.41,3
+Galapagos,Marchena,0.33,-90.47,1
+Galapagos,Darwin,-0.18,-91.28,1
+Caribbean,Soufriere St. Vincent,13.33,-61.18,4
+Caribbean,Soufriere Hills,16.72,-62.18,3
+Caribbean,Pelee,14.81,-61.17,3
+Caribbean,Soufriere Guadeloupe,16.04,-61.66,2
+Caribbean,Morne Watt,15.31,-61.30,1
+South Sandwich Islands,Bristol Island,-59.02,-26.53,5
+South Sandwich Islands,Candlemas Island,-57.08,-26.67,2
+South Sandwich Islands,Zavodovski,-56.30,-27.57,1
+South Sandwich Islands,Saunders,-57.80,-26.48,1
+Italy,Etna,37.75,15.00,50
+Italy,Vesuvius,40.82,14.43,9
+Italy,Stromboli,38.79,15.21,5
+Italy,Vulcano,38.40,14.96,3
+Italy,Campi Flegrei del Mar di Sicilia,37.10,12.70,3
+Italy,Campi Flegrei,40.83,14.14,0.2
+Greece Turkey and Cyprus,Santorini,36.40,25.40,5
+Greece Turkey and Cyprus,Nisyros,36.59,27.16,3
+Azores and Gibraltar,Sete Cidades,37.87,-25.79,2
+Azores and Gibraltar,Terceira,38.73,-27.32,1
+Azores and Gibraltar,Sao Jorge,38.65,-28.08,1
+Azores and Gibraltar,Fayal,38.58,-28.71,1
+Red Sea and East Africa,Nyamulagira,-1.41,29.20,26
+Red Sea and East Africa,Karthala,-11.77,43.36,20
+Red Sea and East Africa,Ol Doinyo Lengai,-2.76,35.91,12
+Red Sea and East Africa,The Barrier,2.32,36.57,5
+Red Sea and East Africa,Jebel at Tair,15.55,41.83,4
+Red Sea and East Africa,Zubair Group,15.05,42.18,3
+Red Sea and East Africa,Meru,-3.24,36.75,2
+Red Sea and East Africa,Manda Hararo,12.17,40.82,2
+Red Sea and East Africa,Nyiragongo,-1.52,29.25,1
+Hawaii,Kilauea,19.42,-155.29,4
+Hawaii,Mauna Loa,19.48,-155.61,2
+Canary and Cape Verde Islands,Fogo,14.95,-24.35,6
+Canary and Cape Verde Islands,La Palma,28.57,-17.83,3
+Canary and Cape Verde Islands,Tenerife,28.27,-16.64,1
+Canary and Cape Verde Islands,Lanzarote,29.03,-13.63,1
+Canary and Cape Verde Islands,Hierro,27.73,-18.03,1
+Cameroon,Cameroon,4.20,9.17,15
+Antarctica,Erebus,-77.53,167.17,9
+Antarctica,Deception Island,-62.96,-60.64,5
+Antarctica,Buckle Island,-66.78,163.25,2
+Mid-Atlantic Ridge,Jan Mayen,71.08,-8.15,2
+Mid-Atlantic Ridge,Tristan da Cunha,-37.09,-12.28,1
+Indian Ocean,Piton de la Fournaise,-21.24,55.71,70
+Indian Ocean,Heard,-53.11,73.51,7
+Pacific ridges,Ofu-Olosega,-14.18,-169.62,1

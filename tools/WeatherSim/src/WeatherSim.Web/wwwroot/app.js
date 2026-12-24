@@ -1,7 +1,7 @@
 // Live map for WeatherSim. No libraries: one canvas for the map, one for the moving streaks.
 const start = await (await fetch("/api/world")).json();              // the server knows which grid it was built with
 const NX = start.nx, NY = start.ny, SUB = start.sub, SX = NX * SUB, SY = NY * SUB, NONE = -32768;
-const CLIMATE = new Set(["sea", "current", "ice", "height", "monsoon"]);   // slow layers: no night shade or pressure lines on top
+const CLIMATE = new Set(["sea", "current", "ice", "height", "monsoon", "quake"]);   // slow layers: no night shade or pressure lines on top
 const $ = id => document.getElementById(id);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -18,6 +18,8 @@ const LAYERS = {
   current: { group: "Sea", name: "Currents", title: "Surface current, m/s", unit: "m/s", digits: 2, ramp: [[0, "#eff4f3"], [0.08, "#bcdcd5"], [0.2, "#6fb3a8"], [0.4, "#23817a"], [0.8, "#083f40"]], ticks: [0, 0.2, 0.4, 0.6, 0.8] },
   ice: { group: "Land and ice", name: "Snow and sea ice", title: "Snow (mm of water) and sea ice", unit: "mm", digits: 0, over: true, ramp: [[0, "#7f8fd0", 0], [3, "#c9d0ee", 0.6], [60, "#8d97d2"], [300, "#4a4f9c"]], ticks: [0, 100, 200, 300] },
   height: { group: "Land and ice", name: "Terrain", title: "Height of the ground, m", unit: "m", digits: 0, ramp: [[0, "#dfe8d6"], [300, "#bccb9f"], [1000, "#a59a66"], [2500, "#7d5d42"], [5500, "#3c2723"]], ticks: [0, 1000, 2500, 4000, 5500] },
+  quake: { group: "Below ground", name: "Quakes and tsunamis", title: "Tsunami height, m: open sea and coasts (dots)", unit: "m", over: true, digits: 1, ramp: [[0, "#ffffff", 0], [0.02, "#e3eef0", 0.5], [0.3, "#a9d0cf"], [1, "#e9c46a"], [3, "#e07b39"], [10, "#b02a2a"], [30, "#4a0d2e"]], ticks: [0, 1, 3, 10, 30], warp: Math.sqrt },
+  ash: { group: "Below ground", name: "Volcanic ash", title: "Sunlight taken away by ash, %", unit: "%", digits: 0, over: true, ramp: [[0, "#8a7f78", 0], [2, "#b5aaa2", 0.5], [15, "#8a7f78"], [40, "#5a504b"], [100, "#1e1816"]], ticks: [0, 20, 40, 60, 80, 100] },
   monsoon: { group: "Findings", name: "Monsoons", over: true, ramp: [[0, "#ffffff", 0], [0.9, "#ffffff", 0], [1, "#d99a2b"], [1.9, "#d99a2b"], [2, "#a8322d"]], keys: [["#a8322d", "Monsoon: wet summer and the wind turns round"], ["#d99a2b", "Wet summer, dry winter only"]] },
 };
 
@@ -154,7 +156,7 @@ function render() {
       }
       g.scale(s, s);
     }
-    drawStorms(s, dpr);
+    drawStorms(s, dpr); drawBelow(s, dpr);
     if (place) { g.lineWidth = 2 * dpr / s; g.strokeStyle = "#b8382a"; g.strokeRect(place.i * SUB, SY - (place.j + 1) * SUB, SUB, SUB); }
   });
 }
@@ -178,6 +180,49 @@ function drawStorms(s, dpr) {
     g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = h.category > 0 ? "#b8382a" : "#5c7285"; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 1.5 * dpr / s; g.stroke();
     g.save(); g.scale(1 / s, 1 / s); g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `600 ${10 * dpr}px Ubuntu, Calibri, sans-serif`; g.fillText(h.category > 0 ? h.category : "TS", x * s, y * s); g.restore();
   }
+}
+// Quakes: plate edges (red = ring of fire), volcanoes (triangles), quakes of the last 30 days (rings), and a tsunami's coasts and first wave.
+let plates = null; const edgePaths = {};
+fetch("/api/plates").then(r => r.json()).then(p => {
+  plates = p;
+  for (const k of ["ring", "other"]) edgePaths[k] = new Path2D();
+  for (const [a, o, b, u, , z] of p.edges) { if (Math.abs(o - u) > 180) continue; const e = edgePaths[p.zones[z]?.ring ? "ring" : "other"]; e.moveTo(lonX(o), latY(a)); e.lineTo(lonX(u), latY(b)); }
+  render(); buildSetOff();
+});
+const lonX = lon => (lon + 180) / 360 * SX, latY = lat => SY - (lat + 90) / 180 * SY;
+function triangle(x, y, r) { g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y + r * .8); g.lineTo(x - r, y + r * .8); g.closePath(); }
+function drawBelow(s, dpr) {
+  if (layer !== "quake" && layer !== "ash") return;
+  const px = dpr / s;
+  if (layer === "quake") {
+    if (plates) {
+      g.lineWidth = 1.6 * px; g.strokeStyle = "#7d8b96"; g.stroke(edgePaths.other); g.strokeStyle = "#c2412f"; g.stroke(edgePaths.ring);
+      g.fillStyle = "#5a504b"; for (const [, lat, lon] of plates.volcanoes) { triangle(lonX(lon), latY(lat), 2.6 * px); g.fill(); }
+    }
+    const t = lut("quake"), dot = Math.max(1, 1.8 * px);
+    for (const [x, y, cm, h] of [...frame.head.coasts].sort((a, b) => a[2] - b[2])) {
+      const k = t.at(cm / 100), r = cm >= 100 ? dot : dot * .6; g.fillStyle = `rgba(${t.out[k]},${t.out[k + 1]},${t.out[k + 2]},${h < -1 ? .45 : 1})`; g.fillRect(x + .5 - r, SY - y - .5 - r, 2 * r, 2 * r);
+    }
+    g.fillStyle = "#14293d"; const f = frame.head.front, w = Math.max(.5, .7 * px); for (let i = 0; i < f.length; i += 2) g.fillRect(f[i] + .5 - w, SY - f[i + 1] - .5 - w, 2 * w, 2 * w);
+    for (const q of frame.head.quakes) {
+      g.beginPath(); g.arc(lonX(q.lon), latY(q.lat), (2 + Math.max(0, q.size - 5) * 3) * px, 0, 7); g.lineWidth = (q.hours < 24 ? 2.4 : 1.2) * px; g.strokeStyle = q.hours < 24 ? "#b8382a" : "#14293da0"; g.stroke();
+    }
+  }
+  for (const e of frame.head.eruptions) { triangle(lonX(e.lon), latY(e.lat), (3 + e.size * 1.2) * px); g.fillStyle = e.blowing ? "#e0531f" : "#7a4b3a"; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = px; g.stroke(); }
+}
+const ago = h => h < 1 ? "just now" : h < 48 ? `${h} h ago` : `${Math.round(h / 24)} days ago`;
+function belowAt(p) {
+  if (layer !== "quake" && layer !== "ash") return null;
+  const near = Math.max(.6, 4 / view.zoom), far = (lat, lon) => { const d = Math.abs(lon - p.lon); return Math.hypot(Math.min(d, 360 - d) * Math.cos(p.lat * Math.PI / 180), lat - p.lat); };
+  const best = (list, at) => list.map(x => [far(...at(x)), x]).filter(x => x[0] < near).sort((a, b) => a[0] - b[0])[0]?.[1];
+  const e = best(frame.head.eruptions, x => [x.lat, x.lon]); if (e) return `${e.name}: eruption of size ${e.size}, ${ago(e.hours)}`;
+  if (layer === "ash") return null;
+  const q = best(frame.head.quakes, x => [x.lat, x.lon]); if (q) return `Magnitude ${q.size.toFixed(1)}, ${q.depth.toFixed(0)} km deep, ${ago(q.hours)}${q.tsunami ? ", with a tsunami" : ""}`;
+  const c = best(frame.head.coasts, x => [x[1] / SY * 180 - 90, x[0] / SX * 360 - 180]); if (c) return `Tsunami ${(c[2] / 100).toFixed(1)} m, ${c[3] < 0 ? "has arrived" : c[3] < 1 ? "within the hour" : `in ${c[3]} h`}`;
+  if (!plates) return null;
+  const v = best(plates.volcanoes, x => [x[1], x[2]]), z = plates.zones[v ? v[3] : best(plates.edges, x => [x[0], x[1]])?.[5]];
+  const chance = z && `${z.name}: ${z.quake}% a day for a quake of 6+, ${z.eruption}% for an eruption`;
+  return v ? `${v[0]}. ${chance}` : chance ?? null;
 }
 const stormAt = p => (frame?.head.storms ?? []).find(h => { const d = Math.abs(h.lon - p.lon); return Math.hypot(Math.min(d, 360 - d) * Math.cos(p.lat * Math.PI / 180), h.lat - p.lat) < Math.max(1, 5 / view.zoom); });
 
@@ -264,6 +309,8 @@ map.addEventListener("pointermove", ev => {
   if (layer === "height" && v === NONE) text = "Sea";
   const h = CLIMATE.has(layer) ? null : stormAt(p);
   if (h) text = `${h.name}: ${h.category > 0 ? "hurricane, category " + h.category : "tropical storm"}, ${h.wind.toFixed(0)} m/s, ${h.pressure.toFixed(0)} hPa, ${h.days.toFixed(0)} days old. ${text}`;
+  const below = belowAt(p);
+  if (below) text = below; else if (layer === "quake" && n < .02) text = "No tsunami"; else if (layer === "quake") text = `Tsunami ${n < .1 ? n.toFixed(2) : n.toFixed(1)} m in open water`;
   tip.textContent = `${text} at ${degrees(p.lat, "N", "S")}, ${degrees(p.lon, "E", "W")}`;
   const r = $("stage").getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
   tip.style.left = Math.min(x + 14, r.width - tip.offsetWidth - 6) + "px"; tip.style.top = Math.max(6, y - 32) + "px"; tip.style.opacity = 1;
@@ -284,7 +331,7 @@ function zoomBy(f, p) {
 
 async function choose(lat, lon) {
   place = { i: Math.min(NX - 1, Math.floor((lon + 180) / 360 * NX)), j: Math.min(NY - 1, Math.floor((lat + 90) / 180 * NY)), lat, lon };
-  render(); await showPlace();
+  render(); showSpot(); await showPlace();
 }
 const compass = (e, n) => ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round(((Math.atan2(-e, -n) * 180 / Math.PI + 360) % 360) / 45) % 8];
 async function showPlace() {
@@ -293,6 +340,8 @@ async function showPlace() {
   const wind = Math.hypot(c.windE, c.windN), cur = Math.hypot(c.currentE, c.currentN), sum = c.monthlyRain.reduce((a, b) => a + b, 0) * 365 / 12;
   const rows = [["Air", `${f(c.airT)} °C`], [c.land ? "Ground" : "Sea surface", `${f(c.land ? c.groundT : c.seaT)} °C`], ["Wind", `${f(wind)} m/s from the ${compass(c.windE, c.windN)}`], ["Pressure", `${f(c.pressure, 0)} hPa`],
     ["Rain and snow", `${f(c.rain + c.snow, 2)} mm/h`], ["Humidity", `${f(c.humidity * 100, 0)}%`], ["Cloud", `${f(c.cloud * 100, 0)}%`], ["Sunlight", `${f(c.sun, 0)} W/m²`], ["Day length", `${Math.floor(c.dayLength)} h ${Math.floor(c.dayLength % 1 * 60)} min`]];
+  if (c.tsunami > 0) rows.unshift(["Tsunami", `${f(c.tsunami)} m ${c.tsunamiHours > 1 ? `in ${f(c.tsunamiHours, 0)} h` : c.tsunamiHours > 0 ? "within the hour" : "has arrived"}`]);
+  if (c.ash > .01) rows.push(["Volcanic ash", `${f(100 * (1 - Math.exp(-.35 * c.ash)), 0)}% of the sun`]);
   if (cur > .001) rows.push(["Current", `${f(cur, 2)} m/s toward the ${compass(-c.currentE, -c.currentN)}`]);
   const tiles = c.tiles.length === 16 ? `<h3>Subcells</h3><p>Height and air temperature, about 50 km each.</p><div class="tiles">${[3, 2, 1, 0].flatMap(y => [0, 1, 2, 3].map(x => c.tiles[y * 4 + x])).map(t => `<div class="${t.land ? "land" : ""}">${f(t.airT, 0)}°<br><small>${t.land ? f(t.height, 0) + " m" : "sea"}</small></div>`).join("")}</div>` : "";
   $("place").innerHTML = `<h2>${degrees(c.lat, "N", "S")}, ${degrees(c.lon, "E", "W")}</h2><p>${c.land ? "Land" : "Ocean"} cell ${c.index}${c.range ? ", " + c.range : ""}${c.land ? `, ${f(c.height, 0)} m` : ""}</p>
@@ -319,9 +368,11 @@ function buildLayers() {
   let group = ""; $("layers").innerHTML = Object.entries(LAYERS).map(([k, L]) => (L.group !== group ? `<h2>${group = L.group}</h2>` : "") + `<button data-layer="${k}" aria-pressed="${k === layer}">${L.name}</button>`).join("");
 }
 $("layers").addEventListener("click", ev => {
-  const k = ev.target.dataset?.layer; if (!k) return;
-  layer = k; location.hash = k; buildLayers(); for (const id of ["showIso", "showNight"]) $(id).disabled = CLIMATE.has(k); drawLegend(); fg.clearRect(0, 0, flow.width, flow.height); fetchFrame();
+  const k = ev.target.dataset?.layer; if (k) pick(k);
 });
+function pick(k) {
+  layer = k; location.hash = k; buildLayers(); for (const id of ["showIso", "showNight"]) $(id).disabled = CLIMATE.has(k); drawLegend(); fg.clearRect(0, 0, flow.width, flow.height); fetchFrame();
+}
 const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
 const run = (step = 0) => post("/api/run", { playing, hoursPerSecond: +$("speed").value, step });
 $("play").onclick = () => { playing = !playing; $("play").textContent = playing ? "Pause" : "Play"; run(); };
@@ -342,14 +393,34 @@ function buildWhatIf() {
     <p class="note">Also assumed: cells 200 km wide cannot show the Kuroshio and the Gulf Stream shooting out to sea. Without it the water off Japan and New England gets far too warm.</p>
     <label><input type="checkbox" data-key="hurricanes" ${w.hurricanes ? "checked" : ""}> Hurricanes</label>
     <p class="note">Their eyes are smaller than a cell, so they are added: born where the simulated sea and air allow it, then carried and fed by them.</p>
+    <label><input type="checkbox" data-key="quakes" ${w.quakes ? "checked" : ""}> Random quakes and eruptions</label>
+    <p class="note">Each zone has its own chance, taken from what happened there since 1976 (quakes) and 1900 (eruptions).</p>
+    <select id="rate" aria-label="How often">${[...new Set([1, 10, 100, w.quakeRate])].sort((a, b) => a - b).map(r => `<option value="${r}" ${r === w.quakeRate ? "selected" : ""}>${r === 1 ? "As often as in nature" : r + " times as often"}</option>`).join("")}</select>
     <h3>Mountains</h3><select id="flatten" aria-label="Flatten a mountain range"><option value="">Flatten a range</option>${w.ranges.filter(r => r.enabled).map(r => `<option value="${r.name}">${r.name} (${r.cells} cells)</option>`).join("")}</select>
     ${down.map(r => `<label><input type="checkbox" data-range="${r.name}"> Bring back ${r.name}</label>`).join("")}
     <button id="restart">Start over</button>`;
   $("flatten").onchange = ev => ev.target.value && whatIf({ range: ev.target.value, standing: false });
+  $("rate").onchange = ev => { ev.stopPropagation(); whatIf({ quakeRate: +ev.target.value }); };
   $("restart").onclick = async () => { world = await (await post("/api/restart")).json(); buildWhatIf(); refresh(); };
 }
 $("whatif").addEventListener("change", ev => { const d = ev.target.dataset; if (d.key) whatIf({ [d.key]: ev.target.checked }); if (d.range) whatIf({ range: d.range, standing: true }); });
 async function whatIf(q) { world = await (await post("/api/whatif", q)).json(); buildWhatIf(); }
+
+function buildSetOff() {
+  const names = plates ? plates.volcanoes.map(v => v[0]).sort() : [];
+  $("setoff").innerHTML = `<h2>Set off</h2><p id="spot"></p>
+    <label>Strength of the quake <span id="qv"></span><input type="range" id="qs" min="5" max="9.5" step="0.1" value="9"></label>
+    <label>Size of the eruption <span id="ev"></span><input type="range" id="es" min="2" max="8" step="1" value="6"></label>
+    <div class="pair"><button id="doQuake">Quake here</button><button id="doErupt">Eruption here</button></div>
+    <select id="byName" aria-label="Erupt a volcano by name"><option value="">Or pick a volcano</option>${names.map(n => `<option>${n}</option>`).join("")}</select><output id="said"></output>`;
+  const show = () => { $("qv").textContent = (+$("qs").value).toFixed(1); $("ev").textContent = $("es").value; }; show(); $("qs").oninput = $("es").oninput = show;
+  const send = async (text, go) => { $("said").textContent = (await (await post("/api/command", { text })).json()).reply; if (layer !== "quake" && layer !== "ash") pick(go); else refresh(); };
+  $("doQuake").onclick = () => place && send(`quake ${place.lat.toFixed(2)} ${place.lon.toFixed(2)} ${$("qs").value}`, "quake");
+  $("doErupt").onclick = () => place && send(`volcano ${place.lat.toFixed(2)} ${place.lon.toFixed(2)} ${$("es").value}`, "ash");
+  $("byName").onchange = ev => { if (ev.target.value) send(`volcano ${ev.target.value} ${$("es").value}`, "ash"); ev.target.value = ""; };
+  showSpot();
+}
+function showSpot() { if (!$("spot")) return; $("spot").textContent = place ? `At ${degrees(place.lat, "N", "S")}, ${degrees(place.lon, "E", "W")}. A quake at sea sends out a tsunami if it is strong enough.` : "Click a place on the map first."; for (const id of ["doQuake", "doErupt"]) $(id).disabled = !place; }
 
 function resize() {
   const r = $("stage").getBoundingClientRect(), dpr = devicePixelRatio || 1;
@@ -369,4 +440,4 @@ async function loop() {
 world = start;
 playing = world.playing; $("play").textContent = playing ? "Pause" : "Play"; $("speed").value = String(world.hoursPerSecond);
 buildGround(new Uint8Array(await (await fetch("/api/ground")).arrayBuffer()));
-buildLayers(); for (const id of ["showIso", "showNight"]) $(id).disabled = CLIMATE.has(layer); drawLegend(); buildWhatIf(); showPlace(); resize(); loop(); if (!calm) animate();
+buildLayers(); for (const id of ["showIso", "showNight"]) $(id).disabled = CLIMATE.has(layer); drawLegend(); buildWhatIf(); buildSetOff(); showPlace(); resize(); loop(); if (!calm) animate();

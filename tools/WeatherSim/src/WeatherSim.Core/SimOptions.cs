@@ -38,6 +38,13 @@ public sealed record SimOptions
     /// and follows them. Can be switched while running. Active storms are not kept in a saved world.
     /// </summary>
     public bool Hurricanes { get; init; }
+    /// <summary>
+    /// Random earthquakes at sea along the plate edges, with tsunamis, and random volcanic eruptions. Each zone has its own chances, in Data/zones.csv.
+    /// Can be switched while running. Events set off by hand work either way.
+    /// </summary>
+    public bool Quakes { get; init; }
+    /// <summary>1 = as often as in nature. 10 = ten times more often.</summary>
+    public float QuakeRate { get; init; } = 1;
     public int Seed { get; init; } = 1;
     public DateTime Start { get; init; } = new(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 }

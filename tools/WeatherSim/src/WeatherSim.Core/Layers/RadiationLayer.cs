@@ -65,7 +65,13 @@ public sealed class RadiationLayer : ILayer
                     float dense = cover > 0.01f ? thickness / cover : 0;
 
                     // --- sunlight ---
-                    float top = w.SunTop[c];
+                    float top = w.SunTop[c], ash = 0;
+                    if (w.Ash[c] > 0 && top > 0)
+                    {
+                        // Ash scatters most light onward; about a third of what it meets does not get through. It reflects some of that and is warmed by the rest.
+                        ash = top * (1 - MathF.Exp(-0.35f * w.Ash[c] / MathF.Max(0.25f, w.SunNow[c]))); top -= ash;
+                        for (int k = 2; k <= 4; k++) heat[k] += 0.2f * ash;
+                    }
                     if (top > 0)
                     {
                         float path = 1 / MathF.Max(0.12f, w.SunNow[c]);                 // slanted light crosses more air
@@ -81,6 +87,7 @@ public sealed class RadiationLayer : ILayer
                         for (int k = 0; k < n; k++) heat[k] += inAir * (0.75f * vap[k] / water + 0.25f * World.Thick[k]);
                     }
                     else { w.SunGround[c] = 0; w.SunReflected[c] = 0; }
+                    if (ash > 0) w.SunReflected[c] += 0.4f * ash;
 
                     // --- infrared ---
                     float glow = w.GroundGlow[c], sky = 0, outgoing = 0;

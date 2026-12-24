@@ -1,5 +1,6 @@
 using System.Text.Json;
 using WeatherSim;
+using WeatherSim.Geography;
 using WeatherSim.Web;
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory });
@@ -9,6 +10,7 @@ builder.Services.AddSingleton<SimHost>();
 builder.Services.AddHostedService(s => s.GetRequiredService<SimHost>());
 
 var app = builder.Build();
+var zones = QuakeZone.Earth.ToList();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
@@ -19,10 +21,25 @@ app.MapGet("/api/frame", (SimHost sim, string layer) =>
 app.MapGet("/api/cell", (SimHost sim, float lat, float lon) => sim.Read(w => CellReport.For(w, lat, lon)));
 app.MapPost("/api/run", (SimHost sim, RunRequest r) => { sim.Run(r.Playing, r.HoursPerSecond, r.Step); return Results.NoContent(); });
 app.MapPost("/api/whatif", (SimHost sim, WhatIf q) => { sim.Apply(q); return sim.Describe(); });
+app.MapPost("/api/command", (SimHost sim, CommandRequest r) => new { reply = sim.Command(r.Text ?? "") });
+app.MapGet("/api/plates", () => new
+{
+    edges = PlateEdge.Earth.Select(e => new object[] { e.Lat1, e.Lon1, e.Lat2, e.Lon2, e.Kind, e.Zone == null ? -1 : zones.IndexOf(e.Zone) }),
+    zones = zones.Select(z => new { z.Name, ring = z.RingOfFire, quake = z.QuakePercent, largestQuake = z.LargestQuake, eruption = z.EruptionPercent, z.LargestEruption }),
+    volcanoes = Volcano.Earth.Select(v => new object[] { v.Name, v.Lat, v.Lon, zones.IndexOf(v.Zone) }),
+});
 app.MapPost("/api/restart", (SimHost sim) => { sim.Restart(); return sim.Describe(); });
 
 Console.WriteLine("WeatherSim is running. Open the address below; Ctrl+C stops it.");
-app.Lifetime.ApplicationStarted.Register(() => Console.WriteLine("  " + string.Join(", ", app.Urls)));
+app.Lifetime.ApplicationStarted.Register(() =>
+{
+    Console.WriteLine("  " + string.Join(", ", app.Urls));
+    Console.WriteLine("Type help for commands, for example: quake 3.3 96 9.1");
+    // Reads commands typed in this window. Ends by itself when there is no keyboard, as in a background service.
+    var sim = app.Services.GetRequiredService<SimHost>();
+    new Thread(() => { while (Console.ReadLine() is { } line) if (line.Trim().Length > 0) Console.WriteLine(sim.Command(line)); }) { IsBackground = true }.Start();
+});
 app.Run();
 
+record CommandRequest(string? Text);
 record RunRequest(bool Playing, float HoursPerSecond, int Step);

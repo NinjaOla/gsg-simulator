@@ -43,6 +43,8 @@ public sealed class Simulation
             new SunLayer(), new RadiationLayer(), new SurfaceLayer(), new RainLayer(), new WindLayer(),
             // storms too small for the cells; does nothing unless switched on
             new HurricaneLayer(),
+            // chance events from below: also nothing unless switched on or set off by hand
+            new QuakeLayer(),
             // the ground
             new TerrainLayer(), new VegetationLayer(),
             // the sea

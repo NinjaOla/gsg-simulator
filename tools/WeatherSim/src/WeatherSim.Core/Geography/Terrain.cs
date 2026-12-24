@@ -13,6 +13,10 @@ public sealed class Terrain
 {
     const int SX = NX * Sub, SY = NY * Sub;
 
+    /// <summary>Depth of the sea in each of the 768 x 376 subcells, m. 0 = land or lake.</summary>
+    public readonly short[] SubDepth = new short[SX * SY];
+    public bool IsSea(float lat, float lon) => SubDepth[Math.Clamp((int)((lat + 90) / 180 * SY), 0, SY - 1) * SX + Math.Clamp((int)((lon + 180) / 360 * SX), 0, SX - 1)] > 0;
+
     public readonly bool[] IsLand = new bool[Cells];
     public readonly float[] LandFraction = new float[Cells];
     /// <summary>Tiles of cell c are [TileStart[c], TileStart[c + 1]): one if uniform, Sub x Sub if refined.</summary>
@@ -54,6 +58,11 @@ public sealed class Terrain
         if (options.Lakes && !options.AllOcean)
             for (int s = 0; s < lakeAt.Length; s++)
                 if (land[s] >= 128 && MathF.Abs(LatOf(s)) < 68 && Lake.Earth.FirstOrDefault(l => l.Contains(LatOf(s), LonOf(s))) is { } lake) { lakeAt[s] = lake; land[s] = 0; }
+
+        for (int s = 0; s < SubDepth.Length; s++)
+            if (land[s] < 128 && lakeAt[s] == null) SubDepth[s] = options.AllOcean ? (short)4000 : (short)Math.Max(10, -elev[s]);
+        // Panama is narrower than a subcell and has holes in it. Close them, or waves cross from one ocean to the other.
+        if (!options.AllOcean) for (int x = (int)((-82.3f + 180) / 360 * SX); x <= (int)((-77.4f + 180) / 360 * SX); x++) SubDepth[(int)((8.9f + 90) / 180 * SY) * SX + x] = 0;
 
         for (int j = 0; j < NY; j++)
             for (int i = 0; i < NX; i++)

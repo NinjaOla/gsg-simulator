@@ -78,6 +78,18 @@ public sealed class World
     /// <summary>Cells with the eye of a hurricane or tropical storm in them.</summary>
     public readonly bool[] HurricaneCentre = new bool[Cells];
 
+    // --- quakes and volcanoes ---
+    /// <summary>Events of the last 30 days, and tsunamis still under way.</summary>
+    public readonly List<Layers.Quake> Quakes = [];
+    public readonly List<Layers.Eruption> Eruptions = [];
+    public readonly List<Layers.Tsunami> Tsunamis = [];
+    /// <summary>Tsunami warning per cell, set when the quake strikes: expected height at the coast, m (0 = no warning), and the clock hour the first wave arrives.</summary>
+    public readonly float[] TsunamiHeight = new float[Cells];
+    public readonly double[] TsunamiArrives = new double[Cells];
+    /// <summary>Volcanic ash in the air, as optical depth: 1 hides the sun's disc behind a thick haze.</summary>
+    public readonly float[] Ash = new float[Cells];
+    public bool AshInAir { get; internal set; }
+
     public readonly Climate Climate = new();
 
     static World()
@@ -213,5 +225,7 @@ public sealed class World
         }
         if (version == 1) Layers.WarmSeaLayer.Start(this);
         Clock.Now = now; Hurricanes.Clear(); Array.Clear(HurricaneCentre);
+        Quakes.Clear(); Eruptions.Clear(); Tsunamis.Clear(); AshInAir = false;
+        Array.Clear(TsunamiHeight); Array.Clear(TsunamiArrives); Array.Clear(Ash);
     }
 }

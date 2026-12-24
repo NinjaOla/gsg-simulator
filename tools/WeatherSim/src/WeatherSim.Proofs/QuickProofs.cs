@@ -1,3 +1,4 @@
+using WeatherSim.Geography;
 using WeatherSim.Grid;
 using WeatherSim.Layers;
 using static WeatherSim.Grid.SphereGrid;
@@ -15,8 +16,65 @@ public static class QuickProofs
         r.Title("Heat in the sea");
         SeaKeepsItsHeat(r, hourly: false);
         SeaKeepsItsHeat(r, hourly: true);
-        SkyCreatesNoHeat(r);
+        SkyCreatesNoHeat(r, ash: false);
+        SkyCreatesNoHeat(r, ash: true);
         HurricanesFollowTheSea(r);
+        QuakesAndTsunamis(r);
+        AshDriftsAndFades(r);
+    }
+
+    /// <summary>A quake like the one of 26 December 2004, one like Chile 1960, and a century of chance.</summary>
+    static void QuakesAndTsunamis(Report r)
+    {
+        r.Title("Quakes and tsunamis");
+        var w = new World(new SimOptions());
+        (float Hours, float Height) At(Tsunami t, float lat, float lon) => t.Coasts.Where(c => Globe.Distance(lat, lon, c.Lat, c.Lon) < 130_000).Select(c => (c.Hours, c.Height)).DefaultIfEmpty((float.NaN, 0)).MaxBy(c => c.Item2);
+        var sumatra = QuakeLayer.Strike(w, 3.3f, 95.98f, 9.1f).Tsunami!;
+        var thailand = At(sumatra, 8.3f, 98.2f); var lanka = At(sumatra, 7.3f, 81.9f); var somalia = At(sumatra, 10.4f, 51.2f);
+        r.Check("Sumatra 2004: high in Thailand, low in Somalia", thailand.Height is > 5 and < 15 && somalia.Height is > 0.7f and < 4, $"{thailand.Height:F1} m in Thailand (measured about 10), {lanka.Height:F1} in Sri Lanka (5 to 11), {somalia.Height:F1} in Somalia");
+        r.Check("It crosses the Indian Ocean in 7 to 8 hours", somalia.Hours is > 6 and < 8.5f, $"Thailand after {thailand.Hours:F1} hours, Sri Lanka {lanka.Hours:F1}, Somalia {somalia.Hours:F1}");
+        int c = CellAt(10.4f, 51f); if (w.TsunamiHeight[c] == 0) c = CellAt(10.4f, 51.2f);
+        r.Check("Somalia's cell is warned at once, hours ahead", w.TsunamiHeight[c] > 0 && w.TsunamiArrives[c] - w.Clock.Hour > 5, $"{w.TsunamiHeight[c]:F1} m expected in {w.TsunamiArrives[c] - w.Clock.Hour:F1} hours");
+        var hilo = At(QuakeLayer.Strike(w, -38.2f, -73.5f, 9.5f).Tsunami!, 19.7f, -155);
+        r.Check("Chile 1960 reaches Hawaii after about 15 hours", hilo.Hours is > 13 and < 17, $"{hilo.Hours:F1} hours");
+        r.Check("No tsunami from a weak quake or one on land", QuakeLayer.Strike(w, 3.3f, 95.98f, 6).Tsunami == null && QuakeLayer.Strike(w, 28, 84, 8).Tsunami == null, "magnitude 6 off Sumatra, magnitude 8 in Nepal");
+
+        const int years = 100; int six = 0, seven = 0, land = 0, strays = 0, erupt = 0, large = 0; var ring = 0;
+        for (long h = 0; h < years * 8766; h++)
+        {
+            var dice = new Dice(1, h);
+            foreach (var z in QuakeZone.Earth)
+            {
+                if (QuakeLayer.RollQuake(dice, z, 1, w.Terrain) is { } q)
+                {
+                    six++; if (q.Size >= 7) seven++; if (z.RingOfFire) ring++;
+                    if (!w.Terrain.IsSea(q.Lat, q.Lon)) land++;
+                    if (z.Edges.Count > 0 && z.Edges.Min(e => Globe.Distance(q.Lat, q.Lon, e.Lat1, e.Lon1)) > 200_000) strays++;
+                }
+                if (QuakeLayer.RollEruption(dice, z, 1) is { } e) { erupt++; if (e.Size >= 5) large++; }
+            }
+        }
+        r.Check("Chance gives as many quakes at sea as nature", six / years is > 80 and < 96 && seven / (float)years is > 6 and < 9.5f, $"{six / (float)years:F0} a year of 6 or more and {seven / (float)years:F1} of 7 or more; 1976 to 2025 had 88 and 7.5");
+        r.Check("All at sea, along the plates", land == 0 && strays == 0, $"{land} on land, {strays} more than 200 km from a plate edge, {100f * ring / six:F0}% on the ring of fire");
+        r.Check("And as many eruptions", erupt / (float)years is > 16 and < 23 && large is > 3 and < 20, $"{erupt / (float)years:F1} a year of size 2 or more, {large} a century of size 5 or more; since 1900 it was 19 a year and 10 a century");
+    }
+
+    static void AshDriftsAndFades(Report r)
+    {
+        r.Title("Volcanic ash");
+        var with = new Simulation(); var without = new Simulation(); var w = with.World;
+        for (int h = 0; h < 24; h++) { with.Tick(); without.Tick(); }
+        var e = QuakeLayer.Erupt(w, Volcano.Find("Pinatubo")!, 6); int c = CellAt(e.Lat, e.Lon);
+        double sun = 0, usual = 0, most = 0; float drift = 0;
+        for (int h = 0; h < 24 * 20; h++)
+        {
+            with.Tick(); if (h < 48) without.Tick();
+            if (h is >= 24 and < 48) { sun += w.SunGround[c]; usual += without.World.SunGround[c]; }
+            if (h == 72) { most = Air(); for (int k = 0; k < Cells; k++) if (w.Ash[k] > 0.1f) drift = MathF.Max(drift, Globe.Distance(e.Lat, e.Lon, LatDeg(k / NX), LonDeg(k % NX)) / 1000); }
+        }
+        double Air() { double sum = 0; for (int k = 0; k < Cells; k++) sum += w.Ash[k] * Area[k / NX]; return sum; }
+        r.Check("A big eruption darkens the day nearby", sun < 0.3 * usual, $"{100 * sun / usual:F0}% of the usual sunlight at Pinatubo on the second day");
+        r.Check("The wind carries the ash away and it falls out", drift > 1000 && Air() < 0.1 * most, $"up to {drift:F0} km away after three days, {100 * Air() / most:F0}% of it left after twenty");
     }
 
     /// <summary>Storms started by hand with the same wind: over warm sea in damp air, over warm sea in dry air, over cool sea and over land.</summary>
@@ -62,10 +120,11 @@ public static class QuickProofs
     }
 
     /// <summary>What sunlight and infrared leave in the air must equal what came in from space and the ground, minus what went out again.</summary>
-    static void SkyCreatesNoHeat(Report r)
+    static void SkyCreatesNoHeat(Report r, bool ash)
     {
-        r.Title("Heat in the air");
+        r.Title(ash ? "Heat in the air, with volcanic ash" : "Heat in the air");
         var sim = new Simulation(); var w = sim.World;
+        if (ash) foreach (var v in new[] { "Pinatubo", "Etna", "Krakatau", "Cotopaxi" }) QuakeLayer.Erupt(w, Volcano.Find(v)!, 7);
         for (int h = 0; h < 24; h++) sim.Tick();                     // a day, so there are clouds, winds and warm ground
         double Heat()
         {
