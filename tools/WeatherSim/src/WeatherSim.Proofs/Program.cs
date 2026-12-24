@@ -5,7 +5,7 @@ using WeatherSim.Proofs;
 // dotnet run -c Release --project src/WeatherSim.Proofs -- full    also re-runs Earth with one cause removed at a time
 // dotnet run -c Release --project src/WeatherSim.Proofs -- full sinking    only that rerun (seasons, mountains, ghats, sinking or currents)
 // dotnet run -c Release --project src/WeatherSim.Proofs -- gpu            tests the graphics card and measures how fast it is
-// dotnet run -c Release --project src/WeatherSim.Proofs -- spinup 6 out.state    makes a new starting state
+// dotnet run -c Release --project src/WeatherSim.Proofs -- spinup 6 out.state [gpu] [from.state]    makes a new starting state
 var report = new Report();
 switch (args.FirstOrDefault() ?? "quick")
 {
@@ -22,10 +22,10 @@ switch (args.FirstOrDefault() ?? "quick")
         GpuProofs.Run(report, args.Skip(1).FirstOrDefault() ?? "");
         break;
     case "spinup":
-        SpinUp.Run(int.Parse(args[1]), args[2], args.Skip(3).FirstOrDefault());
+        SpinUp.Run(int.Parse(args[1]), args[2], args.Skip(3).FirstOrDefault(a => a != "gpu"), args.Skip(3).Contains("gpu"));
         return 0;
     default:
-        Console.WriteLine("Use: quick, full, gpu [name of the card], or spinup <years> <file>");
+        Console.WriteLine("Use: quick, full, gpu [name of the card], or spinup <years> <file> [gpu]");
         return 2;
 }
 return report.Finish();
@@ -53,11 +53,12 @@ namespace WeatherSim.Proofs
     public static class SpinUp
     {
         /// <summary>Runs from still air to a settled climate. Currents get extra passes, because real gyres take decades to form.</summary>
-        public static void Run(int years, string file, string? from)
+        public static void Run(int years, string file, string? from, bool gpu)
         {
-            var sim = new Simulation();
+            var sim = new Simulation(new SimOptions { UseGpu = gpu });
             if (from != null) sim.World.Load(from);
             Layers.OceanLayer.SpinUpFactor = 8;
+            if (gpu) { sim.ChooseDevice(); Console.WriteLine(sim.GpuNote); }
             var end = sim.World.Clock.Now.AddYears(years);
             while (sim.World.Clock.Now < end)
             {

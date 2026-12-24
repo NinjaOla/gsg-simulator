@@ -68,10 +68,10 @@ dotnet run -c Release --project src/WeatherSim.Web -p:GridScale=2
 
 Subcells stay about 50 km, so the map of land and mountains is the same on all three. Time steps, smoothing and small-scale mixing follow the cell size.
 
-Each grid needs its own saved world: `earth.state` for the normal grid, `earth-x2.state` and `earth-x4.state` for the others. Those two are not included, so the viewer starts from still air on a finer grid. To make one (slow: a year on `GridScale=2` takes over an hour):
+Each grid needs its own saved world: `earth.state` for the normal grid, `earth-x2.state` and `earth-x4.state` for the others. Those two are not included, so the viewer starts from still air on a finer grid. To make one, with `gpu` at the end to use the graphics card. Three years on an RTX 5070 Ti should take about 10 minutes with `GridScale=2` and 1.5 to 2 hours with `GridScale=4`; on the CPU a year with `GridScale=2` takes over an hour:
 
 ```
-dotnet run -c Release --project src/WeatherSim.Proofs -p:GridScale=2 -- spinup 3 src/WeatherSim.Web/data/earth-x2.state
+dotnet run -c Release --project src/WeatherSim.Proofs -p:GridScale=2 -- spinup 3 src/WeatherSim.Web/data/earth-x2.state gpu
 ```
 
 ## Layers
@@ -144,7 +144,15 @@ Console.WriteLine(sim.GpuNote);         // the card in use, or why there is none
 - **What runs there:** sun, radiation, surface, rain, wind, vegetation, sea layer, ice, currents, sinking and the climate record. Mountains, hurricanes and quakes stay on the CPU: they are lists of events, not work per cell. With hurricanes or quakes on, the card and the CPU exchange data more often, which costs some of the gain.
 - **Same weather, not the same digits.** Rounding differs. After two days on the test device the typical difference was 0.04 C and 0.13 m/s. Moving the starting numbers by one rounding step on the CPU does about the same: 0.05 C and 0.16 m/s after three days. After two or three weeks the storms are in other places, as with any small change; the climate is the same.
 
-**Not yet tried on a real card.** It was written on a machine without one. The programs were compiled for NVIDIA and OpenCL and run on ILGPU's test device, which imitates a card on the CPU (`--gpuName test`, very slow). Run the `gpu` test above first. It checks the results and prints the time for an hour, a month and six months on both.
+Measured on an NVIDIA RTX 5070 Ti against 16 CPU threads, hurricanes and quakes off. After two hours the two differed by at most 0.0002 C and 0.0004 m/s on all three grids.
+
+| `GridScale` | 1 month, card | 1 month, CPU | 6 months, card | 6 months, CPU | Gain |
+|---|---|---|---|---|---|
+| 1 | 2.2 s | 14.3 s | 13 s | 1.4 min | 6.4 times |
+| 2 | 13 s | 3.6 min | 1.3 min | 21.6 min | 16.6 times |
+| 4 | 2.5 min | 39.5 min | 15 min | 3.9 hours | 15.6 times |
+
+The `gpu` test above measures the same on your machine. AMD and Intel cards have not been tried; for those the programs have only been compiled. `--gpuName test` runs them on ILGPU's test device, which imitates a card on the CPU (very slow).
 
 A layer that should run on the card is written as cell jobs: small structs that say what happens in one cell. `SunLayer` is the shortest example and `Compute/Cells.cs` has the rules. The same code runs on the CPU. Ordinary layers, like the one above, still work with the card, but then the world is copied back and forth every time they run; `Reads` and `Writes` in `ILayer` limit that to what they need. Only the steps of the wind exist twice, in `WindLayer` and `Compute/WindOnGpu.cs`, because the CPU version is tuned for the CPU. Change both.
 
