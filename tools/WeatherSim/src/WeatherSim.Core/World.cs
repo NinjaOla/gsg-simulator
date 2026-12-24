@@ -20,6 +20,8 @@ public sealed class World
 
     /// <summary>Can be swapped while running, to switch rotation, seasons or currents on and off.</summary>
     public SimOptions Options { get; set; }
+    /// <summary>Hours between two runs of a daily layer: 24, or 1 with <see cref="SimOptions.EverythingHourly"/>. Daily layers scale their rates by it.</summary>
+    public int SlowHours => Options.EverythingHourly ? 1 : 24;
     /// <summary>Speed of rotation, 1 = Earth's. Follows <see cref="SimOptions.Rotation"/> over ten days so the air can adjust.</summary>
     public float Spin { get; internal set; }
     public readonly SimClock Clock;
@@ -70,6 +72,11 @@ public sealed class World
     public readonly float[] DriftU = new float[FieldSize], DriftV = new float[FieldSize]; // surface = current + wind drift
     public readonly float[] StressDayX = new float[Cells], StressDayY = new float[Cells];
     public readonly float[] Ice = new float[Cells], IceT = new float[Cells], IceHeat = new float[Cells]; // m, K, J/m2 owed
+
+    // --- hurricanes ---
+    public readonly List<Layers.Hurricane> Hurricanes = [];
+    /// <summary>Cells with the eye of a hurricane or tropical storm in them.</summary>
+    public readonly bool[] HurricaneCentre = new bool[Cells];
 
     public readonly Climate Climate = new();
 
@@ -205,6 +212,6 @@ public sealed class World
             for (int i = 0; i < a.Length; i++) { prev = (ushort)(prev + (hiBytes[i] << 8 | loBytes[i])); a[i] = lo + prev * scale; }
         }
         if (version == 1) Layers.WarmSeaLayer.Start(this);
-        Clock.Now = now;
+        Clock.Now = now; Hurricanes.Clear(); Array.Clear(HurricaneCentre);
     }
 }

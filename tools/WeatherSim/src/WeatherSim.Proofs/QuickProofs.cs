@@ -12,8 +12,53 @@ public static class QuickProofs
         Sunlight(r);
         Coriolis(r);
         WesternBoundaryCurrents(r);
-        SeaKeepsItsHeat(r);
+        r.Title("Heat in the sea");
+        SeaKeepsItsHeat(r, hourly: false);
+        SeaKeepsItsHeat(r, hourly: true);
         SkyCreatesNoHeat(r);
+        HurricanesFollowTheSea(r);
+    }
+
+    /// <summary>Storms started by hand with the same wind: over warm sea in damp air, over warm sea in dry air, over cool sea and over land.</summary>
+    static void HurricanesFollowTheSea(Report r)
+    {
+        r.Title("Hurricanes, started by hand");
+        var sim = new Simulation(new SimOptions { Hurricanes = true }); var w = sim.World;
+        for (int h = 0; h < 24; h++) sim.Tick();
+        w.Hurricanes.Clear();
+        // A new world starts with a cool sea in the outer tropics: warm it to 29 C, 50 m deep.
+        for (int j = RowOf(-25); j <= RowOf(25); j++)
+            for (int i = 0; i < NX; i++) { int f = F(i, j); w.SeaT[f] = Physics.Freezing + 29; w.MixDepth[f] = 50; for (int k = 0; k < WarmSeaLayer.TopSlabs; k++) w.SeaSlab[k][f] = w.SeaT[f]; }
+        // It also starts with dry air aloft. Make it damp, except over the eastern Pacific, where one storm gets dry air.
+        // In the tropics the wind is also made the same at all heights, so shear stays out of it.
+        void Air()
+        {
+            for (int k = 2; k < World.Levels - 1; k++)
+                for (int j = 0; j < NY; j++)
+                    for (int i = 0; i < NX; i++) { int f = F(i, j); w.Q[k][f] = (LonDeg(i) is > -165 and < -95 ? 0.25f : 0.75f) * Physics.Qsat(w.ThetaToT(k, f), World.Mid[k] * w.Ps[f]); }
+            for (int k = 0; k < World.Levels - 2; k++)
+                for (int j = RowOf(-25); j <= RowOf(25); j++) { Array.Copy(w.U[World.Levels - 2], Row(j), w.U[k], Row(j), NX); Array.Copy(w.V[World.Levels - 2], Row(j), w.V[k], Row(j), NX); FillHalo(w.U[k], j); FillHalo(w.V[k], j); }
+        }
+        var dry = HurricaneLayer.Plant(w, 14, -130, 25);
+        var north = HurricaneLayer.Plant(w, 14, 140, 25); var south = HurricaneLayer.Plant(w, -14, 80, 25);
+        var cool = HurricaneLayer.Plant(w, 42, -35, 25); var land = HurricaneLayer.Plant(w, 20, 10, 25);
+        for (int h = 0; h < 36; h++) { Air(); sim.Tick(); }
+        float Turn(Hurricane s)                                      // average wind around the eye, 100 to 500 km out, positive = anticlockwise
+        {
+            float sum = 0; int n = 0, low = World.Levels - 1;
+            for (int j = RowOf(s.Lat - 6); j <= RowOf(s.Lat + 6); j++)
+                for (int i = 0; i < NX; i++)
+                {
+                    var (x, y) = s.Offset(LatDeg(j), LonDeg(i)); float d = MathF.Sqrt(x * x + y * y);
+                    if (d is < 100_000 or > 500_000) continue;
+                    sum += (-y * w.WindEast(low, F(i, j)) + x * w.WindNorth(low, F(i, j))) / d; n++;
+                }
+            return sum / n;
+        }
+        r.Check("Over warm sea they grow", north.Wind > 27 && south.Wind > 27, $"from 25 to {north.Wind:F0} and {south.Wind:F0} m/s in 36 hours");
+        r.Check("Dry air halfway up starves them", dry.Wind < 0.8f * north.Wind, $"{dry.Wind:F0} m/s over warm sea with dry air");
+        r.Check("Over land and over cool sea they fade", land.Wind < 17 && cool.Wind < 17, $"{land.Wind:F0} m/s over the Sahara, {cool.Wind:F0} in the North Atlantic at 42 N");
+        r.Check("The simulated air turns around them, opposite ways in each hemisphere", Turn(north) > 5 && Turn(south) < -5, $"{Turn(north):+0.0;-0.0} m/s in the north, {Turn(south):+0.0;-0.0} in the south (positive = anticlockwise)");
     }
 
     /// <summary>What sunlight and infrared leave in the air must equal what came in from space and the ground, minus what went out again.</summary>
@@ -47,10 +92,9 @@ public static class QuickProofs
     /// A winter sea: stirred to 120 m and 3 degrees colder on top than below, so it overturns. No currents, no sunshine, no wind.
     /// Heat may move, but the total must not change.
     /// </summary>
-    static void SeaKeepsItsHeat(Report r)
+    static void SeaKeepsItsHeat(Report r, bool hourly)
     {
-        r.Title("Heat in the sea");
-        var w = new World(new SimOptions { OceanCurrents = false, AtlanticSinking = false });
+        var w = new World(new SimOptions { OceanCurrents = false, AtlanticSinking = false, EverythingHourly = hourly });
         for (int c = 0; c < Cells; c++) w.Terrain.SeaFloor[c] = 4000;
         // 40 degrees colder than real, so the slow exchange with the cold deep sea stays out of it
         for (int f = 0; f < FieldSize; f++)
@@ -75,9 +119,9 @@ public static class QuickProofs
         }
         double before = Heat(); var ocean = new OceanLayer();
         const int days = 10;
-        for (int d = 0; d < days; d++) ocean.Update(w);
+        for (int run = 0; run < days * 24 / w.SlowHours; run++) ocean.Update(w);
         double drift = (Heat() - before) / (days * 86400.0 * area);
-        r.Check("Mixing moves heat around the sea without losing any", Math.Abs(drift) < 0.3, $"{drift:+0.00;-0.00} W/m2 over ten days");
+        r.Check("Mixing moves heat around the sea without losing any" + (hourly ? ", run every hour" : ""), Math.Abs(drift) < 0.3, $"{drift:+0.00;-0.00} W/m2 over ten days");
     }
 
     static void Sunlight(Report r)

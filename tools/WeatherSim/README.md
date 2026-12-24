@@ -13,6 +13,8 @@ Open http://localhost:5080. The map starts from a world that has already been ru
 | Option | Effect |
 |---|---|
 | `--cold true` | Start from still air instead, and watch the circulation form over about two months |
+| `--hourly true` | Run everything every hour, also the layers that normally run once a day |
+| `--hurricanes true` | Add hurricanes. Also a checkbox under "What if" |
 | `--urls http://localhost:6000` | Use another port |
 | `--state path/to/file` | Start from another saved world |
 
@@ -73,6 +75,7 @@ Layers run bottom to top and only talk through `World`. Each declares how often 
 | Surface heat and moisture | hourly | Ground, snow, ice and sea trade heat and water with the air, per subcell |
 | Clouds, rain and snow | hourly | Thunderstorms, frontal rain, mountain rain and rain shadows |
 | Wind and pressure | hourly, in 16 steps (more on finer grids) | The equations of motion, including the Coriolis effect |
+| Hurricanes (off unless asked for) | hourly | Starts storms where sea and air allow it, follows them and spins up the wind around them |
 | Mountain ranges | hourly | 54 named ranges as walls that can be flattened or raised |
 | Vegetation | daily | Land that gets enough rain and warmth over a year stays green and dark, the rest turns to bright desert |
 | Warm sea layer | daily | Depth of the stirred top of the sea: deeper with wind and winter cooling, shallower in sunshine |
@@ -80,6 +83,20 @@ Layers run bottom to top and only talk through `World`. Each declares how often 
 | Ocean currents | daily, in 24 one-hour steps (more on finer grids) | Wind-driven currents, upwelling, heat transport |
 | Atlantic sinking | with the currents | Takes cold water out of the far north and returns it in the far south |
 | Climate record | hourly | Monthly averages and the monsoon finder; only watches |
+
+To run the daily layers every hour too, use `new SimOptions { EverythingHourly = true }`, or `--hourly true` in the viewer. Amounts per day stay the same. It takes about 10% longer. One year from the same world, average of two runs each:
+
+| | Daily layers once a day | Everything hourly | Difference between two equal runs |
+|---|---|---|---|
+| World, air | 16.3 C | 16.6 C | 0.1 |
+| Sea at 30 to 60 N, summer | 17.7 C | 20.4 C | 0.1 |
+| Stirred depth there in summer | 37 m | 17 m | 1 |
+| Northern Arabian Sea in May (real: 29.3) | 26.0 C | 28.2 C | 0.5 |
+| India, June to September, mm/day | 3.5 | 4.1 | 0.9 |
+
+So summer seas are stirred less and get warmer, which helps the Arabian Sea and probably overdoes it further north. Winters hardly change.
+
+A daily layer of your own also runs hourly in this mode. Multiply anything it does "per day" by `World.SlowHours / 24f`.
 
 A mountain range is one object covering many cells (`Geography/MountainRange.cs`). Wind below its crest is braked at every cell face it crosses.
 
@@ -306,6 +323,29 @@ Two more years from there, on two grids:
 Neither the physics nor the finer grid helped the Indian monsoon, and air south of 60 S is still about 7 C too warm.
 
 **The saved world is older than this round.** `earth.state` was made with the previous physics, so the world cools by about a degree over the first years. The numbers in "Results" and "Where it differs" also come from before this round.
+
+## Hurricanes
+
+The eye of a hurricane is about 50 km wide and a cell 200, so the weather itself cannot make one. `HurricaneLayer` adds them; switch it on with `new SimOptions { Hurricanes = true }`, `--hurricanes true` or in the "What if" panel.
+
+- **Birth.** Six sea areas are marked. Every hour each of their cells gets a chance that depends on the simulated sea (above 26 C), damp air halfway up, little wind shear and air that already turns. Season and place follow from that; there is no calendar.
+- **Path.** The simulated wind 300 to 900 km around the eye, from about 1.5 to 7 km up, carries it, plus 2 m/s toward the pole and the west (beta drift).
+- **Strength.** Grows toward the limit the sea below can feed, held back by shear and dry air; fades over land and cool water.
+- **Effect.** The cell with the eye is flagged (`World.HurricaneCentre`) and the air within 900 km is pulled toward the storm's winds. The energy comes out of the heat of the same air. Heavy rain near the eye, 27 mm a day against 4 further out, follows from the wind by itself.
+
+One year from the shipped world. The birth rate and growth were tuned to the world totals; the split between seas was not:
+
+| | Simulated | Real, roughly |
+|---|---|---|
+| Storms (above 17 m/s) | 79 | 85 |
+| North Atlantic: storms, hurricanes, major | 12, 10, 4 | 14, 7, 3 |
+| East Pacific: storms, hurricanes, major | 8, 6, 2 | 15, 8, 4 |
+| West Pacific: storms | 25 | 26 |
+| North Indian: storms | 4 | 4 to 6 |
+
+Real numbers: US National Hurricane Center (1991 to 2020) for the first two seas, World Meteorological Organization for the total; the last two are older or rougher. Numbers differ a lot from year to year: two other seeds gave 9 and 17 Atlantic storms before tuning.
+
+The grid sees only about half of a storm's strongest wind. `Hurricane.Wind` has the real one, and the "Hurricanes" map draws it in 50 km subcells. Storms are not kept in a saved world. World temperature and rain over the year stay the same with and without them.
 
 ## Where it differs from the real Earth
 

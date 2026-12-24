@@ -5,13 +5,14 @@ using static WeatherSim.Grid.SphereGrid;
 namespace WeatherSim.Web;
 
 /// <summary>Any field left out keeps its current value.</summary>
-public record WhatIf(bool? Rotation, bool? Seasons, bool? Currents, bool? LeaveCoast, bool? Sinking, string? Range, bool? Standing);
+public record WhatIf(bool? Rotation, bool? Seasons, bool? Currents, bool? LeaveCoast, bool? Sinking, string? Range, bool? Standing, bool? Hurricanes);
 
 /// <summary>Runs the simulation on its own thread. Requests read it between ticks, under one lock.</summary>
 public sealed class SimHost : BackgroundService
 {
     readonly object _gate = new();
     readonly string? _state;
+    readonly bool _hourly, _hurricanes;
     readonly ManualResetEventSlim _wake = new(true);
     Simulation _sim;
     volatile bool _playing;
@@ -21,6 +22,7 @@ public sealed class SimHost : BackgroundService
     public SimHost(IConfiguration config)
     {
         string file = config["state"] ?? Path.Combine(AppContext.BaseDirectory, "data", StateName);
+        _hourly = config["hourly"] == "true"; _hurricanes = config["hurricanes"] == "true";
         _state = config["cold"] == "true" ? null : File.Exists(file) ? file : null;
         if (_state == null && config["cold"] != "true") Console.WriteLine($"No saved world at {file}, so this starts from still air. The {NX} x {NY} grid needs its own; the README shows how to make one.");
         _sim = Create();
@@ -29,7 +31,7 @@ public sealed class SimHost : BackgroundService
 
     Simulation Create()
     {
-        var sim = new Simulation();
+        var sim = new Simulation(new SimOptions { EverythingHourly = _hourly, Hurricanes = _hurricanes });
         if (_state != null) sim.World.Load(_state);
         sim.Tick();
         return sim;
@@ -55,6 +57,7 @@ public sealed class SimHost : BackgroundService
             {
                 Rotation = q.Rotation ?? w.Options.Rotation,
                 AxialTilt = q.Seasons is { } s ? (s ? 23.44f : 0) : w.Options.AxialTilt,
+                Hurricanes = q.Hurricanes ?? w.Options.Hurricanes,
                 OceanCurrents = q.Currents ?? w.Options.OceanCurrents,
                 AtlanticSinking = q.Sinking ?? w.Options.AtlanticSinking, CurrentsLeaveCoast = q.LeaveCoast ?? w.Options.CurrentsLeaveCoast,
             };
@@ -66,9 +69,11 @@ public sealed class SimHost : BackgroundService
     {
         nx = NX, ny = NY, sub = Sub, tiles = w.Terrain.TileCount,
         spunUp = _state != null,
-        layers = _sim.Layers.Select(l => new { name = l.Name, every = l.Every.ToString() }),
+        layers = _sim.Layers.Select(l => new { name = l.Name, every = (w.Options.EverythingHourly ? Cadence.Hourly : l.Every).ToString() }),
         ranges = w.Terrain.Ranges.Select(r => new { r.Name, r.Enabled, cells = r.CellCount }),
         rotation = w.Options.Rotation, seasons = w.Options.AxialTilt > 0, currents = w.Options.OceanCurrents, sinking = w.Options.AtlanticSinking, leaveCoast = w.Options.CurrentsLeaveCoast,
+        hourly = w.Options.EverythingHourly, hurricanes = w.Options.Hurricanes,
+        basins = Layers.HurricaneBasin.Earth.Select(b => new { b.Name, b.South, b.North, b.West, b.East }),
         playing = _playing, hoursPerSecond = _hoursPerSecond,
     });
 

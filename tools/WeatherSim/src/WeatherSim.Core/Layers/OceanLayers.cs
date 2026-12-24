@@ -2,7 +2,7 @@ using static WeatherSim.Grid.SphereGrid;
 
 namespace WeatherSim.Layers;
 
-/// <summary>Turns the heat owed by or to the sea ice into thickness once a day.</summary>
+/// <summary>Turns the heat owed by or to the sea ice into thickness.</summary>
 public sealed class SeaIceLayer : ILayer
 {
     public string Name => "Sea ice";
@@ -126,9 +126,10 @@ public sealed class OceanLayer : ILayer
         if (!ReferenceEquals(_for, w.Options)) Prepare(w);
         if (w.Options.OceanCurrents)
         {
-            // Wind stress from cell centres to faces. Ice shields the water from half of it.
+            // Wind stress from cell centres to faces, averaged since the last run. Ice shields the water from half of it.
+            float perRun = 24f / w.SlowHours;
             for (int j = 0; j < NY; j++)
-                for (int i = 0; i < NX; i++) { _a[F(i, j)] = w.StressDayX[C(i, j)]; _b[F(i, j)] = w.StressDayY[C(i, j)]; }
+                for (int i = 0; i < NX; i++) { _a[F(i, j)] = w.StressDayX[C(i, j)] * perRun; _b[F(i, j)] = w.StressDayY[C(i, j)] * perRun; }
             FillHalo(_a); FillHalo(_b);
             for (int j = 0; j < NY; j++)
                 for (int i = 0; i < NX; i++)
@@ -139,9 +140,10 @@ public sealed class OceanLayer : ILayer
                 }
             FillHalo(_tx); FillHalo(_ty);
             _sinking?.Update(w);
-            for (int s = 0; s < 24 * Finer * SpinUpFactor; s++)
+            long first = w.Clock.Hour * Finer;                          // east-west and north-south take turns to go first, also between runs
+            for (int s = 0; s < w.SlowHours * Finer * SpinUpFactor; s++)
             {
-                StepCurrents(w, s % 2 == 0);
+                StepCurrents(w, (first + s) % 2 == 0);
                 _sinking?.Step(w.SeaDepth, Dt);
             }
             WindDrift(w);
@@ -232,7 +234,9 @@ public sealed class OceanLayer : ILayer
     /// <summary>Moves heat with the flow in two layers, plus upwelling, winter overturning and eddy mixing.</summary>
     void CarryHeat(World w)
     {
-        const int parts = 4 * Finer; const float dt = 86400f / parts, eddies = 1500f;
+        const float eddies = 1500f;
+        int parts = Math.Max(1, 4 * Finer * w.SlowHours / 24);
+        float perDay = parts * 24f / w.SlowHours, dt = 86400f / perDay;           // steps in a day, and seconds in a step
         float[] top = _top, deep = w.DeepT;
         for (int f = 0; f < FieldSize; f++) { top[f] = _topWas[f] = WarmSeaLayer.TopTemperature(w, f); _deepWas[f] = deep[f]; _slabs[f] = WarmSeaLayer.SlabHeat(w, f); }
         FillHalo(top); FillHalo(deep);
@@ -277,11 +281,11 @@ public sealed class OceanLayer : ILayer
                     float vert = up * (up > 0 ? deep[f] + warm * MathF.Max(0, top[f] - deep[f]) : top[f]);
                     float a = top[f] + (vert - (_a[f] - _a[f - 1] + _b[f] - (j == 0 ? 0 : _b[s]))) / vTop;
                     float b = deep[f] + ((side + up) * deep[f] - vert - (_lu[f] - _lu[f - 1] + _lv[f] - (j == 0 ? 0 : _lv[s]))) / vDeep;
-                    if (_sinking != null) b += _sinking.ReturnPerDay(f) / parts / DeepLayer * (_sinking.ColdWater - b);
+                    if (_sinking != null) b += _sinking.ReturnPerDay(f) / perDay / DeepLayer * (_sinking.ColdWater - b);
                     // Cold water wells up into the 350 m below the slabs. The slabs above it only feel that through the currents.
                     float bottom = (b * DeepLayer - _slabs[f]) / (DeepLayer - 100);
-                    if (bottom > Abyss && !shelf) { float chill = (Abyss - bottom) / (DeepYears * 365 * parts) * (DeepLayer - 100) / DeepLayer; b += chill; _deepWas[f] += chill; }
-                    float mix = a < b ? overturn / parts : 0.00015f / parts;
+                    if (bottom > Abyss && !shelf) { float chill = (Abyss - bottom) / (DeepYears * 365 * perDay) * (DeepLayer - 100) / DeepLayer; b += chill; _deepWas[f] += chill; }
+                    float mix = a < b ? overturn / perDay : 0.00015f / perDay;
                     float swap = mix * (b - a);
                     _th0[f] = a + swap; _th1[f] = shelf ? a : b - swap * Hm / DeepLayer;
                 }

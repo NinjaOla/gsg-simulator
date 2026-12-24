@@ -11,6 +11,7 @@ public enum Cadence { Hourly = 1, SixHourly = 6, Daily = 24 }
 public interface ILayer
 {
     string Name { get; }
+    /// <summary>A daily layer runs hourly under <see cref="SimOptions.EverythingHourly"/>; scale anything "per day" by <see cref="World.SlowHours"/> / 24.</summary>
     Cadence Every { get; }
     void Update(World world);
 }
@@ -40,6 +41,8 @@ public sealed class Simulation
         [
             // basic physics
             new SunLayer(), new RadiationLayer(), new SurfaceLayer(), new RainLayer(), new WindLayer(),
+            // storms too small for the cells; does nothing unless switched on
+            new HurricaneLayer(),
             // the ground
             new TerrainLayer(), new VegetationLayer(),
             // the sea
@@ -55,7 +58,7 @@ public sealed class Simulation
     public void Tick()
     {
         foreach (var layer in _layers)
-            if (World.Clock.Due(layer.Every)) layer.Update(World);
+            if (World.Options.EverythingHourly || World.Clock.Due(layer.Every)) layer.Update(World);
         World.Clock.Now = World.Clock.Now.AddHours(1);
     }
 

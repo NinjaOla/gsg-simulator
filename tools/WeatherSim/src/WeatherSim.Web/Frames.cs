@@ -15,7 +15,7 @@ namespace WeatherSim.Web;
 /// </summary>
 public static class Frames
 {
-    public static readonly string[] Names = ["temperature", "rain", "pressure", "wind", "cloud", "sun", "sea", "current", "ice", "height", "monsoon"];
+    public static readonly string[] Names = ["temperature", "rain", "pressure", "wind", "cloud", "sun", "sea", "current", "ice", "height", "monsoon", "hurricane"];
     const short None = short.MinValue;
 
     public static byte[] Build(World w, string layer)
@@ -30,6 +30,11 @@ public static class Frames
             meanTemperature = GlobalMean(c => w.AirT[c]) - 273.15f,
             meanRain = GlobalMean(w.Precip) * 24,
             climateDays = w.Climate.DaysRecorded,
+            storms = w.Hurricanes.Where(s => s.Category >= 0).Select(s => new
+            {
+                name = s.Name, lat = s.Lat, lon = s.Lon, wind = s.Wind, peak = s.Peak, pressure = s.Pressure, category = s.Category, days = s.Hours / 24f,
+                speed = MathF.Sqrt(Sq(s.MoveEast) + Sq(s.MoveNorth)), overLand = s.OverLand, track = s.Track.Select(p => new[] { p.Lon, p.Lat, p.Wind }),
+            }),
         });
         int pad = (4 - header.Length % 4) % 4, start = 4 + header.Length + pad;
         var buffer = new byte[start + 2 * (SX * SY + 3 * Cells)];
@@ -39,15 +44,16 @@ public static class Frames
         var data = MemoryMarshal.Cast<byte, short>(buffer.AsSpan(start));
 
         float scale = Scale(layer);
+        if (layer == "hurricane") Gusts(w);
         for (int j = 0; j < NY; j++)
             for (int i = 0; i < NX; i++)
             {
                 int c = C(i, j), f = F(i, j), a = w.Terrain.TileStart[c]; bool one = w.Terrain.TileStart[c + 1] - a == 1;
-                short shared = one || !PerTile(layer) ? Pack(Value(w, layer, c, f, a) * scale) : (short)0;
+                short shared = (one && layer != "hurricane") || !PerTile(layer) ? Pack(Value(w, layer, c, f, a) * scale) : (short)0;
                 for (int k = 0; k < Sub * Sub; k++)
                 {
                     int t = one ? a : a + k;
-                    short v = one || !PerTile(layer) ? shared : Pack(Value(w, layer, c, f, t) * scale);
+                    short v = layer == "hurricane" ? Pack(_gust[((j * Sub) + k / Sub) * SX + i * Sub + k % Sub] * scale) : one || !PerTile(layer) ? shared : Pack(Value(w, layer, c, f, t) * scale);
                     if (sea && w.Terrain.TileIsLand[t]) v = None;
                     data[(j * Sub + k / Sub) * SX + i * Sub + k % Sub] = v;
                 }
@@ -59,8 +65,28 @@ public static class Frames
         return buffer;
     }
 
+    /// <summary>Strongest wind in each subcell: the simulated wind, or that of a storm nearby if it is stronger. Shows the eye the cells cannot.</summary>
+    static void Gusts(World w)
+    {
+        const int SX = NX * Sub, SY = NY * Sub; int low = World.Levels - 1;
+        for (int y = 0; y < SY; y++)
+            for (int x = 0; x < SX; x++) { int f = F(x / Sub, y / Sub); _gust[y * SX + x] = MathF.Sqrt(Sq(w.WindEast(low, f)) + Sq(w.WindNorth(low, f))); }
+        foreach (var s in w.Hurricanes)
+        {
+            int mid = (int)((s.Lon + 180) / 360 * SX), row = (int)((s.Lat + 90) / 180 * SY);
+            for (int y = Math.Max(0, row - 20); y <= Math.Min(SY - 1, row + 20); y++)
+                for (int d = -40; d <= 40; d++)
+                {
+                    int x = (mid + d + SX) % SX; var (e, n) = s.Offset((y + 0.5f) * 180 / SY - 90, (x + 0.5f) * 360 / SX - 180);
+                    ref float g = ref _gust[y * SX + x]; g = MathF.Max(g, s.WindAt(MathF.Sqrt(e * e + n * n)));
+                }
+        }
+    }
+    [ThreadStatic] static float[]? _gusts;
+    static float[] _gust => _gusts ??= new float[NX * Sub * NY * Sub];
+
     static short Pack(float v) => float.IsNaN(v) ? None : (short)Math.Clamp(v, -32767, 32767);
-    static bool PerTile(string layer) => layer is "temperature" or "rain" or "ice" or "height" or "sea" or "current";
+    static bool PerTile(string layer) => layer is "temperature" or "rain" or "hurricane" or "ice" or "height" or "sea" or "current";
     static float Scale(string layer) => layer switch { "height" => 1, "sun" => 10, "monsoon" => 1, "pressure" => 10, "current" => 1000, _ => 100 };
 
     static float Value(World w, string layer, int c, int f, int t) => layer switch

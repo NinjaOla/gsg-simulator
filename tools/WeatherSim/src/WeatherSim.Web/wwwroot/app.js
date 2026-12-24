@@ -11,6 +11,7 @@ const LAYERS = {
   rain: { group: "Air", name: "Rain and snow", title: "Snow (violet) and rain (blue), mm per hour", unit: "mm/h", over: true, ramp: [[-4, "#3d2a78"], [-1, "#7a62b8"], [-0.2, "#b9abdc"], [-0.03, "#e6e0f3", 0], [0, "#ffffff", 0], [0.03, "#cfe1f1", 0], [0.3, "#86b4dd"], [1.2, "#3a7abd"], [4, "#164a8f"], [10, "#08234f"]], ticks: [-4, -1, 0, 1, 4, 10], warp: x => Math.sign(x) * Math.sqrt(Math.abs(x)) },
   pressure: { group: "Air", name: "Pressure", title: "Sea-level pressure, hPa", unit: "hPa", digits: 0, ramp: [[970, "#1d4a8f"], [990, "#6fa3d3"], [1005, "#cbdde9"], [1012, "#eeeeee"], [1020, "#f1cdb2"], [1032, "#d9805a"], [1050, "#8f2f27"]], ticks: [970, 990, 1010, 1030, 1050] },
   wind: { group: "Air", name: "Wind", title: "Wind in the lowest kilometre, m/s", unit: "m/s", ramp: [[0, "#f1f5f4"], [5, "#c0ddd6"], [10, "#7dbbb0"], [18, "#2f8a80"], [30, "#0c4a48"]], ticks: [0, 5, 10, 20, 30] },
+  hurricane: { group: "Air", name: "Hurricanes", title: "Strongest wind, m/s. Dashed: where hurricanes can form", unit: "m/s", digits: 0, ramp: [[0, "#f3f5f6"], [10, "#d3e0e6"], [17, "#a9c4d4"], [25, "#f0c987"], [33, "#e08a3c"], [50, "#b8382a"], [70, "#5c1238"]], ticks: [0, 17, 33, 50, 70] },
   cloud: { group: "Air", name: "Cloud cover", unit: "%", factor: 100, digits: 0, over: true, ramp: [[0, "#8fa3b2", 0], [0.2, "#9fb0bd", 0.25], [0.6, "#d5dce1", 0.85], [1, "#ffffff", 1]], ticks: [0, 0.5, 1] },
   sun: { group: "Sun", name: "Sunlight at ground", title: "Sunlight reaching the ground, W/m²", unit: "W/m²", digits: 0, ramp: [[0, "#26323d"], [150, "#6b6138"], [400, "#b8962f"], [700, "#ecc84a"], [1050, "#fff6c9"]], ticks: [0, 250, 500, 750, 1000] },
   sea: { group: "Sea", name: "Sea temperature", unit: "°C", ramp: [[-2, "#1d4a8f"], [4, "#5f97cc"], [10, "#c3d9e9"], [14, "#eeeeee"], [19, "#f3cfb1"], [25, "#dd7f55"], [32, "#8a2424"]], ticks: [-2, 5, 14, 23, 32] },
@@ -153,9 +154,32 @@ function render() {
       }
       g.scale(s, s);
     }
+    drawStorms(s, dpr);
     if (place) { g.lineWidth = 2 * dpr / s; g.strokeStyle = "#b8382a"; g.strokeRect(place.i * SUB, SY - (place.j + 1) * SUB, SUB, SUB); }
   });
 }
+
+// Hurricanes: the seas they can form in, where they have been, and the eye. A number is the category; TS is a tropical storm.
+function drawStorms(s, dpr) {
+  const X = lon => (lon + 180) / 360 * SX, Y = lat => SY - (lat + 90) / 180 * SY;
+  if (layer === "hurricane") {
+    g.lineWidth = 1.2 * dpr / s; g.strokeStyle = "#14293da0"; g.setLineDash([5 * dpr / s, 4 * dpr / s]);
+    for (const b of world.basins) for (const turn of b.east > 180 ? [0, -360] : [0]) {
+      g.save(); g.beginPath(); g.rect(0, 0, SX, SY); g.clip(); g.strokeRect(X(b.west + turn), Y(b.north), X(b.east) - X(b.west), Y(b.south) - Y(b.north)); g.restore();
+    }
+    g.setLineDash([]);
+  }
+  if (CLIMATE.has(layer)) return;
+  for (const h of frame.head.storms ?? []) {
+    g.beginPath(); let last = null;
+    for (const [lon, lat] of [...h.track, [h.lon, h.lat]]) { if (last === null || Math.abs(lon - last) > 180) g.moveTo(X(lon), Y(lat)); else g.lineTo(X(lon), Y(lat)); last = lon; }
+    g.lineWidth = 2 * dpr / s; g.strokeStyle = "#5c1238"; g.stroke();
+    const r = 9 * dpr / s, x = X(h.lon), y = Y(h.lat);
+    g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = h.category > 0 ? "#b8382a" : "#5c7285"; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 1.5 * dpr / s; g.stroke();
+    g.save(); g.scale(1 / s, 1 / s); g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `600 ${10 * dpr}px Ubuntu, Calibri, sans-serif`; g.fillText(h.category > 0 ? h.category : "TS", x * s, y * s); g.restore();
+  }
+}
+const stormAt = p => (frame?.head.storms ?? []).find(h => { const d = Math.abs(h.lon - p.lon); return Math.hypot(Math.min(d, 360 - d) * Math.cos(p.lat * Math.PI / 180), h.lat - p.lat) < Math.max(1, 5 / view.zoom); });
 
 function isobars() {
   // light smoothing, then marching squares every 5 hPa
@@ -238,6 +262,8 @@ map.addEventListener("pointermove", ev => {
   const v = frame.data[Math.floor(p.y) * SX + Math.floor(p.x)], L = LAYERS[layer], n = v / frame.head.scale;
   let text = v === NONE ? "Land" : layer === "monsoon" ? ["No monsoon", "Wet summer, dry winter", "Monsoon"][n] : layer === "rain" ? (n === 0 ? "Dry" : `${Math.abs(n).toFixed(2)} mm/h ${n < 0 ? "snow" : "rain"}`) : `${(n * (L.factor ?? 1)).toFixed(L.digits ?? 1)} ${L.unit}`;
   if (layer === "height" && v === NONE) text = "Sea";
+  const h = CLIMATE.has(layer) ? null : stormAt(p);
+  if (h) text = `${h.name}: ${h.category > 0 ? "hurricane, category " + h.category : "tropical storm"}, ${h.wind.toFixed(0)} m/s, ${h.pressure.toFixed(0)} hPa, ${h.days.toFixed(0)} days old. ${text}`;
   tip.textContent = `${text} at ${degrees(p.lat, "N", "S")}, ${degrees(p.lon, "E", "W")}`;
   const r = $("stage").getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
   tip.style.left = Math.min(x + 14, r.width - tip.offsetWidth - 6) + "px"; tip.style.top = Math.max(6, y - 32) + "px"; tip.style.opacity = 1;
@@ -314,6 +340,8 @@ function buildWhatIf() {
     <p class="note">Where it sinks is assumed, not simulated. Warm water flowing in to replace it helps keep Norway mild. The change takes a year or more.</p>
     <label><input type="checkbox" data-key="leaveCoast" ${w.leaveCoast ? "checked" : ""}> Warm currents leave the coast at 35 N</label>
     <p class="note">Also assumed: cells 200 km wide cannot show the Kuroshio and the Gulf Stream shooting out to sea. Without it the water off Japan and New England gets far too warm.</p>
+    <label><input type="checkbox" data-key="hurricanes" ${w.hurricanes ? "checked" : ""}> Hurricanes</label>
+    <p class="note">Their eyes are smaller than a cell, so they are added: born where the simulated sea and air allow it, then carried and fed by them.</p>
     <h3>Mountains</h3><select id="flatten" aria-label="Flatten a mountain range"><option value="">Flatten a range</option>${w.ranges.filter(r => r.enabled).map(r => `<option value="${r.name}">${r.name} (${r.cells} cells)</option>`).join("")}</select>
     ${down.map(r => `<label><input type="checkbox" data-range="${r.name}"> Bring back ${r.name}</label>`).join("")}
     <button id="restart">Start over</button>`;

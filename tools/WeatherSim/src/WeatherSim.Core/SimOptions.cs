@@ -27,6 +27,17 @@ public sealed record SimOptions
     public bool Lakes { get; init; } = true;
     /// <summary>Water world with no continents.</summary>
     public bool AllOcean { get; init; }
+    /// <summary>
+    /// Runs the slow layers (vegetation, warm sea layer, sea ice, ocean currents) every hour instead of once a day. Their rates per day stay
+    /// the same, but the sea is now stirred by each hour's wind and sun instead of the day's average, which makes the stirred layer a little deeper.
+    /// Can be switched while running.
+    /// </summary>
+    public bool EverythingHourly { get; init; }
+    /// <summary>
+    /// Adds hurricanes, which are too small for the cells: <see cref="Layers.HurricaneLayer"/> starts them where the simulated sea and air allow it
+    /// and follows them. Can be switched while running. Active storms are not kept in a saved world.
+    /// </summary>
+    public bool Hurricanes { get; init; }
     public int Seed { get; init; } = 1;
     public DateTime Start { get; init; } = new(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 }

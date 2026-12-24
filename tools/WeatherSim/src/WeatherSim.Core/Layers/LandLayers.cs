@@ -38,7 +38,7 @@ public sealed class VegetationLayer : ILayer
     public string Name => "Vegetation";
     public Cadence Every => Cadence.Daily;
 
-    public void Update(World w) => Grow(w, 1 / 120f);           // about four months of memory
+    public void Update(World w) => Grow(w, w.SlowHours / 24f / 120);           // about four months of memory
 
     public static void Grow(World w, float step)
     {

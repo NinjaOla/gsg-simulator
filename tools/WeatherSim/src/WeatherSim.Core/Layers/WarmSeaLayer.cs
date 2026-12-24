@@ -94,15 +94,20 @@ public sealed class WarmSeaLayer : ILayer
                     // Rain, rivers and melting ice put a light, fresh lid on the polar seas. Only the salty North Atlantic stirs deep there.
                     float deepest = lat < 58 || (w.Options.AtlanticSinking && AtlanticSinking.Salty(LatDeg(j), LonDeg(i))) ? Deepest : Physics.Lerp(Deepest, 45, Physics.Saturate((lat - 58) / 8));
                     float floor = w.Terrain.SeaFloor[C(i, j)];
-                    Stir(w, f, MathF.Min(deepest, MathF.Max(Shallowest + 3, floor)), floor < Deepest);
+                    Stir(w, f, MathF.Min(deepest, MathF.Max(Shallowest + 3, floor)), floor < Deepest, w.SlowHours * 3600f);
                 }
             }
         });
-        Array.Clear(w.SeaGain); Array.Clear(w.SunBelow); Array.Clear(w.WindStir);
+        Array.Clear(w.SunBelow);
+        // Depth follows the balance of a whole day: digging is quick and shrinking slow, so judging each night on its own would ratchet the layer
+        // ever deeper. Run hourly, gain and stirring therefore fade out as running sums over about a day instead of starting again from zero.
+        float keep = 1 - w.SlowHours / 24f;
+        if (keep == 0) { Array.Clear(w.SeaGain); Array.Clear(w.WindStir); }
+        else for (int f = 0; f < FieldSize; f++) { w.SeaGain[f] *= keep; w.WindStir[f] *= keep; }
         FillHalo(w.SeaT); FillHalo(w.DeepT);
     }
 
-    static void Stir(World w, int f, float deepest, bool shelf)
+    static void Stir(World w, int f, float deepest, bool shelf, float dt)
     {
         const float day = 86400;
         float before = Heat(w, f, TopSlabs, Slabs), t = w.SeaT[f], h = w.MixDepth[f];
@@ -121,7 +126,7 @@ public sealed class WarmSeaLayer : ILayer
         {
             if (Edge[k] < h) continue;
             float thick = Edge[k + 1] - Edge[k], next = Edge[k + 2] - Edge[k + 1];
-            float flow = Seepage * day * (slab[k][f] - slab[k + 1][f]) / (0.5f * (thick + next));
+            float flow = Seepage * dt * (slab[k][f] - slab[k + 1][f]) / (0.5f * (thick + next));
             slab[k][f] -= flow / thick; slab[k + 1][f] += flow / next;
         }
 
@@ -134,7 +139,7 @@ public sealed class WarmSeaLayer : ILayer
             // Too much sun for this wind: a new, shallower layer forms and leaves its lower part behind
             float x = h;
             for (int n = 0; n < 8; n++) x = 0.5f * (x + MathF.Max(Shallowest, 2 * wind * MathF.Exp(-x / Fade) / gain));
-            float rise = MathF.Min(h, MathF.Max(Shallowest, 0.5f * (h + x)));
+            float stay = MathF.Pow(0.5f, dt / day), rise = MathF.Min(h, MathF.Max(Shallowest, stay * h + (1 - stay) * x));   // halfway there in a day
             for (int k = 0; k < Slabs; k++)
             {
                 float a = MathF.Max(Edge[k], rise), b = Edge[k + 1];
@@ -149,8 +154,11 @@ public sealed class WarmSeaLayer : ILayer
             for (int k = 0; k < Slabs; k++) if (Edge[k + 1] > deepest && Edge[k] < h) slab[k][f] = t;
             h = deepest;
         }
-        float work = MathF.Max(0, spare) * day;
-        for (int k = 0; k < Slabs && h < deepest; k++)
+        // Water just left behind is as warm as the layer, so it costs nothing to dig back in. A whole day's step is large enough to get past that; an
+        // hour's is not, and the layer would never get shallower. So in short steps a shrinking layer does not dig.
+        bool shrinking = spare < 0 && dt < day;
+        float work = MathF.Max(0, spare) * dt;
+        for (int k = 0; k < Slabs && h < deepest && !shrinking; k++)
         {
             if (Edge[k + 1] <= h + 1e-3f) continue;
             float lighter = t - slab[k][f], dig = MathF.Min(Edge[k + 1], deepest) - h;
