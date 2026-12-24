@@ -12,6 +12,7 @@ public sealed class World
 {
     /// <summary>Level edges as a fraction of surface pressure. The lowest level is roughly the lowest 850 m. Eight levels are the fewest that give storm tracks at the right latitude.</summary>
     public static readonly float[] Edge = [0f, 0.09f, 0.19f, 0.31f, 0.46f, 0.62f, 0.77f, 0.90f, 1f];
+    public const int LevelCount = 8;
     public static readonly int Levels = Edge.Length - 1;
     public static readonly float[] Thick = new float[Levels];   // share of the air mass in each level
     public static readonly float[] Mid = new float[Levels];     // mid-level pressure fraction
@@ -92,8 +93,23 @@ public sealed class World
 
     public readonly Climate Climate = new();
 
+    // --- kept for the layers between hours (see Compute/Cells.cs for what they hold) ---
+    internal readonly float[][] DaySums = Planes(5, Cells), Pushes = Planes(4 * Levels, FieldSize), Coasts = Planes(Compute.Coast.Count, FieldSize), SeaTurn = Planes(2, NY + 1);
+    internal readonly float[] Still = new float[FieldSize];
+    internal readonly float[][] Diary = Planes(Layers.DiaryLayer.Pages, Cells);
+    internal int SumHours, WindSteps;
+    internal double DryAir;
+    /// <summary>Scratch space, free for any layer while it runs.</summary>
+    internal readonly float[][] Work = Planes(18, FieldSize), RowSums = Planes(4, NY);
+    internal readonly float[] Totals = new float[Compute.Total.Count];
+    /// <summary>Goes up when a saved world is loaded, so copies elsewhere know they are out of date.</summary>
+    internal int Loads { get; private set; }
+
+    static float[][] Planes(int count, int size) => [.. Enumerable.Range(0, count).Select(_ => new float[size])];
+
     static World()
     {
+        if (Levels != LevelCount) throw new InvalidOperationException("LevelCount must match Edge.");
         for (int k = 0; k < Levels; k++)
         {
             Thick[k] = Edge[k + 1] - Edge[k];
@@ -224,7 +240,7 @@ public sealed class World
             for (int i = 0; i < a.Length; i++) { prev = (ushort)(prev + (hiBytes[i] << 8 | loBytes[i])); a[i] = lo + prev * scale; }
         }
         if (version == 1) Layers.WarmSeaLayer.Start(this);
-        Clock.Now = now; Hurricanes.Clear(); Array.Clear(HurricaneCentre);
+        Loads++; Clock.Now = now; Hurricanes.Clear(); Array.Clear(HurricaneCentre);
         Quakes.Clear(); Eruptions.Clear(); Tsunamis.Clear(); AshInAir = false;
         Array.Clear(TsunamiHeight); Array.Clear(TsunamiArrives); Array.Clear(Ash);
     }

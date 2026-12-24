@@ -1,3 +1,4 @@
+using WeatherSim.Compute;
 using static WeatherSim.Grid.SphereGrid;
 
 namespace WeatherSim
@@ -13,7 +14,10 @@ namespace WeatherSim
         public int DaysRecorded { get; internal set; }
 
         static float[][] Monthly() { var a = new float[Months][]; for (int m = 0; m < Months; m++) a[m] = new float[Cells]; return a; }
-        internal IEnumerable<float[]> SavedArrays() => new[] { Rain, WindE, WindN, AirT, Pressure, SeaT }.SelectMany(x => x);
+        /// <summary>All of the above in one row, 12 months each, in that order.</summary>
+        internal readonly float[][] All;
+        public Climate() => All = [.. Rain, .. WindE, .. WindN, .. AirT, .. Pressure, .. SeaT];
+        internal IEnumerable<float[]> SavedArrays() => All;
 
         /// <summary>Mean over the given months (0 = January). Rain in mm/day.</summary>
         public static float Season(float[][] field, int cell, params int[] months)
@@ -27,45 +31,56 @@ namespace WeatherSim
 namespace WeatherSim.Layers
 {
     /// <summary>Keeps running monthly averages and looks for monsoons in them. Only watches; never changes the weather.</summary>
-    public sealed class ClimateLayer : ILayer
+    public sealed class ClimateLayer : ICellLayer
     {
         public string Name => "Climate record and monsoon finder";
         public Cadence Every => Cadence.Hourly;
 
-        readonly float[] _rain = new float[Cells], _e = new float[Cells], _n = new float[Cells], _t = new float[Cells], _p = new float[Cells];
-        int _hours;
-
-        public void Update(World w)
+        public void Update(World w) => Run(new OnCpu(w));
+        public void Run(IRunner run)
         {
-            int k = World.Levels - 1;
-            for (int j = 0; j < NY; j++)
-                for (int i = 0; i < NX; i++)
-                {
-                    int c = C(i, j), f = F(i, j);
-                    _rain[c] += w.Precip(c); _e[c] += w.WindEast(k, f); _n[c] += w.WindNorth(k, f); _t[c] += w.AirT[c]; _p[c] += SeaLevelPressure(w, c, f);
-                }
-            _hours++;
-            if (!w.Clock.Due(Cadence.Daily) || _hours < 24) return;
+            var w = run.World;
+            run.Cells<AddHour>();
+            w.SumHours++;
+            if (!w.Clock.Due(Cadence.Daily) || w.SumHours < 24) return;
 
             int m = w.Clock.Now.AddHours(-12).Month - 1, day = w.Clock.Now.AddHours(-12).Day;
-            float a = 1f / day;                     // running mean of the current month; replaces last year's value
-            for (int j = 0; j < NY; j++)
-                for (int i = 0; i < NX; i++)
-                {
-                    int c = C(i, j);
-                    void Mix(float[] month, float value) => month[c] += (value - month[c]) * a;
-                    Mix(w.Climate.Rain[m], _rain[c] * 24 / _hours); Mix(w.Climate.WindE[m], _e[c] / _hours); Mix(w.Climate.WindN[m], _n[c] / _hours);
-                    Mix(w.Climate.AirT[m], _t[c] / _hours); Mix(w.Climate.Pressure[m], _p[c] / _hours); Mix(w.Climate.SeaT[m], w.SeaT[F(i, j)]);
-                }
-            foreach (var x in new[] { _rain, _e, _n, _t, _p }) Array.Clear(x);
-            _hours = 0;
+            run.Cells<AddDay>(new Now { I = m, J = w.SumHours, A = 1f / day });     // running mean of the current month; replaces last year's value
+            run.Clear(w.DaySums);
+            w.SumHours = 0;
             w.Climate.DaysRecorded++;
-            if (day == 1 && w.Climate.DaysRecorded >= 330) FindMonsoons(w.Climate);
+            if (day == 1 && w.Climate.DaysRecorded >= 330) { run.Reading(w.Climate.All); FindMonsoons(w.Climate); }
         }
 
-        public static float SeaLevelPressure(World w, int c, int f)
+        struct AddHour : ICell
         {
-            float z = w.Terrain.Height[c], t = w.ThetaToT(World.Levels - 1, f) + 3f;
+            public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
+            {
+                int f = F(c % NX, c / NX), k = World.LevelCount - 1;
+                w.DaySums[0, c] += w.Rain[c] + w.Snow[c];
+                w.DaySums[1, c] += 0.5f * (w.U[k, f] + w.U[k, w.West(f)]); w.DaySums[2, c] += 0.5f * (w.V[k, f] + w.V[k, f - Stride]);
+                w.DaySums[3, c] += w.AirT[c]; w.DaySums[4, c] += SeaLevelPressure<W, A>(w, c, f);
+            }
+        }
+
+        struct AddDay : ICell
+        {
+            public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
+            {
+                for (int set = 0; set < 6; set++)
+                {
+                    float value = set == 5 ? w.SeaT[F(c % NX, c / NX)] : set == 0 ? w.DaySums[0, c] * 24 / now.J : w.DaySums[set, c] / now.J;
+                    int month = set * Climate.Months + now.I;
+                    w.Months[month, c] += (value - w.Months[month, c]) * now.A;
+                }
+            }
+        }
+
+        public static float SeaLevelPressure(World w, int c, int f) => SeaLevelPressure<HostWorld, HostField>(new(w), c, f);
+        public static float SeaLevelPressure<W, A>(W w, int c, int f) where W : struct, IWorld<A> where A : struct, IField
+        {
+            int k = World.LevelCount - 1;
+            float z = w.Height[c], t = w.Theta[k, f] * w.ExnerK(k) * w.ExnerS[f] + 3f;
             return w.Ps[f] * MathF.Exp(Physics.Gravity * z / (Physics.Rd * (t + 0.00325f * z)));
         }
 

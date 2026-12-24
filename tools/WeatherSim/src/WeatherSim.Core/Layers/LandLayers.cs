@@ -1,3 +1,4 @@
+using WeatherSim.Compute;
 using static WeatherSim.Grid.SphereGrid;
 
 namespace WeatherSim.Layers;
@@ -7,6 +8,10 @@ public sealed class TerrainLayer : ILayer
 {
     public string Name => "Mountain ranges";
     public Cadence Every => Cadence.Hourly;
+
+    public bool Idle(World w) => w.Terrain.Ranges.TrueForAll(r => r.Standing == (r.Enabled ? 1 : 0));
+    public IEnumerable<float[]> Reads(World w) => [w.Ps, w.ExnerS, w.Theta[^1]];
+    public IEnumerable<float[]> Writes(World w) => [w.Ps, w.ExnerS, w.GroundPhi];
 
     public void Update(World w)
     {
@@ -33,25 +38,34 @@ public sealed class TerrainLayer : ILayer
 /// Plants follow the climate, not the week: ground that gets enough rain over a year for its temperature stays green and
 /// dark, the rest turns to bright desert. "Enough" is Koppen's dryness limit for summer rain, 20 x temperature + 280 mm.
 /// </summary>
-public sealed class VegetationLayer : ILayer
+public sealed class VegetationLayer : ICellLayer
 {
     public string Name => "Vegetation";
     public Cadence Every => Cadence.Daily;
 
-    public void Update(World w) => Grow(w, w.SlowHours / 24f / 120);           // about four months of memory
+    public void Update(World w) => Run(new OnCpu(w));
+    public void Run(IRunner run) => Grow(run, run.World.SlowHours / 24f / 120);           // about four months of memory
 
-    public static void Grow(World w, float step)
+    public static void Grow(World w, float step) => Grow(new OnCpu(w), step);
+    static void Grow(IRunner run, float step)
     {
-        if (w.Climate.DaysRecorded < 330) return;               // needs a year of rain to judge by
-        for (int c = 0; c < Cells; c++)
+        if (run.World.Climate.DaysRecorded < 330) return;               // needs a year of rain to judge by
+        run.Cells<Greening>(new Now { A = step });
+    }
+
+    struct Greening : ICell
+    {
+        public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
         {
-            if (w.Terrain.LandFraction[c] == 0) continue;
-            float warmth = 0, summer = 0;
-            for (int m = 0; m < 12; m++) { warmth += w.Climate.AirT[m][c] / 12; summer = MathF.Max(summer, w.Climate.AirT[m][c] - Physics.Freezing); }
-            float goal = Physics.Saturate(w.Climate.AnnualRain(c) / (20 * MathF.Max(0, warmth - Physics.Freezing) + 280));
+            if (w.LandFraction[c] == 0) return;
+            const int air = 3 * Climate.Months;
+            float warmth = 0, summer = 0, rain = 0;
+            for (int m = 0; m < 12; m++) { warmth += w.Months[air + m, c] / 12; summer = MathF.Max(summer, w.Months[air + m, c] - Physics.Freezing); rain += w.Months[m, c]; }
+            rain = rain / 12 * 365;                                                   // mm a year
+            float goal = Physics.Saturate(rain / (20 * MathF.Max(0, warmth - Physics.Freezing) + 280));
             goal *= Physics.Saturate(summer / 10);                                    // tundra and high plateaus stay nearly bare: Koppen's 10 C tree line
-            for (int t = w.Terrain.TileStart[c]; t < w.Terrain.TileStart[c + 1]; t++)
-                if (w.Terrain.TileIsLand[t]) w.Greenness[t] += ((w.Terrain.TileIsIceSheet[t] ? 0 : goal) - w.Greenness[t]) * step;
+            for (int t = w.TileStart(c); t < w.TileStart(c + 1); t++)
+                if (w.TileIsLand(t)) w.Greenness[t] += ((w.TileIsIceSheet(t) ? 0 : goal) - w.Greenness[t]) * now.A;
         }
     }
 }

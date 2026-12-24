@@ -1,34 +1,37 @@
+using WeatherSim.Compute;
 using static WeatherSim.Grid.SphereGrid;
 
 namespace WeatherSim.Layers;
 
 /// <summary>Turns the heat owed by or to the sea ice into thickness.</summary>
-public sealed class SeaIceLayer : ILayer
+public sealed class SeaIceLayer : ICellLayer
 {
     public string Name => "Sea ice";
     public Cadence Every => Cadence.Daily;
 
-    public void Update(World w)
+    public void Update(World w) => Run(new OnCpu(w));
+    public void Run(IRunner run) => run.Cells<Freeze>();
+
+    struct Freeze : ICell
     {
-        const float meltHeat = 917f * Physics.Lf;
-        for (int j = 0; j < NY; j++)
-            for (int i = 0; i < NX; i++)
+        public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
+        {
+            const float meltHeat = 917f * Physics.Lf;
+            int f = F(c % NX, c / NX);
+            if (w.LandFraction[c] > 0.97f) return;
+            float ice = w.Ice[c] - w.IceHeat[c] / meltHeat;
+            w.IceHeat[c] = 0;
+            float freezing = w.IsLake(c) ? Physics.Freezing : Physics.SeaFreezing;
+            if (w.SeaT[f] < freezing)
             {
-                int c = C(i, j), f = F(i, j);
-                if (w.Terrain.LandFraction[c] > 0.97f) continue;
-                float ice = w.Ice[c] - w.IceHeat[c] / meltHeat;
-                w.IceHeat[c] = 0;
-                float freezing = w.Terrain.IsLake[c] ? Physics.Freezing : Physics.SeaFreezing;
-                if (w.SeaT[f] < freezing)
-                {
-                    if (ice <= 0) w.IceT[c] = freezing;
-                    float missing = (freezing - w.SeaT[f]) * WarmSeaLayer.HeatPerMetre * w.MixDepth[f];
-                    ice += missing / meltHeat;
-                    WarmSeaLayer.Warm(w, f, missing);
-                }
-                if (ice < 0) { WarmSeaLayer.Warm(w, f, ice * meltHeat); ice = 0; }
-                w.Ice[c] = MathF.Min(ice, 5f);      // drift and ridging are not simulated; stop runaway thickness
+                if (ice <= 0) w.IceT[c] = freezing;
+                float missing = (freezing - w.SeaT[f]) * WarmSeaLayer.HeatPerMetre * w.MixDepth[f];
+                ice += missing / meltHeat;
+                WarmSeaLayer.Warm<W, A>(w, f, missing);
             }
+            if (ice < 0) { WarmSeaLayer.Warm<W, A>(w, f, ice * meltHeat); ice = 0; }
+            w.Ice[c] = MathF.Min(ice, 5f);      // drift and ridging are not simulated; stop runaway thickness
+        }
     }
 }
 
@@ -39,7 +42,7 @@ public sealed class SeaIceLayer : ILayer
 ///
 /// Runs once a day with 24 one-hour steps (shorter on finer grids), driven by the day's average wind. Then the currents carry heat.
 /// </summary>
-public sealed class OceanLayer : ILayer
+public sealed class OceanLayer : ICellLayer
 {
     public string Name => "Ocean currents";
     public Cadence Every => Cadence.Daily;
@@ -55,12 +58,10 @@ public sealed class OceanLayer : ILayer
     /// <summary>Extra dynamics passes per day. Real gyres need decades to spin up; the spin-up run sets this high.</summary>
     public static int SpinUpFactor { get; set; } = 1;
 
-    /// <summary>Faces deep enough for the wind-driven gyres. They are rooted hundreds of metres down and follow the edge of a shelf; only wind drift and eddies cross it.</summary>
-    readonly bool[] _rootE = new bool[FieldSize], _rootN = new bool[FieldSize];
-    readonly bool[] _openE = new bool[FieldSize], _openN = new bool[FieldSize], _wet = new bool[FieldSize], _mixE = new bool[FieldSize], _mixN = new bool[FieldSize];
-    readonly float[] _tx = new float[FieldSize], _ty = new float[FieldSize], _fc = new float[NY + 1], _fv = new float[NY + 1];
-    readonly float[] _lu = new float[FieldSize], _lv = new float[FieldSize], _a = new float[FieldSize], _b = new float[FieldSize];
-    readonly float[] _sillE = new float[FieldSize], _sillN = new float[FieldSize];       // depth of the deepest way through each face, m
+    // Scratch planes. The first set is used while the currents move, the second while they carry heat.
+    const int EddyU = 0, EddyV = 1, FlowE = 2, FlowN = 3, PushE = 4, PushN = 5;
+    const int East = 0 /* two layers */, North = 2, WaterE = 4, WaterN = 6, Temp = 8, Was = 10, New = 12, Slabs = 14;
+
     SimOptions? _for;
     AtlanticSinking? _sinking;
 
@@ -75,31 +76,35 @@ public sealed class OceanLayer : ILayer
     ];
 
     /// <summary>Cells with sea water that currents and eddies can move. Lakes keep their heat to themselves.</summary>
-    static bool Carries(World w, int c) => w.Terrain.LandFraction[c] < 0.97f && !w.Terrain.IsLake[c];
+    static bool Carries(World w, int c) => Carries<HostWorld, HostField>(new(w), c);
+    static bool Carries<W, A>(W w, int c) where W : struct, IWorld<A> where A : struct, IField => w.LandFraction[c] < 0.97f && !w.IsLake(c);
 
     void Prepare(World w)
     {
         _for = w.Options;
+        bool[] openE = new bool[FieldSize], openN = new bool[FieldSize], wet = new bool[FieldSize], mixE = new bool[FieldSize], mixN = new bool[FieldSize];
+        float[] fc = w.SeaTurn[0], fv = w.SeaTurn[1], sillE = w.Coasts[Coast.SillE], sillN = w.Coasts[Coast.SillN];
+        Array.Clear(w.Coasts[Coast.Salty]); Array.Clear(w.Coasts[Coast.Sinks]); Array.Clear(w.Coasts[Coast.Returns]);
         _sinking = w.Options.AtlanticSinking && w.Options.OceanCurrents && !w.Options.AllOcean ? new AtlanticSinking(w) : null;
         for (int j = 0; j < NY; j++)
         {
             float f0 = w.Options.OceanBetaEffect ? 2 * Physics.Omega * MathF.Sin(Lat[j]) : 1e-4f * MathF.Tanh(LatDeg(j) / 3f);
             float f1 = w.Options.OceanBetaEffect ? 2 * Physics.Omega * SinFace[j + 1] : 1e-4f * MathF.Tanh((LatDeg(j) + 90f / NY) / 3f);
-            _fc[j] = w.Options.Rotation ? f0 : 0; _fv[j] = w.Options.Rotation ? f1 : 0;
-            for (int i = 0; i < NX; i++) _wet[F(i, j)] = !w.Terrain.IsLand[C(i, j)] && !w.Terrain.IsLake[C(i, j)] && MathF.Abs(LatDeg(j)) < 80;
+            fc[j] = w.Options.Rotation ? f0 : 0; fv[j] = w.Options.Rotation ? f1 : 0;
+            for (int i = 0; i < NX; i++) wet[F(i, j)] = !w.Terrain.IsLand[C(i, j)] && !w.Terrain.IsLake[C(i, j)] && MathF.Abs(LatDeg(j)) < 80;
         }
         for (int j = 0; j < NY; j++)
-            for (int h = 1; h <= Halo; h++) { int r = Row(j); _wet[r - h] = _wet[r + NX - h]; _wet[r + NX - 1 + h] = _wet[r + h - 1]; }
+            for (int h = 1; h <= Halo; h++) { int r = Row(j); wet[r - h] = wet[r + NX - h]; wet[r + NX - 1 + h] = wet[r + h - 1]; }
         for (int j = 0; j < NY; j++)
             for (int i = 0; i < NX; i++)
             {
                 int f = F(i, j);
-                _openE[f] = _wet[f] && _wet[f + 1]; _openN[f] = j < NY - 1 && _wet[f] && _wet[f + Stride];
+                openE[f] = wet[f] && wet[f + 1]; openN[f] = j < NY - 1 && wet[f] && wet[f + Stride];
                 float floor = w.Terrain.SeaFloor[C(i, j)];
-                _sillE[f] = MathF.Min(floor, w.Terrain.SeaFloor[C((i + 1) % NX, j)]);
-                _sillN[f] = j == NY - 1 ? 0 : MathF.Min(floor, w.Terrain.SeaFloor[C(i, j + 1)]);
+                sillE[f] = MathF.Min(floor, w.Terrain.SeaFloor[C((i + 1) % NX, j)]);
+                sillN[f] = j == NY - 1 ? 0 : MathF.Min(floor, w.Terrain.SeaFloor[C(i, j + 1)]);
                 bool Sea(int ii, int jj) => jj < NY && Carries(w, C((ii + NX) % NX, jj));
-                _mixE[f] = Sea(i, j) && Sea(i + 1, j); _mixN[f] = Sea(i, j) && Sea(i, j + 1);
+                mixE[f] = Sea(i, j) && Sea(i + 1, j); mixN[f] = Sea(i, j) && Sea(i, j + 1);
             }
         if (w.Options.CurrentsLeaveCoast && !w.Options.AllOcean)
             foreach (var front in Fronts)
@@ -107,201 +112,243 @@ public sealed class OceanLayer : ILayer
                 {
                     // the front runs east along the top of a row, across the date line if need be, then steps north to the next stretch
                     int j = RowOf(front[p - 1].Lat), i0 = ColOf(front[p - 1].Lon), i1 = ColOf(front[p].Lon), up = RowOf(front[p].Lat), last = (i1 - 1 + NX) % NX;
-                    for (int i = i0; i != i1; i = (i + 1) % NX) { _openN[F(i, j)] = false; _mixN[F(i, j)] = false; }
-                    for (int k = j + 1; k <= up; k++) { _openE[F(last, k)] = false; _mixE[F(last, k)] = false; }
+                    for (int i = i0; i != i1; i = (i + 1) % NX) { openN[F(i, j)] = false; mixN[F(i, j)] = false; }
+                    for (int k = j + 1; k <= up; k++) { openE[F(last, k)] = false; mixE[F(last, k)] = false; }
                 }
         for (int j = 0; j < NY; j++)
             for (int i = 0; i < NX; i++)
             {
                 int f = F(i, j);
-                _rootE[f] = _openE[f] && _sillE[f] >= WarmSeaLayer.Deepest; _rootN[f] = _openN[f] && _sillN[f] >= WarmSeaLayer.Deepest;
-                if (!_rootE[f]) w.SeaU[f] = 0;
-                if (!_rootN[f]) w.SeaV[f] = 0;
+                // Faces deep enough for the wind-driven gyres. They are rooted hundreds of metres down and follow the edge of a shelf; only wind drift and eddies cross it.
+                bool rootE = openE[f] && sillE[f] >= WarmSeaLayer.Deepest, rootN = openN[f] && sillN[f] >= WarmSeaLayer.Deepest;
+                if (!rootE) w.SeaU[f] = 0;
+                if (!rootN) w.SeaV[f] = 0;
+                void Mark(int plane, bool yes) => w.Coasts[plane][f] = yes ? 1 : 0;
+                Mark(Coast.OpenE, openE[f]); Mark(Coast.OpenN, openN[f]); Mark(Coast.RootE, rootE); Mark(Coast.RootN, rootN);
+                Mark(Coast.MixE, mixE[f]); Mark(Coast.MixN, mixN[f]); Mark(Coast.Wet, wet[f]);
             }
         FillHalo(w.SeaU); FillHalo(w.SeaV);
     }
 
-    public void Update(World w)
+    public void Update(World w) => Run(new OnCpu(w));
+    public void Run(IRunner run)
     {
-        if (!ReferenceEquals(_for, w.Options)) Prepare(w);
+        var w = run.World;
+        if (!ReferenceEquals(_for, w.Options))
+        {
+            run.Reading(w.SeaU, w.SeaV); Prepare(w); run.Changed(w.SeaU, w.SeaV); run.Changed(w.Coasts); run.Changed(w.SeaTurn);
+        }
         if (w.Options.OceanCurrents)
         {
             // Wind stress from cell centres to faces, averaged since the last run. Ice shields the water from half of it.
-            float perRun = 24f / w.SlowHours;
-            for (int j = 0; j < NY; j++)
-                for (int i = 0; i < NX; i++) { _a[F(i, j)] = w.StressDayX[C(i, j)] * perRun; _b[F(i, j)] = w.StressDayY[C(i, j)] * perRun; }
-            FillHalo(_a); FillHalo(_b);
-            for (int j = 0; j < NY; j++)
-                for (int i = 0; i < NX; i++)
-                {
-                    int f = F(i, j);
-                    _tx[f] = _openE[f] ? 0.5f * (_a[f] + _a[f + 1]) : 0;
-                    _ty[f] = _openN[f] ? 0.5f * (_b[f] + _b[f + Stride]) : 0;
-                }
-            FillHalo(_tx); FillHalo(_ty);
-            _sinking?.Update(w);
+            run.Cells<Stress>(new Now { A = 24f / w.SlowHours }); run.Wrap(w.Work[FlowE], w.Work[FlowN]);
+            run.Cells<StressAtFaces>(); run.Wrap(w.Work[PushE], w.Work[PushN]);
+            _sinking?.Update(run);
             long first = w.Clock.Hour * Finer;                          // east-west and north-south take turns to go first, also between runs
             for (int s = 0; s < w.SlowHours * Finer * SpinUpFactor; s++)
             {
-                StepCurrents(w, (first + s) % 2 == 0);
-                _sinking?.Step(w.SeaDepth, Dt);
+                run.Cells<Eddies>();
+                if ((first + s) % 2 == 0) { East_(); North_(); } else { North_(); East_(); }
+                run.Cells<Flow>(); run.Wrap(w.Work[FlowE]);
+                run.Cells<Level>(); run.Wrap(w.SeaDepth);
+                _sinking?.Step(run, Dt);
             }
-            WindDrift(w);
+            run.Cells<WindDrift>(); run.Wrap(w.DriftU, w.DriftV);
         }
-        else foreach (var a in new[] { w.SeaU, w.SeaV, w.DriftU, w.DriftV }) Array.Clear(a);
-        CarryHeat(w);
-        Array.Clear(w.StressDayX); Array.Clear(w.StressDayY);
+        else run.Clear(w.SeaU, w.SeaV, w.DriftU, w.DriftV);
+        CarryHeat(run);
+        run.Clear(w.StressDayX, w.StressDayY);
+
+        void East_() { run.Cells<PushEast>(); run.Wrap(w.SeaU); }
+        void North_() { run.Cells<PushNorth>(); run.Wrap(w.SeaV); }
     }
 
-    void StepCurrents(World w, bool uFirst)
+    struct Stress : ICell
     {
-        float[] u = w.SeaU, v = w.SeaV, h = w.SeaDepth;
-        for (int j = 0; j < NY; j++)
+        public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
         {
-            float rx = Dy * Dy / (Dx[j] * Dx[j]), visc = MathF.Min(Viscosity * Dt / (Dy * Dy), 0.2f / (rx + 1));
-            int r = Row(j), s = j == 0 ? 0 : Stride, n = j == NY - 1 ? 0 : Stride;
-            for (int f = r; f < r + NX; f++)
-            {
-                _lu[f] = visc * (rx * (u[f - 1] + u[f + 1] - 2 * u[f]) + u[f - s] + u[f + n] - 2 * u[f]);
-                _lv[f] = visc * (rx * (v[f - 1] + v[f + 1] - 2 * v[f]) + v[f - s] + v[f + n] - 2 * v[f]);
-            }
+            int f = F(c % NX, c / NX);
+            w.Work[FlowE, f] = w.StressDayX[c] * now.A; w.Work[FlowN, f] = w.StressDayY[c] * now.A;
         }
-        for (int pass = 0; pass < 2; pass++)
+    }
+
+    struct StressAtFaces : ICell
+    {
+        public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
         {
-            if (pass == 0 == uFirst)
-                for (int j = 0; j < NY; j++)
-                {
-                    int r = Row(j);
-                    for (int f = r; f < r + NX; f++)
-                    {
-                        if (!_rootE[f]) continue;
-                        float vv = 0.25f * (v[f] + v[f + 1] + v[f - Stride] + v[f + 1 - Stride]);
-                        u[f] = (u[f] + Dt * (_fc[j] * vv - ReducedGravity * (h[f + 1] - h[f]) / Dx[j] + 2 * _tx[f] / (Physics.RhoWater * (h[f] + h[f + 1]))) + _lu[f]) / (1 + Dt * Drag);
-                    }
-                    FillHalo(u, j);
-                }
-            else
-                for (int j = 0; j < NY - 1; j++)
-                {
-                    int r = Row(j);
-                    for (int f = r; f < r + NX; f++)
-                    {
-                        if (!_rootN[f]) continue;
-                        float uu = 0.25f * (u[f] + u[f - 1] + u[f + Stride] + u[f - 1 + Stride]);
-                        v[f] = (v[f] + Dt * (-_fv[j] * uu - ReducedGravity * (h[f + Stride] - h[f]) / Dy + 2 * _ty[f] / (Physics.RhoWater * (h[f] + h[f + Stride]))) + _lv[f]) / (1 + Dt * Drag);
-                    }
-                    FillHalo(v, j);
-                }
+            int f = F(c % NX, c / NX);
+            w.Work[PushE, f] = w.Coasts[Coast.OpenE, f] != 0 ? 0.5f * (w.Work[FlowE, f] + w.Work[FlowE, w.East(f)]) : 0;
+            w.Work[PushN, f] = w.Coasts[Coast.OpenN, f] != 0 ? 0.5f * (w.Work[FlowN, f] + w.Work[FlowN, f + Stride]) : 0;
         }
-        for (int j = 0; j < NY; j++)
+    }
+
+    struct Eddies : ICell
+    {
+        public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
         {
-            int r = Row(j);
-            for (int f = r; f < r + NX; f++)
-            {
-                _a[f] = _rootE[f] ? Dt * Dy * u[f] * MathF.Min(_sillE[f], 0.5f * (h[f] + h[f + 1])) : 0;
-                _b[f] = _rootN[f] ? Dt * DxFace[j + 1] * v[f] * MathF.Min(_sillN[f], 0.5f * (h[f] + h[f + Stride])) : 0;
-            }
-            FillHalo(_a, j);
+            int j = c / NX, f = F(c % NX, j), s = j == 0 ? 0 : Stride, n = j == NY - 1 ? 0 : Stride, l = w.West(f), e = w.East(f);
+            float rx = Dy * Dy / (w.Dx(j) * w.Dx(j)), visc = MathF.Min(Viscosity * Dt / (Dy * Dy), 0.2f / (rx + 1));
+            w.Work[EddyU, f] = visc * (rx * (w.SeaU[l] + w.SeaU[e] - 2 * w.SeaU[f]) + w.SeaU[f - s] + w.SeaU[f + n] - 2 * w.SeaU[f]);
+            w.Work[EddyV, f] = visc * (rx * (w.SeaV[l] + w.SeaV[e] - 2 * w.SeaV[f]) + w.SeaV[f - s] + w.SeaV[f + n] - 2 * w.SeaV[f]);
         }
-        for (int j = 0; j < NY; j++)
+    }
+
+    struct PushEast : ICell
+    {
+        public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
         {
-            int r = Row(j); float inv = 1 / Area[j];
-            for (int f = r; f < r + NX; f++)
-                // Slow mixing pulls the layer back toward 500 m over about 15 years, standing in for the deep circulation.
-                if (_wet[f]) h[f] = MathF.Max(60, h[f] - inv * (_a[f] - _a[f - 1] + _b[f] - (j == 0 ? 0 : _b[f - Stride])) + (500f - h[f]) * 7.6e-6f / Finer);
-            FillHalo(h, j);
+            int j = c / NX, f = F(c % NX, j);
+            if (w.Coasts[Coast.RootE, f] == 0) return;
+            int e = w.East(f);
+            float vv = 0.25f * (w.SeaV[f] + w.SeaV[e] + w.SeaV[f - Stride] + w.SeaV[e - Stride]), h = w.SeaDepth[f], he = w.SeaDepth[e];
+            w.SeaU[f] = (w.SeaU[f] + Dt * (w.SeaTurn(j) * vv - ReducedGravity * (he - h) / w.Dx(j) + 2 * w.Work[PushE, f] / (Physics.RhoWater * (h + he))) + w.Work[EddyU, f]) / (1 + Dt * Drag);
+        }
+    }
+
+    struct PushNorth : ICell
+    {
+        public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
+        {
+            int j = c / NX, f = F(c % NX, j);
+            if (j == NY - 1 || w.Coasts[Coast.RootN, f] == 0) return;
+            int l = w.West(f);
+            float uu = 0.25f * (w.SeaU[f] + w.SeaU[l] + w.SeaU[f + Stride] + w.SeaU[l + Stride]), h = w.SeaDepth[f], hn = w.SeaDepth[f + Stride];
+            w.SeaV[f] = (w.SeaV[f] + Dt * (-w.SeaTurnFace(j) * uu - ReducedGravity * (hn - h) / Dy + 2 * w.Work[PushN, f] / (Physics.RhoWater * (h + hn))) + w.Work[EddyV, f]) / (1 + Dt * Drag);
+        }
+    }
+
+    struct Flow : ICell
+    {
+        public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
+        {
+            int j = c / NX, f = F(c % NX, j);
+            w.Work[FlowE, f] = w.Coasts[Coast.RootE, f] != 0 ? Dt * Dy * w.SeaU[f] * MathF.Min(w.Coasts[Coast.SillE, f], 0.5f * (w.SeaDepth[f] + w.SeaDepth[w.East(f)])) : 0;
+            w.Work[FlowN, f] = w.Coasts[Coast.RootN, f] != 0 ? Dt * w.DxFace(j + 1) * w.SeaV[f] * MathF.Min(w.Coasts[Coast.SillN, f], 0.5f * (w.SeaDepth[f] + w.SeaDepth[f + Stride])) : 0;
+        }
+    }
+
+    struct Level : ICell
+    {
+        public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
+        {
+            int j = c / NX, f = F(c % NX, j);
+            if (w.Coasts[Coast.Wet, f] == 0) return;
+            float inv = 1 / w.Area(j), h = w.SeaDepth[f];
+            // Slow mixing pulls the layer back toward 500 m over about 15 years, standing in for the deep circulation.
+            w.SeaDepth[f] = MathF.Max(60, h - inv * (w.Work[FlowE, f] - w.Work[FlowE, w.West(f)] + w.Work[FlowN, f] - (j == 0 ? 0 : w.Work[FlowN, f - Stride])) + (500f - h) * 7.6e-6f / Finer);
         }
     }
 
     /// <summary>The top 50 m slides at an angle to the wind (Ekman drift). Drift away from a coast draws cold water up.</summary>
-    void WindDrift(World w)
+    struct WindDrift : ICell
     {
-        for (int j = 0; j < NY; j++)
+        public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
         {
-            float k = 1 / (Physics.RhoWater * Hm), fu = _fc[j], fv = _fv[j];
-            for (int i = 0; i < NX; i++)
-            {
-                int f = F(i, j);
-                float ty = 0.25f * (_ty[f] + _ty[f + 1] + _ty[f - Stride] + _ty[f + 1 - Stride]);
-                float tx = 0.25f * (_tx[f] + _tx[f - 1] + _tx[f + Stride] + _tx[f - 1 + Stride]);
-                w.DriftU[f] = _openE[f] ? k * (DriftDrag * _tx[f] + fu * ty) / (DriftDrag * DriftDrag + fu * fu) : 0;
-                w.DriftV[f] = _openN[f] ? k * (DriftDrag * _ty[f] - fv * tx) / (DriftDrag * DriftDrag + fv * fv) : 0;
-            }
-            FillHalo(w.DriftU, j); FillHalo(w.DriftV, j);
+            int j = c / NX, f = F(c % NX, j), l = w.West(f), e = w.East(f);
+            float k = 1 / (Physics.RhoWater * Hm), fu = w.SeaTurn(j), fv = w.SeaTurnFace(j);
+            float ty = 0.25f * (w.Work[PushN, f] + w.Work[PushN, e] + w.Work[PushN, f - Stride] + w.Work[PushN, e - Stride]);
+            float tx = 0.25f * (w.Work[PushE, f] + w.Work[PushE, l] + w.Work[PushE, f + Stride] + w.Work[PushE, l + Stride]);
+            w.DriftU[f] = w.Coasts[Coast.OpenE, f] != 0 ? k * (DriftDrag * w.Work[PushE, f] + fu * ty) / (DriftDrag * DriftDrag + fu * fu) : 0;
+            w.DriftV[f] = w.Coasts[Coast.OpenN, f] != 0 ? k * (DriftDrag * w.Work[PushN, f] - fv * tx) / (DriftDrag * DriftDrag + fv * fv) : 0;
         }
     }
 
+    // --- heat ---
+
     /// <summary>Moves heat with the flow in two layers, plus upwelling, winter overturning and eddy mixing.</summary>
-    void CarryHeat(World w)
+    void CarryHeat(IRunner run)
     {
-        const float eddies = 1500f;
+        var w = run.World;
         int parts = Math.Max(1, 4 * Finer * w.SlowHours / 24);
-        float perDay = parts * 24f / w.SlowHours, dt = 86400f / perDay;           // steps in a day, and seconds in a step
-        float[] top = _top, deep = w.DeepT;
-        for (int f = 0; f < FieldSize; f++) { top[f] = _topWas[f] = WarmSeaLayer.TopTemperature(w, f); _deepWas[f] = deep[f]; _slabs[f] = WarmSeaLayer.SlabHeat(w, f); }
-        FillHalo(top); FillHalo(deep);
+        float perDay = parts * 24f / w.SlowHours;                               // steps in a day
+        run.Cells<ReadHeat>(); run.Wrap(w.Work[Temp], w.Work[Temp + 1]);
         for (int part = 0; part < parts; part++)
         {
+            run.Cells<HeatFlow>(new Now { A = 86400f / perDay }); run.Wrap(w.Work[East..(WaterN + 2)]);
+            run.Cells<MixHeat>(new Now { A = perDay, I = _sinking != null ? 1 : 0 });
+            run.Cells<TakeHeat>(); run.Wrap(w.Work[Temp], w.Work[Temp + 1]);
+        }
+        run.Cells<WriteHeat>(); run.Wrap(w.SeaT, w.DeepT);
+    }
+
+    struct ReadHeat : ICell
+    {
+        public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
+        {
+            int f = F(c % NX, c / NX);
+            float top = WarmSeaLayer.TopTemperature<W, A>(w, f), deep = w.DeepT[f];
+            w.Work[Temp, f] = top; w.Work[Was, f] = top; w.Work[Temp + 1, f] = deep; w.Work[Was + 1, f] = deep;
+            w.Work[Slabs, f] = WarmSeaLayer.SlabHeat<W, A>(w, f);
+        }
+    }
+
+    struct HeatFlow : ICell
+    {
+        public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
+        {
+            const float eddies = 1500f;
+            int j = c / NX, f = F(c % NX, j), e = w.East(f), n = f + Stride; float dt = now.A;
             for (int layer = 0; layer < 2; layer++)
             {
-                float[] t = layer == 0 ? top : deep, east = layer == 0 ? _a : _lu, north = layer == 0 ? _b : _lv;
-                float depth = layer == 0 ? Hm : DeepLayer;
-                for (int j = 0; j < NY; j++)
-                {
-                    int r = Row(j);
-                    float kx = MathF.Min(eddies * dt / (Dx[j] * Dx[j]), 0.1f) * Area[j] * depth, ky = eddies * dt / (Dy * Dy) * MathF.Min(Area[j], Area[Math.Min(j + 1, NY - 1)]) * depth;
-                    for (int f = r; f < r + NX; f++)
-                    {
-                        float ve = w.SeaU[f] + (layer == 0 ? w.DriftU[f] : 0), vn = w.SeaV[f] + (layer == 0 ? w.DriftV[f] : 0);
-                        float thickE = layer == 0 ? MathF.Min(Hm, _sillE[f]) : Math.Clamp(_sillE[f] - Hm, 0, DeepLayer), thickN = layer == 0 ? MathF.Min(Hm, _sillN[f]) : Math.Clamp(_sillN[f] - Hm, 0, DeepLayer);
-                        float qe = _openE[f] ? ve * thickE * Dy * dt : 0, qn = _openN[f] ? vn * thickN * DxFace[j + 1] * dt : 0;
-                        east[f] = qe * (qe > 0 ? t[f] : t[f + 1]) + (_mixE[f] ? kx * thickE / depth * (t[f] - t[f + 1]) : 0);
-                        north[f] = qn * (qn > 0 ? t[f] : t[f + Stride]) + (_mixN[f] ? ky * thickN / depth * (t[f] - t[f + Stride]) : 0);
-                        (layer == 0 ? _tx : _phiE)[f] = qe; (layer == 0 ? _ty : _phiN)[f] = qn;
-                    }
-                    FillHalo(east, j); FillHalo(north, j); FillHalo(layer == 0 ? _tx : _phiE, j); FillHalo(layer == 0 ? _ty : _phiN, j);
-                }
-            }
-            for (int j = 0; j < NY; j++)
-            {
-                int r = Row(j);
-                float vTop = Area[j] * Hm, vDeep = Area[j] * DeepLayer, absLat = MathF.Abs(LatDeg(j));
-                // Fresh, light water caps the polar seas and keeps the warm water below from reaching the surface.
-                float usual = absLat > 66 ? 0.02f : absLat > 60 ? Physics.Lerp(0.25f, 0.02f, (absLat - 60) / 6) : 0.25f;
-                for (int f = r; f < r + NX; f++)
-                {
-                    if (!Carries(w, f - r + j * NX)) continue;
-                    int s = f - Stride;
-                    float overturn = _sinking != null && _sinking.IsSalty(f) ? 0.25f : usual;
-                    float up = _tx[f] - _tx[f - 1] + _ty[f] - (j == 0 ? 0 : _ty[s]);       // water leaving the top layer sideways is replaced from below
-                    float side = _phiE[f] - _phiE[f - 1] + _phiN[f] - (j == 0 ? 0 : _phiN[s]);
-                    // Where the warm layer is thick, upwelling only brings up more warm water. Where it is thin, cold water surfaces.
-                    bool shelf = w.Terrain.SeaFloor[f - r + j * NX] < WarmSeaLayer.Deepest;           // too shallow for deep water: one stirred column
-                    float warm = shelf ? 1 : Math.Clamp(0.65f + (w.SeaDepth[f] - 500f) / 350f, 0, 0.95f) * Physics.Saturate((deep[f] - Abyss) / 4);
-                    float vert = up * (up > 0 ? deep[f] + warm * MathF.Max(0, top[f] - deep[f]) : top[f]);
-                    float a = top[f] + (vert - (_a[f] - _a[f - 1] + _b[f] - (j == 0 ? 0 : _b[s]))) / vTop;
-                    float b = deep[f] + ((side + up) * deep[f] - vert - (_lu[f] - _lu[f - 1] + _lv[f] - (j == 0 ? 0 : _lv[s]))) / vDeep;
-                    if (_sinking != null) b += _sinking.ReturnPerDay(f) / perDay / DeepLayer * (_sinking.ColdWater - b);
-                    // Cold water wells up into the 350 m below the slabs. The slabs above it only feel that through the currents.
-                    float bottom = (b * DeepLayer - _slabs[f]) / (DeepLayer - 100);
-                    if (bottom > Abyss && !shelf) { float chill = (Abyss - bottom) / (DeepYears * 365 * perDay) * (DeepLayer - 100) / DeepLayer; b += chill; _deepWas[f] += chill; }
-                    float mix = a < b ? overturn / perDay : 0.00015f / perDay;
-                    float swap = mix * (b - a);
-                    _th0[f] = a + swap; _th1[f] = shelf ? a : b - swap * Hm / DeepLayer;
-                }
-            }
-            for (int j = 0; j < NY; j++)
-            {
-                int r = Row(j);
-                for (int f = r; f < r + NX; f++)
-                    if (Carries(w, f - r + j * NX)) { top[f] = _th0[f]; deep[f] = _th1[f]; }
-                FillHalo(top, j); FillHalo(deep, j);
+                int t = Temp + layer; float depth = layer == 0 ? Hm : DeepLayer;
+                float kx = MathF.Min(eddies * dt / (w.Dx(j) * w.Dx(j)), 0.1f) * w.Area(j) * depth, ky = eddies * dt / (Dy * Dy) * MathF.Min(w.Area(j), w.Area(j + 1 < NY ? j + 1 : NY - 1)) * depth;
+                float ve = w.SeaU[f] + (layer == 0 ? w.DriftU[f] : 0), vn = w.SeaV[f] + (layer == 0 ? w.DriftV[f] : 0), sillE = w.Coasts[Coast.SillE, f], sillN = w.Coasts[Coast.SillN, f];
+                float thickE = layer == 0 ? MathF.Min(Hm, sillE) : Physics.Clamp(sillE - Hm, 0, DeepLayer), thickN = layer == 0 ? MathF.Min(Hm, sillN) : Physics.Clamp(sillN - Hm, 0, DeepLayer);
+                float qe = w.Coasts[Coast.OpenE, f] != 0 ? ve * thickE * Dy * dt : 0, qn = w.Coasts[Coast.OpenN, f] != 0 ? vn * thickN * w.DxFace(j + 1) * dt : 0;
+                w.Work[East + layer, f] = qe * (qe > 0 ? w.Work[t, f] : w.Work[t, e]) + (w.Coasts[Coast.MixE, f] != 0 ? kx * thickE / depth * (w.Work[t, f] - w.Work[t, e]) : 0);
+                w.Work[North + layer, f] = qn * (qn > 0 ? w.Work[t, f] : w.Work[t, n]) + (w.Coasts[Coast.MixN, f] != 0 ? ky * thickN / depth * (w.Work[t, f] - w.Work[t, n]) : 0);
+                w.Work[WaterE + layer, f] = qe; w.Work[WaterN + layer, f] = qn;
             }
         }
-        for (int j = 0; j < NY; j++)
-            for (int i = 0; i < NX; i++) { int f = F(i, j); if (Carries(w, C(i, j))) WarmSeaLayer.Shift(w, f, top[f] - _topWas[f], deep[f] - _deepWas[f]); }
-        FillHalo(w.SeaT); FillHalo(w.DeepT);
     }
-    readonly float[] _top = new float[FieldSize], _topWas = new float[FieldSize], _deepWas = new float[FieldSize], _slabs = new float[FieldSize];
-    readonly float[] _phiE = new float[FieldSize], _phiN = new float[FieldSize], _th0 = new float[FieldSize], _th1 = new float[FieldSize];
+
+    /// <summary>Now: A = steps in a day, I = 1 if water sinks in the North Atlantic.</summary>
+    struct MixHeat : ICell
+    {
+        public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
+        {
+            if (!Carries<W, A>(w, c)) return;
+            int j = c / NX, f = F(c % NX, j), l = w.West(f), s = f - Stride; float perDay = now.A;
+            float vTop = w.Area(j) * Hm, vDeep = w.Area(j) * DeepLayer, absLat = MathF.Abs(w.Lat(j) * 180 / MathF.PI);
+            // Fresh, light water caps the polar seas and keeps the warm water below from reaching the surface.
+            float usual = absLat > 66 ? 0.02f : absLat > 60 ? Physics.Lerp(0.25f, 0.02f, (absLat - 60) / 6) : 0.25f;
+            float overturn = now.I == 1 && w.Coasts[Coast.Salty, f] != 0 ? 0.25f : usual, top = w.Work[Temp, f], deep = w.Work[Temp + 1, f];
+            float up = w.Work[WaterE, f] - w.Work[WaterE, l] + w.Work[WaterN, f] - (j == 0 ? 0 : w.Work[WaterN, s]);       // water leaving the top layer sideways is replaced from below
+            float side = w.Work[WaterE + 1, f] - w.Work[WaterE + 1, l] + w.Work[WaterN + 1, f] - (j == 0 ? 0 : w.Work[WaterN + 1, s]);
+            // Where the warm layer is thick, upwelling only brings up more warm water. Where it is thin, cold water surfaces.
+            bool shelf = w.SeaFloor[c] < WarmSeaLayer.Deepest;           // too shallow for deep water: one stirred column
+            float warm = shelf ? 1 : Physics.Clamp(0.65f + (w.SeaDepth[f] - 500f) / 350f, 0, 0.95f) * Physics.Saturate((deep - Abyss) / 4);
+            float vert = up * (up > 0 ? deep + warm * MathF.Max(0, top - deep) : top);
+            float a = top + (vert - (w.Work[East, f] - w.Work[East, l] + w.Work[North, f] - (j == 0 ? 0 : w.Work[North, s]))) / vTop;
+            float b = deep + ((side + up) * deep - vert - (w.Work[East + 1, f] - w.Work[East + 1, l] + w.Work[North + 1, f] - (j == 0 ? 0 : w.Work[North + 1, s]))) / vDeep;
+            if (now.I == 1) b += (w.Coasts[Coast.Returns, f] > 0 ? w.Totals[Total.ReturnPerDay] : 0) / perDay / DeepLayer * (w.Totals[Total.ColdWater] - b);
+            // Cold water wells up into the 350 m below the slabs. The slabs above it only feel that through the currents.
+            float bottom = (b * DeepLayer - w.Work[Slabs, f]) / (DeepLayer - 100);
+            if (bottom > Abyss && !shelf) { float chill = (Abyss - bottom) / (DeepYears * 365 * perDay) * (DeepLayer - 100) / DeepLayer; b += chill; w.Work[Was + 1, f] += chill; }
+            float mix = a < b ? overturn / perDay : 0.00015f / perDay;
+            float swap = mix * (b - a);
+            w.Work[New, f] = a + swap; w.Work[New + 1, f] = shelf ? a : b - swap * Hm / DeepLayer;
+        }
+    }
+
+    struct TakeHeat : ICell
+    {
+        public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
+        {
+            if (!Carries<W, A>(w, c)) return;
+            int f = F(c % NX, c / NX);
+            w.Work[Temp, f] = w.Work[New, f]; w.Work[Temp + 1, f] = w.Work[New + 1, f];
+        }
+    }
+
+    struct WriteHeat : ICell
+    {
+        public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
+        {
+            int f = F(c % NX, c / NX);
+            if (!Carries<W, A>(w, c)) return;
+            w.DeepT[f] = w.Work[Temp + 1, f];
+            WarmSeaLayer.Shift<W, A>(w, f, w.Work[Temp, f] - w.Work[Was, f], w.Work[Temp + 1, f] - w.Work[Was + 1, f]);
+        }
+    }
 }

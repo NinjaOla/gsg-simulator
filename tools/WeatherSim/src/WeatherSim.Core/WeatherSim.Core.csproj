@@ -1,5 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <!-- Runs the cell jobs on a graphics card: https://github.com/m4rs-mt/ILGPU -->
+    <PackageReference Include="ILGPU" Version="1.5.3" />
+    <PackageReference Include="ILGPU.Algorithms" Version="1.5.3" />
+  </ItemGroup>
+  <ItemGroup>
     <EmbeddedResource Include="Data/earth.bin.gz" LogicalName="earth.bin.gz" WithCulture="false" />
     <!-- Which zones shake and erupt, and how often: edit zones.csv. The other two come from tools/build_quake_data.py -->
     <EmbeddedResource Include="Data/zones.csv" LogicalName="zones.csv" WithCulture="false" />

@@ -32,5 +32,7 @@ public static class Physics
     public static float DqsatDt(float t, float qs) => qs * 4302.6f / ((t - 29.65f) * (t - 29.65f));
 
     public static float Lerp(float a, float b, float t) => a + (b - a) * t;
+    /// <summary>Use this in cell jobs: Math.Clamp does not run on a graphics card.</summary>
+    public static float Clamp(float x, float low, float high) => x < low ? low : x > high ? high : x;
     public static float Saturate(float x) => x < 0 ? 0 : x > 1 ? 1 : x;
 }

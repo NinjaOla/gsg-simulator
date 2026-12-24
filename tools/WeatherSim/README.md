@@ -1,6 +1,6 @@
 # WeatherSim
 
-A planet-sized weather simulation in C# (.NET 10, no NuGet packages). Sunlight, rotation, land, sea and mountains go in. Winds, storms, rain, snow, monsoons and ocean currents come out. None of those results are scripted: no line of code says where the trade winds, the Indian monsoon or the Gulf Stream should be. There are two stated assumptions, both in the sea and both with a switch: where water sinks in the North Atlantic, and where the two great warm currents leave the coast.
+A planet-sized weather simulation in C# (.NET 10; the only package is ILGPU, for graphics cards). Sunlight, rotation, land, sea and mountains go in. Winds, storms, rain, snow, monsoons and ocean currents come out. None of those results are scripted: no line of code says where the trade winds, the Indian monsoon or the Gulf Stream should be. There are two stated assumptions, both in the sea and both with a switch: where water sinks in the North Atlantic, and where the two great warm currents leave the coast.
 
 ## Run it
 
@@ -17,6 +17,8 @@ Open http://localhost:5080. The map starts from a world that has already been ru
 | `--hurricanes true` | Add hurricanes. Also a checkbox under "What if" |
 | `--quakes true` | Add random earthquakes at sea and volcanic eruptions. Also a checkbox under "What if" |
 | `--quakeRate 10` | Ten times as many of them as in nature |
+| `--gpu true` | Calculate the climate on the graphics card, if there is one. Also a checkbox under "What if" |
+| `--gpuName 4070` | Use the card with this in its name. Without it the best one is taken |
 | `--urls http://localhost:6000` | Use another port |
 | `--state path/to/file` | Start from another saved world |
 
@@ -25,6 +27,12 @@ Prove the effects:
 ```
 dotnet run -c Release --project src/WeatherSim.Proofs            # about 3 minutes on 2 cores
 dotnet run -c Release --project src/WeatherSim.Proofs -- full    # adds 5 reruns of 14 months each: about 80 minutes on 2 cores
+```
+
+Test the graphics card in this machine, and see how much faster it is:
+
+```
+dotnet run -c Release --project src/WeatherSim.Proofs -- gpu
 ```
 
 Use it as a library:
@@ -121,6 +129,39 @@ sim.AddOnTop(new HeatedCityLayer());
 
 // A layer on top runs last. Change something the other layers build on, like soil temperature: sunlight, for one, is worked out anew every hour.
 ```
+
+## On the graphics card
+
+The whole climate can be calculated on a graphics card (GPU) with [ILGPU](https://github.com/m4rs-mt/ILGPU): NVIDIA cards through CUDA, AMD and Intel through OpenCL. Nothing extra to install beyond the normal driver. Switch it on with `--gpu true`, the checkbox "Use the graphics card" under "What if", the command `gpu on`, or in code:
+
+```csharp
+var sim = new Simulation(new SimOptions { UseGpu = true });
+sim.Run(24 * 30);                       // many hours in one go: the world is copied to the card and back only once
+Console.WriteLine(sim.GpuNote);         // the card in use, or why there is none
+```
+
+- **No card, or one that fails:** it says so and calculates on the CPU. Before a card is used, one hour is calculated on both and compared.
+- **What runs there:** sun, radiation, surface, rain, wind, vegetation, sea layer, ice, currents, sinking and the climate record. Mountains, hurricanes and quakes stay on the CPU: they are lists of events, not work per cell. With hurricanes or quakes on, the card and the CPU exchange data more often, which costs some of the gain.
+- **Same weather, not the same digits.** Rounding differs. After two days on the test device the typical difference was 0.04 C and 0.13 m/s. Moving the starting numbers by one rounding step on the CPU does about the same: 0.05 C and 0.16 m/s after three days. After two or three weeks the storms are in other places, as with any small change; the climate is the same.
+
+**Not yet tried on a real card.** It was written on a machine without one. The programs were compiled for NVIDIA and OpenCL and run on ILGPU's test device, which imitates a card on the CPU (`--gpuName test`, very slow). Run the `gpu` test above first. It checks the results and prints the time for an hour, a month and six months on both.
+
+A layer that should run on the card is written as cell jobs: small structs that say what happens in one cell. `SunLayer` is the shortest example and `Compute/Cells.cs` has the rules. The same code runs on the CPU. Ordinary layers, like the one above, still work with the card, but then the world is copied back and forth every time they run; `Reads` and `Writes` in `ILayer` limit that to what they need. Only the steps of the wind exist twice, in `WindLayer` and `Compute/WindOnGpu.cs`, because the CPU version is tuned for the CPU. Change both.
+
+## Looking ahead
+
+"Look ahead" in the viewer, or the command `forecast 3`, runs a copy of the world up to 24 months into the future in the background. Click a place to see its months: temperature, range and rain. The simulation can go on meanwhile.
+
+```csharp
+var ahead = Forecast.Start(sim, days: 90);
+ahead.Work.Wait();                                          // or read the days up to ahead.Done while it works
+float rain = ahead[Outlook.Rain, day: 40, bergen];          // mm that day
+foreach (var storm in ahead.Hurricanes) { }                 // also Quakes and Eruptions
+```
+
+It is what will happen, down to the hour a quake strikes, as long as nobody changes anything and both run on the same kind of device. Set off a quake or change a "What if" and the forecast is marked as out of date.
+
+On the CPU (8 threads), one month takes about 25 seconds on the normal grid, 3.5 minutes with `GridScale=2` and 40 minutes with `GridScale=4`, if nothing else runs.
 
 ## Where each effect comes from
 
@@ -416,6 +457,8 @@ It is for exploring cause and effect, not for forecasting.
 
 One simulated day takes about 1.1 seconds on 2 cores and 0.75 on 8 (Ryzen 7 5800X), so a year takes about 7 or 4.5 minutes. The work is split across all cores.
 
+With a graphics card: see "On the graphics card".
+
 ## Sources
 
 - Land mask: NOAA GLOBE, 1 km, via the `global-land-mask` package. Average heights: NOAA ETOPO, 20 arc minutes, from the matplotlib basemap examples. Ridge heights: ETOPO1 at 10 arc minutes, from github.com/fatiando-data. The crest lines of the Western Ghats, Cardamom, Garo and Khasi hills are typed in by hand in `MountainRange.cs`, because they are thinner than either grid; treat them as approximate. `tools/build_earth_data.py` rebuilds the bundled file.
@@ -423,3 +466,4 @@ One simulated day takes about 1.1 seconds on 2 cores and 0.75 on 8 (Ryzen 7 5800
 - Winds and heights for the January comparison: ERA-Interim monthly means, from github.com/pydata/xarray-data. Lake outlines are typed in by hand and approximate.
 - Methods: Arakawa C grid and polar filter (Arakawa and Lamb 1977), monotone transport (van Leer 1977), convection (Betts and Miller 1986, simplified after Frierson 2007), western boundary currents (Stommel 1948, Munk 1950), equatorial upwelling (Zebiak and Cane 1987), monsoon tests (Ramage 1971, Wang and Ding 2008).
 - The wind solver was checked against the Held and Suarez (1994) benchmark: mid-latitude jet of about 30 m/s near 41 to 45 degrees, surface westerlies of 8 to 9 m/s beneath it.
+- ILGPU, by Marcel Koester and others: University of Illinois/NCSA Open Source License.

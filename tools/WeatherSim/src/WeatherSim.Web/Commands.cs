@@ -14,6 +14,8 @@ public static class Commands
         tsunami                          coasts with a tsunami on the way
         zones                            all zones with their chances
         volcanoes [ZONE OR NAME]         volcanoes that can erupt
+        forecast MONTHS                  look ahead, 1 to 24 months; without a number: how far it is
+        gpu [on|off]                     graphics card found, and whether it is used
         help                             this list
         South and west are negative.
         """;

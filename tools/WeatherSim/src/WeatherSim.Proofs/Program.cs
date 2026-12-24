@@ -4,6 +4,7 @@ using WeatherSim.Proofs;
 // dotnet run -c Release --project src/WeatherSim.Proofs            quick proofs, about a minute
 // dotnet run -c Release --project src/WeatherSim.Proofs -- full    also re-runs Earth with one cause removed at a time
 // dotnet run -c Release --project src/WeatherSim.Proofs -- full sinking    only that rerun (seasons, mountains, ghats, sinking or currents)
+// dotnet run -c Release --project src/WeatherSim.Proofs -- gpu            tests the graphics card and measures how fast it is
 // dotnet run -c Release --project src/WeatherSim.Proofs -- spinup 6 out.state    makes a new starting state
 var report = new Report();
 switch (args.FirstOrDefault() ?? "quick")
@@ -17,11 +18,14 @@ switch (args.FirstOrDefault() ?? "quick")
         ClimateProofs.Baseline(report);
         ClimateProofs.Counterfactuals(report, args.Skip(1).FirstOrDefault());
         break;
+    case "gpu":
+        GpuProofs.Run(report, args.Skip(1).FirstOrDefault() ?? "");
+        break;
     case "spinup":
         SpinUp.Run(int.Parse(args[1]), args[2], args.Skip(3).FirstOrDefault());
         return 0;
     default:
-        Console.WriteLine("Use: quick, full, or spinup <years> <file>");
+        Console.WriteLine("Use: quick, full, gpu [name of the card], or spinup <years> <file>");
         return 2;
 }
 return report.Finish();

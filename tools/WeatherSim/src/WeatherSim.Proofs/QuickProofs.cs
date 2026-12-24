@@ -21,6 +21,8 @@ public static class QuickProofs
         HurricanesFollowTheSea(r);
         QuakesAndTsunamis(r);
         AshDriftsAndFades(r);
+        GpuProofs.SameWeather(r);
+        GpuProofs.ForecastComesTrue(r);
     }
 
     /// <summary>A quake like the one of 26 December 2004, one like Chile 1960, and a century of chance.</summary>

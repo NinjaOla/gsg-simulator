@@ -28,6 +28,8 @@ app.MapGet("/api/plates", () => new
     zones = zones.Select(z => new { z.Name, ring = z.RingOfFire, quake = z.QuakePercent, largestQuake = z.LargestQuake, eruption = z.EruptionPercent, z.LargestEruption }),
     volcanoes = Volcano.Earth.Select(v => new object[] { v.Name, v.Lat, v.Lon, zones.IndexOf(v.Zone) }),
 });
+app.MapGet("/api/forecast", (SimHost sim, float? lat, float? lon) => sim.Outlooks(lat, lon));
+app.MapPost("/api/forecast", (SimHost sim, LookRequest r) => new { reply = sim.LookAhead(r.Months) });
 app.MapPost("/api/restart", (SimHost sim) => { sim.Restart(); return sim.Describe(); });
 
 Console.WriteLine("WeatherSim is running. Open the address below; Ctrl+C stops it.");
@@ -42,4 +44,5 @@ app.Lifetime.ApplicationStarted.Register(() =>
 app.Run();
 
 record CommandRequest(string? Text);
+record LookRequest(int Months);
 record RunRequest(bool Playing, float HoursPerSecond, int Step);

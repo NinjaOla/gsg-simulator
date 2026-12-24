@@ -22,6 +22,7 @@ public sealed class PolarFilter
     public static readonly PolarFilter Waves = new((j, sin) => Math.Min(1, MathF.Cos(Lat[j]) / RefCos / sin));
     public static readonly PolarFilter Detail = new((j, sin) => sin * MinResolved <= Dx[j] ? 1 : 0);
 
+    internal float[]? Kernel(int j) => _kernels[j];
     readonly float[]?[] _kernels = new float[NY][];
 
     PolarFilter(Func<int, double, double> response)

@@ -331,7 +331,7 @@ function zoomBy(f, p) {
 
 async function choose(lat, lon) {
   place = { i: Math.min(NX - 1, Math.floor((lon + 180) / 360 * NX)), j: Math.min(NY - 1, Math.floor((lat + 90) / 180 * NY)), lat, lon };
-  render(); showSpot(); await showPlace();
+  render(); showSpot(); showAhead(); await showPlace();
 }
 const compass = (e, n) => ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round(((Math.atan2(-e, -n) * 180 / Math.PI + 360) % 360) / 45) % 8];
 async function showPlace() {
@@ -396,6 +396,8 @@ function buildWhatIf() {
     <label><input type="checkbox" data-key="quakes" ${w.quakes ? "checked" : ""}> Random quakes and eruptions</label>
     <p class="note">Each zone has its own chance, taken from what happened there since 1976 (quakes) and 1900 (eruptions).</p>
     <select id="rate" aria-label="How often">${[...new Set([1, 10, 100, w.quakeRate])].sort((a, b) => a - b).map(r => `<option value="${r}" ${r === w.quakeRate ? "selected" : ""}>${r === 1 ? "As often as in nature" : r + " times as often"}</option>`).join("")}</select>
+    <h3>Calculation</h3><label><input type="checkbox" data-key="gpu" ${w.gpu ? "checked" : ""} ${w.gpuFound || w.gpu ? "" : "disabled"}> Use the graphics card</label>
+    <p class="note">${w.gpuNote}</p>
     <h3>Mountains</h3><select id="flatten" aria-label="Flatten a mountain range"><option value="">Flatten a range</option>${w.ranges.filter(r => r.enabled).map(r => `<option value="${r.name}">${r.name} (${r.cells} cells)</option>`).join("")}</select>
     ${down.map(r => `<label><input type="checkbox" data-range="${r.name}"> Bring back ${r.name}</label>`).join("")}
     <button id="restart">Start over</button>`;
@@ -405,6 +407,21 @@ function buildWhatIf() {
 }
 $("whatif").addEventListener("change", ev => { const d = ev.target.dataset; if (d.key) whatIf({ [d.key]: ev.target.checked }); if (d.range) whatIf({ range: d.range, standing: true }); });
 async function whatIf(q) { world = await (await post("/api/whatif", q)).json(); buildWhatIf(); }
+
+// ---- looking ahead: a copy of the world runs on in the background ----
+let looking = null;
+function buildAhead() {
+  $("ahead").innerHTML = `<h2>Look ahead</h2><p>Runs a copy of the world into the future. What it shows will come true, unless you change something.</p>
+    <div class="pair"><select id="months" aria-label="How far ahead">${[1, 2, 3, 6].map(m => `<option value="${m}">${m} month${m > 1 ? "s" : ""}</option>`).join("")}</select><button id="look">Look ahead</button></div><div id="outlook"></div>`;
+  $("look").onclick = async () => { await post("/api/forecast", { months: +$("months").value }); showAhead(); };
+}
+async function showAhead() {
+  clearTimeout(looking);
+  const o = await (await fetch("/api/forecast" + (place ? `?lat=${place.lat}&lon=${place.lon}` : ""))).json(), f = (v, d = 0) => v.toFixed(d);
+  $("outlook").innerHTML = o.days === 0 ? "" : `${o.running ? `<progress max="${o.days}" value="${o.done}" aria-label="Days worked out"></progress>` : ""}<p>${o.text}</p>` + (!o.months.length ? (place ? "" : "<p>Click a place on the map to see its months.</p>")
+    : `<table><tr><th>${degrees(place.lat, "N", "S")}, ${degrees(place.lon, "E", "W")}</th><th>Mean</th><th>Range, °C</th><th>Rain, mm</th></tr>${o.months.map(m => `<tr title="Strongest wind ${f(m.storm)} m/s"><td>${m.name}${m.days < 28 ? ` (${m.days} d)` : ""}</td><td>${f(m.air, 1)}</td><td>${f(m.coldest)} to ${f(m.warmest)}</td><td>${f(m.rain)}</td></tr>`).join("")}</table>`);
+  if (o.running) looking = setTimeout(showAhead, 1000);
+}
 
 function buildSetOff() {
   const names = plates ? plates.volcanoes.map(v => v[0]).sort() : [];
@@ -440,4 +457,4 @@ async function loop() {
 world = start;
 playing = world.playing; $("play").textContent = playing ? "Pause" : "Play"; $("speed").value = String(world.hoursPerSecond);
 buildGround(new Uint8Array(await (await fetch("/api/ground")).arrayBuffer()));
-buildLayers(); for (const id of ["showIso", "showNight"]) $(id).disabled = CLIMATE.has(layer); drawLegend(); buildWhatIf(); buildSetOff(); showPlace(); resize(); loop(); if (!calm) animate();
+buildLayers(); for (const id of ["showIso", "showNight"]) $(id).disabled = CLIMATE.has(layer); drawLegend(); buildWhatIf(); buildAhead(); showAhead(); buildSetOff(); showPlace(); resize(); loop(); if (!calm) animate();

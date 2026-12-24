@@ -42,6 +42,10 @@ public sealed class QuakeLayer : ILayer
     const float Mixes = 0.05f;
     readonly float[] _next = new float[Cells];
 
+    public bool Idle(World w) => !w.Options.Quakes && w.Quakes.Count + w.Eruptions.Count + w.Tsunamis.Count == 0 && !w.AshInAir;
+    public IEnumerable<float[]> Reads(World w) => [.. w.U[Top..(Bottom + 1)], .. w.V[Top..(Bottom + 1)], w.Rain, w.Snow, w.Ash, w.WindStir];
+    public IEnumerable<float[]> Writes(World w) => [w.Ash, w.WindStir];
+
     public void Update(World w)
     {
         if (w.Options.Quakes)

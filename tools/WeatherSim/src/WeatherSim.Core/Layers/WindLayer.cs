@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using WeatherSim.Compute;
 using WeatherSim.Grid;
 using static WeatherSim.Grid.SphereGrid;
 using Vec = System.Numerics.Vector<float>;
@@ -15,37 +16,38 @@ namespace WeatherSim.Layers;
 ///   2. New mass and heat give new pressure differences.           (hydrostatic)
 ///   3. Pressure differences push the wind; rotation turns it.     (the Coriolis term is <see cref="_coriolis"/>)
 ///
-/// Inner loops use Vector&lt;float&gt;, so 8 cells advance per instruction on AVX2.
+/// Inner loops use Vector&lt;float&gt;, so 8 cells advance per instruction on AVX2. That does not translate to a graphics card, so the steps are
+/// written a second time in <see cref="Compute.WindOnGpu"/>: change both, and run the "gpu" proof to see that they still agree.
 /// </summary>
-public sealed class WindLayer : ILayer
+public sealed class WindLayer : ICellLayer
 {
     public string Name => "Wind and pressure";
     public Cadence Every => Cadence.Hourly;
 
     /// <summary>With 12 steps an hour, strong winds over the Antarctic ice could set off ripples that grew until the numbers blew up. 14 is enough to stop it; 16 leaves a margin.</summary>
     public const int StepsPerHour = 16 * Finer;
-    const float Dt = 3600f / StepsPerHour;
+    internal const float Dt = 3600f / StepsPerHour;
     /// <summary>The brakes and the polar seep below were tuned with 5-minute steps. This keeps their strength per hour the same for any step.</summary>
-    const float StepShare = Dt / 300f * Finer;
+    internal const float StepShare = Dt / 300f * Finer;
     const float Cp = Physics.Cp;
     // Reference column: theta = RefA + RefB x + RefC x^4 with x = 1 - exner, close to the real atmosphere up to 30 km.
     // Subtracting it keeps still air still over steep mountains.
-    const float RefA = 288f, RefB = 100f, RefC = 900f;
+    internal const float RefA = 288f, RefB = 100f, RefC = 900f;
 
     /// <summary>
     /// Fourth-order smoothing per second. Removes ripples two cells wide in hours, leaves weather systems alone.
     /// It must act on every step: applied once an hour it falls in rhythm with pressure waves and feeds them.
     /// </summary>
-    const float Smoothing = 0.005f / 3600 * Finer;
+    internal const float Smoothing = 0.005f / 3600 * Finer;
 
     /// <summary>Resists pressure while it is changing fast. Quiets sound-like waves that circle the globe in a day and a half; storms do not notice.</summary>
-    const float WaveBrake = 0.12f;
+    internal const float WaveBrake = 0.12f;
 
     /// <summary>Resists air rushing into or out of a single cell, so rising motion spreads over real weather systems. Stronger near the lid.</summary>
-    const float SpreadBrake = 0.002f;
+    internal const float SpreadBrake = 0.002f;
 
     /// <summary>Jet streams peak near 110 m/s. Anything faster is the solver ringing over steep ice, so it is cut off.</summary>
-    const float TopSpeed = 115f;
+    internal const float TopSpeed = 115f;
 
     static readonly int N = World.Levels;
     static readonly int VL = Vector<float>.Count;
@@ -56,11 +58,8 @@ public sealed class WindLayer : ILayer
     readonly float[][] _div = New(), _vort = New(), _kin = New();
     readonly float[][] _mass = New(), _th = New(), _q = New(), _thN = New(), _qN = New();
     readonly float[][] _phi = New(), _thDev = New(), _mass2 = New(), _lapU = New(), _lapV = New();
-    readonly float[][] _au = New(), _av = New(), _au1 = New(), _av1 = New(), _au2 = New(), _av2 = New();
-    readonly float[] _surf = new float[FieldSize], _still = new float[FieldSize], _rise = new float[FieldSize];
-    readonly float[][] _loseU = New(), _loseV = New();          // wind energy lost to friction this hour, J/kg
-    int _steps;
-    double _dryMass;
+    readonly float[][] _au = New(), _av = New();
+    readonly float[] _surf = new float[FieldSize], _rise = new float[FieldSize];
 
     static float[][] New(int extra = 0)
     {
@@ -74,24 +73,52 @@ public sealed class WindLayer : ILayer
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static void St(float[] a, int i, Vec v) => v.StoreUnsafe(ref MemoryMarshal.GetArrayDataReference(a), (nuint)i);
 
-    public void Update(World w)
+    public void Update(World w) => Run(new OnCpu(w));
+    public void Run(IRunner run)
     {
+        var w = run.World;
         w.Spin = Math.Clamp(w.Spin + (w.Options.Rotation ? 1 : -1) / 240f, 0, 1);
         for (int j = 0; j <= NY; j++) _coriolis[j] = 2 * Physics.Omega * w.Spin * SinFace[j];
-        Friction(w);
-        Stir(w);
-        for (int j = 0; j < NY; j++)
+
+        run.Wrap(w.Mixing); run.Cells<Friction>(new Now { A = w.Spin });
+        if (!run.OnGpu) Rows.Parallel((j0, j1) =>
         {
-            float mean = 0;
-            for (int i = 0; i < NX; i++) mean += w.ThetaToT(N - 1, F(i, j)) / NX;
-            for (int i = 0; i < NX; i++)
-            {
-                float z = w.GroundPhi[C(i, j)] / Physics.Gravity;
-                _still[F(i, j)] = Physics.P0 * MathF.Exp(-Physics.Gravity * z / (Physics.Rd * (mean + 0.00325f * z)));
-            }
-        }
+            for (int k = 0; k < N; k++) for (int j = j0; j < j1; j++) { PolarFilter.Detail.Apply(w.U[k], Row(j), j); PolarFilter.Detail.Apply(w.V[k], Row(j), j); }
+        });
+        else WindOnGpu.DropDetail(run);
+        run.Wrap(w.U); run.Wrap(w.V); run.Wrap(w.Work[LoseU..(LoseU + World.LevelCount)]);
+        run.Cells<FrictionHeat>(); run.Wrap(w.Theta);
+
+        run.Wrap(w.Q); run.Cells<Eddies>(); run.Wrap(w.Work[StirE..(StirE + World.LevelCount)]);
+        run.Cells<TakeEddies>(); run.Wrap(w.Q);
+
+        run.Each<RowWarmth>(NY); run.Cells<StillAir>(); run.Wrap(w.Still);
+        if (run.OnGpu) { WindOnGpu.Hour(run); return; }
         for (int s = 0; s < StepsPerHour; s++) Step(w);
         KeepAirMass(w);
+    }
+
+    // places in the scratch space
+    const int LoseU = 0, LoseV = World.LevelCount, StirE = 0, StirN = World.LevelCount;
+
+    struct RowWarmth : ICell
+    {
+        public void At<W, A>(W w, Now now, int j) where W : struct, IWorld<A> where A : struct, IField
+        {
+            const int k = World.LevelCount - 1;
+            float mean = 0;
+            for (int i = 0; i < NX; i++) { int f = F(i, j); mean += w.Theta[k, f] * w.ExnerK(k) * w.ExnerS[f] / NX; }
+            w.RowSums[0, j] = mean;
+        }
+    }
+
+    struct StillAir : ICell
+    {
+        public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
+        {
+            float z = w.GroundPhi[c] / Physics.Gravity;
+            w.Still[F(c % NX, c / NX)] = Physics.P0 * MathF.Exp(-Physics.Gravity * z / (Physics.Rd * (w.RowSums[0, c / NX] + 0.00325f * z)));
+        }
     }
 
     void Step(World w)
@@ -102,7 +129,7 @@ public sealed class WindLayer : ILayer
         Rows.Parallel((a, b) => FluxNorthSouth(a, b));
         Rows.Parallel((a, b) => { CarryNorthSouthAndVertical(w, a, b); Hydrostatic(w, a, b); });
         Rows.Parallel((a, b) => Push(w, a, b));
-        _steps++;
+        w.WindSteps++;
     }
 
     /// <summary>Mass flux through every face, kinetic energy, and vorticity (how fast the air spins).</summary>
@@ -157,12 +184,13 @@ public sealed class WindLayer : ILayer
         for (int i = 0; i < NX; i++)
         {
             int f = r + i, e = i == NX - 1 ? r : f + 1;
-            float here = _still[f], east = _still[e];
+            float here = w.Still[f], east = w.Still[e];
             _fluxE[k][f] += a * 0.5f * (here + east) * (w.Ps[f] / here - w.Ps[e] / east);
         }
     }
 
-    static float PolarSeep(int j) => 0.2f * StepShare * Physics.Saturate((110_000f - Dx[j] * Finer) / 50_000f);
+    static float PolarSeep(int j) => PolarSeep(Dx[j]);
+    internal static float PolarSeep(float dx) => 0.2f * StepShare * Physics.Saturate((110_000f - dx * Finer) / 50_000f);
 
     static void Laplace(float[] a, float[] o, int j)
     {
@@ -440,15 +468,18 @@ public sealed class WindLayer : ILayer
         }
     }
 
+    /// <summary>How much the last three steps count.</summary>
+    internal static (float, float, float) Lean(int steps) => steps == 0 ? (1, 0, 0) : steps == 1 ? (1.5f, -0.5f, 0) : (23 / 12f, -16 / 12f, 5 / 12f);
+
     /// <summary>Applies the pressure force plus the turning terms (third-order Adams-Bashforth) to the wind.</summary>
     void Push(World w, int j0, int j1)
     {
-        float b0 = _steps == 0 ? 1 : _steps == 1 ? 1.5f : 23 / 12f, b1 = _steps == 0 ? 0 : _steps == 1 ? -0.5f : -16 / 12f, b2 = _steps < 2 ? 0 : 5 / 12f;
+        var (b0, b1, b2) = Lean(w.WindSteps);
         var c0 = new Vec(b0 * Dt); var c1 = new Vec(b1 * Dt); var c2 = new Vec(b2 * Dt);
         var half = new Vec(0.5f);
         for (int k = 0; k < N; k++)
         {
-            float[] phi = _phi[k], th = _thDev[k];
+            float[] phi = _phi[k], th = _thDev[k], u1 = w.Pushes[k], v1 = w.Pushes[N + k], u2 = w.Pushes[2 * N + k], v2 = w.Pushes[3 * N + k];
             var ce = new Vec(Cp * World.ExnerK[k]);
             for (int j = j0; j < j1; j++)
             {
@@ -460,12 +491,12 @@ public sealed class WindLayer : ILayer
                     Vec fu = Ld(phi, i + 1) + Ld(_surf, i + 1) - p + ce * half * (t + Ld(th, i + 1)) * (Ld(w.ExnerS, i + 1) - e);
                     Vec du = Ld(_au[k], i), dv = Ld(_av[k], i);
                     St(_div[k], i, gx * fu);
-                    St(_thN[k], i, c0 * du + c1 * Ld(_au1[k], i) + c2 * Ld(_au2[k], i));
+                    St(_thN[k], i, c0 * du + c1 * Ld(u1, i) + c2 * Ld(u2, i));
                     Vec fv = Vec.Zero;
                     if (!top) fv = Ld(phi, i + Stride) + Ld(_surf, i + Stride) - p + ce * half * (t + Ld(th, i + Stride)) * (Ld(w.ExnerS, i + Stride) - e);
-                    St(_qN[k], i, c0 * dv + c1 * Ld(_av1[k], i) + c2 * Ld(_av2[k], i) - gy * fv);
-                    St(_au2[k], i, Ld(_au1[k], i)); St(_au1[k], i, du);
-                    St(_av2[k], i, Ld(_av1[k], i)); St(_av1[k], i, dv);
+                    St(_qN[k], i, c0 * dv + c1 * Ld(v1, i) + c2 * Ld(v2, i) - gy * fv);
+                    St(u2, i, Ld(u1, i)); St(u1, i, du);
+                    St(v2, i, Ld(v1, i)); St(v1, i, dv);
                 }
                 PolarFilter.Waves.Apply(_div[k], r, j);
                 for (int i = r; i < r + NX; i += VL) St(_thN[k], i, Ld(_thN[k], i) - Ld(_div[k], i));
@@ -480,122 +511,103 @@ public sealed class WindLayer : ILayer
         }
     }
 
-    /// <summary>Surface drag, turbulent mixing between levels, the brake that mountain walls put on wind below their crest, and wave drag aloft.</summary>
-    void Friction(World w)
+    /// <summary>
+    /// Surface drag, turbulent mixing between levels, the brake that mountain walls put on wind below their crest, and wave drag aloft. Now: A = spin.
+    /// </summary>
+    struct Friction : ICell
     {
-        for (int k = 0; k < N; k++) for (int j = 0; j < NY; j++) FillHalo(w.Mixing[k], j);
-        Rows.Parallel((j0, j1) =>
+        public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
         {
-            Span<float> x = stackalloc float[N];
+            const int N = World.LevelCount;
+            Column x = default;
             // Rotation holds fast winds in balance with pressure. Without it they would run away, so the brake bites much sooner.
-            float gale = Physics.Lerp(30, 90, w.Spin), hours = Physics.Lerp(12, 120, w.Spin), top = Physics.Lerp(65, TopSpeed, w.Spin);
-            for (int j = j0; j < j1; j++)
-                for (int i = 0; i < NX; i++)
+            float gale = Physics.Lerp(30, 90, now.A), hours = Physics.Lerp(12, 120, now.A), top = Physics.Lerp(65, TopSpeed, now.A);
+            int i = c % NX, j = c / NX, f = F(i, j);
+            for (int side = 0; side < 2; side++)
+            {
+                if (side == 1 && j == NY - 1) continue;
+                int f2 = side == 0 ? w.East(f) : f + Stride, c2 = side == 0 ? C((i + 1) % NX, j) : c + NX;
+                for (int k = 0; k < N; k++) x[k] = side == 0 ? w.U[k, f] : w.V[k, f];
+                for (int k = N - 2; k >= 0; k--)
                 {
-                    int f = F(i, j), c = C(i, j);
-                    for (int side = 0; side < 2; side++)
-                    {
-                        if (side == 1 && j == NY - 1) continue;
-                        var wind = side == 0 ? w.U : w.V;
-                        int f2 = side == 0 ? f + 1 : f + Stride, c2 = side == 0 ? C((i + 1) % NX, j) : c + NX;
-                        for (int k = 0; k < N; k++) x[k] = wind[k][f];
-                        for (int k = N - 2; k >= 0; k--)
-                        {
-                            float mix = 0.5f * (w.Mixing[k][f] + w.Mixing[k][f2]), a = World.Thick[k], b = World.Thick[k + 1];
-                            float ex = mix * a * b / (a + b) * (x[k + 1] - x[k]);
-                            x[k] += ex / a; x[k + 1] -= ex / b;
-                        }
-                        x[N - 1] /= 1 + 0.5f * (w.Friction[c] + w.Friction[c2]);
-                        // Mountain and storm waves break in thin, fast upper air and slow it down, sharply so above jet-stream speed.
-                        for (int k = 0; k < N; k++)
-                        {
-                            float fast = x[k] / (k == 0 ? MathF.Min(50f, gale) : gale); fast *= fast;
-                            x[k] /= 1 + MathF.Min(1, ((k == 0 ? 0.4f : 0) + fast * fast) / hours);
-                            x[k] = Math.Clamp(x[k], -top, top);
-                        }
+                    float mix = 0.5f * (w.Mixing[k, f] + w.Mixing[k, f2]), a = w.Thick(k), b = w.Thick(k + 1);
+                    float ex = mix * a * b / (a + b) * (x[k + 1] - x[k]);
+                    x[k] += ex / a; x[k + 1] -= ex / b;
+                }
+                x[N - 1] /= 1 + 0.5f * (w.Friction[c] + w.Friction[c2]);
+                // Mountain and storm waves break in thin, fast upper air and slow it down, sharply so above jet-stream speed.
+                for (int k = 0; k < N; k++)
+                {
+                    float fast = x[k] / (k == 0 ? MathF.Min(50f, gale) : gale); fast *= fast;
+                    x[k] /= 1 + MathF.Min(1, ((k == 0 ? 0.4f : 0) + fast * fast) / hours);
+                    x[k] = Physics.Clamp(x[k], -top, top);
+                }
 
-                        float crest = side == 0 ? w.Terrain.WallEast[f] : w.Terrain.WallNorth[f];
-                        if (crest > 0)
-                        {
-                            float ground = 0.5f * (w.Terrain.Height[c] + w.Terrain.Height[c2]);
-                            for (int k = N - 1; k >= 1; k--)
-                            {
-                                float low = ground - 8000f * MathF.Log(World.Edge[k + 1]), high = ground - 8000f * MathF.Log(World.Edge[k]);
-                                float blocked = Physics.Saturate((crest - low) / (high - low));
-                                if (blocked <= 0) break;
-                                // Fast air has the energy to climb a low ridge; at 10 m/s it clears about 1000 m. Slow air, or a wall like
-                                // the Himalaya, stops it (the Froude number: speed / (stability x height)).
-                                float clears = MathF.Abs(x[k]) / (0.01f * MathF.Max(100f, crest - ground));
-                                x[k] /= 1 + 0.6f * blocked * Math.Clamp(1 - clears, 0.05f, 1f);
-                            }
-                        }
-                        var lose = side == 0 ? _loseU : _loseV;
-                        for (int k = 0; k < N; k++) { lose[k][f] = 0.5f * (wind[k][f] * wind[k][f] - x[k] * x[k]); wind[k][f] = x[k]; }
+                float crest = side == 0 ? w.WallEast[f] : w.WallNorth[f];
+                if (crest > 0)
+                {
+                    float ground = 0.5f * (w.Height[c] + w.Height[c2]);
+                    for (int k = N - 1; k >= 1; k--)
+                    {
+                        float low = ground - 8000f * MathF.Log(w.Edge(k + 1)), high = ground - 8000f * MathF.Log(w.Edge(k));
+                        float blocked = Physics.Saturate((crest - low) / (high - low));
+                        if (blocked <= 0) break;
+                        // Fast air has the energy to climb a low ridge; at 10 m/s it clears about 1000 m. Slow air, or a wall like
+                        // the Himalaya, stops it (the Froude number: speed / (stability x height)).
+                        float clears = MathF.Abs(x[k]) / (0.01f * MathF.Max(100f, crest - ground));
+                        x[k] /= 1 + 0.6f * blocked * Physics.Clamp(1 - clears, 0.05f, 1f);
                     }
                 }
-        });
-        for (int k = 0; k < N; k++)
-        {
-            for (int j = 0; j < NY; j++) { PolarFilter.Detail.Apply(w.U[k], Row(j), j); PolarFilter.Detail.Apply(w.V[k], Row(j), j); }
-            FillHalo(w.U[k]); FillHalo(w.V[k]);
+                for (int k = 0; k < N; k++)
+                {
+                    float was = side == 0 ? w.U[k, f] : w.V[k, f], lost = 0.5f * (was * was - x[k] * x[k]);
+                    if (side == 0) { w.Work[LoseU + k, f] = lost; w.U[k, f] = x[k]; } else { w.Work[LoseV + k, f] = lost; w.V[k, f] = x[k]; }
+                }
+            }
+            if (j == NY - 1) for (int k = 0; k < N; k++) w.Work[LoseV + k, f] = 0;
         }
-        FrictionHeat(w);
     }
 
     /// <summary>Wind energy lost to friction does not vanish: it warms the air, by about 1.6 W/m2 averaged over the globe.</summary>
-    void FrictionHeat(World w)
+    struct FrictionHeat : ICell
     {
-        Rows.Parallel((j0, j1) =>
+        public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
         {
-            for (int k = 0; k < N; k++)
-                for (int j = j0; j < j1; j++)
-                {
-                    FillHalo(_loseU[k], j);
-                    for (int i = 0; i < NX; i++)
-                    {
-                        int f = F(i, j);
-                        float joules = 0.5f * (_loseU[k][f] + _loseU[k][f - 1] + _loseV[k][f] + (j == 0 ? 0 : _loseV[k][f - Stride]));
-                        w.Theta[k][f] += joules / Cp / (World.ExnerK[k] * w.ExnerS[f]);
-                    }
-                    FillHalo(w.Theta[k], j);
-                }
-        });
+            int j = c / NX, f = F(c % NX, j);
+            for (int k = 0; k < World.LevelCount; k++)
+            {
+                float joules = 0.5f * (w.Work[LoseU + k, f] + w.Work[LoseU + k, w.West(f)] + w.Work[LoseV + k, f] + (j == 0 ? 0 : w.Work[LoseV + k, f - Stride]));
+                w.Theta[k, f] += joules / Cp / (w.ExnerK(k) * w.ExnerS[f]);
+            }
+        }
     }
 
     /// <summary>Eddies too small for the grid mix moisture between neighbours at similar height.</summary>
-    void Stir(World w)
+    struct Eddies : ICell
     {
-        const float share = 0.008f * Finer;                             // per hour between equal neighbours
-        for (int k = 1; k < N; k++)
+        public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
+        {
+            const float share = 0.008f * Finer;                             // per hour between equal neighbours
+            int i = c % NX, j = c / NX, f = F(i, j), e = w.East(f); bool top = j == NY - 1;
+            float m = share * w.Area(j) * w.Ps[f], z = w.Height[c], levelE = Level(z, w.Height[C((i + 1) % NX, j)]);
+            float mn = top ? 0 : MathF.Min(m, share * w.Area(j + 1) * w.Ps[f + Stride]) * Level(z, w.Height[c + NX]);
+            for (int k = 1; k < World.LevelCount; k++)
             {
-                float[] x = w.Q[k], fe = _div[k], fn = _kin[k];
-                Rows.Parallel((j0, j1) =>
-                {
-                    for (int j = j0; j < j1; j++)
-                    {
-                        int r = Row(j);
-                        for (int i = 0; i < NX; i++)
-                        {
-                            int f = r + i, c = C(i, j), e = C((i + 1) % NX, j);
-                            float m = share * Area[j] * w.Ps[f], z = w.Terrain.Height[c];
-                            fe[f] = m * Level(z, w.Terrain.Height[e]) * (x[f] - x[f + 1]);
-                            fn[f] = j == NY - 1 ? 0 : MathF.Min(m, share * Area[j + 1] * w.Ps[f + Stride]) * Level(z, w.Terrain.Height[c + NX]) * (x[f] - x[f + Stride]);
-                        }
-                        FillHalo(fe, j);
-                    }
-                });
-                Rows.Parallel((j0, j1) =>
-                {
-                    for (int j = j0; j < j1; j++)
-                    {
-                        int r = Row(j);
-                        for (int f = r; f < r + NX; f++)
-                            x[f] -= (fe[f] - fe[f - 1] + fn[f] - (j == 0 ? 0 : fn[f - Stride])) / (Area[j] * w.Ps[f]);
-                        FillHalo(x, j);
-                    }
-                });
+                w.Work[StirE + k, f] = m * levelE * (w.Q[k, f] - w.Q[k, e]);
+                w.Work[StirN + k, f] = top ? 0 : mn * (w.Q[k, f] - w.Q[k, f + Stride]);
             }
+        }
         static float Level(float a, float b) => Physics.Saturate(1 - MathF.Abs(a - b) / 400f);
+    }
+
+    struct TakeEddies : ICell
+    {
+        public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
+        {
+            int j = c / NX, f = F(c % NX, j), l = w.West(f);
+            for (int k = 1; k < World.LevelCount; k++)
+                w.Q[k, f] -= (w.Work[StirE + k, f] - w.Work[StirE + k, l] + w.Work[StirN + k, f] - (j == 0 ? 0 : w.Work[StirN + k, f - Stride])) / (w.Area(j) * w.Ps[f]);
+        }
     }
 
     /// <summary>Rounding would slowly leak air. Put the total back to what it was at the start.</summary>
@@ -609,8 +621,8 @@ public sealed class WindLayer : ILayer
             total += row * Area[j];
         }
         if (!double.IsFinite(total)) throw new WeatherUnstableException(w.Clock.Now);
-        if (_dryMass == 0) _dryMass = total;
-        float k = (float)(_dryMass / total);
+        if (w.DryAir == 0) w.DryAir = total;
+        float k = (float)(w.DryAir / total);
         for (int f = 0; f < w.Ps.Length; f++) w.Ps[f] *= k;
     }
 }

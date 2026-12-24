@@ -45,6 +45,14 @@ public sealed record SimOptions
     public bool Quakes { get; init; }
     /// <summary>1 = as often as in nature. 10 = ten times more often.</summary>
     public float QuakeRate { get; init; } = 1;
+    /// <summary>
+    /// Calculates the climate on the graphics card, if there is one that works; otherwise on the CPU as always (<see cref="Simulation.GpuNote"/> says why).
+    /// The weather is just as good but not the same: rounding differs, so after two or three weeks the storms are in other places.
+    /// Pays off when many hours are run in one go, see <see cref="Simulation.Run"/>. Can be switched while running.
+    /// </summary>
+    public bool UseGpu { get; init; }
+    /// <summary>Part of the name of the card to use. Empty = the best one. "test" = no card at all, but the same programs on the CPU, slowly.</summary>
+    public string GpuName { get; init; } = "";
     public int Seed { get; init; } = 1;
     public DateTime Start { get; init; } = new(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 }

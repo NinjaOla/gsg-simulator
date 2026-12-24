@@ -4,6 +4,8 @@
     <!-- Grid size: 1 = 192 x 94 cells (normal), 2 = 384 x 188, 4 = 768 x 376. Change it here, or build with -p:GridScale=2 -->
     <GridScale Condition="'$(GridScale)' == ''">1</GridScale>
     <DefineConstants>$(DefineConstants);GRID$(GridScale)</DefineConstants>
+    <!-- The game's list of package versions does not apply here -->
+    <ImportDirectoryPackagesProps>false</ImportDirectoryPackagesProps>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

@@ -79,6 +79,10 @@ public sealed class HurricaneLayer : ILayer
     const int CarryTop = 3, CarryBottom = 6, High = 2, Low = 6, Middle = 4;
     int _born, _year;
 
+    public bool Idle(World w) => !w.Options.Hurricanes && w.Hurricanes.Count == 0;
+    public IEnumerable<float[]> Reads(World w) => [.. w.U, .. w.V, .. w.Theta, .. w.Q, w.Ps, w.ExnerS, w.SeaT];
+    public IEnumerable<float[]> Writes(World w) => w.Hurricanes.Count == 0 ? [] : [.. w.U, .. w.V, .. w.Theta];
+
     public void Update(World w)
     {
         if (!w.Options.Hurricanes) { if (w.Hurricanes.Count > 0) { w.Hurricanes.Clear(); Array.Clear(w.HurricaneCentre); } return; }
