@@ -71,7 +71,7 @@ Subcells stay about 50 km, so the map of land and mountains is the same on all t
 Each grid needs its own saved world: `earth.state` for the normal grid, `earth-x2.state` and `earth-x4.state` for the others. Those two are not included, so the viewer starts from still air on a finer grid. To make one, with `gpu` at the end to use the graphics card. Three years on an RTX 5070 Ti should take about 10 minutes with `GridScale=2` and 1.5 to 2 hours with `GridScale=4`; on the CPU a year with `GridScale=2` takes over an hour:
 
 ```
-dotnet run -c Release --project src/WeatherSim.Proofs -p:GridScale=2 -- spinup 3 src/WeatherSim.Web/data/earth-x2.state gpu
+dotnet run -c Release --project src/WeatherSim.Proofs -p:GridScale=2 -- spinup 3 gpu
 ```
 
 ## Layers

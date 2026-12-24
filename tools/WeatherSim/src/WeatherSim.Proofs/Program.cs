@@ -5,7 +5,7 @@ using WeatherSim.Proofs;
 // dotnet run -c Release --project src/WeatherSim.Proofs -- full    also re-runs Earth with one cause removed at a time
 // dotnet run -c Release --project src/WeatherSim.Proofs -- full sinking    only that rerun (seasons, mountains, ghats, sinking or currents)
 // dotnet run -c Release --project src/WeatherSim.Proofs -- gpu            tests the graphics card and measures how fast it is
-// dotnet run -c Release --project src/WeatherSim.Proofs -- spinup 6 out.state [gpu] [from.state]    makes a new starting state
+// dotnet run -c Release --project src/WeatherSim.Proofs -- spinup 6 [out.state] [gpu] [from.state]    makes a new starting state
 var report = new Report();
 switch (args.FirstOrDefault() ?? "quick")
 {
@@ -22,10 +22,15 @@ switch (args.FirstOrDefault() ?? "quick")
         GpuProofs.Run(report, args.Skip(1).FirstOrDefault() ?? "");
         break;
     case "spinup":
-        SpinUp.Run(int.Parse(args[1]), args[2], args.Skip(3).FirstOrDefault(a => a != "gpu"), args.Skip(3).Contains("gpu"));
+        var files = args.Skip(2).Where(a => a != "gpu").ToArray();
+        string file = files.FirstOrDefault() ?? Path.Combine("src/WeatherSim.Web/data", WeatherSim.Grid.SphereGrid.StateName);
+        if (!int.TryParse(args.ElementAtOrDefault(1), out int years) || years < 0) { Console.WriteLine("Use: spinup <years> [file] [gpu] [file to start from]"); return 2; }
+        if (files.Length == 0 && File.Exists(file)) { Console.WriteLine($"{file} is already there. To replace it, give its name: spinup {years} {file}"); return 2; }
+        if (Path.GetDirectoryName(Path.GetFullPath(file)) is { } folder && !Directory.Exists(folder)) { Console.WriteLine($"There is no folder {folder}. Run this from tools/WeatherSim."); return 2; }
+        SpinUp.Run(years, file, files.ElementAtOrDefault(1), args.Skip(2).Contains("gpu"));
         return 0;
     default:
-        Console.WriteLine("Use: quick, full, gpu [name of the card], or spinup <years> <file> [gpu]");
+        Console.WriteLine("Use: quick, full, gpu [name of the card], or spinup <years> [file] [gpu]");
         return 2;
 }
 return report.Finish();
