@@ -26,7 +26,7 @@ Change any of them; the last column says what it would cost.
 | --- | --- | --- |
 | Population, GDP, cities | Natural Earth, public domain | From 2019, while games start in 2000 |
 | Energy mix, fuel exporters | My rough numbers | Needs a real source |
-| Roads, rail, rivers, places | OpenStreetMap and GeoNames, Finnmark only | OpenStreetMap data must be shared on the same terms |
+| Roads, rail, rivers, places | OpenStreetMap and GeoNames, Finnmark only. Never shown in the game directly | OpenStreetMap data must be shared on the same terms |
 | Deposits, heights | Nothing yet | Needs collecting, with licences checked |
 
 ## Questions only you can answer

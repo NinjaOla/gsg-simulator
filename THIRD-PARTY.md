@@ -35,7 +35,8 @@ Put these lines in the credits screen of anything we release that uses the data.
 | --- | --- | --- | --- | --- |
 | Population, GDP, cities | `proto/territory` and later: `.../world_admin1/people.json` | Natural Earth | Public domain | Nothing |
 | Roads, railways, rivers, places in Finnmark | `proto/frontline`: `tools/SimEngine.GameLab/data/finnmark.json` | [OpenStreetMap](https://www.openstreetmap.org/copyright), fetched 25 December 2026 | **ODbL 1.0** | Credit, and share this file and data made from it on the same terms. Does not cover our code |
-| Town populations | Same file | [GeoNames](https://download.geonames.org/export/dump/readme.txt) | CC BY 4.0 | Credit |
+| Borders and coast of Finnmark | `proto/frontline`: `.../data/finnmark_borders.geojson` | OpenStreetMap, fetched 25 December 2026, simplified | **ODbL 1.0** | As above |
+| Town populations | `.../data/finnmark.json` | [GeoNames](https://download.geonames.org/export/dump/readme.txt) | CC BY 4.0 | Credit |
 | Lakes and glaciers | `proto/frontline`: `.../data/finnmark_impassable.geojson` | Natural Earth | Public domain | Nothing |
 
 Pictures in `docs/gameplay/img/` are drawn from this data; they carry the credit.

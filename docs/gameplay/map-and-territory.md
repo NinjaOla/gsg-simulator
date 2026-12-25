@@ -71,11 +71,33 @@ fuel embargo did nothing. Fuel must be tied to deposits, or it is not strategic.
 
 ## The front line
 
-Ground belongs to whoever can reach it first on foot from what they hold. Rivers
-and lakes slow that down, so the line bends around them. Land far from everything
-stays with its owner. The game draws a smooth line where the two sides meet.
+Every unit has three zones. Size and equipment decide how wide they are.
+
+| Zone | Depends on | Means | In the test |
+| --- | --- | --- | --- |
+| **Held** | Men, vehicles, terrain | Your colour on the map | 6 km for a battalion with vehicles, 3 km on foot. A quarter of the men hold half as far |
+| **Watched** | Drones, radar, helicopters | Enemies there move a quarter slower | 15 km |
+| **Under fire** | Artillery, drones | Nobody's, but supplies on roads there arrive at half speed | 30 km |
+
+- Technology mostly widens the last two. A drone can stop trucks, but not hold a village.
+- **A road nobody guards** is a strip of 1 km on each side. Long advances look as
+  fragile as they are.
+- **All other land** stays with its owner. A small pocket (under 100 km²) changes
+  hands when it is surrounded and has no town or unit left.
+- Rivers and lakes slow walking down, so the line bends around them.
 
 ![A pocket at Lakselv after the road behind it was cut](img/front-encircled.png)
+![Zones around a guarded road; orange is under fire](img/front-zones.png)
+
+Three sizes were compared. The war went the same way each time; the map did not:
+
+| A battalion holds | Most land held at once |
+| --- | --- |
+| 3 km | 221 km² |
+| 6 km | 335 km² |
+| 15 km | 1,426 km² |
+
+**I suggest about 6 km.** 15 km paints large areas that nobody could hold.
 
 Tested: three Finnish battalions drive from Inari to Lakselv.
 
@@ -107,7 +129,7 @@ resistance, depending on how they are treated and what they had before.
 
 | Layer | Holds | Changes when |
 | --- | --- | --- |
-| 1. Source map | The downloaded GeoJSON | We download a newer one |
+| 1. Source map | Our own file, [made from](#where-the-map-comes-from) OpenStreetMap or Natural Earth | We make a newer one |
 | 2. **Our map edits** | Small islands removed, missing ones added, a coast nudged for looks or play | We see fit |
 | 3. Border changes | Every treaty line, in order, with date | A peace deal or reform |
 | 4. Ownership | Which country owns each state | A state is transferred |
@@ -118,8 +140,8 @@ resistance, depending on how they are treated and what they had before.
   layer is added, and saved. Otherwise a later version of the game could move old
   borders a little.
 - **Map edits** are a short list in their own file, each with a reason. So the
-  source can be replaced without losing them. The first real one: the source map
-  has no island under the town of Vardø.
+  source can be replaced without losing them. None are needed in
+  Finnmark at the moment.
 - A nudge moves shared corners for both neighbours, so no gap opens between them.
 - An edit that makes land overlap or fold is refused.
 
@@ -136,10 +158,10 @@ Tested on Finnmark, with 4,000 km² as the limit for a new state:
 
 | Line | Land | People in places | Becomes |
 | --- | --- | --- | --- |
-| Along the front | 2,003 km² | 5,787 | Part of Lapland |
-| The first 10 km | 5,606 km² in Finnmark | 3,350 | New state |
-| | 1,084 km² in Troms | 0 | Part of Lapland |
-| Drawn from the border to Porsangerfjord | 26,151 km² | 27,583 | New state |
+| Along the front | 314 km² | 5,367 | Part of Lapland |
+| The first 10 km | 5,757 km² in Finnmark | 2,520 | New state |
+| | 1,085 km² in Troms | 0 | Part of Lapland |
+| Drawn from the border to Porsangerfjord | 25,728 km² | 38,950 | New state |
 
 ![A drawn peace line](img/peace-line.png)
 
@@ -149,21 +171,41 @@ Tested on Finnmark, with 4,000 km² as the limit for a new state:
 - The part with the state capital keeps the old name.
 - Money and debt are divided by people. Factories follow their place.
 
-## Data
+## Where the map comes from
+
+**OpenStreetMap is a data source, not something the game shows.** It is converted
+once, outside the game, into our own small files. The engine never loads or draws
+OpenStreetMap maps. A web map or 3D viewer in the browser is an idea for later, and
+would read the same files.
+
+Natural Earth is drawn for world maps and leaves out small bends and islands. Exact
+roads on top of it look wrong. Checked with 862 places in and around Finnmark:
+
+| Borders and coast from | In the wrong country | In the sea |
+| --- | --- | --- |
+| Natural Earth | 18 | 255 |
+| OpenStreetMap, simplified | 0 | 8 |
+
+Simplifying cut Finnmark from 490,000 points to 14,700, and the five states fill
+0.4 MB. Neighbours are simplified along the same line, so no gaps appear. Each place
+also stores its own country, so rules hold even where a drawn border is a bit off.
+
+**Plan:** Natural Earth stays as the simple world map. Countries are switched one by
+one, Norway first. The converter still has the five states and the box typed in.
 
 | Data | Source | Notes |
 | --- | --- | --- |
 | Places | GeoNames, OpenStreetMap | 238,000 places with 500+ people |
 | Roads, railways, rivers | OpenStreetMap | Connected, which cutting supplies needs. Share-alike licence for the data |
 | People | GHS-POP | Every 5 years from 1975. The server is closed until 4 January 2027, so not used yet |
-| Lakes, glaciers, borders | Natural Earth | Public domain, coarse |
+| Borders, coast | OpenStreetMap in Finnmark, Natural Earth elsewhere | |
+| Lakes, glaciers | Natural Earth | Public domain, coarse |
 
 Licences are kept in [THIRD-PARTY.md](../../THIRD-PARTY.md).
 
 ## Not solved yet
 
-- The borders are coarse: the Finnish village Karigasniemi lands on the Norwegian side.
-  A place must know its own country, or the border must be more detailed.
+- Zones do not depend on terrain or weather yet, and the general ignores enemy guns.
 - Heights, so mountains slow and block. That also decides many borders.
 - City districts are planned, not tested. Finnmark has no big city.
 - Railways are in the data, but carry no supplies yet. Finnmark has almost none.

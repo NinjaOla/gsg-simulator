@@ -29,18 +29,18 @@ Finnmark, on every main road in OpenStreetMap (5,638 km). What happened is in
 
 | Measured | Result |
 | --- | --- |
-| Finding the front line | 130–200 ms at worst, for an area of 143,000 km², with five wars running at once |
-| Cutting states in a peace | 20–100 ms |
+| Finding the front line | 60–470 ms at worst, for an area of 143,000 km², with several wars running at once |
+| Cutting states in a peace | 0.1–1.4 s, only when a treaty is signed |
 | Land lost by cutting | Less than a thousandth of a km² |
 | All roads against main roads only | 2,412 against 1,408 stretches; same outcome |
-| Largest change in two hours | 1,146 km² |
+| Largest change in two hours | 100, 241 and 1,155 km² with small, medium and large zones |
 
-That last number is large. A battalion on an empty road claims everything within
-about 15 km that nobody else holds. In settled country the strip will be narrower.
+The first version let any battalion claim 15–18 km to each side. Now
+[size and equipment](map-and-territory.md#the-front-line) decide.
 
-Two weaknesses: the line is a little angular, because distance is measured in
-eight directions, and only the roads were real. The battalions and their numbers
-are made up.
+The map, roads and places are real. The battalions, distances and losses are made up.
+The front line must get faster, or run only where something moved, before a war with
+hundreds of units.
 
 ## People
 
@@ -92,10 +92,10 @@ too strong and needs work.
 
 ## Tests
 
-- 32 new tests cover what must never break: people, goods, trade and money add up,
+- 35 new tests cover what must never break: people, goods, trade and money add up,
   the minister respects locks, no line carries more than it can, and saving changes
   nothing.
-- All 468 tests in `SimEngine.Tests` pass on `proto/frontline`.
+- All 471 tests in `SimEngine.Tests` pass on `proto/frontline`.
 - In `SimEngine.Server.Tests` 165 pass and 2 fail. The same two (saving with a
   Windows-style path) fail on `main` on Linux.
 - `SimEngine.Rendering.Tests` was not run; it needs the Six Labors licence.
