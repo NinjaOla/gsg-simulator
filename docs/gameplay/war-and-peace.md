@@ -1,5 +1,8 @@
 # War and peace
 
+**On hold.** War is not the focus now. The front line prototype is good enough to build
+on later; the next work is [step 1, The dry winter](README.md#build-order).
+
 ## Who moves the units?
 
 | Option | Good | Bad |

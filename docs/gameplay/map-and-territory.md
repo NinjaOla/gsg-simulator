@@ -82,11 +82,13 @@ Every unit has three zones. Size and equipment decide how wide they are.
 - Technology mostly widens the last two. A drone can stop trucks, but not hold a village.
 - **A road nobody guards** is a strip of 1 km on each side. Long advances look as
   fragile as they are.
+- **A road is held only while supplies use it.** Once cut off, it is lost from the far
+  end inwards, 2 km an hour. After a day only the ground around the units is left.
 - **All other land** stays with its owner. A small pocket (under 100 km²) changes
   hands when it is surrounded and has no town or unit left.
 - Rivers and lakes slow walking down, so the line bends around them.
 
-![A pocket at Lakselv after the road behind it was cut](img/front-encircled.png)
+![The pocket at Lakselv a day after the road behind it was cut](img/front-encircled.png)
 ![Zones around a guarded road; orange is under fire](img/front-zones.png)
 
 Three sizes were compared. The war went the same way each time; the map did not:

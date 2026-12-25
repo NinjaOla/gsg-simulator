@@ -29,7 +29,7 @@ Finnmark, on every main road in OpenStreetMap (5,638 km). What happened is in
 
 | Measured | Result |
 | --- | --- |
-| Finding the front line | 60–470 ms at worst, for an area of 143,000 km², with several wars running at once |
+| Finding the front line | 60–670 ms at worst, for an area of 143,000 km², with several wars running at once |
 | Cutting states in a peace | 0.1–1.4 s, only when a treaty is signed |
 | Land lost by cutting | Less than a thousandth of a km² |
 | All roads against main roads only | 2,412 against 1,408 stretches; same outcome |
@@ -92,10 +92,10 @@ too strong and needs work.
 
 ## Tests
 
-- 35 new tests cover what must never break: people, goods, trade and money add up,
+- 36 new tests cover what must never break: people, goods, trade and money add up,
   the minister respects locks, no line carries more than it can, and saving changes
   nothing.
-- All 471 tests in `SimEngine.Tests` pass on `proto/frontline`.
+- All 472 tests in `SimEngine.Tests` pass on `proto/frontline`.
 - In `SimEngine.Server.Tests` 165 pass and 2 fail. The same two (saving with a
   Windows-style path) fail on `main` on Linux.
 - `SimEngine.Rendering.Tests` was not run; it needs the Six Labors licence.
