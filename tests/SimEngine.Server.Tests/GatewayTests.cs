@@ -83,6 +83,48 @@ public abstract class GatewayTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task PhysicalWeatherIsChosenAtCreation_AndSendsMapsOnRequest()
+    {
+        var world = StaticWorld.Load("world_admin1");
+        var host = await _harness.ConnectAsync("Host", Ct);
+        var worlds = await host.ListWorldsAsync(Ct);
+        Assert.True(worlds.Single(w => w.WorldId == world.WorldId).SupportsPhysicalWeather);
+        Assert.False(worlds.Single(w => w.WorldId == WorldId).SupportsPhysicalWeather);
+        await Assert.ThrowsAsync<ArgumentException>(() => host.CreateGameAsync(new CreateGameRequest
+        {
+            Name = "flat", WorldId = WorldId, StartDate = StartDate, PhysicalWeather = true,
+        }, Ct));
+
+        var listing = await host.CreateGameAsync(new CreateGameRequest
+        {
+            Name = "weather", WorldId = world.WorldId, StartDate = StartDate, Seed = 9, PhysicalWeather = true,
+        }, Ct);
+        Assert.True(listing.PhysicalWeather);
+        var session = await host.JoinGameAsync(listing.SessionId, world.ContentHash, Ct);
+        await session.UpdateSettingsAsync(new GameSettings { AllowDebugCommands = true }, Ct);
+        await session.StartGameAsync(paused: true, Ct);
+        await using var stream = await session.SubscribeAsync(Ct);
+        Assert.True(stream.Cache.PhysicalWeather);
+        Assert.Equal(new DateOnly(2000, 1, 1), stream.Cache.Weather!.Date);
+        await session.DebugStepAsync(3, Ct);
+
+        var map = await session.GetWeatherMapAsync("temperature", Ct);
+        Assert.Equal(StartDate.AddHours(3).UtcDateTime, map.Head.Time);
+        Assert.True(map.Value(5, 20) > map.Value(75, 100));
+        var place = await session.GetWeatherPlaceAsync(48.85f, 2.35f, Ct);
+        Assert.InRange(place.AirT, -25, 25);
+        await Assert.ThrowsAsync<ArgumentException>(() => session.GetWeatherMapAsync("nonsense", Ct));
+    }
+
+    [Fact]
+    public async Task WeatherMapsAreRefusedByOtherWeatherModels()
+    {
+        var (_, session) = await HostGameAsync();
+        await Assert.ThrowsAsync<CommandRejectedException>(() => session.GetWeatherMapAsync("temperature", Ct));
+        await Assert.ThrowsAsync<CommandRejectedException>(() => session.GetWeatherPlaceAsync(0, 0, Ct));
+    }
+
+    [Fact]
     public async Task DivideWeatherMatchesOfflineSettlementAcrossJanuarySaveAndJulyReplay()
     {
         var world = StaticWorld.Load("divide");

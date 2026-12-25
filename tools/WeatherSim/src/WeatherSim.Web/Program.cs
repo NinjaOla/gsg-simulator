@@ -1,6 +1,7 @@
 using System.Text.Json;
 using WeatherSim;
 using WeatherSim.Geography;
+using WeatherSim.Maps;
 using WeatherSim.Web;
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory });
@@ -18,7 +19,7 @@ app.MapGet("/api/world", (SimHost sim) => sim.Describe());
 app.MapGet("/api/ground", (SimHost sim) => Results.Bytes(sim.Ground(), "application/octet-stream"));
 app.MapGet("/api/frame", (SimHost sim, string layer) =>
     Frames.Names.Contains(layer) ? Results.Bytes(sim.Read(w => Frames.Build(w, layer)), "application/octet-stream") : Results.NotFound());
-app.MapGet("/api/cell", (SimHost sim, float lat, float lon) => sim.Read(w => CellReport.For(w, lat, lon)));
+app.MapGet("/api/cell", (SimHost sim, float lat, float lon) => sim.Read(w => PlaceReport.For(w, lat, lon)));
 app.MapPost("/api/run", (SimHost sim, RunRequest r) => { sim.Run(r.Playing, r.HoursPerSecond, r.Step); return Results.NoContent(); });
 app.MapPost("/api/whatif", (SimHost sim, WhatIf q) => { sim.Apply(q); return sim.Describe(); });
 app.MapPost("/api/command", (SimHost sim, CommandRequest r) => new { reply = sim.Command(r.Text ?? "") });

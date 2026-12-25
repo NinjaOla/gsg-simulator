@@ -4,10 +4,10 @@ using System.Text.Json;
 using WeatherSim.Layers;
 using static WeatherSim.Grid.SphereGrid;
 
-namespace WeatherSim.Web;
+namespace WeatherSim.Maps;
 
 /// <summary>
-/// One picture of the world for the browser, as compact binary:
+/// One picture of the world for the browser, the game and the console, as compact binary (<see cref="MapFrame"/> reads it back):
 ///   int32 header length, JSON header (padded to 4 bytes),
 ///   int16[768 x 376] the chosen layer (value * scale, -32768 = nothing here),
 ///   int16[NX x NY] sea-level pressure in 0.1 hPa,
@@ -23,22 +23,19 @@ public static class Frames
         const int SX = NX * Sub, SY = NY * Sub;
         bool sea = layer is "current" or "sea", seaFlow = sea || layer == "quake";
         double day = w.Clock.DayOfYear;
-        var header = JsonSerializer.SerializeToUtf8Bytes(new
+        var header = JsonSerializer.SerializeToUtf8Bytes(new MapHeader
         {
-            time = w.Clock.Now, layer, scale = Scale(layer), flow = seaFlow ? "sea" : "air",
-            declination = SunLayer.Declination(day, w.Options.AxialTilt) * 180 / MathF.PI,
-            meanTemperature = GlobalMean(c => w.AirT[c]) - 273.15f,
-            meanRain = GlobalMean(w.Precip) * 24,
-            climateDays = w.Climate.DaysRecorded,
-            storms = w.Hurricanes.Where(s => s.Category >= 0).Select(s => new
-            {
-                name = s.Name, lat = s.Lat, lon = s.Lon, wind = s.Wind, peak = s.Peak, pressure = s.Pressure, category = s.Category, days = s.Hours / 24f,
-                speed = MathF.Sqrt(Sq(s.MoveEast) + Sq(s.MoveNorth)), overLand = s.OverLand, track = s.Track.Select(p => new[] { p.Lon, p.Lat, p.Wind }),
-            }),
-            quakes = w.Quakes.Select(q => new { lat = q.Lat, lon = q.Lon, size = q.Size, depth = q.Depth, hours = w.Clock.Hour - q.Hour, zone = q.Zone, tsunami = q.Tsunami != null }),
-            eruptions = w.Eruptions.Select(e => new { name = e.Volcano, lat = e.Lat, lon = e.Lon, size = e.Size, hours = w.Clock.Hour - e.Hour, blowing = w.Clock.Hour - e.Hour < e.Lasts }),
-            coasts = layer != "quake" ? [] : Coasts(w), front = layer != "quake" ? [] : Front(w),
-        });
+            Nx = NX, Ny = NY, Sub = Sub, Time = w.Clock.Now, Layer = layer, Scale = Scale(layer), Flow = seaFlow ? "sea" : "air",
+            Declination = SunLayer.Declination(day, w.Options.AxialTilt) * 180 / MathF.PI,
+            MeanTemperature = GlobalMean(c => w.AirT[c]) - 273.15f,
+            MeanRain = GlobalMean(w.Precip) * 24,
+            ClimateDays = w.Climate.DaysRecorded,
+            Storms = [.. w.Hurricanes.Where(s => s.Category >= 0).Select(s => new MapStorm(s.Name, s.Lat, s.Lon, s.Wind, s.Peak, s.Pressure, s.Category, s.Hours / 24f,
+                MathF.Sqrt(Sq(s.MoveEast) + Sq(s.MoveNorth)), s.OverLand, [.. s.Track.Select(p => new[] { p.Lon, p.Lat, p.Wind })]))],
+            Quakes = [.. w.Quakes.Select(q => new MapQuake(q.Lat, q.Lon, q.Size, q.Depth, w.Clock.Hour - q.Hour, q.Zone, q.Tsunami != null))],
+            Eruptions = [.. w.Eruptions.Select(e => new MapEruption(e.Volcano, e.Lat, e.Lon, e.Size, w.Clock.Hour - e.Hour, w.Clock.Hour - e.Hour < e.Lasts))],
+            Coasts = layer != "quake" ? [] : [.. Coasts(w)], Front = layer != "quake" ? [] : [.. Front(w)],
+        }, MapHeader.Json);
         int pad = (4 - header.Length % 4) % 4, start = 4 + header.Length + pad;
         var buffer = new byte[start + 2 * (SX * SY + 3 * Cells)];
         BinaryPrimitives.WriteInt32LittleEndian(buffer, header.Length + pad);
@@ -137,32 +134,68 @@ public static class Frames
     static float Sq(float x) => x * x;
 }
 
-public static class CellReport
+/// <summary>Everything about one cell: its weather now, its subcells, and its last twelve months.</summary>
+public sealed record PlaceReport
 {
-    public static object For(World w, float lat, float lon)
+    public int Index { get; init; }
+    public float Lat { get; init; }
+    public float Lon { get; init; }
+    public bool Land { get; init; }
+    public float Height { get; init; }
+    public float AirT { get; init; }
+    public float GroundT { get; init; }
+    public float? SeaT { get; init; }
+    public float Pressure { get; init; }
+    public float WindE { get; init; }
+    public float WindN { get; init; }
+    public float Rain { get; init; }
+    public float Snow { get; init; }
+    public float Cloud { get; init; }
+    public float Sun { get; init; }
+    public float Humidity { get; init; }
+    public float DayLength { get; init; }
+    public float CurrentE { get; init; }
+    public float CurrentN { get; init; }
+    public int Monsoon { get; init; }
+    public float WindTurn { get; init; }
+    public string? Range { get; init; }
+    public string? Zone { get; init; }
+    public float Tsunami { get; init; }
+    public double TsunamiHours { get; init; }
+    public float Ash { get; init; }
+    public float[] MonthlyRain { get; init; } = [];
+    public float[] MonthlyT { get; init; } = [];
+    public float[] MonthlyWindE { get; init; } = [];
+    public float[] MonthlyWindN { get; init; } = [];
+    public PlaceTile[] Tiles { get; init; } = [];
+
+    /// <summary>False while the world's first year is still being recorded.</summary>
+    public bool HasYear => MonthlyT.Length == 12 && MonthlyT.All(t => t > -200);
+
+    public byte[] Encode() => JsonSerializer.SerializeToUtf8Bytes(this, MapHeader.Json);
+    public static PlaceReport Decode(ReadOnlySpan<byte> bytes) => JsonSerializer.Deserialize<PlaceReport>(bytes, MapHeader.Json) ?? throw new InvalidDataException("Empty place report.");
+
+    public static PlaceReport For(World w, float lat, float lon)
     {
         int i = ColOf(lon), j = RowOf(lat), c = C(i, j), f = F(i, j), low = World.Levels - 1;
         int a = w.Terrain.TileStart[c], b = w.Terrain.TileStart[c + 1];
-        float e = w.WindEast(low, f), n = w.WindNorth(low, f);
-        int[] months = Enumerable.Range(0, 12).ToArray();
-        return new
+        int[] months = [.. Enumerable.Range(0, 12)];
+        return new()
         {
-            index = c, lat = LatDeg(j), lon = LonDeg(i), land = w.Terrain.IsLand[c], height = w.Terrain.Height[c],
-            airT = w.AirT[c] - 273.15f, groundT = w.SurfaceT[c] - 273.15f, seaT = w.Terrain.LandFraction[c] < 1 ? w.SeaT[f] - 273.15f : (float?)null,
-            pressure = ClimateLayer.SeaLevelPressure(w, c, f) / 100, windE = e, windN = n,
-            rain = w.Rain[c], snow = w.Snow[c], cloud = w.Cloud[c], sun = w.SunGround[c],
-            humidity = Math.Min(1, w.Q[low][f] / Physics.Qsat(w.ThetaToT(low, f), World.Mid[low] * w.Ps[f])),
-            dayLength = SunLayer.DayLength(LatDeg(j), w.Clock.DayOfYear, w.Options.AxialTilt),
-            currentE = w.SeaEast(f), currentN = w.SeaNorth(f),
-            monsoon = w.Climate.Monsoon[c], windTurn = ClimateLayer.WindTurn(w.Climate, c),
-            range = Enumerable.Range(a, b - a).Select(t => w.Terrain.TileRange[t]).Where(r => r >= 0).Select(r => w.Terrain.Ranges[r].Name).FirstOrDefault(),
-            zone = Geography.QuakeZone.At(LatDeg(j), LonDeg(i))?.Name, tsunami = w.TsunamiHeight[c], tsunamiHours = w.TsunamiArrives[c] - w.Clock.Hour, ash = w.Ash[c],
-            monthlyRain = months.Select(m => w.Climate.Rain[m][c]), monthlyT = months.Select(m => w.Climate.AirT[m][c] - 273.15f),
-            monthlyWindE = months.Select(m => w.Climate.WindE[m][c]), monthlyWindN = months.Select(m => w.Climate.WindN[m][c]),
-            tiles = Enumerable.Range(a, b - a).Select(t => new
-            {
-                land = w.Terrain.TileIsLand[t], height = w.Terrain.TileHeight[t], airT = w.TileAirT[t] - 273.15f, rain = w.TileRain[t] + w.TileSnow[t], snowPack = w.SnowPack[t],
-            }),
+            Index = c, Lat = LatDeg(j), Lon = LonDeg(i), Land = w.Terrain.IsLand[c], Height = w.Terrain.Height[c],
+            AirT = w.AirT[c] - 273.15f, GroundT = w.SurfaceT[c] - 273.15f, SeaT = w.Terrain.LandFraction[c] < 1 ? w.SeaT[f] - 273.15f : null,
+            Pressure = ClimateLayer.SeaLevelPressure(w, c, f) / 100, WindE = w.WindEast(low, f), WindN = w.WindNorth(low, f),
+            Rain = w.Rain[c], Snow = w.Snow[c], Cloud = w.Cloud[c], Sun = w.SunGround[c],
+            Humidity = Math.Min(1, w.Q[low][f] / Physics.Qsat(w.ThetaToT(low, f), World.Mid[low] * w.Ps[f])),
+            DayLength = SunLayer.DayLength(LatDeg(j), w.Clock.DayOfYear, w.Options.AxialTilt),
+            CurrentE = w.SeaEast(f), CurrentN = w.SeaNorth(f),
+            Monsoon = w.Climate.Monsoon[c], WindTurn = ClimateLayer.WindTurn(w.Climate, c),
+            Range = Enumerable.Range(a, b - a).Select(t => w.Terrain.TileRange[t]).Where(r => r >= 0).Select(r => w.Terrain.Ranges[r].Name).FirstOrDefault(),
+            Zone = Geography.QuakeZone.At(LatDeg(j), LonDeg(i))?.Name, Tsunami = w.TsunamiHeight[c], TsunamiHours = w.TsunamiArrives[c] - w.Clock.Hour, Ash = w.Ash[c],
+            MonthlyRain = [.. months.Select(m => w.Climate.Rain[m][c])], MonthlyT = [.. months.Select(m => w.Climate.AirT[m][c] - 273.15f)],
+            MonthlyWindE = [.. months.Select(m => w.Climate.WindE[m][c])], MonthlyWindN = [.. months.Select(m => w.Climate.WindN[m][c])],
+            Tiles = [.. Enumerable.Range(a, b - a).Select(t => new PlaceTile(w.Terrain.TileIsLand[t], w.Terrain.TileHeight[t], w.TileAirT[t] - 273.15f, w.TileRain[t] + w.TileSnow[t], w.SnowPack[t]))],
         };
     }
 }
+public sealed record PlaceTile(bool Land, float Height, float AirT, float Rain, float SnowPack);

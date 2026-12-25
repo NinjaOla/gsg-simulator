@@ -6,9 +6,9 @@ using Spectre.Console;
 namespace SimEngine.Game.Ui.Console.Ui;
 
 /// <summary>New-game choices shared by single-player and hosting.</summary>
-internal sealed record NewGameOptions(WorldAssetInfo World, DateTimeOffset StartDate, ulong Seed);
+internal sealed record NewGameOptions(WorldAssetInfo World, DateTimeOffset StartDate, ulong Seed, bool PhysicalWeather);
 
-/// <summary>Prompts for world, start date, and seed.</summary>
+/// <summary>Prompts for world, weather model, start date, and seed.</summary>
 internal static class NewGamePrompt
 {
     /// <summary>Returns <c>null</c> (after telling the player) if the world's files are missing.</summary>
@@ -45,6 +45,18 @@ internal static class NewGamePrompt
             return null;
         }
 
+        var physicalWeather = world.SupportsPhysicalWeather && AnsiConsole.Prompt(
+            new SelectionPrompt<bool>()
+                .Title("Weather:")
+                .UseConverter(p => p
+                    ? "Simulated: air and sea calculated every hour, with weather maps (needs a fast processor)"
+                    : "Regional: daily weather from each region's climate (light)")
+                .AddChoices(false, true));
+        if (world.SupportsPhysicalWeather)
+        {
+            AnsiConsole.MarkupLine($"Weather: {(physicalWeather ? "simulated" : "regional")}");
+        }
+
         var startDateStr = AnsiConsole.Prompt(
             new TextPrompt<string>("Start date [dim](yyyy-MM-dd)[/]:")
                 .DefaultValue((world.StartDate ?? setup.StartDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
@@ -71,6 +83,6 @@ internal static class NewGamePrompt
 
         AnsiConsole.MarkupLine($"[dim]Seed: {seed}[/]");
         AnsiConsole.WriteLine();
-        return new NewGameOptions(world, startDate, seed);
+        return new NewGameOptions(world, startDate, seed, physicalWeather);
     }
 }

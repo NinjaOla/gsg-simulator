@@ -7,6 +7,8 @@ public interface ICommand
     string Description { get; }
     string Usage { get; }
     void Execute(GameSession session, string[] args);
+    /// <summary>True if the output shows the game as it is now, so that the screen runs the command again as time passes.</summary>
+    bool Refreshes(string[] args) => false;
 }
 
 

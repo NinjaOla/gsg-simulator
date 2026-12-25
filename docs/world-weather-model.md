@@ -26,6 +26,25 @@ only the comparison needs switching off. Retain terrain for offline experiments.
   dual profile and matching pack for old dual runs; start a new campaign with
   the new Earth default. No automatic state conversion or mid-game switching.
 
+### Optional: the WeatherSim engine
+
+The feature `weathersim` in a game's definition replaces the normals model on
+`world_admin1`. It is chosen in `CreateGameRequest.PhysicalWeather` and kept in saves.
+
+- [LiveWeather](../src/SimEngine.Game/Weather/Simulated/LiveWeather.cs) owns the running
+  simulation. `LiveWeatherSystem` advances it every hour. It starts from the shipped
+  world of the nearest season in `data/weathersim`, disturbed by the game's seed.
+- [SimulatedWeather](../src/SimEngine.Game/Weather/Simulated/SimulatedWeather.cs) is an
+  `IWeatherEngine` that turns each finished day into the usual `WeatherDay`, so
+  hazards, provinces and events work as before.
+- Saves hold the simulation without loss: a loaded game continues exactly the same.
+- Clients ask for one map or place at a time (`GetWeatherMapAsync`, `GetWeatherPlaceAsync`).
+  `MapPainter` in WeatherSim.Core draws it for both Stride and the console.
+- It can't be combined with climate layers from mods.
+- Extremes are more frequent than in the normals model. In a 40-day July run, land
+  cells had drought on 18% of days (normals model 7%) and cold snaps on 7% (1%).
+  Nothing is tuned to hide this.
+
 For regional elevation, drawable mountain ranges and simulated ocean currents
 on Earth and fantasy maps, see the [regional climate plan](planetary-climate-plan.md).
 

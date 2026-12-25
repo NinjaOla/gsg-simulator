@@ -78,6 +78,8 @@ public sealed class World
     public readonly List<Layers.Hurricane> Hurricanes = [];
     /// <summary>Cells with the eye of a hurricane or tropical storm in them.</summary>
     public readonly bool[] HurricaneCentre = new bool[Cells];
+    /// <summary>Storms so far in this year, for their names.</summary>
+    internal int HurricanesBorn, HurricaneYear;
 
     // --- quakes and volcanoes ---
     /// <summary>Events of the last 30 days, and tsunamis still under way.</summary>
@@ -205,6 +207,21 @@ public sealed class World
 
     public void SetDate(DateTime utc) => Clock.Now = utc;
 
+    /// <summary>
+    /// Changes the air temperature by up to this much, at random. Too little to notice, but after two or three weeks the weather is a different one
+    /// with the same climate. Without it, every run from the same starting world has the same weather.
+    /// </summary>
+    public void Nudge(int seed, float degrees = 0.2f)
+    {
+        var dice = new Random(seed);
+        for (int k = 0; k < Levels; k++)
+        {
+            for (int j = 0; j < NY; j++) for (int i = 0; i < NX; i++) Theta[k][F(i, j)] += (float)(2 * dice.NextDouble() - 1) * degrees;
+            FillHalo(Theta[k]);
+        }
+        Loads++;
+    }
+
     /// <summary>Writes a restart file. Half precision plus an offset per array keeps it small enough to ship.</summary>
     public void Save(string path)
     {
@@ -243,5 +260,7 @@ public sealed class World
         Loads++; Clock.Now = now; Hurricanes.Clear(); Array.Clear(HurricaneCentre);
         Quakes.Clear(); Eruptions.Clear(); Tsunamis.Clear(); AshInAir = false;
         Array.Clear(TsunamiHeight); Array.Clear(TsunamiArrives); Array.Clear(Ash);
+        // Otherwise the map of monsoons stays empty until the first of a month
+        Array.Clear(Climate.Monsoon); if (Climate.DaysRecorded >= 330) Layers.ClimateLayer.FindMonsoons(Climate);
     }
 }

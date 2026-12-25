@@ -461,6 +461,8 @@ Data: plate edges by Peter Bird (2003), converted by Hugo Ahlenius, Nordpil (Ope
 
 It is for exploring cause and effect, not for forecasting.
 
+The game uses it too, as an option: see [the weather engine](../../docs/world-weather-model.md#optional-the-weathersim-engine). `WeatherSim.Maps` holds what all viewers share: the map frames, the layers with their colours (the same list as in `wwwroot/app.js`; change both), and `MapPainter`, which draws a map with everything on it into pixels. `Simulation.Save` and `Load` keep a running world without loss.
+
 ## Speed
 
 One simulated day takes about 1.1 seconds on 2 cores and 0.75 on 8 (Ryzen 7 5800X), so a year takes about 7 or 4.5 minutes. The work is split across all cores.

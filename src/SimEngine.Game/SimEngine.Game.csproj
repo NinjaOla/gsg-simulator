@@ -9,11 +9,15 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\SimEngine\SimEngine.csproj" />
+    <ProjectReference Include="..\..\tools\WeatherSim\src\WeatherSim.Core\WeatherSim.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Remove="data\packs\**\*.json;data\packs\**\*.geojson;data\mods\**\*.json;data\mods\**\*.geojson;data\localization\**\*.json" />
     <Content Include="data\packs\**\*.json;data\packs\**\*.geojson" TargetPath="Worlds\packs\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="data\mods\**\*.json;data\mods\**\*.geojson" TargetPath="Worlds\mods\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Starting worlds for the physical weather, one per season. January is the one the WeatherSim viewer uses. -->
+    <Content Include="..\..\tools\WeatherSim\src\WeatherSim.Web\data\earth.state" Link="Worlds\weathersim\earth-01.state" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="data\weathersim\*.state" Link="Worlds\weathersim\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="data\localization\**\*.json" TargetPath="localization\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

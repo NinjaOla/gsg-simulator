@@ -6,7 +6,7 @@ namespace SimEngine.Contracts.Wire;
 public static class WireProtocol
 {
     /// <summary>Bumped on any incompatible wire change; checked in the handshake.</summary>
-    public const int Version = 3;
+    public const int Version = 4;
 }
 
 /// <summary>
@@ -29,6 +29,8 @@ public static class WireProtocol
 [JsonDerivedType(typeof(ClientMessages.DebugStep), "debugStep")]
 [JsonDerivedType(typeof(ClientMessages.SaveGame), "saveGame")]
 [JsonDerivedType(typeof(ClientMessages.GetStatus), "getStatus")]
+[JsonDerivedType(typeof(ClientMessages.GetWeatherMap), "getWeatherMap")]
+[JsonDerivedType(typeof(ClientMessages.GetWeatherPlace), "getWeatherPlace")]
 [JsonDerivedType(typeof(ClientMessages.Subscribe), "subscribe")]
 [JsonDerivedType(typeof(ClientMessages.Unsubscribe), "unsubscribe")]
 [JsonDerivedType(typeof(ClientMessages.AckUpdate), "ackUpdate")]
@@ -91,6 +93,13 @@ public static class ClientMessages
     /// <summary>Reply: <see cref="ServerMessages.StatusReply"/>.</summary>
     public sealed record GetStatus(long RequestId, string SessionId) : SessionRequest(RequestId, SessionId);
 
+    /// <summary>One map of the physical weather. Reply: <see cref="ServerMessages.WeatherReply"/>.</summary>
+    public sealed record GetWeatherMap(long RequestId, string SessionId, string Layer) : SessionRequest(RequestId, SessionId);
+
+    /// <summary>The physical weather of one place. Reply: <see cref="ServerMessages.WeatherReply"/>.</summary>
+    public sealed record GetWeatherPlace(long RequestId, string SessionId, float Latitude, float Longitude)
+        : SessionRequest(RequestId, SessionId);
+
     /// <summary>
     /// Starts the update stream, then replies with the baseline. Updates may
     /// arrive before the reply. Reply: <see cref="ServerMessages.SnapshotReply"/>.
@@ -116,6 +125,7 @@ public static class ClientMessages
 [JsonDerivedType(typeof(ServerMessages.SnapshotReply), "snapshot")]
 [JsonDerivedType(typeof(ServerMessages.TickReply), "tick")]
 [JsonDerivedType(typeof(ServerMessages.SavedReply), "saved")]
+[JsonDerivedType(typeof(ServerMessages.WeatherReply), "weather")]
 [JsonDerivedType(typeof(ServerMessages.StreamUpdatePush), "streamUpdate")]
 [JsonDerivedType(typeof(ServerMessages.StreamSnapshotPush), "streamSnapshot")]
 [JsonDerivedType(typeof(ServerMessages.SessionEndedPush), "sessionEnded")]
@@ -156,6 +166,9 @@ public static class ServerMessages
     public sealed record TickReply(long RequestId, TickResult Result) : ServerReply(RequestId);
 
     public sealed record SavedReply(long RequestId, string Path) : ServerReply(RequestId);
+
+    /// <summary>An encoded <c>MapFrame</c> or <c>PlaceReport</c> of WeatherSim.</summary>
+    public sealed record WeatherReply(long RequestId, byte[] Data) : ServerReply(RequestId);
 
     /// <summary>A per-tick (or merged catch-up) update; the client acks its sequence.</summary>
     public sealed record StreamUpdatePush(SessionStreamUpdate Update) : ServerMessage;

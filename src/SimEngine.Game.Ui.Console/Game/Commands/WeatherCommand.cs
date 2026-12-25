@@ -8,11 +8,18 @@ public sealed class WeatherCommand : ICommand
 {
     public string Name => "weather";
     public string[] Aliases => [];
-    public string Description => "Show station weather or a province's climate and monthly normals.";
-    public string Usage => "weather [cellId] | weather province <id|name>";
+    public string Description => "Show station weather, a province's climate, or maps of simulated weather.";
+    public string Usage => "weather [cellId] | weather province <id|name> | " + WeatherMaps.Usage;
+
+    public bool Refreshes(string[] args) => WeatherMaps.Handles(args) && !args[0].Equals("maps", StringComparison.OrdinalIgnoreCase);
 
     public void Execute(GameSession session, string[] args)
     {
+        if (WeatherMaps.Handles(args))
+        {
+            WeatherMaps.Execute(session, args);
+            return;
+        }
         if (session.State.Weather is not { } summary || session.World.Environment is not { } map)
         {
             AnsiConsole.WriteLine("Weather is disabled in this world.");

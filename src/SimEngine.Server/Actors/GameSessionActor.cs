@@ -45,6 +45,9 @@ public sealed class GameSessionActor : ReceiveActor
     private readonly List<string> _pendingStreamEvents = [];
     private NarrativeNews[] _lastPublishedNews = [];
     private IEnvironmentView? _environment;
+    private LiveWeather? _live;
+    private readonly Dictionary<string, byte[]> _weatherMaps = new(StringComparer.Ordinal);
+    private long _weatherMapsTick = -1;
     private DateOnly? _lastWeather;
     private readonly List<(string PlayerId, IEntityCommand Command)> _pendingOrders = [];
     private readonly Dictionary<string, long> _lastPublishedFunds = new(StringComparer.Ordinal);
@@ -98,6 +101,9 @@ public sealed class GameSessionActor : ReceiveActor
         Receive<SessionProtocol.GetPlayers>(_ => Reply(() => _players.Keys.ToArray()));
         Receive<SessionProtocol.GetSnapshot>(_ => Reply(BuildSnapshot));
         Receive<SessionProtocol.Save>(msg => Reply(() => Save(msg)));
+        Receive<SessionProtocol.GetWeatherMap>(msg => Reply(() => WeatherMap(msg.Layer)));
+        Receive<SessionProtocol.GetWeatherPlace>(msg => Reply(() =>
+            new SessionProtocol.WeatherData(PhysicalWeather().Place(msg.Latitude, msg.Longitude))));
         Receive<SessionProtocol.GetTickNumber>(_ => Reply(() => GetEngine().TickNumber));
         Receive<SessionProtocol.GetCurrentDate>(_ => Reply(() => GetEngine().Time.GetUtcNow()));
         Receive<SessionProtocol.Subscribe>(msg => Reply(() => Subscribe(msg)));
@@ -139,7 +145,8 @@ public sealed class GameSessionActor : ReceiveActor
         var definition = GameDefinition.CreateDefault(
             scenarioId: msg.WorldId,
             contentVersion: GameContentDefaults.ContentVersion,
-            contentHash: _contentHash);
+            contentHash: _contentHash,
+            enabledFeatures: asset.FeaturesFor(msg.PhysicalWeather));
 
         _engine = new SimulationEngine(
             new SimulationEngineOptions
@@ -733,6 +740,9 @@ public sealed class GameSessionActor : ReceiveActor
         _lastPublishedFunds.Clear();
         _lastPublishedNews = [];
         _environment = null;
+        _live = null;
+        _weatherMaps.Clear();
+        _weatherMapsTick = -1;
         _lastWeather = null;
         _players.Clear();
         _hostPlayerId = null;
@@ -745,6 +755,7 @@ public sealed class GameSessionActor : ReceiveActor
     {
         if (engine.Options.StateSectionCodecs.Any(c => c is EnvironmentCodec))
             _environment = EnvironmentState.For(engine.State);
+        _live = LiveWeather.For(engine.State);
         _rejectionSubscription = engine.Events.Subscribe<EntityCommandRejected>(e =>
         {
             if (_pendingStreamEvents.Count < MaxEventsPerUpdate)
@@ -947,6 +958,7 @@ public sealed class GameSessionActor : ReceiveActor
             CurrentDate = engine.Time.GetUtcNow(),
             ProvinceCount = engine.State.Entities.CountOf<ProvinceComponent>(),
             AdjacencyEdgeCount = engine.State.Adjacency.EdgeCount,
+            PhysicalWeather = _live != null,
         };
     }
 
@@ -997,6 +1009,7 @@ public sealed class GameSessionActor : ReceiveActor
             Countries = [.. countries],
             News = ProjectNews(narrative.News),
             Weather = _environment == null ? null : WeatherProjection.Project(_environment),
+            PhysicalWeather = _live != null,
             PendingDecisions = ProjectDecisions(narrative),
             Sequence = _sequence,
             Stage = _stage,
@@ -1005,6 +1018,31 @@ public sealed class GameSessionActor : ReceiveActor
             Settings = _settings,
             Players = [.. _players.Values],
         };
+    }
+
+    private LiveWeather PhysicalWeather()
+    {
+        GetEngine();
+        return _live ?? throw new CommandRejectedException("This game does not use the physical weather simulation.");
+    }
+
+    /// <summary>Drawn when asked for and kept until the next tick, so several viewers of one map cost no more than one.</summary>
+    private SessionProtocol.WeatherData WeatherMap(string layer)
+    {
+        var live = PhysicalWeather();
+        var tick = GetEngine().TickNumber;
+        if (tick != _weatherMapsTick)
+        {
+            _weatherMaps.Clear();
+            _weatherMapsTick = tick;
+        }
+
+        if (!_weatherMaps.TryGetValue(layer, out var map))
+        {
+            _weatherMaps[layer] = map = live.Map(layer);
+        }
+
+        return new(map);
     }
 
     private WeatherSummary? CollectWeather()

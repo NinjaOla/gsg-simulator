@@ -13,8 +13,8 @@ public static class SessionProtocol
     /// Initializes a new game (loads the world, seeds, builds the engine).
     /// Reply: <see cref="SessionInfo"/>.
     /// </summary>
-    public sealed record Initialize(string SessionId, string WorldId, DateTimeOffset StartDate, ulong Seed)
-        : IWithSessionId;
+    public sealed record Initialize(string SessionId, string WorldId, DateTimeOffset StartDate, ulong Seed,
+        bool PhysicalWeather = false) : IWithSessionId;
 
     /// <summary>
     /// Initializes the session from a save file on the server's file system.
@@ -81,6 +81,18 @@ public static class SessionProtocol
 
     /// <summary>Gets the full synced baseline. Reply: <see cref="SessionSnapshot"/>.</summary>
     public sealed record GetSnapshot(string SessionId) : IWithSessionId;
+
+    /// <summary>
+    /// Draws one map of the physical weather. Reply: <see cref="WeatherData"/>, or <see cref="Status.Failure"/>
+    /// wrapping <see cref="CommandRejectedException"/> when the game uses another weather model.
+    /// </summary>
+    public sealed record GetWeatherMap(string SessionId, string Layer) : IWithSessionId;
+
+    /// <summary>Describes the physical weather and climate of one place. Reply: as <see cref="GetWeatherMap"/>.</summary>
+    public sealed record GetWeatherPlace(string SessionId, float Latitude, float Longitude) : IWithSessionId;
+
+    /// <summary>An encoded <c>MapFrame</c> or <c>PlaceReport</c> of WeatherSim.</summary>
+    public sealed record WeatherData(byte[] Data);
 
     /// <summary>Saves the engine snapshot. Reply: resolved absolute path (<c>string</c>).</summary>
     public sealed record Save(string SessionId, string SavePath) : IWithSessionId;

@@ -51,7 +51,7 @@ internal sealed record EnvironmentSnapshot(int Version, string WorldId, DateOnly
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ProfileHash { get; init; }
 
-    internal static EnvironmentSnapshot Capture(EnvironmentModel model) => new(model.Map.SolverVersion, model.Map.WorldId,
+    internal static EnvironmentSnapshot Capture(EnvironmentModel model) => new(model.SolverVersion, model.Map.WorldId,
         model.Start, model.LastSettledDate, [.. model.Bodies.Select(b => b.Weather.Capture(b.Body))],
         [.. model.Layers.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => new LayerSnapshot(p.Key,
             p.Value.Carbon, p.Value.Emitted, p.Value.Removed,
@@ -64,7 +64,7 @@ internal sealed record EnvironmentSnapshot(int Version, string WorldId, DateOnly
 
     internal void Restore(EnvironmentModel model)
     {
-        if (Version != model.Map.SolverVersion || ProfileHash != model.Map.ProfileHash ||
+        if (Version != model.SolverVersion || ProfileHash != model.Map.ProfileHash ||
             Start > LastSettledDate || LastSettledDate == DateOnly.MaxValue ||
             Comparison?.Length != (model.HasComparison ? Bodies.Length : (int?)null) ||
             WorldId != model.Map.WorldId || Bodies.Length != model.Bodies.Length ||
@@ -101,6 +101,34 @@ internal sealed record EnvironmentSnapshot(int Version, string WorldId, DateOnly
     }
 }
 
+/// <summary>Saves the physical weather simulation to the last digit. Must be read before <see cref="EnvironmentCodec"/>.</summary>
+internal sealed class LiveWeatherCodec(EnvironmentMap map) : IStateSectionCodec
+{
+    private sealed record Payload(ulong Seed, byte[] World);
+
+    public string SectionType => "SimEngine.Game.WeatherSim.v1";
+    public bool IsRequired => true;
+
+    public JsonElement WriteSection(SimulationState state, JsonSerializerOptions options)
+    {
+        var live = LiveWeather.For(state) ?? throw new InvalidOperationException("The weather simulation has not started.");
+        return JsonSerializer.SerializeToElement(new Payload(live.Seed, live.Save()), EnvironmentCodec.Json);
+    }
+
+    public void ReadSection(SimulationState state, JsonElement payload, JsonSerializerOptions options)
+    {
+        try
+        {
+            var saved = payload.Deserialize<Payload>(EnvironmentCodec.Json) ?? throw new InvalidDataException("Missing weather section.");
+            state.GetOrCreateExtension<LiveWeather>().Load(map, saved.Seed, saved.World);
+        }
+        catch (JsonException e)
+        {
+            throw new InvalidDataException("Corrupt weather section.", e);
+        }
+    }
+}
+
 public sealed class EnvironmentCodec(EnvironmentMap map) : IStateSectionCodec
 {
     internal static readonly JsonSerializerOptions Json = new()
@@ -131,7 +159,7 @@ public sealed class EnvironmentCodec(EnvironmentMap map) : IStateSectionCodec
             if (saved.Layers.Any(l => l == null) || saved.Bodies.Any(b => b == null) || saved.Queues.Any(q => q == null)
                 || saved.Comparison?.Any(b => b == null) == true)
                 throw new InvalidDataException("Null environment entry.");
-            state.GetOrCreateExtension<EnvironmentState>().Model = new(map, saved.Start, 0, saved);
+            state.GetOrCreateExtension<EnvironmentState>().Model = new(map, saved.Start, 0, saved, live: LiveWeather.For(state));
         }
         catch (JsonException e)
         {

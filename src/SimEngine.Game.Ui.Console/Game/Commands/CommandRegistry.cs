@@ -20,7 +20,11 @@ public sealed class CommandRegistry
         }
     }
 
-    public bool TryExecute(GameSession session, string input)
+    public bool Refreshes(string input) =>
+        input.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var name, .. var args] && _map.TryGetValue(name, out var cmd) && cmd.Refreshes(args);
+
+    /// <param name="again">The screen refreshes itself; the player did nothing.</param>
+    public bool TryExecute(GameSession session, string input, bool again = false)
     {
         var parts = input.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length == 0) return true;
@@ -31,7 +35,7 @@ public sealed class CommandRegistry
             return false;
         }
 
-        UiTelemetry.RecordAction("console", $"Command: {cmd.Name}");
+        if (!again) UiTelemetry.RecordAction("console", $"Command: {cmd.Name}");
         cmd.Execute(session, parts[1..]);
         return true;
     }

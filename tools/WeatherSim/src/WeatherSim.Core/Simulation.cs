@@ -154,6 +154,13 @@ public sealed class Simulation : IDisposable
     public void Dispose() => Drop();
     void Drop() { try { _card?.Dispose(); } catch { /* a card that has failed cannot free its memory either */ } _card = null; _using = default; }
 
+    // --- saved games ---
+
+    /// <summary>Writes the world to the last digit: after <see cref="Load"/> it goes on exactly as this one does. About 10 MB.</summary>
+    public void Save(Stream stream) { if (_card != null) lock (_card.Turn) _card.Leave(true); ExactState.Save(World, stream); }
+    /// <summary>Replaces the world by one from <see cref="Save"/>. This simulation must have the same options and grid.</summary>
+    public void Load(Stream stream) { Drop(); ExactState.Load(World, stream); }
+
     // --- copies ---
 
     /// <summary>

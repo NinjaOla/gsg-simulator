@@ -15,6 +15,9 @@ namespace SimEngine.Game.Ui.Console.Game;
 internal sealed class GameScreen
 {
     private const int EventRows = 6;
+    // Header, events, the output title and the two bottom lines.
+    private const int OtherRows = 2 + EventRows + 1 + 1 + 2;
+    private static readonly TimeSpan RefreshEvery = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan FrameWait = TimeSpan.FromMilliseconds(50);
 
     private readonly GameSession _session;
@@ -25,6 +28,9 @@ internal sealed class GameScreen
     private string[] _output = [];
     private int _scroll;
     private string? _message;
+    private string? _refreshing;
+    private DateTime _refreshed;
+    private long _refreshedSequence;
     private long _renderedSequence = -1;
     private bool _dirty = true;
     private (int Width, int Height) _size;
@@ -67,6 +73,7 @@ internal sealed class GameScreen
                     break;
                 }
 
+                Refresh();
                 var sequence = _session.State.Sequence;
                 if (_dirty || sequence != _renderedSequence || CurrentSize() != _size)
                 {
@@ -253,13 +260,29 @@ internal sealed class GameScreen
     {
         _message = null;
         _scroll = 0;
+        _refreshing = _registry.Refreshes(input) ? input : null;
+        RunCommand(input, again: false);
+    }
+
+    /// <summary>Runs a command that shows the present, such as a weather map, again when the game has moved on.</summary>
+    private void Refresh()
+    {
+        if (_refreshing is not { } input || CurrentSize() == _size && (_session.State.Sequence == _refreshedSequence || DateTime.UtcNow - _refreshed < RefreshEvery)) return;
+        RunCommand(input, again: true);
+        _dirty = true;
+    }
+
+    private void RunCommand(string input, bool again)
+    {
+        _refreshed = DateTime.UtcNow;
+        _refreshedSequence = _session.State.Sequence;
         _output = ConsoleCapture.Run(
             () =>
             {
                 AnsiConsole.MarkupLine($"[grey]>[/] {Markup.Escape(input)}");
                 try
                 {
-                    if (!_registry.TryExecute(_session, input))
+                    if (!_registry.TryExecute(_session, input, again))
                     {
                         AnsiConsole.MarkupLine($"[red]Unknown command:[/] {Markup.Escape(input)}. Type [yellow]help[/].");
                     }
@@ -269,7 +292,7 @@ internal sealed class GameScreen
                     AnsiConsole.MarkupLine($"[red]Rejected:[/] {Markup.Escape(ex.Message)}");
                 }
             },
-            ContentWidth(CurrentSize().Width));
+            ContentWidth(CurrentSize().Width), CurrentSize().Height - OtherRows);
     }
 
     private void Scroll(ConsoleKey key)

@@ -20,6 +20,35 @@ public readonly record struct HazardChange(DateOnly Date, uint CellId, WeatherHa
 public readonly record struct ProvinceExposure(DateOnly Date, int TemperatureC10, int RainMm10,
     int SnowfallMm10, int RunoffMm10, int FloodAreaE6, Int128 RunoffDecilitres);
 
+/// <summary>
+/// Runs the optional physical weather one hour per hour of game time, which spreads the work of a day over its ticks.
+/// <see cref="EnvironmentSystem"/> collects each finished day.
+/// </summary>
+internal sealed class LiveWeatherSystem(EnvironmentMap map) : ISimulationSystem
+{
+    internal static StateKey LiveKey { get; } = new("game/environment/live");
+
+    public string Name => "Physical weather";
+    public string Key => "game.weathersim.v1";
+    public TickCadence Cadence => TickCadence.Hourly;
+    public int Order => -1;
+    public IReadOnlyCollection<StateKey> Reads => [];
+    public IReadOnlyCollection<StateKey> Writes { get; } = [LiveKey];
+
+    public void Initialize(SimulationState state, IEventBus events, SimulationEngineOptions options, DateTimeOffset currentTime)
+    {
+        if (options.StartDate.Offset != TimeSpan.Zero || currentTime.Offset != TimeSpan.Zero)
+            throw new InvalidDataException("The weather simulation requires a UTC clock.");
+        var live = state.GetOrCreateExtension<LiveWeather>();
+        if (!live.Enabled) live.Start(map, DateOnly.FromDateTime(options.StartDate.UtcDateTime), options.Seed);
+        else if (live.Now > currentTime || live.Now <= currentTime.AddHours(-25))
+            throw new InvalidDataException("The saved weather does not match the game's clock.");
+    }
+
+    public void Execute(in SimulationContext ctx) =>
+        ctx.State.GetOrCreateExtension<LiveWeather>().AdvanceTo(ctx.TickEnd.UtcDateTime);
+}
+
 public sealed class EnvironmentSystem(EnvironmentMap map) : ISimulationSystem
 {
     public static StateKey ExposureKey { get; } = new("game/environment/exposure");
@@ -30,7 +59,7 @@ public sealed class EnvironmentSystem(EnvironmentMap map) : ISimulationSystem
     public string Key => "game.environment.v1";
     public TickCadence Cadence => TickCadence.Daily;
     public int Order => 0;
-    public IReadOnlyCollection<StateKey> Reads => [];
+    public IReadOnlyCollection<StateKey> Reads { get; } = [LiveWeatherSystem.LiveKey];
     public IReadOnlyCollection<StateKey> Writes { get; } = [ExposureKey];
 
     public void Initialize(SimulationState state, IEventBus events, SimulationEngineOptions options, DateTimeOffset currentTime)
@@ -45,7 +74,7 @@ public sealed class EnvironmentSystem(EnvironmentMap map) : ISimulationSystem
             throw new InvalidDataException($"{map.WorldId}: missing or unknown province in environment grid.");
         var start = DateOnly.FromDateTime(options.StartDate.UtcDateTime);
         var extension = state.GetOrCreateExtension<EnvironmentState>();
-        extension.Model ??= new EnvironmentModel(map, start, options.Seed);
+        extension.Model ??= new EnvironmentModel(map, start, options.Seed, null, live: LiveWeather.For(state));
         var model = extension.Current;
         if (model.Start != start || model.LastSettledDate != DateOnly.FromDateTime(currentTime.UtcDateTime) || model.Map != map)
             throw new InvalidDataException("Environment profile or dates do not match the engine.");

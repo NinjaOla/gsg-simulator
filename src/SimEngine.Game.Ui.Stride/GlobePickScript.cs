@@ -13,15 +13,16 @@ internal sealed class GlobePickScript : SyncScript
     public required GeoJsonProvinceIndex ProvinceIndex { get; init; }
     public GeoJsonProvinceIndex? PhysicalLand { get; init; }
     public required GlobeOrbitCameraController Orbit { get; init; }
-    public UIElement? MapModes { get; set; }
+    /// <summary>A click on one of these is not a click on the globe behind it.</summary>
+    public IReadOnlyList<UIElement> Panels { get; set; } = [];
+    public bool OverPanel => Panels.Any(p => p.IsVisible && p.MouseOverState != MouseOverState.MouseOverNone);
     public (uint Id, string Name)? SelectedProvince { get; private set; }
     public (double Longitude, double Latitude)? SelectedLocation { get; private set; }
     public bool OnLand { get; private set; }
 
     public override void Update()
     {
-        if (Input is null || !Input.IsMouseButtonPressed(MouseButton.Left) ||
-            MapModes is { Visibility: Visibility.Visible, MouseOverState: not MouseOverState.MouseOverNone })
+        if (Input is null || !Input.IsMouseButtonPressed(MouseButton.Left) || OverPanel)
         {
             return;
         }

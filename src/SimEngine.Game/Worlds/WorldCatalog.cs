@@ -28,6 +28,15 @@ public sealed record WorldAssetInfo(string WorldId, string DisplayName, string P
     public IReadOnlyList<string> MaterialFiles { get; init; } = [];
     internal IReadOnlyList<string> DefaultFeatures => EnvironmentPath == null ? ["movement"] : ["movement", "environment"];
 
+    /// <summary>Whether a game here can use the physical weather simulation instead of the model in the world's profile.</summary>
+    public bool SupportsPhysicalWeather => EnvironmentPath != null && WorldId == "world_admin1";
+
+    /// <summary>The features of a new game. Not part of the content hash: every client has the files for both kinds of weather.</summary>
+    public IReadOnlyList<string> FeaturesFor(bool physicalWeather) =>
+        !physicalWeather ? DefaultFeatures :
+        SupportsPhysicalWeather ? [.. DefaultFeatures, GameFeatures.PhysicalWeather] :
+        throw new ArgumentException($"{DisplayName} has no physical weather simulation.", nameof(physicalWeather));
+
     public EnvironmentProfile? ReadEnvironment()
     {
         if (EnvironmentPath == null) return null;

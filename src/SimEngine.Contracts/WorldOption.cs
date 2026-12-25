@@ -11,4 +11,7 @@ public sealed record WorldOption
 
     /// <summary>Human-readable world name for display.</summary>
     public string DisplayName { get; init; } = string.Empty;
+
+    /// <summary>Whether <see cref="CreateGameRequest.PhysicalWeather"/> may be chosen.</summary>
+    public bool SupportsPhysicalWeather { get; init; }
 }

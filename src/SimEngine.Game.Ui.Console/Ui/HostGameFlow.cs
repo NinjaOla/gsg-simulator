@@ -44,6 +44,7 @@ public static class HostGameFlow
                 options.World.WorldId,
                 options.StartDate,
                 options.Seed,
+                options.PhysicalWeather,
                 owned));
     }
 

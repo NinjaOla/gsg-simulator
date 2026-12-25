@@ -44,7 +44,8 @@ public static class SinglePlayerFlow
                         options.World.DisplayName,
                         options.World.WorldId,
                         options.StartDate,
-                        options.Seed);
+                        options.Seed,
+                        options.PhysicalWeather);
                 });
 
             if (lobby is null)

@@ -10,12 +10,13 @@ namespace SimEngine.Game.Ui.Console.Game;
 /// </summary>
 internal static class ConsoleCapture
 {
-    /// <summary>Runs <paramref name="action"/> with <see cref="AnsiConsole"/> redirected and returns its output lines.</summary>
-    public static string[] Run(Action action, int width)
+    /// <summary>Runs <paramref name="action"/> with <see cref="AnsiConsole"/> redirected and returns its output lines. The height is a hint; output may be longer.</summary>
+    public static string[] Run(Action action, int width, int height)
     {
         using var writer = new StringWriter(CultureInfo.InvariantCulture);
         var original = AnsiConsole.Console;
         AnsiConsole.Console = Create(writer, width);
+        AnsiConsole.Profile.Height = Math.Max(1, height);
         try
         {
             action();

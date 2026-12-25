@@ -353,6 +353,16 @@ public sealed class ConnectionActor : ReceiveActor
                     await _sessions.Ask<SessionStatus>(new SessionProtocol.GetStatus(msg.SessionId), timeout).ConfigureAwait(false))));
                 break;
 
+            case ClientMessages.GetWeatherMap msg:
+                Run(id, async () => Reply(new WeatherReply(id, (await _sessions.Ask<SessionProtocol.WeatherData>(
+                    new SessionProtocol.GetWeatherMap(msg.SessionId, msg.Layer), timeout).ConfigureAwait(false)).Data)));
+                break;
+
+            case ClientMessages.GetWeatherPlace msg:
+                Run(id, async () => Reply(new WeatherReply(id, (await _sessions.Ask<SessionProtocol.WeatherData>(
+                    new SessionProtocol.GetWeatherPlace(msg.SessionId, msg.Latitude, msg.Longitude), timeout).ConfigureAwait(false)).Data)));
+                break;
+
             case ClientMessages.Subscribe msg:
                 // Subscribe before taking the snapshot so no update falls in between.
                 Run(id, async () =>

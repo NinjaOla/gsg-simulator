@@ -97,6 +97,13 @@ public sealed class ProvinceCommand : ICommand
         if (uint.TryParse(query, out var idVal) && session.World.TryGetProvince(new ProvinceId(idVal), out var byId))
             return (byId.ProvinceId, byId);
 
+        // "Oslo" is Oslo, not the first name that has it in it.
+        foreach (var p in session.World.Provinces)
+        {
+            if (p.Name.Equals(query, StringComparison.OrdinalIgnoreCase))
+                return (p.ProvinceId, p);
+        }
+
         foreach (var p in session.World.Provinces)
         {
             if (p.Name.Contains(query, StringComparison.OrdinalIgnoreCase))

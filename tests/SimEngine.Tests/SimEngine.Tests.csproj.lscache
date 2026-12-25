@@ -17,20 +17,21 @@ lastDtbSucceeded
 AssemblyName=SimEngine.Tests
 BaseIntermediateOutputPath=obj/
 BaseOutputPath=bin/
-DebugSymbols=true
+DebugSymbols=false
 HotReloadBrowserToolsEnabled=false
-IntermediateOutputPath=obj/Debug/net10.0/
+IntermediateOutputPath=obj/Release/net10.0/
 IsTestProject=true
 MaxSupportedLangVersion=14.0
-Optimize=false
+MetadataUpdaterSupport=false
+Optimize=true
 OutputType=Exe
 ProjectAssetsFile=<PATH>obj/project.assets.json
 RootNamespace=SimEngine.Tests
 TargetFramework=net10.0
 TargetFrameworkIdentifier=.NETCoreApp
 TargetFrameworkVersion=v10.0
-TargetPath=<PATH>bin/Debug/net10.0/SimEngine.Tests.dll
-TargetRefPath=<PATH>obj/Debug/net10.0/ref/SimEngine.Tests.dll
+TargetPath=<PATH>bin/Release/net10.0/SimEngine.Tests.dll
+TargetRefPath=<PATH>obj/Release/net10.0/ref/SimEngine.Tests.dll
 TemporaryDependencyNodeTargetIdentifier=net10.0
 
 [commandLineArguments]
@@ -42,16 +43,16 @@ TemporaryDependencyNodeTargetIdentifier=net10.0
 /nostdlib+
 /errorreport:prompt
 /warn:10
-/define:TRACE;DEBUG;NET;NET10_0;NETCOREAPP;NET5_0_OR_GREATER;NET6_0_OR_GREATER;NET7_0_OR_GREATER;NET8_0_OR_GREATER;NET9_0_OR_GREATER;NET10_0_OR_GREATER;NETCOREAPP1_0_OR_GREATER;NETCOREAPP1_1_OR_GREATER;NETCOREAPP2_0_OR_GREATER;NETCOREAPP2_1_OR_GREATER;NETCOREAPP2_2_OR_GREATER;NETCOREAPP3_0_OR_GREATER;NETCOREAPP3_1_OR_GREATER
+/define:TRACE;RELEASE;NET;NET10_0;NETCOREAPP;NET5_0_OR_GREATER;NET6_0_OR_GREATER;NET7_0_OR_GREATER;NET8_0_OR_GREATER;NET9_0_OR_GREATER;NET10_0_OR_GREATER;NETCOREAPP1_0_OR_GREATER;NETCOREAPP1_1_OR_GREATER;NETCOREAPP2_0_OR_GREATER;NETCOREAPP2_1_OR_GREATER;NETCOREAPP2_2_OR_GREATER;NETCOREAPP3_0_OR_GREATER;NETCOREAPP3_1_OR_GREATER
 /highentropyva+
 /nullable:enable
 /features:"InterceptorsNamespaces=;Microsoft.Extensions.Validation.Generated"
-/debug+
+/debug-
 /debug:embedded
 /filealign:512
-/optimize-
-/out:obj/Debug/net10.0/SimEngine.Tests.dll
-/refout:obj/Debug/net10.0/refint/SimEngine.Tests.dll
+/optimize+
+/out:obj/Release/net10.0/SimEngine.Tests.dll
+/refout:obj/Release/net10.0/refint/SimEngine.Tests.dll
 /target:exe
 /warnaserror+
 /utf8output
@@ -79,12 +80,14 @@ Game/
  GameWorldSeederTests.cs
  NarrativeTests.cs
  OceanBasinTests.cs
+ PhysicalWeatherTests.cs
  PlanetaryHeatTests.cs
  PopulationSystemTests.cs
+ WeatherMapTests.cs
  WorldEditorTests.cs
 GameUiConsole/SaveGamePathsTests.cs
 Ids/StronglyTypedIdTests.cs
-obj/Debug/net10.0/
+obj/Release/net10.0/
  .NETCoreApp,Version=v10.0.AssemblyAttributes.cs
  AutoRegisteredExtensions.cs
  SimEngine.Tests.AssemblyInfo.cs
@@ -132,15 +135,17 @@ Microsoft.NETCore.App.Ref/System.Text.RegularExpressions.Generator.dll
 [metadataReferences]
 ../../
  src/
-  SimEngine.Client/obj/Debug/net10.0/ref/SimEngine.Client.dll
-  SimEngine.Contracts/obj/Debug/net10.0/ref/SimEngine.Contracts.dll
-  SimEngine.Game.Ui.Console/obj/Debug/net10.0/ref/SimEngine.Game.Ui.Console.dll
-  SimEngine.Game/obj/Debug/net10.0/ref/SimEngine.Game.dll
-  SimEngine.Networking/obj/Debug/net10.0/ref/SimEngine.Networking.dll
-  SimEngine.Server/obj/Debug/net10.0/ref/SimEngine.Server.dll
-  SimEngine.Telemetry/obj/Debug/net10.0/ref/SimEngine.Telemetry.dll
-  SimEngine/obj/Debug/net10.0/ref/SimEngine.dll
- tools/SimEngine.WorldEditor/obj/Debug/net10.0/ref/SimEngine.WorldEditor.dll
+  SimEngine.Client/obj/Release/net10.0/ref/SimEngine.Client.dll
+  SimEngine.Contracts/obj/Release/net10.0/ref/SimEngine.Contracts.dll
+  SimEngine.Game.Ui.Console/obj/Release/net10.0/ref/SimEngine.Game.Ui.Console.dll
+  SimEngine.Game/obj/Release/net10.0/ref/SimEngine.Game.dll
+  SimEngine.Networking/obj/Release/net10.0/ref/SimEngine.Networking.dll
+  SimEngine.Server/obj/Release/net10.0/ref/SimEngine.Server.dll
+  SimEngine.Telemetry/obj/Release/net10.0/ref/SimEngine.Telemetry.dll
+  SimEngine/obj/Release/net10.0/ref/SimEngine.dll
+ tools/
+  SimEngine.WorldEditor/obj/Release/net10.0/ref/SimEngine.WorldEditor.dll
+  WeatherSim/src/WeatherSim.Core/obj/Release/net10.0/ref/WeatherSim.Core.dll
 <NUGET>/
  akka.cluster.hosting/1.5.44/lib/net6.0/Akka.Cluster.Hosting.dll
  akka.cluster.sharding/1.5.44/lib/net6.0/Akka.Cluster.Sharding.dll
@@ -164,6 +169,8 @@ Microsoft.NETCore.App.Ref/System.Text.RegularExpressions.Generator.dll
  dotnetty.handlers/0.7.6/lib/net6.0/DotNetty.Handlers.dll
  dotnetty.transport/0.7.6/lib/net6.0/DotNetty.Transport.dll
  google.protobuf/3.26.1/lib/net5.0/Google.Protobuf.dll
+ ilgpu.algorithms/1.5.3/lib/net7.0/ILGPU.Algorithms.dll
+ ilgpu/1.5.3/lib/net7.0/ILGPU.dll
  lightningdb/0.16.0/lib/net7.0/LightningDB.dll
  microsoft.bcl.asyncinterfaces/6.0.0/lib/netstandard2.1/Microsoft.Bcl.AsyncInterfaces.dll
  microsoft.codecoverage/17.11.1/lib/netcoreapp3.1/Microsoft.VisualStudio.CodeCoverage.Shim.dll
@@ -260,7 +267,7 @@ Microsoft.NET.Sdk/codestyle/cs|AnalysisLevelSuffix=recommended
 
 [analyzerConfigFiles]
 ../../.editorconfig
-obj/Debug/net10.0/SimEngine.Tests.GeneratedMSBuildEditorConfig.editorconfig
+obj/Release/net10.0/SimEngine.Tests.GeneratedMSBuildEditorConfig.editorconfig
 
 [projectReferences]
 ../../
@@ -273,7 +280,9 @@ obj/Debug/net10.0/SimEngine.Tests.GeneratedMSBuildEditorConfig.editorconfig
   SimEngine.Server/SimEngine.Server.csproj
   SimEngine.Telemetry/SimEngine.Telemetry.csproj
   SimEngine/SimEngine.csproj
- tools/SimEngine.WorldEditor/SimEngine.WorldEditor.csproj
+ tools/
+  SimEngine.WorldEditor/SimEngine.WorldEditor.csproj
+  WeatherSim/src/WeatherSim.Core/WeatherSim.Core.csproj
 
 [capabilities]
 CrossPlatformExecutable

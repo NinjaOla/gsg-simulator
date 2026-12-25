@@ -23,6 +23,7 @@ internal static class GameSessionFactory
         string worldId,
         DateTimeOffset startDate,
         ulong seed,
+        bool physicalWeather = false,
         IAsyncDisposable? owned = null)
     {
         ArgumentNullException.ThrowIfNull(client);
@@ -39,6 +40,7 @@ internal static class GameSessionFactory
             WorldId = worldId,
             StartDate = startDate,
             Seed = seed,
+            PhysicalWeather = physicalWeather,
         }).GetAwaiter().GetResult();
 
         try

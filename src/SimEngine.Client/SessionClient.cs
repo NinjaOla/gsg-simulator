@@ -1,5 +1,6 @@
 using SimEngine.Contracts;
 using SimEngine.Contracts.Wire;
+using WeatherSim.Maps;
 
 namespace SimEngine.Client;
 
@@ -47,6 +48,16 @@ public sealed class SessionClient
     public async Task<SessionStatus> GetStatusAsync(CancellationToken ct = default) =>
         (await Client.Connection.RequestAsync<ServerMessages.StatusReply>(
             id => new ClientMessages.GetStatus(id, SessionId), GameClient.RequestTimeout, ct).ConfigureAwait(false)).Status;
+
+    /// <summary>One map of the physical weather as it is now; see <see cref="MapLayer.All"/> for the layers.</summary>
+    public async Task<MapFrame> GetWeatherMapAsync(string layer, CancellationToken ct = default) =>
+        MapFrame.Unpack((await Client.Connection.RequestAsync<ServerMessages.WeatherReply>(
+            id => new ClientMessages.GetWeatherMap(id, SessionId, layer), GameClient.RequestTimeout, ct).ConfigureAwait(false)).Data);
+
+    /// <summary>The physical weather and the last year's climate at one place.</summary>
+    public async Task<PlaceReport> GetWeatherPlaceAsync(float latitude, float longitude, CancellationToken ct = default) =>
+        PlaceReport.Decode((await Client.Connection.RequestAsync<ServerMessages.WeatherReply>(
+            id => new ClientMessages.GetWeatherPlace(id, SessionId, latitude, longitude), GameClient.RequestTimeout, ct).ConfigureAwait(false)).Data);
 
     /// <summary>Host only: saves on the server and returns the saved name (or full path on a local server).</summary>
     public async Task<string> SaveAsync(string savePath, CancellationToken ct = default) =>

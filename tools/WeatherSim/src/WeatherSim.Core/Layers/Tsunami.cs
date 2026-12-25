@@ -29,8 +29,8 @@ public sealed class Tsunami
     public float[] Hours { get; } = new float[SX * SY];
     /// <summary>Height of the wave, m, per subcell: in open water, not at the shore.</summary>
     public float[] AtSea { get; } = new float[SX * SY];
-    public IReadOnlyList<TsunamiCoast> Coasts { get; private set; } = [];
-    public float LastHour { get; private set; }
+    public IReadOnlyList<TsunamiCoast> Coasts { get; internal set; } = [];
+    public float LastHour { get; internal set; }
 
     public static float LatOf(int y) => -90 + (y + 0.5f) * 180 / SY;
     public static float LonOf(int x) => -180 + (x + 0.5f) * 360 / SX;
@@ -128,7 +128,8 @@ public sealed class Tsunami
         if (Math.Abs(dx) == 1 && Math.Abs(dy) == 1) return Wet(depth, x + dx, y) || Wet(depth, x, y + dy);
         return Math.Abs(dx) == 2 ? Wet(depth, x + dx / 2, y) && Wet(depth, x + dx / 2, y + dy) : Wet(depth, x, y + dy / 2) && Wet(depth, x + dx, y + dy / 2);
     }
-    static bool AtLand(short[] depth, int x, int y) => !Wet(depth, x - 1, y) || !Wet(depth, x + 1, y) || !Wet(depth, x, y - 1) || !Wet(depth, x, y + 1);
+    // The rows at the poles have sea or land beyond them on the other side, not a coast.
+    static bool AtLand(short[] depth, int x, int y) => !Wet(depth, x - 1, y) || !Wet(depth, x + 1, y) || y > 0 && !Wet(depth, x, y - 1) || y < SY - 1 && !Wet(depth, x, y + 1);
 
     /// <summary>
     /// Energy the breaking waves leave in the sea of a 1 m wide strip of this coast, J. What arrives is half density x gravity x height^2 x speed,

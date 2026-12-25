@@ -58,6 +58,19 @@ Use `weather` for simulated station readings or `weather province Oslo` for
 the province's climate zone and monthly averages. In Stride, press **W** to
 show climate regions and click a province to inspect it.
 
+**Simulated weather (optional):** when you create a game on that world, choose
+*Simulated* instead of *Regional*. [WeatherSim](tools/WeatherSim/README.md) then
+calculates air, sea and land every game hour, with hurricanes, quakes and
+volcanoes. It costs about 30 ms per game hour on 8 cores and makes saves about
+34 MB. Stride shows its 14 maps on the globe. In the console:
+
+| Command | Shows |
+|---|---|
+| `weather maps` | The names of the maps |
+| `weather map rain` | A map of the world, drawn in the terminal and kept up to date |
+| `weather map wind x4 Oslo` | The same around a province, or around `60 10` (latitude, longitude) |
+| `weather at Oslo` | One place: its weather now and its last twelve months |
+
 ## Aspire dashboard and telemetry
 
 Install the [Aspire CLI](https://aspire.dev/get-started/install-cli/), version

@@ -28,17 +28,23 @@ internal sealed class BodyState
     private readonly long _coastalArea;
     internal int GulfHurricaneDay => _coastalArea > 0 ? Weather.GulfHurricaneDay : 0;
 
-    internal BodyState(BodyMap body, DateOnly start, ulong seed, SimulationSettings simulation, bool detailedHeat = false)
+    internal BodyState(BodyMap body, DateOnly start, ulong seed, SimulationSettings simulation, bool detailedHeat = false,
+        LiveWeather? live = null)
     {
         Body = body;
         var bodySeed = seed ^ body.Id;
-        if (simulation.PhysicsFirst) Physics = PhysicsWeatherEngine.Create(body, start, bodySeed, detailedHeat);
-        if (simulation.ClimateBaseline)
+        if (live != null)
+            Weather = new SimulatedWeather(body, start, live);
+        else
         {
-            Weather = new EarthWeather(body.Regions, start, bodySeed, body.HasGulf);
-            Comparison = Physics;
+            if (simulation.PhysicsFirst) Physics = PhysicsWeatherEngine.Create(body, start, bodySeed, detailedHeat);
+            if (simulation.ClimateBaseline)
+            {
+                Weather = new EarthWeather(body.Regions, start, bodySeed, body.HasGulf);
+                Comparison = Physics;
+            }
+            else Weather = Physics ?? throw new InvalidDataException("A weather engine is required.");
         }
-        else Weather = Physics ?? throw new InvalidDataException("A weather engine is required.");
         Layers = [.. body.Layers.Select(rule => new LayerState(rule, body, start))];
         _local = Layers.Any(l => l.Rule.Region != null || l.Rule.CellIds != null || l.Rule is DecayingField)
             ? new WeatherFactors[body.Cells.Length] : [];
@@ -129,6 +135,10 @@ public interface IEnvironmentView
 public sealed class EnvironmentModel : IEnvironmentView
 {
     internal EnvironmentMap Map { get; }
+    /// <summary>The physical weather simulation behind the readings, or null for the model in the world's profile.</summary>
+    internal LiveWeather? Live { get; }
+    internal int SolverVersion => Live != null ? LiveSolver : Map.SolverVersion;
+    private const int LiveSolver = 100;
     internal DateOnly Start { get; }
     internal BodyState[] Bodies { get; }
     internal Dictionary<string, LayerState> Layers { get; }
@@ -158,11 +168,13 @@ public sealed class EnvironmentModel : IEnvironmentView
     public EnvironmentModel(EnvironmentMap map, DateOnly start, ulong seed, bool detailedHeat)
         : this(map, start, seed, null, detailedHeat) { }
 
-    internal EnvironmentModel(EnvironmentMap map, DateOnly start, ulong seed, EnvironmentSnapshot? saved, bool detailedHeat = false)
+    internal EnvironmentModel(EnvironmentMap map, DateOnly start, ulong seed, EnvironmentSnapshot? saved, bool detailedHeat = false,
+        LiveWeather? live = null)
     {
         ArgumentNullException.ThrowIfNull(map);
         Map = map;
         Start = start;
+        Live = live;
         if (saved == null && map.Initial is { } initial)
         {
             if (start != initial.Start || seed != map.InitialSeed)
@@ -177,7 +189,7 @@ public sealed class EnvironmentModel : IEnvironmentView
             }
         }
         LastSettledDate = saved?.LastSettledDate ?? start;
-        Bodies = [.. map.Bodies.Select(body => new BodyState(body, start, seed, map.Simulation, detailedHeat))];
+        Bodies = [.. map.Bodies.Select(body => new BodyState(body, start, seed, map.Simulation, detailedHeat, live))];
         if (map.Planet != null) Bodies[0].Physics!.Configure(map, map.Bodies[0]);
         Layers = Bodies.SelectMany(b => b.Layers).ToDictionary(l => l.Rule.Id, StringComparer.Ordinal);
         foreach (var b in map.Bindings.Values) Queues.TryAdd(b.ProducerId, new());
@@ -190,7 +202,7 @@ public sealed class EnvironmentModel : IEnvironmentView
             saved.Restore(this);
     }
 
-    public bool HasComparison => Map.Simulation.ClimateBaseline && Map.Simulation.PhysicsFirst;
+    public bool HasComparison => Live == null && Map.Simulation.ClimateBaseline && Map.Simulation.PhysicsFirst;
 
     private DateOnly? _trackingStarted;
 

@@ -121,6 +121,15 @@ precipitation alongside monthly 1981–2010 averages for the province or sea cel
 named stations remain shortcuts, not the limits of simulation coverage.
 Moon and Mars have no Earth weather.
 
+### Simulated weather
+
+Choose **Weather: simulated** in the setup form to get the maps of
+[WeatherSim](../../tools/WeatherSim/README.md) on the globe instead of the modes above.
+
+- **W / Q**: next / previous map, or click its name. Click it again for the bare globe.
+- **P** pressure lines, **N** night, **V** wind and currents, **G** cells, **B** province borders.
+- Point at the globe to read a value. Click for a report on that place, with its last twelve months.
+
 ### Illustrative preview
 
 The following controls apply only to standalone previews and games

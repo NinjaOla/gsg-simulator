@@ -1,4 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Ten times slower without, which a Debug build of the game cannot afford. To step through this code, build with -p:Optimize=false -->
+    <Optimize>true</Optimize>
+  </PropertyGroup>
   <ItemGroup>
     <!-- Runs the cell jobs on a graphics card: https://github.com/m4rs-mt/ILGPU -->
     <PackageReference Include="ILGPU" Version="1.5.3" />

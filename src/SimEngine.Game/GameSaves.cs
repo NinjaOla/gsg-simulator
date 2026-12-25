@@ -63,7 +63,9 @@ public static class GameSaves
             : [];
         if (Worlds.WorldCatalog.Find(scenarioId) is { EnvironmentPath: not null } sandbox &&
             (string.IsNullOrWhiteSpace(contentHash) || contentHash == LegacyContentHash ||
-             !enabledFeatures.Order(StringComparer.Ordinal).SequenceEqual(sandbox.DefaultFeatures.Order(StringComparer.Ordinal))))
+             !enabledFeatures.Order(StringComparer.Ordinal).SequenceEqual(sandbox
+                 .FeaturesFor(sandbox.SupportsPhysicalWeather && enabledFeatures.Contains(GameFeatures.PhysicalWeather))
+                 .Order(StringComparer.Ordinal))))
             throw new InvalidDataException("Environment save requires the installed profile and its enabled features.");
 
         return GameDefinition.CreateDefault(

@@ -60,6 +60,7 @@ bool showUiText = true;
 var globes = new List<(Entity Entity, Texture Texture)>();
 GlobeOrbitCameraController? orbit = null;
 WeatherOverlay? weather = null;
+PhysicalWeatherOverlay? physicalWeather = null;
 ClimateOverlay? climate = null;
 Entity? borderEntity = null;
 StackPanel? overlay = null;
@@ -80,6 +81,7 @@ try
 finally
 {
     weather?.Dispose();
+    physicalWeather?.Dispose();
     climate?.Dispose();
     foreach (var globe in globes)
         globe.Texture.Dispose();
@@ -263,6 +265,13 @@ void Update(Scene _, GameTime gameTime)
                 weather.Dispose();
                 weather = null;
             }
+            if (physicalWeather is not null)
+            {
+                gameHud.Children.Remove(physicalWeather.Details);
+                gameHud.Children.Remove(physicalWeather.Choices);
+                physicalWeather.Dispose();
+                physicalWeather = null;
+            }
             foreach (var globe in globes)
             {
                 activeScene!.Entities.Remove(globe.Entity);
@@ -321,6 +330,11 @@ void Update(Scene _, GameTime gameTime)
         var state = connection.State;
         weather.Update(game.Input, game.GraphicsContext.CommandList, orbit, state?.CurrentDate,
             state?.TickDuration ?? TimeSpan.FromHours(1), state?.Weather, showUiText);
+    }
+    if (physicalWeather is not null && orbit is not null && connection.State is { } world)
+    {
+        physicalWeather.Update(game.Input, game.GraphicsContext.CommandList, orbit, world.CurrentDate, showUiText,
+            (float)gameTime.Elapsed.TotalSeconds);
     }
 }
 
@@ -422,7 +436,7 @@ void UpdateSession(TextBlock text, SessionSetup options)
     {
         StartGameScene(connection.MapPath!, connection.Space);
         overlay!.VerticalAlignment = VerticalAlignment.Top;
-        if (connection.ClimateMap?.Planetary == true)
+        if (connection.ClimateMap?.Planetary == true || state.PhysicalWeather)
         {
             overlay.BackgroundColor = new Color(9, 20, 38, 205);
             text.TextSize = 17f;
@@ -431,7 +445,7 @@ void UpdateSession(TextBlock text, SessionSetup options)
 
     var news = state.News is { Count: > 0 } headlines ? $"\n{labels.FormatEvent(headlines[^1])}" : "";
     var readings = "";
-    if (state.Weather is { } summary && connection.ClimateMap is { } map &&
+    if (physicalWeather is null && state.Weather is { } summary && connection.ClimateMap is { } map &&
         orbit is { InOverview: false } && orbit.Target.Body is not { Id: not "earth" })
     {
         if (climate != null)
@@ -562,11 +576,18 @@ void StartGameScene(string geoJsonPath, SpaceMap? space)
         activeCameraEntity.Add(picker);
         if (connection.ClimateMap is { WeatherCells.IsEmpty: false } map)
             climate = new ClimateOverlay(game.GraphicsDevice, earth.Get<ModelComponent>(), picker, map);
-        if (connection.ClimateMap != null || selection.IsPreview || connection.State?.WorldId == "grid4")
+        if (connection is { State.PhysicalWeather: true, Session: { } simulated })
+        {
+            physicalWeather = new PhysicalWeatherOverlay(game, activeScene, earth.Get<ModelComponent>(), GlobeRadius, borderEntity, picker,
+                status!.Font, stationMarkers, climate, simulated);
+            gameHud.Children.Add(physicalWeather.Details);
+            gameHud.Children.Add(physicalWeather.Choices);
+        }
+        else if (connection.ClimateMap != null || selection.IsPreview || connection.State?.WorldId == "grid4")
         {
             weather = new WeatherOverlay(game.GraphicsDevice, earth.Get<ModelComponent>(), backdrop, status!.Font,
                 stationMarkers, climate, connection.ClimateMap);
-            picker.MapModes = weather.Modes.Panel;
+            picker.Panels = [weather.Modes.Panel];
             gameHud.Children.Add(weather.Panel);
             gameHud.Children.Add(weather.Modes.Panel);
         }

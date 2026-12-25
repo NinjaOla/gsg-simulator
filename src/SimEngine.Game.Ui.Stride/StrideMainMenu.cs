@@ -29,6 +29,7 @@ internal sealed class StrideMainMenu
     private readonly string _address;
     private string _name;
     private int _world;
+    private bool _physicalWeather;
     private int _selected;
     private bool _main;
 
@@ -143,10 +144,14 @@ internal sealed class StrideMainMenu
             return;
         }
 
-        Reset(LocalizationCatalog.Current.Format(host ? "ui.menu.host" : "ui.menu.single"), "Select the world button to cycle maps");
+        Reset(LocalizationCatalog.Current.Format(host ? "ui.menu.host" : "ui.menu.single"), "Select the world or weather button to change it");
         var name = host ? Field("Player name", _name, 24) : null;
         var port = host ? Field("TCP port", ServerProcess.DefaultPort.ToString(CultureInfo.InvariantCulture), 5) : null;
         var world = Label($"World: {WorldCatalog.All[_world].DisplayName}", 21, Color.White);
+        var weather = Label("", 21, Color.White);
+        void ShowWeather() => weather.Text = !WorldCatalog.All[_world].SupportsPhysicalWeather ? "Weather: only one model for this world" :
+            _physicalWeather ? "Weather: simulated every hour, with maps" : "Weather: regional";
+        ShowWeather();
         string DefaultDate() => (WorldCatalog.All[_world].StartDate ?? setup.StartDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         EditText? dateField = null;
         AddButton(world, () =>
@@ -154,8 +159,14 @@ internal sealed class StrideMainMenu
             var previousDate = DefaultDate();
             _world = (_world + 1) % WorldCatalog.All.Count;
             world.Text = $"World: {WorldCatalog.All[_world].DisplayName}";
+            ShowWeather();
             if (dateField?.Text == previousDate) dateField.Text = DefaultDate();
         }, "Cycle world");
+        AddButton(weather, () =>
+        {
+            _physicalWeather = !_physicalWeather;
+            ShowWeather();
+        }, "Weather model");
         var date = dateField = Field("Start date (yyyy-MM-dd)", DefaultDate(), 10);
         var seed = Field("Seed (0 = random)", "0", 20);
         FinishForm(host ? "Host game" : "Open lobby", () =>
@@ -167,7 +178,8 @@ internal sealed class StrideMainMenu
                 return;
             }
 
-            Submit(name, port, new SessionSetup(_name, WorldCatalog.All[_world].WorldId, start, value));
+            Submit(name, port, new SessionSetup(_name, WorldCatalog.All[_world].WorldId, start, value,
+                PhysicalWeather: _physicalWeather));
         });
     }
 

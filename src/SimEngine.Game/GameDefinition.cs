@@ -55,6 +55,12 @@ public sealed record GameManifest(
     }
 }
 
+public static class GameFeatures
+{
+    /// <summary>Chosen when a game is created, and kept in its saves. Replaces the regional weather model of Earth by WeatherSim.</summary>
+    public const string PhysicalWeather = "weathersim";
+}
+
 public sealed class GameDefinition
 {
     public static TimeSpan DefaultTickDelta => TimeSpan.FromHours(1);
@@ -120,6 +126,12 @@ public sealed class GameDefinition
         if (manifest.EnabledFeatures.Contains("environment"))
         {
             var map = asset?.LoadEnvironment() ?? throw new InvalidDataException($"{scenarioId}: missing environment profile.");
+            if (manifest.EnabledFeatures.Contains(GameFeatures.PhysicalWeather))
+            {
+                // Before the environment, both here and in the save: it starts and loads from this weather.
+                systems.Add(new LiveWeatherSystem(map));
+                codecs.Add(new LiveWeatherCodec(map));
+            }
             systems.Add(new EnvironmentSystem(map));
             codecs.Add(new EnvironmentCodec(map));
         }

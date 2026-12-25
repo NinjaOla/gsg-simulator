@@ -17,4 +17,10 @@ public sealed record CreateGameRequest
 
     /// <summary>Deterministic PRNG seed.</summary>
     public ulong Seed { get; init; }
+
+    /// <summary>
+    /// Uses the physical weather simulation (WeatherSim) instead of the world's own weather model. Only for
+    /// worlds with <see cref="WorldOption.SupportsPhysicalWeather"/>. Cannot be changed later.
+    /// </summary>
+    public bool PhysicalWeather { get; init; }
 }

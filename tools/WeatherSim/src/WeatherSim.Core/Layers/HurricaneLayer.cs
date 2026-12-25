@@ -77,7 +77,6 @@ public sealed class HurricaneLayer : ILayer
     const float FirstWind = 13f, Gone = 11f, Apart = 1_200_000f;
     /// <summary>Levels that carry a storm along, about 1.5 to 7 km up, and the two whose difference is the shear.</summary>
     const int CarryTop = 3, CarryBottom = 6, High = 2, Low = 6, Middle = 4;
-    int _born, _year;
 
     public bool Idle(World w) => !w.Options.Hurricanes && w.Hurricanes.Count == 0;
     public IEnumerable<float[]> Reads(World w) => [.. w.U, .. w.V, .. w.Theta, .. w.Q, w.Ps, w.ExnerS, w.SeaT];
@@ -105,7 +104,7 @@ public sealed class HurricaneLayer : ILayer
 
     void Birth(World w)
     {
-        if (w.Clock.Now.Year != _year) { _year = w.Clock.Now.Year; _born = 0; }
+        if (w.Clock.Now.Year != w.HurricaneYear) { w.HurricaneYear = w.Clock.Now.Year; w.HurricanesBorn = 0; }
         var dice = new Random(unchecked(w.Options.Seed * 7919 + (int)w.Clock.Hour));       // the same world always gets the same storms
         double lot = dice.NextDouble(), sum = 0;
         for (int j = 1; j < NY - 1; j++)
@@ -120,7 +119,7 @@ public sealed class HurricaneLayer : ILayer
                 if (lot >= sum) continue;
                 float a = lat + ((float)dice.NextDouble() - 0.5f) * 180 / NY, o = lon + ((float)dice.NextDouble() - 0.5f) * 360 / NX;
                 if (w.Hurricanes.TrueForAll(s => { var (x, y) = s.Offset(a, o); return x * x + y * y > Apart * Apart; }))
-                    Plant(w, a, o, FirstWind, $"{basin.Name} {_year}-{++_born}");
+                    Plant(w, a, o, FirstWind, $"{basin.Name} {w.HurricaneYear}-{++w.HurricanesBorn}");
                 return;
             }
         }

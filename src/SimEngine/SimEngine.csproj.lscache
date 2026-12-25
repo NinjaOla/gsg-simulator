@@ -1,4 +1,4 @@
-version=2.4
+version=2.5
 
 # This file caches language service data to improve the performance of C# Dev Kit.
 # It is not intended for manual editing. It can safely be deleted and will be
@@ -17,19 +17,20 @@ lastDtbSucceeded
 AssemblyName=SimEngine
 BaseIntermediateOutputPath=obj/
 BaseOutputPath=bin/
-DebugSymbols=true
+DebugSymbols=false
 HotReloadBrowserToolsEnabled=false
-IntermediateOutputPath=obj/Debug/net10.0/
+IntermediateOutputPath=obj/Release/net10.0/
 MaxSupportedLangVersion=14.0
-Optimize=false
+MetadataUpdaterSupport=false
+Optimize=true
 OutputType=Library
 ProjectAssetsFile=<PATH>obj/project.assets.json
 RootNamespace=SimEngine
 TargetFramework=net10.0
 TargetFrameworkIdentifier=.NETCoreApp
 TargetFrameworkVersion=v10.0
-TargetPath=<PATH>bin/Debug/net10.0/SimEngine.dll
-TargetRefPath=<PATH>obj/Debug/net10.0/ref/SimEngine.dll
+TargetPath=<PATH>bin/Release/net10.0/SimEngine.dll
+TargetRefPath=<PATH>obj/Release/net10.0/ref/SimEngine.dll
 TemporaryDependencyNodeTargetIdentifier=net10.0
 
 [commandLineArguments]
@@ -41,16 +42,16 @@ TemporaryDependencyNodeTargetIdentifier=net10.0
 /nostdlib+
 /errorreport:prompt
 /warn:10
-/define:TRACE;DEBUG;NET;NET10_0;NETCOREAPP;NET5_0_OR_GREATER;NET6_0_OR_GREATER;NET7_0_OR_GREATER;NET8_0_OR_GREATER;NET9_0_OR_GREATER;NET10_0_OR_GREATER;NETCOREAPP1_0_OR_GREATER;NETCOREAPP1_1_OR_GREATER;NETCOREAPP2_0_OR_GREATER;NETCOREAPP2_1_OR_GREATER;NETCOREAPP2_2_OR_GREATER;NETCOREAPP3_0_OR_GREATER;NETCOREAPP3_1_OR_GREATER
+/define:TRACE;RELEASE;NET;NET10_0;NETCOREAPP;NET5_0_OR_GREATER;NET6_0_OR_GREATER;NET7_0_OR_GREATER;NET8_0_OR_GREATER;NET9_0_OR_GREATER;NET10_0_OR_GREATER;NETCOREAPP1_0_OR_GREATER;NETCOREAPP1_1_OR_GREATER;NETCOREAPP2_0_OR_GREATER;NETCOREAPP2_1_OR_GREATER;NETCOREAPP2_2_OR_GREATER;NETCOREAPP3_0_OR_GREATER;NETCOREAPP3_1_OR_GREATER
 /highentropyva+
 /nullable:enable
 /features:"InterceptorsNamespaces=;Microsoft.Extensions.Validation.Generated"
-/debug+
+/debug-
 /debug:embedded
 /filealign:512
-/optimize-
-/out:obj/Debug/net10.0/SimEngine.dll
-/refout:obj/Debug/net10.0/refint/SimEngine.dll
+/optimize+
+/out:obj/Release/net10.0/SimEngine.dll
+/refout:obj/Release/net10.0/refint/SimEngine.dll
 /target:library
 /warnaserror+
 /utf8output
@@ -67,7 +68,7 @@ Ids/
  CountryId.cs
  EntityId.cs
  ProvinceId.cs
-obj/Debug/net10.0/
+obj/Release/net10.0/
  .NETCoreApp,Version=v10.0.AssemblyAttributes.cs
  SimEngine.AssemblyInfo.cs
  SimEngine.GlobalUsings.g.cs
@@ -169,7 +170,7 @@ Microsoft.NET.Sdk/codestyle/cs|AnalysisLevelSuffix=recommended
 
 [analyzerConfigFiles]
 ../../.editorconfig
-obj/Debug/net10.0/SimEngine.GeneratedMSBuildEditorConfig.editorconfig
+obj/Release/net10.0/SimEngine.GeneratedMSBuildEditorConfig.editorconfig
 
 [projectReferences]
 

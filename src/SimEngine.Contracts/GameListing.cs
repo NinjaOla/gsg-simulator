@@ -27,4 +27,7 @@ public sealed record GameListing
 
     /// <summary>Number of joined players.</summary>
     public int PlayerCount { get; init; }
+
+    /// <summary>The game runs the physical weather simulation, so weather maps can be requested.</summary>
+    public bool PhysicalWeather { get; init; }
 }

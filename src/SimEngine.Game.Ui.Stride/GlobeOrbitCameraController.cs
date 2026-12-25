@@ -18,6 +18,7 @@ internal sealed class GlobeOrbitCameraController : SyncScript
     public required IReadOnlyList<GlobeTarget> Targets { get; init; }
     private int targetIndex;
     public GlobeTarget Target => Targets[targetIndex];
+    public float Zoom => Math.Max(zoom, 0.5f);
     public bool InOverview => Targets.Count > 1 && zoom < 0.5f;
     public string TargetHelp => Targets.Count == 1 ? "" :
         $"\nTarget: {(InOverview ? "Solar system" : Target.Body!.Name)}   0: Overview   1: Earth   2: Moon   3: Mars   Tab: cycle";

@@ -61,7 +61,7 @@ public sealed class LobbyActor : ReceiveActor
         // Initialize first: if the world is unknown the session replies with a
         // failure and the game is never registered.
         _sessions.Ask<SessionInfo>(
-            new SessionProtocol.Initialize(sessionId, request.WorldId, request.StartDate, request.Seed),
+            new SessionProtocol.Initialize(sessionId, request.WorldId, request.StartDate, request.Seed, request.PhysicalWeather),
             AskTimeout)
             .ContinueWith<object>(t => t.IsFaulted || t.IsCanceled
                 ? new GameInitFailed(Flatten(t.Exception), replyTo)
@@ -100,6 +100,7 @@ public sealed class LobbyActor : ReceiveActor
             WorldId = msg.Info.WorldId,
             WorldName = msg.Info.WorldName,
             CreatedAt = DateTimeOffset.UtcNow,
+            PhysicalWeather = msg.Info.PhysicalWeather,
         };
 
         _games[msg.SessionId] = listing;
@@ -189,7 +190,10 @@ public sealed class LobbyActor : ReceiveActor
     }
 
     private static WorldOption[] ListWorlds() =>
-        [.. WorldCatalog.All.Select(w => new WorldOption { WorldId = w.WorldId, DisplayName = w.DisplayName })];
+        [.. WorldCatalog.All.Select(w => new WorldOption
+        {
+            WorldId = w.WorldId, DisplayName = w.DisplayName, SupportsPhysicalWeather = w.SupportsPhysicalWeather,
+        })];
 
     private static Exception Flatten(AggregateException? aggregate)
     {
