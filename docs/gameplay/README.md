@@ -9,7 +9,7 @@ here is in the normal game yet. Small prototypes exist in [branches](#branches).
 
 | Document | About |
 | --- | --- |
-| [Map and territory](map-and-territory.md) | Tiles, states, cities, resources, occupation, borders, rivers |
+| [Map and territory](map-and-territory.md) | Places, roads, front lines, border layers, resources |
 | [People and politics](people-and-politics.md) | Groups, opinions, stability, elections, dictators, the Olympics |
 | [Economy and money](economy-and-money.md) | Goods, trade, budget, currency, debt |
 | [Power, telecoms and transport](power-telecoms-transport.md) | The networks everything depends on |
@@ -89,6 +89,7 @@ The same picture as a table. Read a row as "when this changes, it moves…":
 | Welfare without money | Debt, or inflation if printed | Yes |
 | Falling living standards | Support for whoever is not in charge → election or collapse | Yes |
 | Propaganda | Little in good times, a lot in bad times | Yes |
+| Cut road | Supplies stop, the unit ahead surrenders | Yes |
 | Lost cities | Workers, taxes and output go; empty land costs almost nothing | Yes |
 | Bombed lines | A local blackout in a country with power to spare | Yes |
 | Olympics | Pride if people do well, anger if they do not | Yes |
@@ -100,8 +101,8 @@ The same picture as a table. Read a row as "when this changes, it moves…":
 
 | You asked | Answer | More |
 | --- | --- | --- |
-| Can one take 10 km of a state? | Yes. Land is 10 km tiles; states sit on top | [Map](map-and-territory.md#borders-that-move) |
-| Dynamic states after peace? | Yes. Small strips join the neighbour, large cuts become a new state | [Map](map-and-territory.md#borders-that-move) |
+| Can one take 10 km of a state? | Yes. Choose "a strip of 10 km" or draw any line | [Map](map-and-territory.md#drawing-a-peace) |
+| Dynamic states after peace? | Yes. Small strips join the neighbour, large cuts become a new state | [Map](map-and-territory.md#borders-in-layers) |
 | Resources: number or zones? | Deposits on the map, shown as a heat map; the state number is the sum | [Map](map-and-territory.md#resources) |
 | 0–100% stability? | No. Four reasons people accept a government; stability is only their summary | [People](people-and-politics.md#stability) |
 | "100% = fights 10% better"? | No. Support decides how *long* a country fights, not how well | [War](war-and-peace.md#willingness-to-continue) |
@@ -113,6 +114,7 @@ The same picture as a table. Read a row as "when this changes, it moves…":
 | Orders or production lines? | Orders. Each occupies a factory line that gets better with practice | [Equipment](technology-and-equipment.md#equipment) |
 | Tech tree that opens several things? | A web: one step opens options in several fields | [Technology](technology-and-equipment.md) |
 | Move units or draw? | Draw areas and arrows; generals move the units | [War](war-and-peace.md) |
+| Fluid front lines? | Yes. The line follows from who holds the roads and places | [Map](map-and-territory.md#the-front-line) |
 | River without a bridge? | No crossing for vehicles or supply. Engineers can build a slow one | [War](war-and-peace.md#rivers-roads-and-chokepoints) |
 | How deep is transport? | Links with limited capacity. No single trains or trucks | [Networks](power-telecoms-transport.md#transport) |
 | Panama, a Thai canal? | Canals are sea links with an owner; new ones are megaprojects | [Projects](projects-and-buildings.md#a-canal-through-thailand) |
@@ -124,11 +126,11 @@ Each step should be fun before the next one starts.
 
 | Step | You can play | Needs |
 | --- | --- | --- |
-| **1. The dry winter** | Run Norway through a dry year: buy power, ration, build lines, stay popular | Tiles, people, market, power grid, weather, a first desk, 4 project types |
+| **1. The dry winter** | Run Norway through a dry year: buy power, ration, build lines, stay popular | States, places, people, market, power grid, weather, a first desk, 4 project types |
 | **2. The next election** | Taxes, promises, a finance minister, being voted out, a planned economy that works or fails | Delegation, laws, events |
 | **3. Digging and selling** | Find a deposit, open it, live on one export, see a price crash | Deposits, transport links, trade deals |
 | **4. New machines** | Research web, telecoms, military orders | Technology, equipment |
-| **5. A border war** | One war between two neighbours, fought over bridges and lines, ended with a drawn border | Fronts, supply, peace deals |
+| **5. A border war** | One war between two neighbours, fought over bridges and lines, ended with a drawn border | Roads, front lines, supply, peace deals |
 | **6. The world reacts** | Sanctions, unions, the UN, world events | AI goals, organizations |
 
 inspirations.md suggests starting with food. I suggest **power** instead: the
@@ -144,12 +146,15 @@ Stacked: each contains the ones above it. None changes the normal game.
 
 | Branch | Content | Try it |
 | --- | --- | --- |
-| `proto/territory` | 10 km tiles, real people and cities, occupation, cutting states | `territory` |
+| `proto/territory` | Real people and cities on 10 km tiles. The tiles are to be replaced | `territory` |
 | `proto/population` | Groups, opinions, four pillars, elections and collapse | `people` |
 | `proto/pop-and-eco` | Goods, prices, trade, budget, currency, finance minister | `economy` |
 | `proto/pop-eco-power` | Plants, lines, blackouts | `power` |
+| `proto/frontline` | Front line on real roads, off-road marches, border layers, map edits | `front` |
 
 ```sh
-git switch proto/pop-eco-power
-dotnet run --project tools/SimEngine.GameLab -c Release -- power
+git switch proto/frontline
+dotnet run --project tools/SimEngine.GameLab -c Release -- front
 ```
+
+`front` writes pages with a time slider to `artifacts/gamelab`. Open them in a browser.

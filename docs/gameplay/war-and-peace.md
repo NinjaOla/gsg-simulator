@@ -8,7 +8,7 @@
 | B. Generals do everything (Victoria 3) | Calm | You only watch |
 | **C. You draw, generals carry out** | Real plans, few clicks | Generals must be competent and explain themselves |
 
-**Pick C.** Units exist and stand on tiles, so you can see and target them. You
+**Pick C.** Units exist and drive on real roads, so you can see and target them. You
 command **armies** with a few drawn orders:
 
 | Order | You draw |
@@ -28,9 +28,12 @@ special forces, nuclear weapons.
 
 ## Granularity
 
-- Movement and occupation go by 10 km tiles. A front moves tile by tile.
-- A tile has a contested state, so a city can be fought over for weeks.
-- Units are brigades (about 3,000–5,000 people). Armies group them.
+- Control follows roads and places. The [front line](map-and-territory.md#the-front-line)
+  is worked out from that, so it is smooth and moves with the troops.
+- A big city has several districts, so it can be fought over for weeks.
+- Units may leave the road. It is slower, and supplies hardly follow.
+- Units are battalions in the prototype. Whether a world war needs brigades instead is
+  open. Either way you give orders to armies, not to single units.
 - Time runs in steps of six hours while a war is active nearby, days otherwise.
 
 ## Rivers, roads and chokepoints
@@ -43,18 +46,18 @@ special forces, nuclear weapons.
 | River frozen hard | Yes | Light ones | A little |
 
 - Blowing your own bridge is an order, and so is preparing one in advance.
-- **Roads and railways** set how many troops one tile can feed. Ten brigades on one
-  forest road starve.
+- **Roads and railways** set how many troops can be fed along them. Ten brigades on
+  one forest road starve.
 - **Terrain:** forest, city, mountain and mud slow and hide. High mountains cannot
   be crossed. Weather turns fields to mud.
-- **Chokepoints appear by themselves** where few passable tiles or bridges meet.
+- **Chokepoints appear by themselves** where few roads, bridges or open ways exist.
   A map view marks them for both sides.
 
 ## Supply
 
 Armies draw on the same [transport links](power-telecoms-transport.md#transport)
 as goods. Hubs are cities, ports and airfields. Everything needs a chain from home
-to hub to unit; the map colours how well fed each tile is. Hitting one bridge, port
+to hub to unit; the map colours how well fed each unit is. Hitting one bridge, port
 or rail junction can do more than winning a battle.
 
 ## Willingness to continue
@@ -84,9 +87,14 @@ reluctantly and lasts.
   limits on weapons, rights for people who stay.
 - Demands have a price based on what you hold, how tired both sides are, and who is
   watching. Taking land gives you people who may not want you.
-- Drawing borders is described in [Map and territory](map-and-territory.md#borders-that-move).
+- Drawing borders is described in [Map and territory](map-and-territory.md#drawing-a-peace).
 
 ## Not solved yet
 
-Nothing in combat is prototyped. The hard part is not the fighting rules but
-generals that make sensible plans, both for AI countries and for you.
+The prototype has movement, supply, encirclement, a very simple fight, and a
+general who picks roads and places guards. Missing:
+
+- Generals who react. Cut-off units now wait and surrender instead of breaking out.
+- Fighting that depends on terrain, weather and equipment.
+- Air, sea, and fronts with hundreds of units.
+- How many can use one road or track at a time.

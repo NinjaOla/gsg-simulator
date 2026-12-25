@@ -413,6 +413,7 @@ dotnet test tests/SimEngine.Server.Tests
 ```
 
 The [gameplay plans](docs/gameplay/README.md) describe where the game is going.
+[Third-party data and licences](THIRD-PARTY.md) lists what others made and what we owe them.
 For design background, see the [Akka.NET decision](docs/adr-001-mp-runtime-akka.md),
 [multiplayer plan](docs/multiplayer-implementation-plan.md) and
 [ocean geometry proposal](docs/ocean-geometry-plan.md). These documents also

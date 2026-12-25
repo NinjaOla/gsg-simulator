@@ -1,0 +1,66 @@
+# Third-party data, code and media
+
+Everything in this repository that somebody else made. Agents and people update it
+in the same commit that adds, changes or removes such a thing; the rules are in
+[AGENTS.md](AGENTS.md#third-party-licences).
+
+This is a working list, not legal advice. **"Check"** means nobody has read the
+terms at the source yet. Clear those before the game is published or sold.
+
+## Must be shown to players
+
+Put these lines in the credits screen of anything we release that uses the data.
+
+- Maritime boundaries: Flanders Marine Institute, marineregions.org, CC BY 4.0
+- Plate boundaries: Peter Bird (2003), Hugo Ahlenius, Nordpil, ODC-By
+- Weather data: NOAA Physical Sciences Laboratory, Boulder, Colorado, USA
+- *If the `proto/frontline` data is used:* © OpenStreetMap contributors, ODbL 1.0
+- *If the `proto/frontline` data is used:* GeoNames, geonames.org, CC BY 4.0
+
+## Data
+
+| What | Where in the repository | Source | Licence | We must |
+| --- | --- | --- | --- | --- |
+| Country and state borders | `src/SimEngine.Game/data/packs/earth/`, `tests/Fixtures/` | [Natural Earth](https://www.naturalearthdata.com/) | Public domain | Nothing |
+| Sea zones (EEZ) | `.../world_admin1/marineregions/world_eez.geojson` | [Marine Regions](https://www.marineregions.org/disclaimer.php) | CC BY from version 11 (2019). **Check:** our version is not recorded | Credit. Not for legal or navigational use |
+| Climate normals and surface height | `.../world_admin1/` | [NOAA PSL](https://psl.noaa.gov/), NCEP/NCAR Reanalysis 1 | **Check** | Credit, as they ask |
+| Land mask, heights | `tools/WeatherSim/src/WeatherSim.Core/Data/earth.bin.gz` | NOAA GLOBE, ETOPO, ETOPO1 | **Check.** Fetched through `global-land-mask`, matplotlib basemap and fatiando-data | |
+| Plate edges | `.../WeatherSim.Core/Data/plates.csv` | Bird (2003), converted by Nordpil | ODC Attribution | Credit |
+| Earthquakes | `.../WeatherSim.Core/Data/zones.csv` | US Geological Survey | **Check** | |
+| Volcanoes, eruptions | `.../WeatherSim.Core/Data/volcanoes.csv`, `zones.csv` | Global Volcanism Program, Smithsonian Institution | **Check** | |
+
+### Only on prototype branches
+
+| What | Where | Source | Licence | We must |
+| --- | --- | --- | --- | --- |
+| Population, GDP, cities | `proto/territory` and later: `.../world_admin1/people.json` | Natural Earth | Public domain | Nothing |
+| Roads, railways, rivers, places in Finnmark | `proto/frontline`: `tools/SimEngine.GameLab/data/finnmark.json` | [OpenStreetMap](https://www.openstreetmap.org/copyright), fetched 25 December 2026 | **ODbL 1.0** | Credit, and share this file and data made from it on the same terms. Does not cover our code |
+| Town populations | Same file | [GeoNames](https://download.geonames.org/export/dump/readme.txt) | CC BY 4.0 | Credit |
+| Lakes and glaciers | `proto/frontline`: `.../data/finnmark_impassable.geojson` | Natural Earth | Public domain | Nothing |
+
+Pictures in `docs/gameplay/img/` are drawn from this data; they carry the credit.
+
+## Code packages
+
+Licences as stated in each package. Versions are in `Directory.Packages.props`.
+
+| Package | Licence | Shipped with the game |
+| --- | --- | --- |
+| Akka and Akka.Hosting, Remote, Cluster, Cluster.Hosting, Cluster.Sharding | Apache 2.0 | Yes |
+| Microsoft.Extensions.Hosting, System.Security.Cryptography.Pkcs | MIT | Yes |
+| NetTopologySuite, NetTopologySuite.IO.GeoJSON | BSD 3-Clause | Yes |
+| Newtonsoft.Json (comes with the line above) | MIT | Yes |
+| Stride, Stride.CommunityToolkit.Windows | MIT | Yes |
+| Spectre.Console | MIT | Console version |
+| OpenTelemetry packages | Apache 2.0 | Yes |
+| ILGPU, ILGPU.Algorithms | University of Illinois/NCSA | Yes |
+| **SixLabors.ImageSharp.Drawing** and ImageSharp | **Six Labors Split License. Needs a licence key; can cost money** | Only the optional PNG map |
+| Aspire.Hosting packages | MIT | No, development |
+| xunit.v3, xunit.runner.visualstudio | Apache 2.0 | No, tests |
+| coverlet.collector, Microsoft.NET.Test.Sdk, Microsoft.Extensions.TimeProvider.Testing | MIT | No, tests |
+
+Packages that these bring along are not all listed. **Check** before a release.
+
+## Fonts, pictures, sound, models
+
+None from others are recorded.

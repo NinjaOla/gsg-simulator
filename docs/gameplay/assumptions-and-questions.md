@@ -8,7 +8,8 @@ Change any of them; the last column says what it would cost.
 | --- | --- | --- |
 | 1 | You play the country itself. Elections change your options, never end the game | Playing a party or leader changes the politics plan a lot |
 | 2 | Peace should be interesting on its own; most play time has no war | War moves up in the build order |
-| 3 | Tiles are 10 km | 5 km works, with about four times the memory |
+| 3 | No tiles. Places and roads carry control; the front line is worked out | |
+| 3b | The world gets main roads and large rivers only; the rest is open country | More detail works, but costs data and drawing |
 | 4 | Small provinces are merged into about 2,600 states | Keeping all 4,596 also works, with more lists to read |
 | 5 | The player draws orders; units are not moved one by one | Direct control means far more interface and AI work |
 | 6 | 12–15 goods in the end, 7 now | More goods mean more clicks or more hidden automation |
@@ -25,14 +26,15 @@ Change any of them; the last column says what it would cost.
 | --- | --- | --- |
 | Population, GDP, cities | Natural Earth, public domain | From 2019, while games start in 2000 |
 | Energy mix, fuel exporters | My rough numbers | Needs a real source |
-| Deposits, rivers, bridges, rail | Nothing yet | Needs collecting, with licences checked |
+| Roads, rail, rivers, places | OpenStreetMap and GeoNames, Finnmark only | OpenStreetMap data must be shared on the same terms |
+| Deposits, heights | Nothing yet | Needs collecting, with licences checked |
 
 ## Questions only you can answer
 
 My default is what happens if you say nothing.
 
 1. **Start year?** 2000 means 25 years of known history and 3G auctions, but needs
-   data from 2000. *Default: move the start to about 2020, where data is better.*
+   data from 2000. Population for 2000 exists (GHS-POP). *Default: move the start to about 2020, where data is better.*
 2. **How dark may it get?** Repression, propaganda and occupation are in the plan.
    Nuclear war, famine as a weapon and ethnic cleansing need a clear choice.
    *Default: consequences are shown, atrocities are not an action you can click.*

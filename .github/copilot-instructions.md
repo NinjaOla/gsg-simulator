@@ -1,6 +1,7 @@
 # Copilot Instructions
 
 ## Project Guidelines
+- Also follow [AGENTS.md](../AGENTS.md). In short: when you add, replace or remove third-party data, packages, code or media, update [THIRD-PARTY.md](../THIRD-PARTY.md) in the same commit.
 - The simulation engine owns core pathfinding behavior and APIs; pathfinding changes belong inside the engine rather than in external orchestration.
 
 ## Runtime Architecture (Akka.NET)

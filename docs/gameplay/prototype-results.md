@@ -8,7 +8,7 @@ sensibly?". They are not tuned, not balanced, and not part of the normal game.
 
 | Part | Whole Earth |
 | --- | --- |
-| Load map with 10 km tiles | About 2 s, 34 MB |
+| Load map with 10 km tiles (to be replaced) | About 2 s, 34 MB |
 | Find all state borders | About 70 ms, only needed when borders change |
 | Society, one month | 6.6 ms |
 | Economy and society, one month, 240 countries | About 17 ms |
@@ -21,6 +21,26 @@ There is plenty of room for more systems and for running some of them daily.
 Real population is conserved in every cut, transfer and occupation. Finnmark comes
 out at 77,252 people; the real number is about 75,000. More numbers:
 [Map and territory](map-and-territory.md#occupation).
+
+## Front line
+
+Finnmark, on every main road in OpenStreetMap (5,638 km). What happened is in
+[Map and territory](map-and-territory.md#the-front-line).
+
+| Measured | Result |
+| --- | --- |
+| Finding the front line | 130–200 ms at worst, for an area of 143,000 km², with five wars running at once |
+| Cutting states in a peace | 20–100 ms |
+| Land lost by cutting | Less than a thousandth of a km² |
+| All roads against main roads only | 2,412 against 1,408 stretches; same outcome |
+| Largest change in two hours | 1,146 km² |
+
+That last number is large. A battalion on an empty road claims everything within
+about 15 km that nobody else holds. In settled country the strip will be narrower.
+
+Two weaknesses: the line is a little angular, because distance is measured in
+eight directions, and only the roads were real. The battalions and their numbers
+are made up.
 
 ## People
 
@@ -72,10 +92,10 @@ too strong and needs work.
 
 ## Tests
 
-- 21 new tests cover what must never break: people, goods, trade and money add up,
+- 32 new tests cover what must never break: people, goods, trade and money add up,
   the minister respects locks, no line carries more than it can, and saving changes
   nothing.
-- All 457 tests in `SimEngine.Tests` pass on `proto/pop-eco-power`.
+- All 468 tests in `SimEngine.Tests` pass on `proto/frontline`.
 - In `SimEngine.Server.Tests` 165 pass and 2 fail. The same two (saving with a
   Windows-style path) fail on `main` on Linux.
 - `SimEngine.Rendering.Tests` was not run; it needs the Six Labors licence.
@@ -86,4 +106,4 @@ too strong and needs work.
 - Whether the numbers are right. Energy mix, fuel exports and tuning are my
   judgement, not datasets.
 - How AI countries behave with goals of their own. Only their budgets are run.
-- War, transport, technology, telecoms, projects and diplomacy.
+- Large wars, transport, technology, telecoms, projects and diplomacy.
