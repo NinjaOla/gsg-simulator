@@ -412,6 +412,7 @@ dotnet test tests/SimEngine.Tests
 dotnet test tests/SimEngine.Server.Tests
 ```
 
+The [gameplay plans](docs/gameplay/README.md) describe where the game is going.
 For design background, see the [Akka.NET decision](docs/adr-001-mp-runtime-akka.md),
 [multiplayer plan](docs/multiplayer-implementation-plan.md) and
 [ocean geometry proposal](docs/ocean-geometry-plan.md). These documents also

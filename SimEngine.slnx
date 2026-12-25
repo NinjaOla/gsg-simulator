@@ -19,6 +19,20 @@
     <File Path="docs/world-editor-plan.md" />
     <File Path="docs/world-weather-model.md" />
   </Folder>
+  <Folder Name="/docs/gameplay/">
+    <File Path="docs/gameplay/README.md" />
+    <File Path="docs/gameplay/assumptions-and-questions.md" />
+    <File Path="docs/gameplay/delegation.md" />
+    <File Path="docs/gameplay/diplomacy-and-organizations.md" />
+    <File Path="docs/gameplay/economy-and-money.md" />
+    <File Path="docs/gameplay/map-and-territory.md" />
+    <File Path="docs/gameplay/people-and-politics.md" />
+    <File Path="docs/gameplay/power-telecoms-transport.md" />
+    <File Path="docs/gameplay/projects-and-buildings.md" />
+    <File Path="docs/gameplay/prototype-results.md" />
+    <File Path="docs/gameplay/technology-and-equipment.md" />
+    <File Path="docs/gameplay/war-and-peace.md" />
+  </Folder>
   <Folder Name="/historyartifacts/" />
   <Folder Name="/historyartifacts/weather1/">
     <File Path="../../../OneDrive/Skrivebord/gsg-weathersim-1-hourly.gif" />
