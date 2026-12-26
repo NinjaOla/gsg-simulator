@@ -1,6 +1,6 @@
 # Environmental layers: climate, weather and feedback
 
-**Status: enabled for Earth in `world_admin1` and two Grid 4 test fixtures.**
+**Status: enabled for Earth in the `earth` pack and two Grid 4 test fixtures.**
 The [Earth grid](../src/SimEngine.Game/data/README.md#earth-climate) uses 1981–2010 monthly normals
 without extra forcing. Moon and Mars are explicitly excluded. Numerical
 tuning values are examples unless identified as data.
@@ -12,7 +12,7 @@ The console command `weather` lists observed stations;
 Stride shows the same public stations instead of its illustrative preview.
 Both use the locally loaded surface and longitude for sub-day samples.
 
-The [test profiles](../tests/Fixtures/packs/test-worlds/scenarios) include the small grids, monthly normals,
+The [test profiles](../tests/Fixtures/packs) include the small grids, monthly normals,
 province intersections, monitored stations, registered rules and producer
 bindings. In v1 `bodyId` selects a weather buffer and an optional `region`
 restricts a layer. `weightE6` defaults to full strength. A field may change

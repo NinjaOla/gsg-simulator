@@ -10,7 +10,7 @@ to inspect the thermal ocean. Wind arrows show air movement, not currents.
 at cell 80. For Divide 2.0.0, seed 42, January 31, 2024, both showed 13.1 C
 mean air, 2.9 mm precipitation and east/north wind of −0.5/+1.4 m/s.
 
-`divide` 2.0.0 is an opt-in **game scenario**, not a map preview. The country
+`divide` 2.0.0 is a **playable pack**, not a map preview. The country
 DIV owns its single capital state, Crosslands (1,200,000 residents). The
 independent land mask also contains an island without a state. The 24 by 12
 grid wraps at the dateline. There are no monthly normals or painted winds.
@@ -18,11 +18,8 @@ grid wraps at the dateline. There are no monthly normals or painted winds.
 ## Play
 
 1. Build the [Stride client](../../src/SimEngine.Game.Ui.Stride/README.md).
-   In the build output beside the executable, add `"divide"` to the array
-   in `Worlds/mods/enabled.json`. For a clean installation with no other mods,
-   copy [enabled.json](enabled.json) there. The build already copies the
-   [exported pack](../../src/SimEngine.Game/data/mods/divide). Do not edit
-   the shipped enable list. Start the built executable without `--editor`.
+   The build includes the [exported pack](../../src/SimEngine.Game/data/mods/divide).
+   Start the built executable without `--editor`.
 2. Choose **Single player**, cycle the world to **Divide (Experimental)**,
    keep **2023-12-31**, enter seed **42** and open the lobby. Press Right,
    Enter to claim DIV, then S. Space pauses/resumes; Up/Down change speed.
@@ -173,8 +170,8 @@ diff -r src/SimEngine.Game/data/mods/divide exports/divide
 ```
 
 Use a fresh export directory. To add a material, import a JSON array in
-**Climate** or supply `materials.json` at the root of an active pack targeting
-the scenario. IDs must be unique across the profile and active packs. Example:
+**Climate** or supply `materials.json` at the root of an add-on targeting
+the pack. IDs must be unique across the profile and active packs. Example:
 
 ```json
 [
@@ -293,7 +290,7 @@ surface reading, and the largest absolute daily energy residual for each cell.
 ```sh
 console=src/SimEngine.Game.Ui.Console
 dotnet run -c Release --project "$console" -- --weather-calibration
-WeatherProbe__Profile=src/SimEngine.Game/data/mods/divide/scenarios/divide/environment.json \
+WeatherProbe__Profile=src/SimEngine.Game/data/mods/divide/bodies/globe/climate.json \
   dotnet run -c Release --project "$console" -- --weather-probe
 python tools/world_climate.py /path/to/noaa-cache --planetary /tmp/earth-v2.json
 WeatherProbe__Profile=/tmp/earth-v2.json \

@@ -1,78 +1,40 @@
 using SimEngine.Game.Components;
+using SimEngine.Game.Packs;
 using SimEngine.Game.Seeding;
+using SimEngine.Game.Worlds;
 using SimEngine.Ids;
 using SimEngine.State;
 using SimEngine.State.Loading;
-using SimEngine.State.Loading.GeoJson;
 using Xunit;
 
 namespace SimEngine.Tests.Game;
 
 public sealed class GameWorldSeederTests
 {
-    private static string Grid4Path =>
-        Path.Combine(AppContext.BaseDirectory, "TestAssets", "grid4.geojson");
-
-    private static string Grid4CountriesPath =>
-        Path.Combine(AppContext.BaseDirectory, "TestAssets", "grid4.countries.json");
+    private static readonly WorldAssetInfo Grid4 = WorldCatalog.Find("grid4")!;
 
     [Fact]
-    public void Seed_UsesSetupValuesWithoutReplacingAuthoredPopulation()
+    public void Seed_UsesRulesWithoutReplacingAuthoredPopulation()
     {
-        var path = Path.GetTempFileName();
-        try
-        {
-            File.WriteAllText(path, """
-                {
-                  "startDate": "1900-01-01",
-                  "annualGrowthRateE6": 1250,
-                  "monthlyProductionE2": 375,
-                  "initialTreasuryE2": 50000,
-                  "standalone": { "provincePopulation": 12, "countryTag": "TST", "countryName": "Test" }
-                }
-                """);
-            using var stream = File.OpenRead(Grid4Path);
-            var world = new GeoJsonWorldLoader().Load(stream);
-            var state = WorldLoaders.LoadIntoState(world);
-            GameWorldSeeder.Seed(state, world, Grid4CountriesPath, GameSetup.Load(path));
+        var world = WorldCatalog.LoadWorld(Grid4);
+        var state = WorldLoaders.LoadIntoState(world);
+        GameWorldSeeder.Seed(state, world, [.. Grid4.Countries.Select(c => c with { TreasuryE2 = c.Tag == "BET" ? 7 : null })],
+            new GameRules(new DateOnly(1900, 1, 1), 1250, 375, 50000));
 
-            var province = new ProvinceId(1).AsEntity();
-            Assert.Equal(new PopulationComponent(100_000, 1250), state.Entities.GetRef<PopulationComponent>(province));
-            Assert.Equal(375, state.Entities.GetRef<EconomyComponent>(province).ProductionE2);
-            Assert.All(state.Entities.Query<CountryComponent>(), country =>
-                Assert.Equal(50000, state.Entities.GetRef<TreasuryComponent>(country.Id).FundsE2));
-        }
-        finally
-        {
-            File.Delete(path);
-        }
-    }
-
-    [Fact]
-    public void Setup_MissingValues_DoNotSilentlyDefaultToZero()
-    {
-        var path = Path.GetTempFileName();
-        try
-        {
-            File.WriteAllText(path, """{"startDate":"1836-01-01"}""");
-            var error = Assert.Throws<InvalidDataException>(() => GameSetup.Load(path));
-            Assert.Contains(path, error.Message, StringComparison.Ordinal);
-        }
-        finally
-        {
-            File.Delete(path);
-        }
+        var province = new ProvinceId(1).AsEntity();
+        Assert.Equal(new PopulationComponent(100_000, 1250), state.Entities.GetRef<PopulationComponent>(province));
+        Assert.Equal(375, state.Entities.GetRef<EconomyComponent>(province).ProductionE2);
+        Assert.All(state.Entities.Query<CountryComponent>(), country =>
+            Assert.Equal(country.Component.Tag == "BET" ? 7 : 50000, state.Entities.GetRef<TreasuryComponent>(country.Id).FundsE2));
     }
 
     [Fact]
     public void Seed_FromWorldAndCountries_AppliesPopulationAndOwnership()
     {
-        var loader = new GeoJsonWorldLoader();
-        using var stream = File.OpenRead(Grid4Path);
-        var world = loader.Load(stream);
+        var world = WorldCatalog.LoadWorld(Grid4);
         var state = WorldLoaders.LoadIntoState(world);
 
-        GameWorldSeeder.Seed(state, world, Grid4CountriesPath);
+        GameWorldSeeder.Seed(state, world, Grid4);
 
         Assert.True(state.Entities.TryGet<PopulationComponent>(new ProvinceId(1).AsEntity(), out var p1));
         Assert.True(state.Entities.TryGet<PopulationComponent>(new ProvinceId(2).AsEntity(), out var p2));

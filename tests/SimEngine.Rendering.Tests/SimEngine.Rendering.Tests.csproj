@@ -9,7 +9,7 @@
     <ProjectReference Include="..\..\src\SimEngine.Rendering\SimEngine.Rendering.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Content Include="..\Fixtures\packs\earth\worlds\germany_admin1\germany_admin1.geojson" Link="TestAssets\germany_admin1.geojson" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\Fixtures\packs\germany_admin1\bodies\germany\provinces.geojson" Link="TestAssets\germany_admin1.geojson" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="coverlet.collector" />

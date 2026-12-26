@@ -85,7 +85,7 @@ public abstract class GatewayTests : IAsyncLifetime
     [Fact]
     public async Task PhysicalWeatherIsChosenAtCreation_AndSendsMapsOnRequest()
     {
-        var world = StaticWorld.Load("world_admin1");
+        var world = StaticWorld.Load("earth");
         var host = await _harness.ConnectAsync("Host", Ct);
         var worlds = await host.ListWorldsAsync(Ct);
         Assert.True(worlds.Single(w => w.WorldId == world.WorldId).SupportsPhysicalWeather);
@@ -120,7 +120,7 @@ public abstract class GatewayTests : IAsyncLifetime
     public async Task GpuOption_RunsPhysicalWeather_WithOrWithoutACard()
     {
         await using var server = await ServerTestHarness.StartAsync(new SessionRuntimeOptions { UseGpu = true }, Ct);
-        var world = StaticWorld.Load("world_admin1");
+        var world = StaticWorld.Load("earth");
         var host = await server.ConnectAsync("Host", Ct);
         var listing = await host.CreateGameAsync(new CreateGameRequest
         {
@@ -146,7 +146,7 @@ public abstract class GatewayTests : IAsyncLifetime
         // Not asked for by the client.
         async Task<GameListing> Create(string world) => await client.CreateGameAsync(
             new CreateGameRequest { Name = world, WorldId = world, StartDate = StartDate, Seed = 9 }, Ct);
-        Assert.True((await Create("world_admin1")).PhysicalWeather);
+        Assert.True((await Create("earth")).PhysicalWeather);
         Assert.False((await Create("grid4")).PhysicalWeather);
 
         var other = await _harness.ConnectAsync("Other", Ct);

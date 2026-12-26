@@ -1,0 +1,4 @@
+{
+  "id": "climate", "name": "Grid 4  (carbon and glaciation sandbox)", "version": "2.0.0",
+  "requires": ["grid4"], "playable": true, "order": 4
+}

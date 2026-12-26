@@ -1,1 +1,4 @@
-{ "id": "earth", "version": "1.0.0", "requires": ["olympics"] }
+{
+  "id": "earth", "name": "World  (Earth, Moon, Mars)", "version": "2.0.0",
+  "requires": ["olympics"], "playable": true, "order": 3
+}

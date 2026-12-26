@@ -153,6 +153,13 @@ public sealed class PackLayerTests : IDisposable
         Assert.Contains(expected, error);
     }
 
+    [Fact]
+    public void MissingRuleDoesNotBecomeZero()
+    {
+        Write("packs/earth/rules.json", "{}");
+        Assert.Contains("startDate", Assert.Throws<InvalidDataException>(() => Load()).Message);
+    }
+
     [Theory]
     [InlineData(""","disable":{"countries":["AGR"]}""", "AGR")]
     [InlineData(""","clear":["country"]""", "country")]

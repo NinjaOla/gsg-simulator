@@ -118,8 +118,7 @@ public sealed class GameDefinition
         };
         if (manifest.EnabledFeatures.Contains("movement"))
         {
-            var universe = asset == null ? null : Universe.Load(asset);
-            systems.Add(new MovementSystem(universe?.Network, asset?.RadiusKm));
+            systems.Add(new MovementSystem(asset?.Universe.Bodies.Count > 1 ? asset.Universe.Network : null, asset?.RadiusKm));
         }
 
         List<IStateSectionCodec> codecs = [new GameMetadataStateSectionCodec(), new NarrativeCodec()];

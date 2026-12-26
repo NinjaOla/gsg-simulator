@@ -1,0 +1,4 @@
+{
+  "id": "grid4", "name": "Grid 4  (2x2 synthetic)", "version": "2.0.0",
+  "requires": ["olympics"], "playable": true, "order": 0
+}

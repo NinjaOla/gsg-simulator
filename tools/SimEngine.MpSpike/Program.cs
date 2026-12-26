@@ -215,10 +215,9 @@ SimulationEngine BuildEngine()
     var asset = WorldCatalog.Find(World)
         ?? throw new InvalidOperationException($"Unknown world '{World}'.");
 
-    var countriesPath = WorldCatalog.ResolveCountriesPath(asset);
-    var worldResult = WorldCatalog.LoadWorld(asset, out _);
+    var worldResult = WorldCatalog.LoadWorld(asset);
     var state = WorldLoaders.LoadIntoState(worldResult);
-    GameWorldSeeder.Seed(state, worldResult, countriesPath);
+    GameWorldSeeder.Seed(state, worldResult, asset);
     state.Metadata["worldName"] = asset.DisplayName;
 
     var definition = GameDefinition.CreateDefault(World, "dev", "dev");

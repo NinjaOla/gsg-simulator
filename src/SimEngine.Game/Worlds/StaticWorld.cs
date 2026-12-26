@@ -32,7 +32,7 @@ public sealed class StaticWorld
 
     public AdjacencyGraph Adjacency { get; }
 
-    public Universe? Universe { get; private init; }
+    public required Universe Universe { get; init; }
     public Weather.EnvironmentMap? Environment { get; private init; }
 
     public bool TryGetProvince(ProvinceId id, out ProvinceSeed province) =>
@@ -45,13 +45,13 @@ public sealed class StaticWorld
 
         var asset = WorldCatalog.Find(worldId)
             ?? throw new ArgumentException($"Unknown world id '{worldId}'.", nameof(worldId));
-        var result = WorldCatalog.LoadWorld(asset, out var universe);
+        var result = WorldCatalog.LoadWorld(asset);
 
         // Same adjacency the server's state is built with (includes edge-less provinces).
         var adjacency = WorldLoaders.LoadIntoState(result).Adjacency;
         var provinces = result.Provinces.OrderBy(p => p.ProvinceId.Value).ToArray();
         var contentHash = WorldCatalog.ComputeContentHash(asset);
 
-        return new StaticWorld(worldId, contentHash, provinces, adjacency) { Universe = universe, Environment = asset.LoadEnvironment() };
+        return new StaticWorld(worldId, contentHash, provinces, adjacency) { Universe = asset.Universe, Environment = asset.LoadEnvironment() };
     }
 }

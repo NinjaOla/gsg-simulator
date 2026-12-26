@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using SimEngine.Game.Weather;
+using SimEngine.Game.Worlds;
 using static SimEngine.Game.Ui.Console.OceanBasin;
 
 namespace SimEngine.Game.Ui.Console;
@@ -13,9 +14,8 @@ internal static class OceanProbe
             CompareProfile(EnvironmentProfile.Read(path));
             return;
         }
-        var worlds = Path.Combine(AppContext.BaseDirectory, "Worlds");
-        CompareProfile(EnvironmentProfile.Read(Path.Combine(worlds, "mods", "divide", "scenarios", "divide", "environment.json")));
-        var earth = EnvironmentProfile.Read(Path.Combine(worlds, "packs", "earth", "worlds", "world_admin1", "environment", "world_admin1.json"));
+        CompareProfile(WorldCatalog.Find("divide")!.ReadEnvironment()!);
+        var earth = WorldCatalog.Find("earth")!.ReadEnvironment()!;
         // Use the published surface categories for an Earth-sized cost fixture, never province ownership.
         static ClimateCell FixtureCell(ClimateCell cell)
         {

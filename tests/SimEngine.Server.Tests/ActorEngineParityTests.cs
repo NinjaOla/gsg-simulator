@@ -107,13 +107,9 @@ public sealed class ActorEngineParityTests : IAsyncLifetime
         var asset = WorldCatalog.Find(WorldId);
         Assert.NotNull(asset);
 
-        var worldPath = WorldCatalog.ResolvePath(asset);
-        var countriesPath = WorldCatalog.ResolveCountriesPath(asset);
-
-        using var worldStream = File.OpenRead(worldPath);
-        var worldResult = new GeoJsonWorldLoader().Load(worldStream);
+        var worldResult = WorldCatalog.LoadWorld(asset);
         var state = WorldLoaders.LoadIntoState(worldResult);
-        GameWorldSeeder.Seed(state, worldResult, countriesPath);
+        GameWorldSeeder.Seed(state, worldResult, asset);
         state.Metadata["worldName"] = asset.DisplayName;
         state.Metadata[GameManifestMetadata.ScenarioIdKey] = WorldId;
         // Saves also carry the session settings.

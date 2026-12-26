@@ -43,7 +43,7 @@ public sealed class MapCommand : ICommand
             return;
         }
 
-        var geoJsonPath = WorldCatalog.ResolvePath(asset);
+        var geoJsonPath = asset.MapPath;
         if (!File.Exists(geoJsonPath))
         {
             AnsiConsole.MarkupLine($"[red]Cannot render:[/] GeoJSON not found at [dim]{Markup.Escape(geoJsonPath)}[/].");

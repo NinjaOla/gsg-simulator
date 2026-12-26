@@ -1,1 +1,1 @@
-{ "id": "quiet-summer", "version": "1.0.0", "targets": ["grid4", "world_admin1"] }
+{ "id": "quiet-summer", "name": "Quiet Summer", "version": "1.0.0", "targets": ["grid4", "earth"] }

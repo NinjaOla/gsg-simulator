@@ -27,17 +27,14 @@
     <ProjectReference Include="..\..\tools\SimEngine.WorldEditor\SimEngine.WorldEditor.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Content Include="..\Fixtures\packs\test-worlds\scenarios\**\*.json"
-             TargetPath="Worlds\packs\test-worlds\scenarios\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\src\SimEngine.Game\data\packs\test-worlds\worlds\grid4\grid4.geojson">
+    <Content Include="..\Fixtures\packs\climate\**\*.json" TargetPath="Worlds\packs\climate\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\Fixtures\packs\valleys\**\*.json"
+             TargetPath="Worlds\packs\valleys\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\SimEngine.Game\data\packs\grid4\bodies\grid\provinces.geojson">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <Link>TestAssets\grid4.geojson</Link>
     </Content>
-    <Content Include="..\..\src\SimEngine.Game\data\packs\test-worlds\scenarios\grid4\grid4.countries.json">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <Link>TestAssets\grid4.countries.json</Link>
-    </Content>
-    <Content Include="..\Fixtures\packs\earth\worlds\germany_admin1\germany_admin1.geojson">
+    <Content Include="..\Fixtures\packs\germany_admin1\bodies\germany\provinces.geojson">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <Link>TestAssets\germany_admin1.geojson</Link>
     </Content>

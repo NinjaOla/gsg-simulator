@@ -17,7 +17,7 @@ For headless Linux UI debugging with Docker, see the
 Use the [.NET 10 SDK](../../global.json) on Windows. Single-player starts
 an in-process server. The default is the full world; use `--grid` for the
 small test map. New sessions use the date in
-[`defaults.json`](../SimEngine.Game/data/packs/core/setup/defaults.json).
+the pack, such as [Earth's](../SimEngine.Game/data/packs/earth/rules.json).
 
 ```powershell
 dotnet run --project src/SimEngine.Game.Ui.Stride -- --grid
@@ -180,5 +180,5 @@ An explicit GeoJSON file adds **Preview map** to the main menu. It opens
 the map without creating or joining a session.
 
 ```powershell
-dotnet run --project src/SimEngine.Game.Ui.Stride -- --geojson src\SimEngine.Game\data\packs\earth\worlds\world_admin1\states\world_admin1.geojson
+dotnet run --project src/SimEngine.Game.Ui.Stride -- --geojson src\SimEngine.Game\data\packs\earth\bodies\earth\provinces.geojson
 ```

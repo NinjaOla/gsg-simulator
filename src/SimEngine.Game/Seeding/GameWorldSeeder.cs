@@ -1,4 +1,6 @@
 using SimEngine.Game.Components;
+using SimEngine.Game.Packs;
+using SimEngine.Game.Worlds;
 using SimEngine.Ids;
 using SimEngine.State;
 using SimEngine.State.Components;
@@ -13,32 +15,19 @@ namespace SimEngine.Game.Seeding;
 /// </summary>
 public static class GameWorldSeeder
 {
-    public static void Seed(SimulationState state)
+    public static void Seed(SimulationState state, WorldLoadResult world, WorldAssetInfo asset)
     {
-        ArgumentNullException.ThrowIfNull(state);
-        var setup = GameSetup.Load();
-        var standalone = setup.Standalone;
-        var country = CreateCountry(state, standalone.CountryTag, standalone.CountryName, setup);
-        foreach (var (provinceId, _) in state.Entities.Query<ProvinceComponent>())
-        {
-            SeedProvince(state, provinceId, standalone.ProvincePopulation, setup);
-            state.Relationships.Add(country, RelationshipLabel.Owns, provinceId);
-        }
+        ArgumentNullException.ThrowIfNull(asset);
+        Seed(state, world, asset.Countries, asset.Content.Rules);
     }
 
-    public static void Seed(SimulationState state, WorldLoadResult world, string countriesPath) =>
-        Seed(state, world, countriesPath, GameSetup.Load());
-
-    internal static void Seed(SimulationState state, WorldLoadResult world, string countriesPath, GameSetup setup)
+    internal static void Seed(SimulationState state, WorldLoadResult world, IReadOnlyList<CountryDefinition> definitions, GameRules setup)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(world);
-        ArgumentException.ThrowIfNullOrWhiteSpace(countriesPath);
-
-        var definitions = CountryDefinitionsLoader.Load(countriesPath);
         if (definitions.Count == 0)
         {
-            throw new InvalidDataException($"Countries file '{countriesPath}' contained no countries.");
+            throw new InvalidDataException("A game needs at least one country.");
         }
 
         foreach (var seed in world.Provinces)
@@ -56,22 +45,22 @@ public static class GameWorldSeeder
         SeedCountries(state, definitions, setup);
     }
 
-    private static void SeedProvince(SimulationState state, EntityId id, long population, GameSetup setup)
+    private static void SeedProvince(SimulationState state, EntityId id, long population, GameRules setup)
     {
         state.Entities.Attach(id, new PopulationComponent(population, setup.AnnualGrowthRateE6));
         state.Entities.Attach(id, new EconomyComponent(setup.MonthlyProductionE2));
     }
 
-    private static EntityId CreateCountry(SimulationState state, string tag, string name, GameSetup setup)
+    private static EntityId CreateCountry(SimulationState state, CountryDefinition definition, GameRules setup)
     {
         var country = state.Entities.Create();
-        state.Entities.Attach(country, new CountryComponent(tag, name));
+        state.Entities.Attach(country, new CountryComponent(definition.Tag, definition.DisplayName));
         state.Entities.Attach(country, new ControllableComponent());
-        state.Entities.Attach(country, new TreasuryComponent(setup.InitialTreasuryE2));
+        state.Entities.Attach(country, new TreasuryComponent(definition.TreasuryE2 ?? setup.InitialTreasuryE2));
         return country;
     }
 
-    private static void SeedCountries(SimulationState state, IReadOnlyList<CountryDefinition> definitions, GameSetup setup)
+    private static void SeedCountries(SimulationState state, IReadOnlyList<CountryDefinition> definitions, GameRules setup)
     {
         var provinceEntityIds = state.Entities.Query<ProvinceComponent>()
             .Select(static x => x.Id)
@@ -106,7 +95,7 @@ public static class GameWorldSeeder
                     $"Country '{def.Tag}' capital {def.CapitalProvinceId} must be listed in owns[].");
             }
 
-            var country = CreateCountry(state, def.Tag, def.DisplayName, setup);
+            var country = CreateCountry(state, def, setup);
 
             foreach (var provinceId in def.OwnedProvinceIds)
             {

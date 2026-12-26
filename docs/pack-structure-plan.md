@@ -1,8 +1,7 @@
 # Pack structure plan
 
-**Status:** steps 1 and 2 are built. The game does not use the
-[layer loader](../src/SimEngine.Game/Packs/PackContent.cs) of step 2 yet. The rest is planned.
-The [data guide](../src/SimEngine.Game/data/README.md) describes how it works today.
+**Status:** steps 1 to 3 are built. Steps 4 and 5 are planned: until then `mods/enabled.json`
+still chooses the add-ons for the whole installation. The [data guide](../src/SimEngine.Game/data/README.md) describes how it works today.
 
 **A pack is a layer. A game is a stack of packs.** Scenarios and worlds
 disappear as separate concepts. A pack can add to, change or disable anything
@@ -69,7 +68,7 @@ Built-in packs live in `packs/` and installed ones in `mods/`. The format is the
 | `requires` | Packs that load below this one |
 | `playable` | Can be started. Default `false` |
 | `targets` | Makes this an add-on, offered when **any** listed pack is in the stack. A mod for `earth` therefore also fits `cold-war` |
-| `clear` | Drops everything inherited of a kind before this pack's own files load: `countries` (and all ownership) or only `ownership` |
+| `clear` | Drops everything inherited of a kind before this pack's own files load: `countries` (and all ownership), only `ownership`, or `universe` (and all bodies) |
 | `disable` | Drops single records: `{ "countries": ["ARG"] }`. Its provinces become unowned. Bodies and lanes are removed in `universe.json` instead |
 | `order` | Menu position |
 
@@ -140,8 +139,8 @@ province set to `null` becomes unowned.
 
 ### rules.json
 
-`core` must supply every rule. Others list only changes. Today's
-[defaults.json](../src/SimEngine.Game/data/packs/core/setup/defaults.json) splits up:
+`core` must supply every rule except the start date. Others list only changes. The old
+`defaults.json` was split up:
 
 | Field | Goes to |
 | --- | --- |

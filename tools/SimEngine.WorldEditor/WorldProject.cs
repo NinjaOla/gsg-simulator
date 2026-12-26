@@ -11,7 +11,8 @@ using SimEngine.State;
 namespace SimEngine.WorldEditor;
 
 public sealed record StateShape(uint Id, string Name, long Population, Geometry? Shape);
-public sealed record Nation(string Tag, string Name, uint Capital, ImmutableArray<uint> Owns);
+public sealed record Nation(string Tag, string Name, uint Capital, ImmutableArray<uint> Owns,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? TreasuryE2 = null);
 public sealed record SurfaceOverride(uint CellId, string? MaterialId, int? ElevationM);
 public sealed record Scenario(string Id, string Name, DateOnly StartDate, ImmutableArray<Nation> Countries,
     EnvironmentProfile? Environment)
@@ -71,31 +72,37 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
         if (id.Equals(source, StringComparison.OrdinalIgnoreCase) || asset.PackVersions.Any(p =>
             p.Split('@')[0].Equals(id, StringComparison.OrdinalIgnoreCase)))
             throw new InvalidDataException($"Choose a new ID for the copy of {source}.");
-        var states = ReadStates(WorldCatalog.ResolvePath(asset));
-        var countries = Read<CountryFile>(WorldCatalog.ResolveCountriesPath(asset));
+        var states = ReadStates(asset.MapPath);
+        var countries = asset.Countries.Select(c => new Nation(c.Tag, c.DisplayName, c.CapitalProvinceId.Value,
+            [.. c.OwnedProvinceIds.Select(p => p.Value)], c.TreasuryE2)).ToImmutableArray();
         var profile = asset.ReadEnvironment() is not { } original ? null : original with
         {
             WorldId = id,
             InitialClimate = null,
         };
-        if (source == "world_admin1" && profile is { GridColumns: null }) profile = profile with { GridColumns = 192 };
-        var universe = asset.UniversePath == null ? null : Game.Worlds.Universe.ReadFiles(asset.UniversePath);
         var last = states.Max(s => s.Id);
         // Scenario-targeted mods cannot be required by a new ID. Keep their resolved materials inline.
         var inherited = asset.MaterialFiles.Where(file => !asset.TargetedPacks.Contains(Path.GetFileName(Path.GetDirectoryName(file))!));
         var project = new WorldProject(1, id, asset.RadiusKm, checked(last + 1), states,
-            [new(id, $"{asset.DisplayName} - {id}", asset.DefaultStartDate,
-                countries.Countries, profile)])
+            [new(id, $"{asset.DisplayName} - {id}", asset.StartDate,
+                countries, profile)])
         {
             Source = source,
             PhysicalLand = asset.PhysicalLandPath == null ? null : Read<Geometry>(asset.PhysicalLandPath),
             Requires = [.. asset.PackVersions.Select(p => p.Split('@')[0]).Where(p => p != "core" && !asset.TargetedPacks.Contains(p))],
             InheritedMaterials = asset.MaterialFiles.Count == 0 ? null :
                 [.. inherited.SelectMany(file => EnvironmentProfile.ReadMaterials(file)).Select(m => m.Id)],
-            Universe = universe,
+            Universe = Copy(asset.UniverseFiles),
         };
         return Validate(project, source);
     }
+
+    /// <summary>The bodies without their files: the project has its own map and climate, which no longer fit the marine borders or physical weather.</summary>
+    private static UniverseFiles Copy(UniverseFiles files) => files with
+    {
+        Bodies = new(files.Bodies.ToDictionary(b => b.Key,
+            b => new BodySpec(b.Value.Name, b.Value.RadiusKm, b.Value.Gateway, b.Value.Look)), StringComparer.Ordinal),
+    };
 
     private static ImmutableArray<StateShape> ReadStates(string path)
     {
@@ -184,14 +191,20 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
     public static WorldProject Load(string path)
     {
         var project = Read<WorldProject>(path);
+        // Projects from before packs replaced scenarios and worlds.
+        project = project with
+        {
+            Source = project.Source == "world_admin1" ? "earth" : project.Source,
+            Requires = [.. project.Requires.Select(id => id == "test-worlds" ? "grid4" : id).Distinct()],
+        };
         if (project.Space is { ValueKind: not JsonValueKind.Null })
         {
-            var source = WorldCatalog.Browse().FirstOrDefault(a => a.WorldId == project.Source)?.UniversePath
+            var source = WorldCatalog.Browse().FirstOrDefault(a => a.WorldId == project.Source)
                 ?? throw new InvalidDataException($"{path}: the bodies of its source '{project.Source}' are not installed.");
             // The climate used to list the provinces of the other bodies.
             project = project with
             {
-                Universe = Game.Worlds.Universe.ReadFiles(source),
+                Universe = Copy(source.UniverseFiles),
                 Scenarios = [.. project.Scenarios.Select(s => s.Environment is not { } old ? s :
                     s with { Environment = old with { DisabledProvinces = [] } })],
             };
@@ -381,5 +394,3 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
             writer.WriteRawValue(new GeoJsonWriter().Write(value));
     }
 }
-
-internal sealed record CountryFile(ImmutableArray<Nation> Countries);

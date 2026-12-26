@@ -75,11 +75,11 @@ public sealed class MovementTests
     [Fact]
     public void FullWorldSeedsUnownedBodiesAndInstallsSeparateNetworks()
     {
-        var asset = Assert.IsType<WorldAssetInfo>(WorldCatalog.Find("world_admin1"));
-        var result = WorldCatalog.LoadWorld(asset, out var space);
-        Assert.NotNull(space);
+        var asset = Assert.IsType<WorldAssetInfo>(WorldCatalog.Find("earth"));
+        var result = WorldCatalog.LoadWorld(asset);
+        var space = asset.Universe;
         var state = WorldLoaders.LoadIntoState(result);
-        GameWorldSeeder.Seed(state, result, WorldCatalog.ResolveCountriesPath(asset));
+        GameWorldSeeder.Seed(state, result, asset);
         var definition = GameDefinition.CreateDefault(asset.WorldId, "dev", WorldCatalog.ComputeContentHash(asset));
         var engine = new SimulationEngine(new SimulationEngineOptions
         {
@@ -102,7 +102,7 @@ public sealed class MovementTests
     [Fact]
     public void FullWorldHasIsolatedSurfacesAndBidirectionalSpaceRoutes()
     {
-        var world = StaticWorld.Load("world_admin1");
+        var world = StaticWorld.Load("earth");
         var space = Assert.IsType<Universe>(world.Universe);
         var earth = space.Gateway("earth");
         var moon = space.Gateway("moon");

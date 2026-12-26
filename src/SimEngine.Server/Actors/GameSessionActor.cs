@@ -124,20 +124,9 @@ public sealed class GameSessionActor : ReceiveActor
         var asset = WorldCatalog.Find(msg.WorldId)
             ?? throw new ArgumentException($"Unknown world id '{msg.WorldId}'.", nameof(msg));
 
-        var worldPath = WorldCatalog.ResolvePath(asset);
-        var countriesPath = WorldCatalog.ResolveCountriesPath(asset);
-        if (!File.Exists(worldPath))
-        {
-            throw new FileNotFoundException($"World file for '{msg.WorldId}' not found.", worldPath);
-        }
-        if (!File.Exists(countriesPath))
-        {
-            throw new FileNotFoundException($"Countries file for '{msg.WorldId}' not found.", countriesPath);
-        }
-
-        var worldResult = WorldCatalog.LoadWorld(asset, out _);
+        var worldResult = WorldCatalog.LoadWorld(asset);
         var state = WorldLoaders.LoadIntoState(worldResult);
-        GameWorldSeeder.Seed(state, worldResult, countriesPath);
+        GameWorldSeeder.Seed(state, worldResult, asset);
         state.Metadata[WorldNameMetadataKey] = asset.DisplayName;
         state.Metadata[GameManifestMetadata.ScenarioIdKey] = msg.WorldId;
 

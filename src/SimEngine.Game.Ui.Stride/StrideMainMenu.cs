@@ -133,18 +133,8 @@ internal sealed class StrideMainMenu
 
     private void ShowSetup(bool host)
     {
-        GameSetup setup;
-        try
-        {
-            setup = GameSetup.Load();
-        }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
-        {
-            _message.Text = ex.Message;
-            return;
-        }
-
         Reset(LocalizationCatalog.Current.Format(host ? "ui.menu.host" : "ui.menu.single"), "Select the world or weather button to change it");
+        if (WorldCatalog.Problems.Count > 0) _message.Text = $"Left out: {string.Join(" ", WorldCatalog.Problems)}";
         var name = host ? Field("Player name", _name, 24) : null;
         var port = host ? Field("TCP port", ServerProcess.DefaultPort.ToString(CultureInfo.InvariantCulture), 5) : null;
         var world = Label($"World: {WorldCatalog.All[_world].DisplayName}", 21, Color.White);
@@ -152,7 +142,7 @@ internal sealed class StrideMainMenu
         void ShowWeather() => weather.Text = !WorldCatalog.All[_world].SupportsPhysicalWeather ? "Weather: only one model for this world" :
             _physicalWeather ? "Weather: simulated every hour, with maps" : "Weather: regional";
         ShowWeather();
-        string DefaultDate() => (WorldCatalog.All[_world].StartDate ?? setup.StartDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        string DefaultDate() => WorldCatalog.All[_world].StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         EditText? dateField = null;
         AddButton(world, () =>
         {

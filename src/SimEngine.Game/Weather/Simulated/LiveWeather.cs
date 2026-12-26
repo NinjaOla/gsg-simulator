@@ -99,8 +99,8 @@ public sealed class LiveWeather : IDisposable
 
     private void Create(EnvironmentMap map, DateOnly start, ulong seed)
     {
-        if (map.WorldId != "world_admin1" || map.WeatherCells.IsEmpty || map.Bodies.Length != 1)
-            throw new InvalidDataException("The physical weather simulation only knows Earth.");
+        if (map.WeatherCells.IsEmpty || map.Bodies.Length != 1)
+            throw new InvalidDataException("The physical weather simulation needs a climate with one global grid.");
         if (map.Layers.Count != 0)
             throw new InvalidDataException("The physical weather simulation cannot be combined with climate layers from mods.");
         if (SphereGrid.Finer != 1)

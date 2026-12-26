@@ -77,7 +77,7 @@ Deleting a backup leaves the main project untouched. Later edits can create
 a fresh backup. Installed scenarios cannot be deleted here.
 
 For installed content choose **World → Browse installed scenarios**. Search
-by name or ID, or use **Previous / Next** to select `grid4` or `world_admin1`.
+by name or ID, or use **Previous / Next** to select `grid4` or `earth`.
 Choose an unused ID and **Create editable copy** to save and open a new project
 beside the current one. Installed files are unchanged, and mods targeting only
 the original scenario are not required by the copy. **Save as** and CLI `fork`
@@ -295,8 +295,8 @@ multiple independent storm basins need model support, not just new labels.
 
 | Starting point | Use in the editor |
 | --- | --- |
-| [Grid 4](../src/SimEngine.Game/data/packs/test-worlds/worlds/grid4/) | First import/export fixture. Preserve the four province IDs, shared edges, population and scenario ownership, including unowned land. |
-| [Climate and Valleys fixtures](../tests/Fixtures/packs/test-worlds/scenarios/) | Small worked examples for normals, stations, carbon, glaciation and local spreading effects. Keep these as fixtures, not new shipped scenarios. |
+| [Grid 4](../src/SimEngine.Game/data/packs/grid4/) | First import/export fixture. Preserve the four province IDs, shared edges, population and scenario ownership, including unowned land. |
+| [Climate and Valleys fixtures](../tests/Fixtures/packs/) | Small worked examples for normals, stations, carbon, glaciation and local spreading effects. Keep these as fixtures, not new shipped scenarios. |
 | [Modern World](../src/SimEngine.Game/data/README.md#earth-climate) | Fork 4,596 provinces and the 192 by 94 Gaussian grid, including ocean cells, monthly normals, stations and existing IDs. Preserve the original grid spacing, data credits and source precision. |
 | [WorldGen](../tools/SimEngine.WorldGen/Program.cs) and [world_climate.py](../tools/world_climate.py) | Keep as offline Earth importers. Use the checked-in outputs without downloads. Reuse the equal-area intersection, date-line, classification and wind rules as reference cases for the general compiler. |
 | [Stride globe](../src/SimEngine.Game.Ui.Stride/) | Extract projection, orbit, picking, borders and overlay drawing into shared presentation code. Keep game menus, session connections and commands out of the editor. |
@@ -318,31 +318,34 @@ not a second game format. For example, two scenarios can share the same map
 but have different ownership and environmental effects:
 
 ```text
-mods/archipelago/
+mods/archipelago/                  the shared map
   pack.json
-  worlds/globe/world.json
-  worlds/globe/states.geojson
-  scenarios/settlement/scenario.json
-  scenarios/settlement/countries.json
-  scenarios/settlement/environment.json
-  scenarios/winter/scenario.json
-  scenarios/winter/countries.json
-  scenarios/winter/environment.json
+  universe.json
+  bodies/globe/body.json
+  bodies/globe/provinces.geojson
+mods/settlement/                   playable, requires archipelago
+  pack.json
+  rules.json                       start date
+  ownership.json
+  countries/ISL.json
+  bodies/globe/body.json           names the climate
+  bodies/globe/climate.json
+mods/winter/                       the same files as settlement
 ```
 
-Each environment `worldId` must match its **scenario** ID. Population is
-currently on the shared map, not in the countries file. Warn when changing
+A scenario with the same ID as the project goes into the map pack itself, so a project
+with one scenario gives one pack. All exported packs must be installed together. Population is
+currently on the shared map, not in the country files. Warn when changing
 it affects multiple scenarios. Enable scenario-specific population only
 after adding an explicit seeding override.
 
 Four runtime contracts matter when extending the editor:
 
-1. **Planet size.** `radiusKm` is optional in the strict
-   [map manifest](../src/SimEngine.Game/Worlds/ContentPacks.cs). Existing
-   maps keep 6,371 km. The same radius drives engine-owned
+1. **Planet size.** `radiusKm` is set in
+   [body.json](../src/SimEngine.Game/data/README.md#bodies). The same radius drives engine-owned
    [surface distances](../src/SimEngine/State/Pathfinding/FixedPointGeo.cs),
    movement and pathfinding estimates. Reloading a game uses the same
-   hashed map manifest. Camera zoom is independent of physical radius.
+   hashed value. Camera zoom is independent of physical radius.
 2. **Grid display.** `gridColumns` opts into a global grid. `EnvironmentMap`
    reads the centers in ascending cell-ID order, west to east with longitude
    wrap and rows north to south. Midpoint latitude boundaries support both

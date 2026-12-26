@@ -34,8 +34,14 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
             var manifest = Path.Combine(pack.Root, "pack.json");
             foreach (var kind in pack.Manifest.Clear ?? [])
             {
-                if (kind is not ("countries" or "ownership"))
-                    throw new InvalidDataException($"{manifest}: cannot clear '{kind}'. Use countries or ownership.");
+                if (kind is not ("countries" or "ownership" or "universe"))
+                    throw new InvalidDataException($"{manifest}: cannot clear '{kind}'. Use countries, ownership or universe.");
+                if (kind == "universe")
+                {
+                    universe = new LayeredRecord();
+                    bodies.Clear();
+                    continue;
+                }
                 owners.Clear();
                 if (kind == "countries") countries.Clear();
             }
@@ -55,14 +61,14 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
                 AddBodies(universe, changes, universeFile);
                 universe.Merge(changes, universeFile);
             }
-            foreach (var folder in ContentPacks.Directories(Path.Combine(pack.Root, "bodies")))
+            foreach (var folder in PackFiles.Directories(Path.Combine(pack.Root, "bodies")))
             {
-                if (!Directory.EnumerateFileSystemEntries(folder).Any()) continue;
+                if (PackFiles.IsEmpty(folder)) continue;
                 var file = Path.Combine(folder, "body.json");
                 if (!File.Exists(file)) throw new InvalidDataException($"{folder}: body.json is missing.");
                 Merge(bodies, Path.GetFileName(folder), file);
             }
-            foreach (var file in Files(Path.Combine(pack.Root, "countries")))
+            foreach (var file in PackFiles.Json(Path.Combine(pack.Root, "countries")))
             {
                 var tag = Path.GetFileNameWithoutExtension(file);
                 if (knownTags.FirstOrDefault(t => t != tag && t.Equals(tag, StringComparison.OrdinalIgnoreCase)) is { } similar)
@@ -113,7 +119,7 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
 
     private static void Merge(SortedDictionary<string, LayeredRecord> records, string id, string file)
     {
-        if (!records.TryGetValue(ContentPacks.Identifier(id), out var record)) records.Add(id, record = new LayeredRecord());
+        if (!records.TryGetValue(PackFiles.Identifier(id), out var record)) records.Add(id, record = new LayeredRecord());
         record.Merge(LayeredRecord.ReadObject(file), file);
     }
 
@@ -147,7 +153,7 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
 
             // A path is relative to the file that wrote it, which can be in another pack than the rest of the body.
             string? Asset(string? path, string field) =>
-                path == null ? null : ContentPacks.Asset(Path.GetDirectoryName(record.FileOf(field))!, path);
+                path == null ? null : PackFiles.Asset(Path.GetDirectoryName(record.FileOf(field))!, path);
         }
         return Worlds.Universe.Check(universe.Build(LayerJson.Default.UniverseSpec), defined, universe.FileOf(null),
             id => bodies[id].FileOf(null));
@@ -161,12 +167,9 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
     {
         foreach (var path in Directory.EnumerateFiles(root, "*.json").Where(p => !KnownFiles.Contains(Path.GetFileName(p)))
             .Concat(Directory.EnumerateDirectories(root).Where(p => !Path.GetFileName(p).StartsWith('.') &&
-                !KnownFolders.Contains(Path.GetFileName(p)) && Directory.EnumerateFileSystemEntries(p).Any()))
+                !KnownFolders.Contains(Path.GetFileName(p)) && !PackFiles.IsEmpty(p)))
             .Order(StringComparer.Ordinal))
             throw new InvalidDataException($"{path}: not part of a pack. Files: {string.Join(", ", KnownFiles)}. " +
                 $"Folders: {string.Join(", ", KnownFolders)}.");
     }
-
-    private static IEnumerable<string> Files(string folder) => Directory.Exists(folder)
-        ? Directory.EnumerateFiles(folder, "*.json").Order(StringComparer.Ordinal) : [];
 }

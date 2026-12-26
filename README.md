@@ -169,13 +169,13 @@ measured in the [WeatherSim README](tools/WeatherSim/README.md#on-the-graphics-c
 
 ## Worlds and saves
 
-The [data guide](src/SimEngine.Game/data/README.md) lists the four shipped worlds, starting
+The [data guide](src/SimEngine.Game/data/README.md) lists the shipped packs, starting
 values, country definitions and marine data. Edit
-[`defaults.json`](src/SimEngine.Game/data/packs/core/setup/defaults.json) and rebuild to change
+[`rules.json`](src/SimEngine.Game/data/packs/core/rules.json) and rebuild to change
 new-game defaults. Both clients let the host override the starting date.
 
 Clients load static content locally. The server checks a hash of the chosen
-province file, country file, setup defaults and content version when a player
+packs when a player
 joins. The marine overlay is visual only and does not affect the hash.
 
 Saves use `SimulationEngine.Save()` and `Load()`. They preserve simulation

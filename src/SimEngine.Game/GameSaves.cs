@@ -49,7 +49,7 @@ public static class GameSaves
         entries.TryGetValue(GameManifestMetadata.ContentHashKey, out var contentHash);
         if (entries.TryGetValue(GameManifestMetadata.PacksKey, out var packs) &&
             (Worlds.WorldCatalog.Find(scenarioId) is not { } installed || string.Join(',', installed.PackVersions) != packs))
-            throw new InvalidDataException($"Save requires scenario '{scenarioId}' with packs: {packs}.");
+            throw new InvalidDataException($"Save requires the pack '{scenarioId}' with packs: {packs}.");
         if (!string.IsNullOrWhiteSpace(contentHash) && contentHash != LegacyContentHash
             && Worlds.WorldCatalog.Find(scenarioId) is { } world
             && contentHash != Worlds.WorldCatalog.ComputeContentHash(world))

@@ -1,9 +1,10 @@
 using System.Diagnostics;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using SimEngine.Telemetry;
 
-// Offline content-pipeline tool. Generates a multi-country world asset
-// (province GeoJSON + country ownership) from public-domain Natural Earth
+// Offline content-pipeline tool. Generates the map and countries of a pack
+// (provinces.geojson, ownership.json and countries/) from public-domain Natural Earth
 // admin-1 data. It streams the upstream file with System.Text.Json so the
 // ~100 MB 10m dataset parses quickly, unlike PowerShell's ConvertFrom-Json.
 //
@@ -11,8 +12,8 @@ using SimEngine.Telemetry;
 //   dotnet run --project tools/SimEngine.WorldGen -- <outputDir> [sourceFile]
 //   dotnet run --project tools/SimEngine.WorldGen -- --all <outputDir> [sourceFile]
 //
-// Without --all it emits the curated "europe_west_admin1" subset. With --all it
-// emits "world_admin1" containing every country present in the source, deriving
+// Without --all it emits a curated subset of Western Europe. With --all it
+// emits every country present in the source, as in the earth pack, deriving
 // each country's display name from the Natural Earth `admin` property.
 //
 // If <sourceFile> is omitted it defaults to ne_10m_admin_1_states_provinces.geojson
@@ -40,7 +41,7 @@ foreach (var arg in args)
     }
 }
 
-var worldId = allCountries ? "world_admin1" : "europe_west_admin1";
+var readable = new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
 // Germany + immediate neighbors, keyed by Natural Earth adm0_a3, insertion-ordered.
 // Used only for the curated (non --all) subset.
@@ -151,7 +152,7 @@ if (selected.Count == 0)
     return 1;
 }
 
-var geoJsonPath = Path.Combine(outputDir, $"{worldId}.geojson");
+var geoJsonPath = Path.Combine(outputDir, "provinces.geojson");
 await using (var geoStream = File.Create(geoJsonPath))
 await using (var writer = new Utf8JsonWriter(geoStream))
 {
@@ -181,44 +182,36 @@ await using (var writer = new Utf8JsonWriter(geoStream))
     writer.WriteEndObject();
 }
 
-var countriesPath = Path.Combine(outputDir, $"{worldId}.countries.json");
-await using (var countryStream = File.Create(countriesPath))
-await using (var writer = new Utf8JsonWriter(countryStream, new JsonWriterOptions { Indented = true }))
+var countriesDir = Path.Combine(outputDir, "countries");
+Directory.CreateDirectory(countriesDir);
+var owners = new SortedDictionary<int, string>();
+foreach (var code in countryOrder)
 {
-    writer.WriteStartObject();
-    writer.WriteStartArray("countries");
-    foreach (var code in countryOrder)
+    var owns = selected
+        .Where(f => string.Equals(f.Adm0A3, code, StringComparison.Ordinal))
+        .Select(f => f.ProvinceId)
+        .ToArray();
+    if (owns.Length == 0)
     {
-        var name = countryDisplayNames[code];
-        var owns = selected
-            .Where(f => string.Equals(f.Adm0A3, code, StringComparison.Ordinal))
-            .Select(f => f.ProvinceId)
-            .OrderBy(id => id)
-            .ToArray();
-        if (owns.Length == 0)
-        {
-            continue;
-        }
-
-        writer.WriteStartObject();
-        writer.WriteString("tag", code);
-        writer.WriteString("name", name);
-        // Heuristic: no city-point join, so the capital defaults to the
-        // country's lowest owned province_id. Documented in src/SimEngine.Game/data/README.md.
-        writer.WriteNumber("capital", owns[0]);
-        writer.WriteStartArray("owns");
-        foreach (var id in owns)
-        {
-            writer.WriteNumberValue(id);
-        }
-        writer.WriteEndArray();
-        writer.WriteEndObject();
+        continue;
     }
-    writer.WriteEndArray();
-    writer.WriteEndObject();
+
+    foreach (var id in owns)
+    {
+        owners.Add(id, code);
+    }
+
+    // Heuristic: no city-point join, so the capital defaults to the
+    // country's lowest owned province_id. Documented in src/SimEngine.Game/data/README.md.
+    await File.WriteAllTextAsync(Path.Combine(countriesDir, $"{code}.json"),
+        $$"""{ "name": {{JsonSerializer.Serialize(countryDisplayNames[code], readable)}}, "capital": {{owns.Min()}} }""" + "\n").ConfigureAwait(false);
 }
 
-Console.WriteLine($"Wrote {geoJsonPath} and {countriesPath}.");
+var ownershipPath = Path.Combine(outputDir, "ownership.json");
+await File.WriteAllTextAsync(ownershipPath,
+    "{\n" + string.Join(",\n", owners.Select(o => $"  \"{o.Key}\": \"{o.Value}\"")) + "\n}\n").ConfigureAwait(false);
+
+Console.WriteLine($"Wrote {geoJsonPath}, {ownershipPath} and {countriesDir}.");
 return 0;
 
 internal sealed class SelectedFeature(

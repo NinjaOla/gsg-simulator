@@ -1,4 +1,4 @@
-"""Offline builder for the world_admin1 environment. See src/SimEngine.Game/data/README.md."""
+"""Offline builder for the climate of the earth pack. See src/SimEngine.Game/data/README.md."""
 
 from argparse import ArgumentParser
 from collections import Counter, defaultdict
@@ -14,7 +14,7 @@ from shapely.geometry import shape
 
 
 ROOT = Path(__file__).resolve().parents[1] / "src" / "SimEngine.Game" / "data"
-WORLD = ROOT / "packs/earth/worlds/world_admin1"
+WORLD = ROOT / "packs/earth/bodies/earth"
 SOURCE = "https://psl.noaa.gov/thredds/fileServer/Datasets/ncep.reanalysis.derived/surface_gauss/"
 RADIUS_M = 6_371_000
 MONTH_DAYS = [31, 28 + 7 / 30, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
@@ -80,7 +80,7 @@ def equal_area(points):
 
 
 def intersections(latitudes, longitudes, planetary=False):
-    features = json.loads((WORLD / "states/world_admin1.geojson").read_bytes())["features"]
+    features = json.loads((WORLD / "provinces.geojson").read_bytes())["features"]
     ids, parts = [], []
     louisiana = next(f["properties"]["province_id"] for f in features if f["properties"]["iso_3166_2"] == "US-LA")
     for feature in features:
@@ -239,11 +239,11 @@ def build(directory, planetary_output=None, overrides=None):
             cell["upwind"] = upwind
     if not stations.keys() <= cells.keys():
         raise ValueError("Station outside mapped cells")
-    profile = dict(version=1, worldId="world_admin1", stations=sorted(stations),
+    profile = dict(version=1, gridColumns=len(lon), normalsPeriod="1981-2010", stations=sorted(stations),
                    layers=[], bindings=[], normals=normals, cells=list(cells.values()))
-    output = planetary_output or WORLD / "environment/world_admin1.json"
+    output = planetary_output or WORLD / "climate.json"
     if planetary:
-        profile.update(version=2, worldId="earth-planetary", gridColumns=len(lon), planet={},
+        profile.update(version=2, worldId="earth-planetary", planet={},
                        simulation=dict(climateBaseline=False, physicsFirst=True),
                        materials=[
                            dict(id="land", labelKey="material.land", albedo=0.25, heatCapacityJm2K=2500000,

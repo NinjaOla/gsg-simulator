@@ -1,5 +1,4 @@
 using System.Globalization;
-using SimEngine.Game.Seeding;
 using SimEngine.Game.Worlds;
 using Spectre.Console;
 
@@ -11,39 +10,18 @@ internal sealed record NewGameOptions(WorldAssetInfo World, DateTimeOffset Start
 /// <summary>Prompts for world, weather model, start date, and seed.</summary>
 internal static class NewGamePrompt
 {
-    /// <summary>Returns <c>null</c> (after telling the player) if the world's files are missing.</summary>
-    public static NewGameOptions? Run()
+    public static NewGameOptions Run()
     {
+        foreach (var problem in WorldCatalog.Problems)
+        {
+            AnsiConsole.MarkupLine($"[yellow]Left out:[/] {Markup.Escape(problem)}");
+        }
+
         var world = AnsiConsole.Prompt(
             new SelectionPrompt<WorldAssetInfo>()
                 .Title("Select a world:")
                 .UseConverter(w => w.DisplayName)
                 .AddChoices(WorldCatalog.All));
-
-        var worldPath = WorldCatalog.ResolvePath(world);
-        var countriesPath = WorldCatalog.ResolveCountriesPath(world);
-        if (!File.Exists(worldPath))
-        {
-            MainMenu.ShowNotice($"[red]World file not found:[/] {Markup.Escape(worldPath)}");
-            return null;
-        }
-
-        if (!File.Exists(countriesPath))
-        {
-            MainMenu.ShowNotice($"[red]Countries file not found:[/] {Markup.Escape(countriesPath)}");
-            return null;
-        }
-
-        GameSetup setup;
-        try
-        {
-            setup = GameSetup.Load();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            MainMenu.ShowNotice($"[red]Could not load game setup:[/] {Markup.Escape(ex.Message)}");
-            return null;
-        }
 
         var physicalWeather = world.SupportsPhysicalWeather && AnsiConsole.Prompt(
             new SelectionPrompt<bool>()
@@ -59,7 +37,7 @@ internal static class NewGamePrompt
 
         var startDateStr = AnsiConsole.Prompt(
             new TextPrompt<string>("Start date [dim](yyyy-MM-dd)[/]:")
-                .DefaultValue((world.StartDate ?? setup.StartDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
+                .DefaultValue(world.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
                 .Validate(s =>
                     DateTimeOffset.TryParseExact(s, "yyyy-MM-dd",
                         CultureInfo.InvariantCulture, DateTimeStyles.None, out _)

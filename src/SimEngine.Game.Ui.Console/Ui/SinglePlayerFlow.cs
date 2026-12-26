@@ -20,10 +20,6 @@ public static class SinglePlayerFlow
         AnsiConsole.WriteLine();
 
         var options = NewGamePrompt.Run();
-        if (options is null)
-        {
-            return null;
-        }
 
         var quickStart = AnsiConsole.Prompt(
             new SelectionPrompt<bool>()

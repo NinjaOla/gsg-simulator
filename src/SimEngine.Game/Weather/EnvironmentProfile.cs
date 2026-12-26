@@ -107,9 +107,17 @@ public sealed record SimulationSettings
     public bool PhysicsFirst { get; init; }
 }
 
+/// <param name="WorldId">The game this climate is used in. Installed packs do not need it in the file: the ID of the playable pack is used.</param>
 public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableArray<NormalSeries> Normals,
     ImmutableArray<ClimateCell> Cells, ImmutableArray<EnvironmentLayer> Layers, ImmutableArray<InputBinding> Bindings)
 {
+    [JsonConstructor]
+    internal EnvironmentProfile(int version, ImmutableArray<NormalSeries> normals, ImmutableArray<ClimateCell> cells,
+        ImmutableArray<EnvironmentLayer> layers, ImmutableArray<InputBinding> bindings, string worldId = "")
+        : this(version, worldId, normals, cells, layers, bindings)
+    {
+    }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PlanetSettings? Planet { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -117,6 +125,9 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
     public ImmutableArray<uint> Stations { get; init; } = [];
     public ImmutableArray<uint> DisabledProvinces { get; init; } = [];
     public int? GridColumns { get; init; }
+    /// <summary>The years the normals describe, for display.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? NormalsPeriod { get; init; }
     public SimulationSettings Simulation { get; init; } = new();
     public ImmutableArray<AirCrossing> Crossings { get; init; } = [];
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -227,8 +238,9 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
         }
         try
         {
-            return document.Deserialize<EnvironmentProfile>(Json)
+            var profile = document.Deserialize<EnvironmentProfile>(Json)
                 ?? throw new InvalidDataException("Empty profile.");
+            return profile.WorldId.Length > 0 ? profile : profile with { WorldId = Path.GetFileNameWithoutExtension(path) };
         }
         catch (JsonException e)
         {
@@ -316,6 +328,7 @@ public sealed class EnvironmentMap
     public ImmutableArray<AirCrossing> Crossings { get; }
     public ClimateCell Cell(uint cellId) => Cells[cellId];
     public string WorldId { get; }
+    public string? NormalsPeriod { get; }
     public ImmutableArray<uint> Stations { get; }
     public ImmutableArray<uint> WeatherCells { get; }
     private readonly double[] _southwardEdges = [];
@@ -375,14 +388,12 @@ public sealed class EnvironmentMap
                 (planetary ? edge.CrestM is >= 0 and <= 9000 && edge.LiftMetres == 0 : edge.CrestM == null) &&
                 edges.Add((Math.Min(edge.A, edge.B), Math.Max(edge.A, edge.B))), $"crossing {edge}");
         }
-        var earth = !planetary && WorldId == "world_admin1";
-        _columns = earth ? 192 : profile.GridColumns ?? 0;
-        Require(profile.GridColumns is null or >= 3 && (!earth || profile.GridColumns is null or 192), "gridColumns");
+        NormalsPeriod = profile.NormalsPeriod;
+        _columns = profile.GridColumns ?? 0;
+        Require(profile.GridColumns is null or >= 3, "gridColumns");
         WeatherCells = _columns > 0 ? [.. Cells.Keys.Order()] : [];
         if (!WeatherCells.IsEmpty)
         {
-            Require(!earth || WeatherCells.Length == 94 * _columns && WeatherCells.Select((id, i) =>
-                id == 100_000 + i / _columns * 1_000 + i % _columns).All(valid => valid), "Earth grid");
             Require(WeatherCells.Length % _columns == 0 && WeatherCells.Length <= 65_536, "grid size");
             var first = Cells[WeatherCells[0]];
             _firstLongitude = first.LongitudeE6 / 1e6;

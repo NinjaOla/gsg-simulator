@@ -1,6 +1,0 @@
-{
-  "provinces": "states/world_admin1.geojson",
-  "universe": "universe.json",
-  "environment": "environment/world_admin1.json",
-  "marine": "marineregions/world_eez.geojson"
-}

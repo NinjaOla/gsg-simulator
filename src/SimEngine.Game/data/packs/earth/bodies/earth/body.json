@@ -1,0 +1,4 @@
+{
+  "name": "Earth", "radiusKm": 6371, "gateway": 4388,
+  "provinces": "provinces.geojson", "climate": "climate.json", "marine": "marine.geojson", "physicalWeather": true
+}

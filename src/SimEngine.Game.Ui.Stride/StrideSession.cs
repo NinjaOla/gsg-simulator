@@ -123,14 +123,14 @@ internal sealed class StrideSession(ILoggerFactory? loggerFactory) : IAsyncDispo
             {
                 Name = $"{setup.PlayerName}'s game",
                 WorldId = asset.WorldId,
-                StartDate = new DateTimeOffset((setup.StartDate ?? asset.StartDate ?? GameSetup.Load().StartDate).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
+                StartDate = new DateTimeOffset((setup.StartDate ?? asset.StartDate).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
                 Seed = setup.Seed == 0 ? (ulong)DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() : setup.Seed,
                 PhysicalWeather = setup.PhysicalWeather && asset.SupportsPhysicalWeather,
             }, ct);
             joined = await client.JoinGameAsync(listing.SessionId, world.ContentHash, ct);
             _subscription = await joined.SubscribeAsync(ct);
             Session = joined;
-            MapPath = WorldCatalog.ResolvePath(asset);
+            MapPath = asset.MapPath;
             PhysicalLandPath = asset.PhysicalLandPath;
             Universe = world.Universe;
             ClimateMap = world.Environment;

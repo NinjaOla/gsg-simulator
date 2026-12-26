@@ -144,8 +144,8 @@ void Start(Scene rootScene)
         page.RootElement = gameHud;
         overlay.VerticalAlignment = VerticalAlignment.Top;
         var path = selection.ResolvePath();
-        var asset = WorldCatalog.All.FirstOrDefault(a => WorldCatalog.ResolvePath(a) == Path.GetFullPath(path));
-        StartGameScene(path, asset is null ? null : Universe.Load(asset));
+        var asset = WorldCatalog.All.FirstOrDefault(a => a.MapPath == Path.GetFullPath(path));
+        StartGameScene(path, asset?.Universe);
     }
 
     void BeginSession(SessionSetup options)
@@ -603,7 +603,7 @@ void StartGameScene(string geoJsonPath, Universe? universe)
 internal sealed class GeoJsonSelection
 {
     public bool IsPreview => !string.IsNullOrWhiteSpace(customPath);
-    public string WorldId => useFullWorld ? "world_admin1" : "grid4";
+    public string WorldId => useFullWorld ? "earth" : "grid4";
 
     private readonly string? customPath;
     private readonly bool useFullWorld;

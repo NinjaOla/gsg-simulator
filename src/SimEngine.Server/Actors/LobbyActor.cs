@@ -1,4 +1,5 @@
 using Akka.Actor;
+using Akka.Event;
 using SimEngine.Contracts;
 using SimEngine.Game.Worlds;
 
@@ -29,6 +30,8 @@ public sealed class LobbyActor : ReceiveActor
         ArgumentNullException.ThrowIfNull(sessions);
         _sessions = sessions;
         _alwaysPhysicalWeather = alwaysPhysicalWeather;
+        foreach (var problem in WorldCatalog.Problems)
+            Context.GetLogger().Warning("Pack left out: {0}", problem);
 
         Receive<LobbyProtocol.CreateGame>(CreateGame);
         Receive<LobbyProtocol.CreateGameFromSave>(CreateGameFromSave);

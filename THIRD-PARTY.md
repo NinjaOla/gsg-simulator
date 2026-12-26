@@ -22,8 +22,8 @@ Put these lines in the credits screen of anything we release that uses the data.
 | What | Where in the repository | Source | Licence | We must |
 | --- | --- | --- | --- | --- |
 | Country and state borders | `src/SimEngine.Game/data/packs/earth/`, `tests/Fixtures/` | [Natural Earth](https://www.naturalearthdata.com/) | Public domain | Nothing |
-| Sea zones (EEZ) | `.../world_admin1/marineregions/world_eez.geojson` | [Marine Regions](https://www.marineregions.org/disclaimer.php) | CC BY from version 11 (2019). **Check:** our version is not recorded | Credit. Not for legal or navigational use |
-| Climate normals and surface height | `.../world_admin1/` | [NOAA PSL](https://psl.noaa.gov/), NCEP/NCAR Reanalysis 1 | **Check** | Credit, as they ask |
+| Sea zones (EEZ) | `.../packs/earth/bodies/earth/marine.geojson` | [Marine Regions](https://www.marineregions.org/disclaimer.php) | CC BY from version 11 (2019). **Check:** our version is not recorded | Credit. Not for legal or navigational use |
+| Climate normals and surface height | `.../packs/earth/bodies/earth/climate.json` | [NOAA PSL](https://psl.noaa.gov/), NCEP/NCAR Reanalysis 1 | **Check** | Credit, as they ask |
 | Land mask, heights | `tools/WeatherSim/src/WeatherSim.Core/Data/earth.bin.gz` | NOAA GLOBE, ETOPO, ETOPO1 | **Check.** Fetched through `global-land-mask`, matplotlib basemap and fatiando-data | |
 | Plate edges | `.../WeatherSim.Core/Data/plates.csv` | Bird (2003), converted by Nordpil | ODC Attribution | Credit |
 | Earthquakes | `.../WeatherSim.Core/Data/zones.csv` | US Geological Survey | **Check** | |

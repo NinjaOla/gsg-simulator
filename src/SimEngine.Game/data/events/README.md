@@ -1,6 +1,6 @@
 # Narrative event packs
 
-Put `.json` files directly in a [pack or scenario](../README.md#making-a-mod)'s
+Put `.json` files directly in a [pack](../README.md#making-a-mod)'s
 `events/` folder. Files load in ordinal filename order within each layer.
 Remove obsolete copies from the output before starting a new game.
 All participants need identical files; event packs are part of the world hash.

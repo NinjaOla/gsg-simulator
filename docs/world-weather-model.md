@@ -29,7 +29,7 @@ only the comparison needs switching off. Retain terrain for offline experiments.
 ### Optional: the WeatherSim engine
 
 The feature `weathersim` in a game's definition replaces the normals model on
-`world_admin1`. It is chosen in `CreateGameRequest.PhysicalWeather` and kept in saves.
+the `earth` pack. It is chosen in `CreateGameRequest.PhysicalWeather` and kept in saves.
 
 - [LiveWeather](../src/SimEngine.Game/Weather/Simulated/LiveWeather.cs) owns the running
   simulation. `LiveWeatherSystem` advances it every hour. It starts from the shipped

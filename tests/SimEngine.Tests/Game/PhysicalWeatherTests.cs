@@ -16,16 +16,16 @@ namespace SimEngine.Tests.Game;
 public sealed class PhysicalWeatherTests
 {
     private static readonly DateTimeOffset Start = new(2024, 7, 1, 0, 0, 0, TimeSpan.Zero);
-    private static readonly WorldAssetInfo Earth = WorldCatalog.Find("world_admin1")!;
+    private static readonly WorldAssetInfo Earth = WorldCatalog.Find("earth")!;
 
     private static GameDefinition Define(bool physical) => GameDefinition.CreateDefault(Earth.WorldId, "test",
         WorldCatalog.ComputeContentHash(Earth), Earth.FeaturesFor(physical));
 
     private static SimulationEngine Create(ulong seed = 42, bool physical = true, DateTimeOffset? start = null)
     {
-        var world = WorldCatalog.LoadWorld(Earth, out _);
+        var world = WorldCatalog.LoadWorld(Earth);
         var state = WorldLoaders.LoadIntoState(world);
-        GameWorldSeeder.Seed(state, world, WorldCatalog.ResolveCountriesPath(Earth));
+        GameWorldSeeder.Seed(state, world, Earth);
         var definition = Define(physical);
         return new(new()
         {

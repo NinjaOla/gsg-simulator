@@ -3,6 +3,7 @@ using System.Globalization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using SimEngine.Game.Weather;
+using SimEngine.Game.Worlds;
 
 namespace SimEngine.Game.Ui.Console;
 
@@ -26,8 +27,7 @@ internal static partial class WeatherProbe
             from == null && start > new DateOnly(2023, 12, 31))
             throw new InvalidDataException("Start must precede the first report day; DailyThrough must be >= DailyFrom and before 9999-12-31.");
         var path = config["Profile"];
-        var profile = EnvironmentProfile.Read(path ?? Path.Combine(AppContext.BaseDirectory, "Worlds", "packs", "earth",
-            "worlds", "world_admin1", "environment", "world_admin1.json"));
+        var profile = path != null ? EnvironmentProfile.Read(path) : WorldCatalog.Find("earth")!.ReadEnvironment()!;
         var flow = config["AirFlow"]?.Trim().ToLowerInvariant() ?? "control";
         if (flow is not ("control" or "directional" or "moving" or "faces" or "four-hour" or "saturation" or "moist-ascent"))
             throw new InvalidDataException("WeatherProbe__AirFlow requires control, directional, moving, faces, four-hour, saturation or moist-ascent.");

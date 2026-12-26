@@ -95,7 +95,7 @@ internal sealed class ClimateOverlay(GraphicsDevice device, ModelComponent earth
         {
             local = $"\nCell {map.WeatherCells[i]} daily mean {grid.TemperatureC10[i] / 10m:F1} C   precipitation {grid.PrecipitationMm10[i] / 10m:F1} mm";
         }
-        var period = map.WorldId == "world_admin1" ? " (1981-2010)" : "";
+        var period = map.NormalsPeriod is { } years ? $" ({years})" : "";
         return $"\n{label}\n" +
             $"{date:MMM} normal{period}: {normal.TemperatureC10 / 10m:F1} C   {normal.PrecipitationMm10 / 10m:F1} mm" + local;
     }

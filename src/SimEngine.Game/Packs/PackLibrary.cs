@@ -23,6 +23,7 @@ internal sealed record InstalledPack(string Root, PackManifest Manifest)
 [JsonSerializable(typeof(BodySpec))]
 [JsonSerializable(typeof(CountrySpec))]
 [JsonSerializable(typeof(GameRules))]
+[JsonSerializable(typeof(string[]))]
 internal sealed partial class LayerJson : JsonSerializerContext;
 
 /// <summary>Every pack on disk. A broken one is reported and does not hide the others.</summary>
@@ -35,26 +36,28 @@ internal sealed class PackLibrary
     public IReadOnlyDictionary<string, InstalledPack> Packs => _packs;
     public IReadOnlyList<(string Folder, string Error)> Broken => _broken;
 
-    public static PackLibrary Scan(string root)
+    /// <param name="staged">Pack folders outside <paramref name="root"/>. They replace an installed pack with the same ID and must be valid.</param>
+    public static PackLibrary Scan(string root, params IReadOnlyList<string> staged)
     {
         var library = new PackLibrary();
-        foreach (var folder in ContentPacks.Directories(Path.Combine(root, "packs"))
-            .Concat(ContentPacks.Directories(Path.Combine(root, "mods"))))
+        var replaced = staged.Select(Path.GetFileName).ToHashSet(StringComparer.Ordinal);
+        foreach (var folder in staged.Concat(PackFiles.Directories(Path.Combine(root, "packs"))
+            .Concat(PackFiles.Directories(Path.Combine(root, "mods"))).Where(f => !replaced.Contains(Path.GetFileName(f)))))
         {
-            // Incremental builds can leave empty directories for removed packs.
-            if (!Directory.EnumerateFileSystemEntries(folder).Any()) continue;
+            if (Directory.Exists(folder) && PackFiles.IsEmpty(folder)) continue;
             try
             {
                 var path = Path.Combine(folder, "pack.json");
-                var manifest = ContentPacks.Read(path, LayerJson.Default.PackManifest);
-                if (ContentPacks.Identifier(manifest.Id) != Path.GetFileName(folder) || !Version.TryParse(manifest.Version, out _))
+                var manifest = PackFiles.Read(path, LayerJson.Default.PackManifest);
+                if (PackFiles.Identifier(manifest.Id) != Path.GetFileName(folder) || !Version.TryParse(manifest.Version, out _))
                     throw new InvalidDataException($"{path}: the id must match the folder, and version must look like 1.0.0.");
                 if (manifest is { Playable: true, Targets: not null })
                     throw new InvalidDataException($"{path}: a playable pack cannot have targets.");
                 if (!library._packs.TryAdd(manifest.Id, new InstalledPack(folder, manifest)))
                     throw new InvalidDataException($"{path}: '{manifest.Id}' is already installed in {library._packs[manifest.Id].Root}.");
             }
-            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+            catch (Exception ex) when (!staged.Contains(folder) &&
+                ex is IOException or InvalidDataException or UnauthorizedAccessException)
             {
                 library._broken.Add((folder, ex.Message));
             }

@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using SimEngine.Game.Packs;
 using SimEngine.Game.Weather;
 using SimEngine.Game.Worlds;
 using SimEngine.Ids;
@@ -17,38 +18,48 @@ public sealed class UniverseTests : IDisposable
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory();
     public void Dispose() => _root.Delete(true);
 
+    // Grid 4's real map with a universe that no code knows about.
     public UniverseTests()
     {
-        Write("universe.json", """
+        Write("packs/core/pack.json", """{"id":"core","version":"1.0"}""");
+        Write("packs/core/rules.json", """{"startDate":"2000-01-01","annualGrowthRateE6":0,"monthlyProductionE2":0,"initialTreasuryE2":0}""");
+        Write("packs/test/pack.json", """{"id":"test","version":"1.0","playable":true}""");
+        Write("packs/test/countries/ONE.json", """{"name":"One","capital":1}""");
+        Write("packs/test/ownership.json", """{"1":"ONE"}""");
+        Write("packs/test/bodies/earth/map.geojson", File.ReadAllText(WorldCatalog.Find("grid4")!.MapPath));
+        Write("packs/test/universe.json", """
             {"home":"earth","bodies":["venus","earth"],
              "lanes":{"earth-venus":{"from":"earth","to":"venus","distanceKm":41000000,"zones":4}}}
             """);
-        Write("bodies/earth/body.json", """{"name":"Earth","gateway":1,"radiusKm":6371}""");
-        Write("bodies/venus/body.json", Venus);
+        Write("packs/test/bodies/earth/body.json", """{"name":"Earth","gateway":1,"radiusKm":6371,"provinces":"map.geojson"}""");
+        Write("packs/test/bodies/venus/body.json", Venus);
     }
 
-    // Grid 4's real map and countries with a universe that no code knows about.
-    private WorldAssetInfo Asset => WorldCatalog.Find("grid4")! with { UniversePath = Path.Combine(_root.FullName, "universe.json") };
+    private WorldAssetInfo Asset => Assert.Single(WorldCatalog.Browse(_root.FullName));
 
     [Fact]
     public void NewBodyNeedsOnlyFiles()
     {
-        var world = WorldCatalog.LoadWorld(Asset, out var universe);
-        Assert.Equal(["earth", "venus"], universe!.Bodies.Select(b => b.Id)); // home first: it is the globe with the map
+        var asset = Asset;
+        var universe = asset.Universe;
+        var world = WorldCatalog.LoadWorld(asset);
+        Assert.Equal(["earth", "venus"], universe.Bodies.Select(b => b.Id)); // home first: it is the globe with the map
         Assert.Equal("Venus", Assert.Single(world.Provinces, p => p.ProvinceId == universe.Gateway("venus")).Name);
         Assert.Empty(world.Adjacency.NeighborsOf(universe.Gateway("venus")));
         Assert.Equal(4, universe.Network.Start(universe.Gateway("venus"), universe.Gateway("earth"), 1).CurrentLink.Zones);
     }
 
     [Theory]
-    [InlineData("""{"home":"earth","bodies":["earth"]}""", 4596)]
-    [InlineData("""{"home":"earth","bodies":["earth","venus"]}""", 4597)]
+    [InlineData("""{"bodies":["earth"]}""", 4596)]
+    [InlineData("""{"bodies":["earth","venus"]}""", 4597)]
     public void EarthsClimateIgnoresOtherBodies(string json, int provinces)
     {
-        Write("universe.json", json);
-        Write("bodies/earth/body.json", """{"name":"Earth","gateway":4388,"radiusKm":6371}""");
-        var asset = WorldCatalog.Find("world_admin1")! with { UniversePath = Asset.UniversePath };
-        var world = WorldCatalog.LoadWorld(asset, out _);
+        Write("staged/planets/pack.json", """{"id":"planets","version":"1.0","targets":["earth"]}""");
+        Write("staged/planets/universe.json", json);
+        Write("staged/planets/bodies/venus/body.json", Venus);
+        var library = PackLibrary.Scan(Path.Combine(AppContext.BaseDirectory, "Worlds"), Path.Combine(_root.FullName, "staged", "planets"));
+        var asset = new WorldAssetInfo(library.Packs["earth"], library.Resolve("earth", "planets"));
+        var world = WorldCatalog.LoadWorld(asset);
         Assert.Equal(provinces, world.Provinces.Count);
         _ = Start(world);
         Assert.Throws<InvalidDataException>(() => // a province on Earth itself must still have a climate
@@ -65,23 +76,24 @@ public sealed class UniverseTests : IDisposable
     [Fact]
     public void RemovingABodyFromTheListAlsoRemovesItsLanes()
     {
-        Write("universe.json", """
+        Write("packs/test/universe.json", """
             {"home":"earth","bodies":["earth"],
              "lanes":{"earth-venus":{"from":"earth","to":"venus","distanceKm":41000000,"zones":4}}}
             """);
-        var world = WorldCatalog.LoadWorld(Asset, out var universe);
-        Assert.Single(universe!.Bodies);
+        var asset = Asset;
+        var world = WorldCatalog.LoadWorld(asset);
+        Assert.Single(asset.Universe.Bodies);
         Assert.Equal(4, world.Provinces.Count);
-        Assert.Empty(Universe.ReadFiles(Asset.UniversePath!).Universe.Lanes!);
+        Assert.Empty(asset.UniverseFiles.Universe.Lanes!);
     }
 
     [Fact]
     public void OnlySimulationDataChangesTheContentHash()
     {
         var before = WorldCatalog.ComputeContentHash(Asset);
-        Write("bodies/venus/body.json", Venus.Replace("#8A6A3A", "#000000"));
+        Write("packs/test/bodies/venus/body.json", Venus.Replace("#8A6A3A", "#000000"));
         Assert.Equal(before, WorldCatalog.ComputeContentHash(Asset));
-        Write("bodies/venus/body.json", Venus.Replace("6052", "6000"));
+        Write("packs/test/bodies/venus/body.json", Venus.Replace("6052", "6000"));
         Assert.NotEqual(before, WorldCatalog.ComputeContentHash(Asset));
     }
 
@@ -92,11 +104,11 @@ public sealed class UniverseTests : IDisposable
     [InlineData("bodies/venus/body.json", """{"name":"Venus","radiusKm":6052}""", "look")]
     [InlineData("bodies/venus/body.json", """{"name":"Venus","gateway":2,"radiusKm":6052,"look":{"position":[0,0,60],"low":"#8A6A3A","high":"#E8D2A0"}}""", "gateway")]
     [InlineData("bodies/venus/body.json", """{"name":"Venus","radiusKm":6052,"look":{"position":[0,0,60],"low":"red","high":"#E8D2A0"}}""", "#RRGGBB")]
-    [InlineData("bodies/earth/body.json", """{"name":"Earth","gateway":1,"radiusKm":100}""", "radiusKm")]
+    [InlineData("bodies/earth/body.json", """{"name":"Earth","gateway":1,"radiusKm":0,"provinces":"map.geojson"}""", "radiusKm")]
     public void MistakesAreNamed(string file, string json, string expected)
     {
-        Write(file, json);
-        Assert.Contains(expected, Assert.Throws<InvalidDataException>(() => Universe.Load(Asset)).Message);
+        Write($"packs/test/{file}", json);
+        Assert.Contains(expected, Assert.Throws<InvalidDataException>(() => Asset).Message);
     }
 
     [Fact]
@@ -106,8 +118,8 @@ public sealed class UniverseTests : IDisposable
         Assert.Equal(5u, project.NextId);
         var saved = Path.Combine(_root.FullName, "copy.world.json");
         project.Save(saved);
-        var output = PackExporter.Export(WorldProject.Load(saved), _root.FullName);
-        var copied = Universe.ReadFiles(Path.Combine(output, "worlds", "globe", "universe.json"));
+        var output = PackExporter.Export(WorldProject.Load(saved), Path.Combine(_root.FullName, "out"), _root.FullName);
+        var copied = WorldCatalog.ValidateStagedPack(output, "copy", _root.FullName).UniverseFiles;
         Assert.Equal(["venus", "earth"], copied.Universe.Bodies);
         Assert.Equal("#8A6A3A", copied.Bodies["venus"].Look!.Low);
         Assert.Contains("earth-venus", copied.Universe.Lanes!.Keys);

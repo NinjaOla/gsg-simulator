@@ -1,4 +1,4 @@
-# World data and game setup
+# Packs: world data and game setup
 
 Content lives in `src/SimEngine.Game/data/` under the game project.
 [`WorldCatalog`](../Worlds/WorldCatalog.cs) lists the
@@ -8,53 +8,101 @@ The [marine overlay](#marine-regions-eez-overlay) is a separate dataset.
 
 ## Layout
 
-| Catalog ID | Source directory | Provinces | Countries |
-| --- | --- | ---: | ---: |
-| [Modern World](packs/earth/scenarios/modern/scenario.json) (`world_admin1`) | `packs/earth/worlds/world_admin1/` | 4,596 | 251 |
-| [Grid 4](packs/test-worlds/scenarios/grid4/scenario.json) (`grid4`) | `packs/test-worlds/worlds/grid4/` | 4 | 2 |
+| Pack | Provinces | Countries |
+| --- | ---: | ---: |
+| [World](packs/earth/pack.json) (`earth`) | 4,596 | 251 |
+| [Grid 4](packs/grid4/pack.json) (`grid4`) | 4 | 2 |
+| [Divide](mods/divide/pack.json) (`divide`), made with the world editor | 1 | 1 |
 
 Germany, Climate and Valleys live in [test fixtures](../../../tests/Fixtures/packs/)
-and are not included in the game catalog.
+and are not included in the game.
+
+**A pack is a layer, and a game is a stack of packs:**
+
+```text
+core → required packs → playable pack → add-ons
+```
+
+Each pack can add to, change or remove what the packs below it define. The last one wins.
+[The plan](../../../docs/pack-structure-plan.md) explains why, and what comes next.
 
 ## Making a mod
 
-Built-in packs and enabled mods use the same JSON format. To try the included
-[quiet-summer](mods/quiet-summer/pack.json) example, put `["quiet-summer"]` in
+Built-in packs and mods use the same format. To try the included
+[quiet-summer](mods/quiet-summer/pack.json) add-on, put `["quiet-summer"]` in
 [mods/enabled.json](mods/enabled.json), rebuild and restart both client and server.
-It disables just the summer Olympics on Grid 4 and the full Earth. Restore `[]`
-to turn it off. For an installed game, edit `Worlds/mods/` beside the executable
-instead. Clean stale output after deleting or renaming content.
+It disables just the summer Olympics. Restore `[]` to turn it off. For an installed
+game, edit `Worlds/mods/` beside the executable instead. Clean stale output after
+deleting or renaming content.
 
-For a new fantasy world, create this tree and enable `realms`:
+Playable packs are found without being enabled. A pack with a mistake is left out, and
+the menu or server log says why.
+
+Only `pack.json` is required. Its folder name is the pack ID (letters, digits, `_` and `-`):
 
 ```text
 mods/realms/
   pack.json
-  worlds/eldoria/world.json
-  worlds/eldoria/provinces.geojson
-  scenarios/kings/scenario.json
-  scenarios/kings/countries.json
-  scenarios/kings/events/          optional scenario-only event files
-  localization/en/                 optional JSON labels
+  universe.json                bodies, and the travel lanes between them
+  bodies/eldoria/body.json
+  bodies/eldoria/provinces.geojson
+  countries/KNG.json           one file per country; the name is its tag
+  ownership.json               province → country
+  rules.json                   only what differs from core
+  events/*.json
+  materials.json
+  localization/en/*.json
 ```
 
-**pack.json** (ID must match the directory; use letters, digits, `_` and `-`):
+**pack.json** of a new game, and of an add-on:
 
 ```json
-{ "id": "realms", "version": "1.0.0" }
+{ "id": "realms", "name": "Age of Kings", "version": "1.0.0", "playable": true }
 ```
-
-**world.json** (paths relative to this map; `universe`, `environment` and `marine` are optional):
 
 ```json
-{ "provinces": "provinces.geojson" }
+{ "id": "rich-start", "version": "1.0.0", "targets": ["earth"] }
 ```
 
-<a id="bodies"></a>**universe.json** lists the bodies and the travel lanes between them. Each body is a
-folder beside it, `bodies/<id>/body.json`. See [Earth's](packs/earth/worlds/world_admin1/universe.json)
-and [Mars](packs/earth/worlds/world_admin1/bodies/mars/body.json).
+| Field | Meaning |
+| --- | --- |
+| `requires` | Packs that load below this one |
+| `playable` | Can be started. Its ID is also the network and save ID |
+| `targets` | Makes this an add-on for games with any of these packs in the stack |
+| `clear` | Drops what lower packs defined: `countries` (with ownership), `ownership` or `universe` (with bodies) |
+| `disable` | Drops single records: `{ "countries": ["ARG"] }` |
+| `order` | Menu position (default 100, then ID) |
 
-- `home` is the body with the province map. Its `radiusKm` must match `world.json`.
+For another start on the same map, make a playable pack that requires the map's pack
+and clears `countries`.
+
+### Changing something
+
+Repeat only what changes. This `countries/ARG.json` moves a capital and keeps the name:
+
+```json
+{ "capital": 110 }
+```
+
+- `null` removes an optional field. Lists are replaced whole.
+- A new record needs all its required fields.
+- Unknown fields, files and folders are errors, so spelling mistakes are caught.
+- Events have [their own rules](events/README.md). For each language, packs can override
+  [shared labels](localization/README.md).
+
+<a id="bodies"></a>
+### Universe and bodies
+
+[universe.json](packs/earth/universe.json) lists the bodies and lanes. Each body is a folder
+with a `body.json`, such as [Earth](packs/earth/bodies/earth/body.json) and
+[Mars](packs/earth/bodies/mars/body.json).
+
+- `{ "bodies": ["earth"] }` in an add-on removes the Moon and Mars.
+  `{ "addBodies": ["venus"] }` adds one to whatever is there.
+- `home` is the body with the province map. Only it can have `provinces`, `physicalLand`,
+  `climate`, `marine` and `physicalWeather` so far. The first four name files beside `body.json`.
+- `physicalWeather` offers the [simulated weather](../../../docs/world-weather-model.md).
+  Its starting data only fits Earth.
 - Province IDs belong to their body, so they only have to be unique within it.
 - `gateway` is the home province where lanes arrive. Leave it out on other bodies:
   they have no map yet and get one empty province.
@@ -62,71 +110,53 @@ and [Mars](packs/earth/worlds/world_admin1/bodies/mars/body.json).
   home, `low` and `high` colours, and optionally `polarCap`, `craters` and `seed`.
   It is not in the content hash. Globe size follows `radiusKm`.
 - A lane to a body that is defined but not listed is left out.
-- An environment profile covers only the home body. Other bodies have no weather.
 
-**scenario.json** (globally unique scenario ID, also used as the network and save world ID):
+### Countries
+
+[ownership.json](packs/grid4/ownership.json) gives provinces to countries:
 
 ```json
-{
-  "id": "realms-kings", "name": "Age of Kings", "world": "realms:eldoria",
-  "countries": "scenarios/kings/countries.json", "startDate": "1200-01-01"
-}
+{ "1": "ALP", "2": "ALP", "3": "BET" }
 ```
 
-Start with the grid's [map](packs/test-worlds/worlds/grid4/grid4.geojson) and
-[countries](packs/test-worlds/scenarios/grid4/grid4.countries.json). Scenario paths
-are pack-relative; use `/` and no parent segments. Another scenario can reuse
-the map and supply different countries, `startDate`, `environment` and events.
-An environment profile's `worldId` must match the scenario ID. `order` controls
-menu position (default 100, then ID). The host can change the start date.
+A province that is not listed, or is `null` in a higher pack, is unowned. A country must own its
+capital. It may set its own starting balance with `treasuryE2`. Player assignments belong to
+the session, not these files.
 
-Core loads first. A scenario and its pack may list pack IDs in `requires`;
-dependencies load before the pack that needs them. Reference maps as `pack:folder`.
-Then scenario events load, followed by enabled mods whose `targets` include this
-scenario ID, in enabled-list order. A mod without targets can provide its own
-scenarios or be an explicit dependency. Enable mod dependencies too. Missing or
-cyclic dependencies and duplicate IDs are errors. See the [event guide](events/README.md).
-For each language, active packs can override [shared labels](localization/README.md)
-in load order. Localization files and marine geometry are presentation-only.
+### Rules
 
-Saves record the ordered pack versions. Active manifests, defaults, simulation
-assets and event files enter the content hash, not unrelated mods. Start a new
-game after migrating from the old flat layout; old hashes will not match.
-
-Projects copy these into their build output (`Worlds/` for `WorldCatalog`,
-`TestAssets/` for unit-test path constants) via `<Content Include>` links.
-
-## New-game setup
-
-Edit [defaults.json](packs/core/setup/defaults.json) and rebuild to copy it to `Worlds/packs/core/setup/defaults.json`.
-`SimEngine.Game` reads these settings for new games. All fields are required;
-unknown fields are rejected. Use integers for fixed-point values.
+[core](packs/core/rules.json) sets every rule except the start date, which each playable pack
+sets. Use integers for fixed-point values.
 
 | Field | Meaning |
 | --- | --- |
-| `startDate` | Default calendar date (`yyyy-MM-dd`). Both clients let the host override it during new-game setup. |
+| `startDate` | Default calendar date (`yyyy-MM-dd`). The host can change it for a new game. |
 | `annualGrowthRateE6` | Annual population growth in millionths; `5000` means 0.5%. |
 | `monthlyProductionE2` | Monthly production per province in hundredths; `100` means 1.00. |
 | `initialTreasuryE2` | Starting balance per country in hundredths; `50000` means 500.00. |
-| `standalone` | `provincePopulation`, `countryTag` and `countryName` for synthetic states seeded without world files. |
 
-Catalog worlds use each GeoJSON feature's `population` and the world's
-`*.countries.json` for country identity, ownership and capitals. Loading a save
-does not reseed it. The content hash includes the setup file, so clients and
-servers need matching files, including when joining a restored session.
-`ContentHasher` hashes file bytes, not parsed JSON. Reformatting a file can
-therefore change the hash. Saves made with only the province and country
-files in their hash are incompatible with current clients.
+Starting population is each GeoJSON feature's `population`.
+
+### Saves and multiplayer
+
+Saves record the packs with their versions. The content hash covers the combined rules, bodies,
+countries and ownership, plus the bytes of the map, land, climate, material and event files.
+Reformatting one of those files changes the hash. Labels, looks and marine borders are not
+included. Clients and servers need matching packs. Loading a save does not start countries over.
+
+Saves from before packs replaced scenarios do not load.
+
+Projects copy the packs into their build output (`Worlds/`) via `<Content Include>` links.
 
 ## Earth climate
 
-[World's environment profile](packs/earth/worlds/world_admin1/environment/world_admin1.json) uses 1981–2010
+[Earth's climate file](packs/earth/bodies/earth/climate.json) uses 1981–2010
 monthly means from the NCEP/NCAR Reanalysis 1. Data provided by the
 [NOAA Physical Sciences Laboratory, Boulder, Colorado, USA](https://psl.noaa.gov/):
 [2 m air temperature](https://psl.noaa.gov/thredds/fileServer/Datasets/ncep.reanalysis.derived/surface_gauss/air.2m.mon.ltm.1981-2010.nc)
 and [surface precipitation rate](https://psl.noaa.gov/thredds/fileServer/Datasets/ncep.reanalysis.derived/surface_gauss/prate.sfc.mon.ltm.1981-2010.nc).
 The model generates daily weather, not a replay of historical observations.
-There is no additional greenhouse or glacial shift in this scenario.
+There is no additional greenhouse or glacial shift in this pack.
 
 - The offline builder uses the native 192 × 94 Gaussian grid. It converts
   kelvin to tenths of a degree Celsius, and kg/m²/s to tenths of a millimetre
@@ -169,10 +199,9 @@ python tools/world_climate.py /path/to/noaa-cache
 ```
 
 The builder downloads the three NetCDF files if absent and verifies their
-SHA-256 checksums. Rebuild the game after regeneration. Both the profile
-and the shared new-game setup are part of the content hash.
+SHA-256 checksums. Rebuild the game after regeneration.
 
-## `grid4.geojson`
+## Grid 4 map
 
 Handcrafted 2x2 grid of unit squares, four features (`A`, `B`, `C`, `D`).
 Drives most loader unit tests: it has hand-computable centroids, four
@@ -183,7 +212,7 @@ Each feature also carries:
 - `province_id` (stable authored ProvinceId)
 - `population` (initial province population for game seeding)
 
-## `germany_admin1.geojson`
+## Germany test map
 
 The 16 Bundesländer of Germany, derived from
 [`ne_10m_admin_1_states_provinces.geojson`](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_10m_admin_1_states_provinces.geojson)
@@ -196,31 +225,16 @@ Each feature now includes:
 - `province_id` (stable authored ProvinceId)
 - `population` (initial province population)
 
-## Countries files
-
-`GameWorldSeeder` creates a controllable country with a treasury for each
-entry. For example, [`grid4.countries.json`](packs/test-worlds/scenarios/grid4/grid4.countries.json)
-assigns provinces 1 and 2 to Alpha, province 3 to Beta and leaves 4 unowned.
-
-```json
-{ "tag": "ALP", "name": "Alpha", "capital": 1, "owns": [1, 2] }
-```
-
-Put entries in the file's `countries` array. Tags must be unique ignoring
-case. The capital must be in `owns`, all IDs must exist in the map, and a
-province cannot be claimed twice. Player assignments belong to the session,
-not this file.
-
 ## Marine regions (EEZ overlay)
 
-`packs/earth/worlds/world_admin1/marineregions/world_eez.geojson` is a **271,896,521-byte Git LFS
+`packs/earth/bodies/earth/marine.geojson` is a **271,896,521-byte Git LFS
 object**. If the file begins with `version https://git-lfs.github.com/spec/v1`,
 you have the pointer, not the geometry. Install [Git LFS](https://git-lfs.com/)
 and run from the repository root:
 
 ```sh
 git lfs install --local
-git lfs pull --include="src/SimEngine.Game/data/packs/earth/worlds/world_admin1/marineregions/world_eez.geojson"
+git lfs pull --include="src/SimEngine.Game/data/packs/earth/bodies/earth/marine.geojson"
 dotnet build src/SimEngine.Game.Ui.Console -p:EnablePngRendering=true
 ```
 
@@ -254,12 +268,11 @@ not just internal ones.
 Each feature carries the same `province_id` / `population` seeding
 properties as the other assets.
 
-`europe_west_admin1.countries.json` groups provinces by `adm0_a3`; each
-country `owns` every one of its province ids. The `capital` is a heuristic:
+`ownership.json` groups provinces by `adm0_a3`. The `capital` is a heuristic:
 absent a city-point join, it defaults to the country's lowest owned
 `province_id`. Adjust by hand if a specific capital province is required.
 
-### Reproduction (europe_west_admin1)
+### Reproduction (Western Europe)
 
 Regenerated by an offline C# tool (streams the ~100 MB upstream file with
 `System.Text.Json`, unlike PowerShell's `ConvertFrom-Json`). From the repo
@@ -277,10 +290,10 @@ Review ownership and capitals before using the generated files. Delete the downl
 afterwards; it is intentionally not committed. To change the country set,
 edit `curatedCountryNames` in `tools/SimEngine.WorldGen/Program.cs`.
 
-### Reproduction (world_admin1)
+### Reproduction (Earth)
 
-Generate both files in a staging directory, then review them before copying
-the GeoJSON to `packs/earth/worlds/world_admin1/states/` and the country file to `packs/earth/scenarios/modern/`:
+Generate the files in a staging directory, then review them before copying
+`provinces.geojson` to `packs/earth/bodies/earth/`, and `ownership.json` and `countries/` to `packs/earth/`:
 
 ```sh
 dotnet run --project tools/SimEngine.WorldGen -- --all world-staging
@@ -289,7 +302,7 @@ dotnet run --project tools/SimEngine.WorldGen -- --all world-staging
 The generator assigns a placeholder population and uses the lowest owned
 province ID as the capital. It does not generate the marine dataset.
 
-### Reproduction (germany_admin1)
+### Reproduction (Germany)
 
 To regenerate this file from the upstream source (e.g. after a Natural
 Earth release bumps coordinates), run from a working directory that has

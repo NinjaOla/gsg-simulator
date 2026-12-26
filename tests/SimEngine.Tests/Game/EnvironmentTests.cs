@@ -35,7 +35,7 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
     [InlineData("partial")]
     public void IceProbeReportsMarineStateAndBothPolarHeatImports(string mode)
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "Worlds", "mods", "divide", "scenarios", "divide", "environment.json");
+        var path = Path.Combine(AppContext.BaseDirectory, "Worlds", "mods", "divide", "bodies", "globe", "climate.json");
         var config = new ConfigurationManager
         {
             ["Profile"] = path, ["SeaIce"] = mode, ["Cells"] = "1,85", ["GlobalHeat"] = "true",
@@ -77,7 +77,7 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
     [Fact]
     public void DailyProbeReplaysThroughLeapDayAndReportsOnlyTheSelectedWindow()
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "Worlds", "mods", "divide", "scenarios", "divide", "environment.json");
+        var path = Path.Combine(AppContext.BaseDirectory, "Worlds", "mods", "divide", "bodies", "globe", "climate.json");
         var config = new ConfigurationManager
         {
             ["Profile"] = path, ["Seed"] = "43", ["Cells"] = "82,82", ["Start"] = "2023-12-01",
@@ -115,7 +115,7 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
     {
         var config = new ConfigurationManager
         {
-            ["Profile"] = Path.Combine(AppContext.BaseDirectory, "Worlds", "mods", "divide", "scenarios", "divide", "environment.json"),
+            ["Profile"] = Path.Combine(AppContext.BaseDirectory, "Worlds", "mods", "divide", "bodies", "globe", "climate.json"),
             ["DailyFrom"] = date, ["DailyThrough"] = date, ["GlobalHeat"] = "true", ["Cells"] = "82",
         };
         var log = new ProbeLog();
@@ -297,7 +297,7 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
     [Fact]
     public void ShippedEarthUsesOnlySeededMonthlyNormals()
     {
-        var map = WorldCatalog.Find("world_admin1")!.LoadEnvironment()!;
+        var map = WorldCatalog.Find("earth")!.LoadEnvironment()!;
         var model = new EnvironmentModel(map, Start, 42);
         var body = Assert.Single(map.Bodies);
         var reference = new EarthWeather(body.Regions, Start, 42, body.HasGulf);
@@ -318,7 +318,7 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
     [Fact]
     public void PhysicsSeparatesSummerCoastalRainFromDryInteriors()
     {
-        var map = WorldCatalog.Find("world_admin1")!.LoadEnvironment()!;
+        var map = WorldCatalog.Find("earth")!.LoadEnvironment()!;
         var earth = Assert.Single(map.Bodies);
         var run = new BodyState(earth, Start, 42, new() { ClimateBaseline = false, PhysicsFirst = true });
         var coast = map.WeatherCellIndex(73.125, 18.095);
@@ -434,7 +434,7 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
     [Fact]
     public void IcelandCoastShowsSeparateLandAndWaterWithoutReplacingItsNormals()
     {
-        var map = WorldCatalog.Find("world_admin1")!.LoadEnvironment()!;
+        var map = WorldCatalog.Find("earth")!.LoadEnvironment()!;
         var id = map.WeatherCells[map.WeatherCellIndex(-21.94, 64.15)];
         var cell = map.Cell(id);
         var months = map.Region(id).Months;
@@ -460,7 +460,7 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
     [Fact]
     public void WorldRegionsCoverLandButNotSpaceAndFollowLocalSeasons()
     {
-        var world = StaticWorld.Load("world_admin1");
+        var world = StaticWorld.Load("earth");
         var map = Assert.IsType<EnvironmentMap>(world.Environment);
         var universe = Assert.IsType<Universe>(world.Universe);
         foreach (var province in world.Provinces)
@@ -476,7 +476,7 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
         Assert.True(map.ProvinceNormal(472, 1).PrecipitationMm10 > 1_000);
 
         var definition = GameDefinition.CreateDefault(world.WorldId, GameContentDefaults.ContentVersion, world.ContentHash);
-        var start = GameSetup.Load().StartDate;
+        var start = WorldCatalog.Find("earth")!.StartDate;
         var engine = new SimulationEngine(new SimulationEngineOptions
         {
             StartDate = new DateTimeOffset(start.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
@@ -681,7 +681,7 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
         var path = WorldCatalog.Find("valleys")!.EnvironmentPath!;
         using var document = JsonDocument.Parse(File.ReadAllText(path).Replace("wetChanceE6", "wetPercent", StringComparison.Ordinal));
         var error = Assert.Throws<InvalidDataException>(() => EnvironmentProfile.Parse(document, path));
-        Assert.Contains("valleys.json", error.Message, StringComparison.Ordinal);
+        Assert.Contains(path, error.Message, StringComparison.Ordinal);
         Assert.Contains("magic.dark_corruption", error.Message, StringComparison.Ordinal);
         Assert.Contains("wetPercent", error.Message, StringComparison.Ordinal);
     }

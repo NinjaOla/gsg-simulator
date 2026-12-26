@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using SimEngine.Ids;
 using SimEngine.State;
@@ -10,13 +9,12 @@ namespace SimEngine.Game.Worlds;
 
 /// <summary>How a 3D client draws a body without a map. Never affects the simulation or the content hash.</summary>
 /// <param name="Position">Where the globe is shown relative to the home body. Unrelated to travel distances.</param>
-public sealed record BodyLook(float[] Position, string Low, string High, string? PolarCap = null, int Craters = 0, int Seed = 1);
+public sealed record BodyLook(float[] Position, string Low, string High, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PolarCap = null, int Craters = 0, int Seed = 1);
 
-/// <summary>The contents of <c>bodies/&lt;id&gt;/body.json</c>.</summary>
+/// <summary>The contents of <c>bodies/&lt;id&gt;/body.json</c>. Once loaded, the file names are full paths.</summary>
 /// <param name="Gateway">The body's own province where lanes arrive. A body without a map has only province 1.</param>
 public sealed record BodySpec(string Name, int RadiusKm, uint Gateway = 1, BodyLook? Look = null)
 {
-    // Only packs in the new layout have these: files beside body.json.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Provinces { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? PhysicalLand { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Climate { get; init; }
@@ -48,17 +46,20 @@ public sealed class Universe
     public CelestialBody Home => Bodies[0];
     public MovementNetwork Network { get; }
 
-    /// <summary>Everything that affects the simulation, so without <see cref="BodyLook"/>.</summary>
-    internal string Fingerprint { get; }
-
-    private Universe(UniverseFiles files)
+    internal Universe(UniverseFiles files)
     {
         var (spec, bodies) = files;
         Bodies = [.. spec.Bodies.OrderBy(id => id != spec.Home).Select((id, i) =>
             new CelestialBody(id, bodies[id].Name, new ProvinceId(checked((uint)i * ProvincesPerBody + bodies[id].Gateway)), bodies[id].RadiusKm, bodies[id].Look, id == spec.Home))];
-        Network = new MovementNetwork(MovementDomain.Space, spec.Lanes!.Values.Select(l =>
-            new TravelLink(Gateway(l.From), Gateway(l.To), l.DistanceKm, l.Zones)));
-        Fingerprint = JsonSerializer.Serialize(new { Bodies = Bodies.Select(b => new { b.Id, b.Name, b.Gateway.Value, b.RadiusKm }), spec.Lanes });
+        try
+        {
+            Network = new MovementNetwork(MovementDomain.Space, spec.Lanes!.Values.Select(l =>
+                new TravelLink(Gateway(l.From), Gateway(l.To), l.DistanceKm, l.Zones)));
+        }
+        catch (ArgumentException ex)
+        {
+            throw new InvalidDataException($"Invalid lane in universe.json: {ex.Message}", ex);
+        }
     }
 
     public ProvinceId Gateway(string body) => Bodies.FirstOrDefault(b => b.Id == body) is { } value
@@ -67,33 +68,6 @@ public sealed class Universe
 
     public string BodyOf(ProvinceId province) =>
         Bodies[(int)(province.Value / ProvincesPerBody)].Id;
-
-    public static Universe? Load(WorldAssetInfo asset)
-    {
-        ArgumentNullException.ThrowIfNull(asset);
-        if (asset.UniversePath is null)
-            return null;
-        try
-        {
-            var universe = new Universe(ReadFiles(asset.UniversePath));
-            return universe.Home.RadiusKm == asset.RadiusKm ? universe
-                : throw new InvalidDataException($"The radiusKm of '{universe.Home.Id}' differs from the world's {asset.RadiusKm}.");
-        }
-        catch (Exception ex) when (ex is InvalidDataException or ArgumentException)
-        {
-            throw new InvalidDataException($"{asset.UniversePath}: {ex.Message}", ex);
-        }
-    }
-
-    public static UniverseFiles ReadFiles(string universePath)
-    {
-        var root = Path.Combine(Path.GetDirectoryName(universePath)!, "bodies");
-        string BodyPath(string id) => Path.Combine(root, id, "body.json");
-        var defined = ContentPacks.Directories(root).Select(folder => ContentPacks.Identifier(Path.GetFileName(folder)))
-            .Where(id => File.Exists(BodyPath(id)))
-            .ToDictionary(id => id, id => ContentPacks.Read(BodyPath(id), PackJson.Default.BodySpec), StringComparer.Ordinal);
-        return Check(ContentPacks.Read(universePath, PackJson.Default.UniverseSpec), defined, universePath, BodyPath);
-    }
 
     /// <summary>Checks the listed bodies, and leaves out the others and the lanes to them.</summary>
     /// <param name="defined">Every body that has a file, listed or not.</param>
@@ -116,6 +90,12 @@ public sealed class Universe
             if (body.Look is null ? id != spec.Home : !IsValid(body.Look))
                 throw new InvalidDataException(
                     $"{bodyFile(id)}: every body except home needs a look with a position of three numbers and #RRGGBB colours.");
+            if (id == spec.Home ? body.Provinces is null
+                : body is not { Provinces: null, PhysicalLand: null, Climate: null, Marine: null, PhysicalWeather: false })
+                throw new InvalidDataException($"{bodyFile(id)}: " + (id == spec.Home ? "the home body needs provinces." :
+                    "only the home body can have a map, climate or weather so far."));
+            if (body is { PhysicalWeather: true, Climate: null })
+                throw new InvalidDataException($"{bodyFile(id)}: physicalWeather requires a climate.");
             bodies.Add(id, body);
         }
 
@@ -143,7 +123,7 @@ public sealed class Universe
     {
         if (home.Provinces.Any(p => !IsHome(p.ProvinceId)))
             throw new InvalidDataException($"Province IDs on '{Home.Id}' must be below {ProvincesPerBody}.");
-        if (!home.Provinces.Any(p => p.ProvinceId == Home.Gateway))
+        if (Bodies.Count > 1 && !home.Provinces.Any(p => p.ProvinceId == Home.Gateway))
             throw new InvalidDataException($"The gateway of '{Home.Id}' is missing from the province map.");
 
         var provinces = home.Provinces.ToList();

@@ -180,7 +180,7 @@ public sealed class WorldEditorTests : IDisposable
         var reset = edited.DrawRange(0, [new(0, 31), new(0, 44)], 0, 0);
         Assert.Equal(2000, Assert.Single(ClimateGrid.Resolve(reset, reset.Scenarios[0])!.Crossings,
             e => e.A == 84 && e.B == 85).CrestM);
-        var live = Reload(map, asset.StartDate!.Value, 31);
+        var live = Reload(map, asset.StartDate, 31);
         using var builder = new PreviewBuilder();
         foreach (var days in new[] { 31, 213 })
         {
@@ -192,7 +192,7 @@ public sealed class WorldEditorTests : IDisposable
                 await Task.Yield();
             }
             var preview = Assert.IsType<EnvironmentModel>(result!.Model);
-            live.AdvanceTo(asset.StartDate.Value.AddDays(days));
+            live.AdvanceTo(asset.StartDate.AddDays(days));
             var update = new SessionStreamUpdate { Weather = WeatherProjection.Project(live) };
             var bytes = WireCodec.Encode(new ServerMessages.StreamUpdatePush(update));
             var summary = Assert.IsType<ServerMessages.StreamUpdatePush>(WireCodec.DecodeServer(bytes)).Update.Weather!;
@@ -328,30 +328,33 @@ public sealed class WorldEditorTests : IDisposable
     }
 
     [Fact]
-    public void BrowserRescansWithoutMakingSourceOnlyModsRequiredByCopies()
+    public void BrowserRescansAndCopiesDoNotRequireAddOns()
     {
         var root = _temp.FullName;
-        var grid = WorldCatalog.Find("grid4")!;
         Write("packs/core/pack.json", """{"id":"core","version":"1.0"}""");
-        Write("packs/core/setup/defaults.json", File.ReadAllText(WorldCatalog.SetupPath));
-        Write("packs/base/pack.json", """{"id":"base","version":"1.0"}""");
-        Write("packs/base/worlds/globe/world.json", """{"provinces":"map.geojson"}""");
-        Write("packs/base/worlds/globe/map.geojson", File.ReadAllText(WorldCatalog.ResolvePath(grid)));
-        Write("packs/base/countries.json", File.ReadAllText(WorldCatalog.ResolveCountriesPath(grid)));
-        Write("packs/base/scenarios/first/scenario.json",
-            """{"id":"first","name":"First","world":"base:globe","countries":"countries.json"}""");
-        Directory.CreateDirectory(Path.Combine(root, "packs", "base", "scenarios", "stale"));
+        Write("packs/core/rules.json", """{"startDate":"2000-01-01","annualGrowthRateE6":0,"monthlyProductionE2":0,"initialTreasuryE2":0}""");
+        Write("packs/first/pack.json", """{"id":"first","version":"1.0","playable":true}""");
+        Write("packs/first/universe.json", """{"home":"globe","bodies":["globe"]}""");
+        Write("packs/first/bodies/globe/body.json", """{"name":"Globe","radiusKm":6371,"provinces":"map.geojson"}""");
+        Write("packs/first/bodies/globe/map.geojson", File.ReadAllText(WorldCatalog.Find("grid4")!.MapPath));
+        Write("packs/first/countries/ALP.json", """{"name":"Alpha","capital":1,"treasuryE2":5}""");
+        Write("packs/first/countries/BET.json", """{"name":"Beta","capital":3}""");
+        Write("packs/first/ownership.json", """{"1":"ALP","3":"BET"}""");
+        Directory.CreateDirectory(Path.Combine(root, "packs", "stale", "countries"));
         Assert.Empty(Assert.Single(WorldCatalog.Browse(root)).TargetedPacks);
         Write("mods/enabled.json", """["season"]""");
         Write("mods/season/pack.json", """{"id":"season","version":"1.0","targets":["first"]}""");
         var asset = Assert.Single(WorldCatalog.Browse(root));
         Assert.Contains("season", asset.TargetedPacks);
         var copy = WorldProject.Fork(asset, "second");
-        Assert.Equal("base", Assert.Single(copy.Requires));
-        var exported = PackExporter.Export(copy, Path.Combine(root, "out"), root);
-        Assert.Equal("second", WorldCatalog.ValidateStagedPack(exported, "second", root).WorldId);
-        Write("packs/base/scenarios/stale/countries.json", "{}");
-        Assert.Throws<FileNotFoundException>(() => WorldCatalog.Browse(root));
+        Assert.Equal("first", Assert.Single(copy.Requires));
+        copy = copy.SetScenario(0, copy.Scenarios[0] with { Countries = [copy.Scenarios[0].Countries[0]] });
+        var exported = WorldCatalog.ValidateStagedPack(PackExporter.Export(copy, Path.Combine(root, "out"), root), "second", root);
+        Assert.Equal("second", exported.WorldId);
+        // The country that was removed in the editor must not come back from the pack below.
+        Assert.Equal(("ALP", 5L), (Assert.Single(exported.Countries).Tag, exported.Countries[0].TreasuryE2!.Value));
+        Write("packs/stale/countries/ALP.json", "{}");
+        Assert.Equal("first", Assert.Single(WorldCatalog.Browse(root)).WorldId); // a broken pack does not hide the others
 
         void Write(string file, string contents)
         {
@@ -366,7 +369,7 @@ public sealed class WorldEditorTests : IDisposable
     {
         var path = Path.Combine(_temp.FullName, "invalid.geojson");
         File.WriteAllText(path, """{"features":[{"properties":{}}]}""");
-        var asset = WorldCatalog.Find("grid4")! with { ProvinceFileName = path };
+        var asset = WorldCatalog.Find("grid4")! with { MapPath = path };
         var error = Assert.Throws<InvalidDataException>(() => WorldProject.Fork(asset, "copy"));
         Assert.Contains(path, error.Message, StringComparison.Ordinal);
     }
@@ -506,7 +509,7 @@ public sealed class WorldEditorTests : IDisposable
         foreach (var file in Directory.EnumerateFiles(first, "*", SearchOption.AllDirectories))
             Assert.Equal(File.ReadAllBytes(file), File.ReadAllBytes(Path.Combine(second, Path.GetRelativePath(first, file))));
         var asset = WorldCatalog.ValidateStagedPack(first, project.Id);
-        var result = WorldCatalog.LoadWorld(asset, out _);
+        var result = WorldCatalog.LoadWorld(asset);
         Assert.Equal(original.Provinces, result.Provinces);
         foreach (var state in result.Provinces)
             Assert.Equal<ProvinceId>(original.Adjacency.NeighborsOf(state.ProvinceId), result.Adjacency.NeighborsOf(state.ProvinceId));
@@ -534,7 +537,7 @@ public sealed class WorldEditorTests : IDisposable
         Assert.Equal(1, ((NetTopologySuite.Geometries.Polygon)project.States[0].Shape!).NumInteriorRings);
         var folder = PackExporter.Export(project, _temp.FullName);
         var asset = WorldCatalog.ValidateStagedPack(folder, project.Id);
-        var data = WorldCatalog.LoadWorld(asset, out _);
+        var data = WorldCatalog.LoadWorld(asset);
         var state = WorldLoaders.LoadIntoState(data);
         var map = asset.LoadEnvironment()!;
         Assert.Contains(map.Cells.Values, c => c.Provinces.Length == 2);
@@ -576,7 +579,7 @@ public sealed class WorldEditorTests : IDisposable
             .Paint(ClimateGrid.Brush(0, 90, 3), 2);
         var pack = PackExporter.Export(project, _temp.FullName);
         var asset = WorldCatalog.ValidateStagedPack(pack, project.Id);
-        var data = WorldCatalog.LoadWorld(asset, out _);
+        var data = WorldCatalog.LoadWorld(asset);
         Assert.Equal(180_000_000, Math.Abs(data.Provinces[0].CentroidLonE6));
         var map = asset.LoadEnvironment()!;
         Assert.Equal(24, map.Provinces[2].Length);
@@ -754,7 +757,7 @@ public sealed class WorldEditorTests : IDisposable
         Assert.Same(before, edits.Current);
         Assert.Equal(4, before.States.Sum(s => s.Shape!.Area), 9);
         var world = WorldCatalog.LoadWorld(WorldCatalog.ValidateStagedPack(
-            PackExporter.Export(before, _temp.FullName), before.Id), out _);
+            PackExporter.Export(before, _temp.FullName), before.Id));
         var original = StaticWorld.Load("grid4");
         foreach (var state in world.Provinces)
             Assert.Equal<ProvinceId>(original.Adjacency.NeighborsOf(state.ProvinceId), world.Adjacency.NeighborsOf(state.ProvinceId));

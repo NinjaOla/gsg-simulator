@@ -32,7 +32,7 @@ public sealed class WireCodecTests
     [Fact]
     public void FullWorldStreamsWeatherBeyondNamedStations()
     {
-        var map = Assert.IsType<EnvironmentMap>(StaticWorld.Load("world_admin1").Environment);
+        var map = Assert.IsType<EnvironmentMap>(StaticWorld.Load("earth").Environment);
         var model = new EnvironmentModel(map, new DateOnly(2024, 7, 1), 42);
         var update = new SessionStreamUpdate { Weather = WeatherProjection.Project(model) };
         var encoded = WireCodec.Encode(new ServerMessages.StreamUpdatePush(update));

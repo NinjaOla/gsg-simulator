@@ -1,3 +1,5 @@
+using SimEngine.State.Loading;
+using SimEngine.Game.Packs;
 using System.Text;
 using SimEngine.Game;
 using SimEngine.Game.Components;
@@ -160,7 +162,9 @@ public sealed class GameSaveLoadTests
         adjacencyBuilder.AddProvince(ProvinceId.OfEntity(province));
         state.Adjacency = adjacencyBuilder.Build();
 
-        GameWorldSeeder.Seed(state);
+        var id = ProvinceId.OfEntity(province);
+        GameWorldSeeder.Seed(state, new WorldLoadResult([new ProvinceSeed(id, "Alpha", Terrain.Land, 0, 0, 1_000_000)], state.Adjacency),
+            [new CountryDefinition("DEU", "Germany", id, [id])], new GameRules(new DateOnly(2000, 1, 1), 5000, 100, 0));
         state.Metadata["worldName"] = "Alpha World";
 
         return new SimulationEngine(

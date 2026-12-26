@@ -255,11 +255,11 @@ internal sealed partial class WorldEditorScene
         if (_baselines is { } catalog)
         {
             var source = catalog[_baseline];
-            Dropdown(p, $"Installed scenarios ({_baseline + 1}/{catalog.Count})", catalog.Count, _baseline,
+            Dropdown(p, $"Installed games ({_baseline + 1}/{catalog.Count})", catalog.Count, _baseline,
                 i => $"{catalog[i].WorldId}  {catalog[i].DisplayName}", i => _baseline = i);
             Label(p, source.DisplayName, 19);
             Label(p, $"{source.WorldId} / {source.RadiusKm:N0} km");
-            Label(p, Path.GetFileName(source.ProvinceFileName));
+            Label(p, Path.GetFileName(source.MapPath));
             Pair(p, "Previous", () => Browse(-1), "Next", () => Browse(1));
             var copy = Field(p, "New pack / scenario ID", SuggestId(source.WorldId, catalog));
             Button(p, "Create editable copy", () =>
@@ -281,7 +281,7 @@ internal sealed partial class WorldEditorScene
                 _refresh = true;
             }
         }
-        Button(p, "Browse installed scenarios", () =>
+        Button(p, "Browse installed games", () =>
         {
             _baselines = WorldCatalog.Browse();
             _baseline = Math.Min(_baseline, _baselines.Count - 1);

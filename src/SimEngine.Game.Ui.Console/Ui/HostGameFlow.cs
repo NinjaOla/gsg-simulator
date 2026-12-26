@@ -28,10 +28,6 @@ public static class HostGameFlow
         var port = PromptPort();
 
         var options = NewGamePrompt.Run();
-        if (options is null)
-        {
-            return null;
-        }
 
         return Host(
             port,

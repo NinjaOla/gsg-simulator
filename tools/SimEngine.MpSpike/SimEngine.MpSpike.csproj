@@ -16,8 +16,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="..\..\tests\Fixtures\packs\earth\**\*.json;..\..\tests\Fixtures\packs\earth\**\*.geojson"
-             TargetPath="Worlds\packs\earth\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\tests\Fixtures\packs\germany_admin1\**\*.json;..\..\tests\Fixtures\packs\germany_admin1\**\*.geojson"
+             TargetPath="Worlds\packs\germany_admin1\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
