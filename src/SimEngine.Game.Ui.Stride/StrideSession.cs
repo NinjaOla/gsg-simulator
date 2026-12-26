@@ -25,6 +25,7 @@ internal sealed class StrideSession(ILoggerFactory? loggerFactory) : IAsyncDispo
     private SessionSubscription? _subscription;
 
     public GameListing[] Lobbies { get; private set; } = [];
+    public WorldOption[] Worlds { get; private set; } = [];
     public bool IsConnected => _client is not null && !_client.Closed.IsCompleted;
     public SessionClient? Session { get; private set; }
     public SessionStateCache? State => _subscription?.Cache;
@@ -99,6 +100,7 @@ internal sealed class StrideSession(ILoggerFactory? loggerFactory) : IAsyncDispo
     public async Task RefreshAsync(CancellationToken ct)
     {
         var client = _client ?? throw new InvalidOperationException("Not connected.");
+        Worlds = await client.ListWorldsAsync(ct).ConfigureAwait(false);
         Lobbies = (await client.ListGamesAsync(ct).ConfigureAwait(false)).Where(g => g.Stage == SessionStage.Lobby).ToArray();
     }
 

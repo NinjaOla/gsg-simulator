@@ -377,7 +377,11 @@ void UpdateSession(TextBlock text, SessionSetup options)
         var lobbies = connection.Lobbies;
         lobbyIndex = MoveSelection(lobbyIndex, lobbies.Length + 1);
         var existing = lobbyIndex == lobbies.Length ? null : lobbies[lobbyIndex];
-        var label = existing is null ? $"Create game: {options.WorldId}" : $"Join {existing.Name} ({existing.PlayerCount} players)";
+        // The server decides the weather of games on it; this only shows it.
+        var simulated = existing?.PhysicalWeather ??
+            connection.Worlds.Any(w => w.WorldId == options.WorldId && w.AlwaysPhysicalWeather);
+        var label = (existing is null ? $"Create game: {options.WorldId}" : $"Join {existing.Name} ({existing.PlayerCount} players)") +
+            (simulated ? "   Weather: simulated" : "");
         text.Text = $"Multiplayer   {lobbyIndex + 1}/{lobbies.Length + 1}\n{label}\nLeft/Right: browse   Enter: open   R: refresh   Esc: main menu{notice}";
         if (game.Input.IsKeyPressed(Keys.R))
         {

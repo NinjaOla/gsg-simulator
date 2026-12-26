@@ -124,7 +124,8 @@ Moon and Mars have no Earth weather.
 ### Simulated weather
 
 Choose **Weather: simulated** in the setup form to get the maps of
-[WeatherSim](../../tools/WeatherSim/README.md) on the globe instead of the modes above.
+[WeatherSim](../../tools/WeatherSim/README.md) on the globe instead of the modes above. On a dedicated server there is no choice to make: one started with
+`--gpu` uses it for every new game on Earth, and the lobby list says so.
 
 - **W / Q**: next / previous map, or click its name. Click it again for the bare globe.
 - **P** pressure lines, **N** night, **V** wind and currents, **G** cells, **B** province borders.

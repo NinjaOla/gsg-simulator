@@ -135,6 +135,25 @@ public abstract class GatewayTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GpuOption_DecidesTheWeatherOfNewGames_AndTellsClients()
+    {
+        await using var server = await ServerTestHarness.StartAsync(new SessionRuntimeOptions { UseGpu = true }, Ct);
+        var client = await server.ConnectAsync("Host", Ct);
+        var worlds = await client.ListWorldsAsync(Ct);
+        Assert.All(worlds, w => Assert.Equal(w.SupportsPhysicalWeather, w.AlwaysPhysicalWeather));
+        Assert.Contains(worlds, w => w.AlwaysPhysicalWeather);
+
+        // Not asked for by the client.
+        async Task<GameListing> Create(string world) => await client.CreateGameAsync(
+            new CreateGameRequest { Name = world, WorldId = world, StartDate = StartDate, Seed = 9 }, Ct);
+        Assert.True((await Create("world_admin1")).PhysicalWeather);
+        Assert.False((await Create("grid4")).PhysicalWeather);
+
+        var other = await _harness.ConnectAsync("Other", Ct);
+        Assert.DoesNotContain(await other.ListWorldsAsync(Ct), w => w.AlwaysPhysicalWeather);
+    }
+
+    [Fact]
     public async Task WeatherMapsAreRefusedByOtherWeatherModels()
     {
         var (_, session) = await HostGameAsync();

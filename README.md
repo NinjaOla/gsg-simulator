@@ -151,6 +151,8 @@ only to loopback. Without `--host` or `--listen`, the server listens on
 
 Add `--gpu` to calculate the weather of games with physical weather on a graphics
 card (NVIDIA through CUDA, AMD and Intel through OpenCL). Nothing else uses the card.
+Every new game on a world that supports it then gets physical weather. Clients cannot
+switch it off: the server tells them, and they show it in the list of games.
 At startup the server says which card it found. Without one that works, or if it
 fails during a game, the server uses the CPU. Saves work with or without a card,
 but rounding differs, so the weather of the same game drifts apart after a few

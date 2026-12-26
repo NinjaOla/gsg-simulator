@@ -94,7 +94,7 @@ public static class JoinGameFlow
 
             var choices = games
                 .Select(g => new GameChoice(
-                    $"{Markup.Escape(g.Name)}  [dim]{Markup.Escape(g.WorldName)} · {g.PlayerCount} player(s)[/]", g))
+                    $"{Markup.Escape(g.Name)}  [dim]{Markup.Escape(g.WorldName)} · {g.PlayerCount} player(s){(g.PhysicalWeather ? " · simulated weather" : "")}[/]", g))
                 .Append(new GameChoice("[dim]Refresh[/]", null, Refresh: true))
                 .Append(new GameChoice("[dim]Back[/]", null))
                 .ToArray();

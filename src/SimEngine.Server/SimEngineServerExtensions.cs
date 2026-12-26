@@ -58,7 +58,7 @@ public static class SimEngineServerExtensions
                     ActorNames.Players);
                 registry.Register<PlayerActorsMarker>(players);
 
-                var lobby = system.ActorOf(LobbyActor.Props(sessions), ActorNames.Lobby);
+                var lobby = system.ActorOf(LobbyActor.Props(sessions, sessionOptions?.UseGpu ?? false), ActorNames.Lobby);
                 registry.Register<LobbyMarker>(lobby);
             });
         }
@@ -88,7 +88,7 @@ public static class SimEngineServerExtensions
                         ActorNames.Players);
                     registry.Register<PlayerActorsMarker>(players);
 
-                    var lobby = system.ActorOf(LobbyActor.Props(sessions), ActorNames.Lobby);
+                    var lobby = system.ActorOf(LobbyActor.Props(sessions, sessionOptions?.UseGpu ?? false), ActorNames.Lobby);
                     registry.Register<LobbyMarker>(lobby);
                 });
         }

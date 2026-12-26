@@ -18,7 +18,8 @@ public sealed record SessionRuntimeOptions
 
     /// <summary>
     /// Calculates physical weather (<see cref="CreateGameRequest.PhysicalWeather"/>) on a graphics card if there is one that
-    /// works, and otherwise on the CPU. Nothing else uses the card.
+    /// works, and otherwise on the CPU. Nothing else uses the card. New games on worlds that support it always get physical
+    /// weather; clients see that in <see cref="WorldOption.AlwaysPhysicalWeather"/>. Loaded games keep the weather they were saved with.
     /// </summary>
     public bool UseGpu { get; init; }
 

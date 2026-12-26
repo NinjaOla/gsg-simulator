@@ -21,6 +21,7 @@ public sealed record CreateGameRequest
     /// <summary>
     /// Uses the physical weather simulation (WeatherSim) instead of the world's own weather model. Only for
     /// worlds with <see cref="WorldOption.SupportsPhysicalWeather"/>. Cannot be changed later.
+    /// Ignored if the server decides: see <see cref="WorldOption.AlwaysPhysicalWeather"/>.
     /// </summary>
     public bool PhysicalWeather { get; init; }
 }

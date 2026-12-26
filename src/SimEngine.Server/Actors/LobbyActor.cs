@@ -18,15 +18,17 @@ public sealed class LobbyActor : ReceiveActor
 
     private readonly Dictionary<string, GameListing> _games = new(StringComparer.Ordinal);
     private readonly IActorRef _sessions;
+    private readonly bool _alwaysPhysicalWeather;
 
     /// <summary>Creates the props for the lobby actor.</summary>
-    public static Props Props(IActorRef sessions) =>
-        Akka.Actor.Props.Create(() => new LobbyActor(sessions));
+    public static Props Props(IActorRef sessions, bool alwaysPhysicalWeather) =>
+        Akka.Actor.Props.Create(() => new LobbyActor(sessions, alwaysPhysicalWeather));
 
-    public LobbyActor(IActorRef sessions)
+    public LobbyActor(IActorRef sessions, bool alwaysPhysicalWeather)
     {
         ArgumentNullException.ThrowIfNull(sessions);
         _sessions = sessions;
+        _alwaysPhysicalWeather = alwaysPhysicalWeather;
 
         Receive<LobbyProtocol.CreateGame>(CreateGame);
         Receive<LobbyProtocol.CreateGameFromSave>(CreateGameFromSave);
@@ -58,10 +60,13 @@ public sealed class LobbyActor : ReceiveActor
         var sessionId = Guid.NewGuid().ToString("N");
         var replyTo = Sender;
 
+        var physicalWeather = request.PhysicalWeather ||
+            _alwaysPhysicalWeather && WorldCatalog.Find(request.WorldId) is { SupportsPhysicalWeather: true };
+
         // Initialize first: if the world is unknown the session replies with a
         // failure and the game is never registered.
         _sessions.Ask<SessionInfo>(
-            new SessionProtocol.Initialize(sessionId, request.WorldId, request.StartDate, request.Seed, request.PhysicalWeather),
+            new SessionProtocol.Initialize(sessionId, request.WorldId, request.StartDate, request.Seed, physicalWeather),
             AskTimeout)
             .ContinueWith<object>(t => t.IsFaulted || t.IsCanceled
                 ? new GameInitFailed(Flatten(t.Exception), replyTo)
@@ -189,10 +194,11 @@ public sealed class LobbyActor : ReceiveActor
             .PipeTo(Self);
     }
 
-    private static WorldOption[] ListWorlds() =>
+    private WorldOption[] ListWorlds() =>
         [.. WorldCatalog.All.Select(w => new WorldOption
         {
             WorldId = w.WorldId, DisplayName = w.DisplayName, SupportsPhysicalWeather = w.SupportsPhysicalWeather,
+            AlwaysPhysicalWeather = _alwaysPhysicalWeather && w.SupportsPhysicalWeather,
         })];
 
     private static Exception Flatten(AggregateException? aggregate)

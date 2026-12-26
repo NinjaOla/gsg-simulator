@@ -14,4 +14,9 @@ public sealed record WorldOption
 
     /// <summary>Whether <see cref="CreateGameRequest.PhysicalWeather"/> may be chosen.</summary>
     public bool SupportsPhysicalWeather { get; init; }
+
+    /// <summary>
+    /// The server gives every new game here physical weather, whatever <see cref="CreateGameRequest.PhysicalWeather"/> says.
+    /// </summary>
+    public bool AlwaysPhysicalWeather { get; init; }
 }
