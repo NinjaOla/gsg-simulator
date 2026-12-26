@@ -1,0 +1,217 @@
+using SimEngine.Game.Packs;
+using Xunit;
+
+namespace SimEngine.Tests.Game;
+
+public sealed class PackLayerTests : IDisposable
+{
+    private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory();
+    public void Dispose() => _root.Delete(true);
+
+    public PackLayerTests()
+    {
+        Write("packs/core/pack.json", """{"id":"core","version":"1.0"}""");
+        Write("packs/core/rules.json", """{"annualGrowthRateE6":5000,"monthlyProductionE2":100,"initialTreasuryE2":0}""");
+        Write("packs/earth/pack.json", """{"id":"earth","version":"1.0","playable":true}""");
+        Write("packs/earth/rules.json", """{"startDate":"2000-01-01"}""");
+        Write("packs/earth/universe.json", """
+            {"home":"earth","bodies":["earth","moon"],"lanes":{"earth-moon":{"from":"earth","to":"moon","distanceKm":384400,"zones":3}}}
+            """);
+        Write("packs/earth/bodies/earth/body.json", """{"name":"Earth","radiusKm":6371,"gateway":1,"provinces":"map.geojson"}""");
+        Write("packs/earth/bodies/earth/map.geojson", "{}");
+        Write("packs/earth/bodies/moon/body.json", Body("Moon"));
+        Write("packs/earth/countries/ARG.json", """{"name":"Argentina","capital":1}""");
+        Write("packs/earth/countries/CHL.json", """{"name":"Chile","capital":3}""");
+        Write("packs/earth/ownership.json", """{"1":"ARG","2":"ARG","3":"CHL"}""");
+    }
+
+    [Fact]
+    public void BasePacksCombine()
+    {
+        var game = Load();
+        Assert.Equal(new GameRules(new DateOnly(2000, 1, 1), 5000, 100, 0), game.Rules);
+        Assert.Equal(["ARG", "CHL"], game.Countries.Keys);
+        Assert.Equal(["earth", "moon"], game.Universe.Universe.Bodies);
+        Assert.Equal(PathOf("packs/earth/bodies/earth/map.geojson"), game.Universe.Bodies["earth"].Provinces);
+    }
+
+    [Fact]
+    public void AddOnChangesOnlyWhatItMentions()
+    {
+        AddOn("tweak");
+        Write("mods/tweak/rules.json", """{"monthlyProductionE2":250}""");
+        Write("mods/tweak/countries/ARG.json", """{"capital":2}""");
+        Write("mods/tweak/countries/URY.json", """{"name":"Uruguay","capital":4,"treasuryE2":900}""");
+        Write("mods/tweak/ownership.json", """{"1":"CHL","4":"URY"}""");
+        Write("mods/tweak/bodies/moon/body.json", """{"look":{"low":"#000000"}}""");
+        var game = Load("tweak");
+        Assert.Equal((250, 5000), (game.Rules.MonthlyProductionE2, game.Rules.AnnualGrowthRateE6));
+        Assert.Equal(new CountrySpec("Argentina", 2), game.Countries["ARG"]);
+        Assert.Equal(900, game.Countries["URY"].TreasuryE2);
+        Assert.Equal(["CHL", "ARG", "CHL", "URY"], game.Owners.Values);
+        Assert.Equal(("#000000", "#FFFFFF"), (game.Universe.Bodies["moon"].Look!.Low, game.Universe.Bodies["moon"].Look!.High));
+        Assert.Equal(100, Load().Rules.MonthlyProductionE2); // nothing on disk changed
+    }
+
+    [Fact]
+    public void TwoAddOnsCombineAndTheLastOneWins()
+    {
+        AddOn("a");
+        AddOn("b");
+        Write("mods/a/countries/ARG.json", """{"name":"A","capital":2}""");
+        Write("mods/b/countries/ARG.json", """{"name":"B"}""");
+        Assert.Equal(new CountrySpec("B", 2), Load("a", "b").Countries["ARG"]);
+        Assert.Equal(new CountrySpec("A", 2), Load("b", "a").Countries["ARG"]);
+
+        Write("mods/a/universe.json", """{"addBodies":["venus"]}""");
+        Write("mods/a/bodies/venus/body.json", Body("Venus"));
+        Write("mods/b/universe.json", """{"addBodies":["mars"]}""");
+        Write("mods/b/bodies/mars/body.json", Body("Mars"));
+        Assert.Equal(["earth", "moon", "venus", "mars"], Load("a", "b").Universe.Universe.Bodies);
+    }
+
+    [Fact]
+    public void BodiesAndLanesCanBeRemoved()
+    {
+        AddOn("alone");
+        Write("mods/alone/universe.json", """{"bodies":["earth"]}""");
+        var game = Load("alone");
+        Assert.Equal(["earth"], game.Universe.Bodies.Keys);
+        Assert.Empty(game.Universe.Universe.Lanes!);
+
+        Write("mods/alone/universe.json", """{"lanes":{"earth-moon":null}}""");
+        Assert.Empty(Load("alone").Universe.Universe.Lanes!);
+        Assert.Equal(2, Load("alone").Universe.Bodies.Count);
+    }
+
+    [Fact]
+    public void DisabledCountryLeavesItsProvincesUnowned()
+    {
+        AddOn("a", ""","disable":{"countries":["ARG"]}""");
+        AddOn("b", ""","disable":{"countries":["ARG"]}"""); // two add-ons may agree
+        var game = Load("a", "b");
+        Assert.Equal(["CHL"], game.Countries.Keys);
+        Assert.Equal([3u], game.Owners.Keys);
+    }
+
+    [Fact]
+    public void PlayablePackCanStartFromAnEmptyMap()
+    {
+        Write("mods/empire/pack.json", """{"id":"empire","version":"1.0","playable":true,"requires":["earth"],"clear":["countries"]}""");
+        Write("mods/empire/rules.json", """{"startDate":"1200-01-01"}""");
+        Write("mods/empire/countries/INC.json", """{"name":"Inca","capital":2}""");
+        Write("mods/empire/ownership.json", """{"2":"INC","3":"INC"}""");
+        AddOn("tweak"); // made for earth, which is below empire
+        Write("mods/tweak/rules.json", """{"initialTreasuryE2":7}""");
+        var library = PackLibrary.Scan(_root.FullName);
+        var stack = library.Resolve("empire", "tweak");
+        Assert.Equal(["core", "earth", "empire", "tweak"], stack.Select(p => p.Id));
+        var game = PackContent.Load(stack);
+        Assert.Equal(["INC"], game.Countries.Keys);
+        Assert.Equal([2u, 3u], game.Owners.Keys);
+        Assert.Equal((1200, 7), (game.Rules.StartDate.Year, game.Rules.InitialTreasuryE2));
+        Assert.Equal(2, game.Universe.Bodies.Count);
+    }
+
+    [Fact]
+    public void NewMapComesFromThePackThatNamesIt()
+    {
+        AddOn("map");
+        Write("mods/map/bodies/earth/body.json", """{"provinces":"map.geojson"}""");
+        Write("mods/map/bodies/earth/map.geojson", "{}");
+        Assert.Equal(PathOf("mods/map/bodies/earth/map.geojson"), Load("map").Universe.Bodies["earth"].Provinces);
+    }
+
+    [Theory]
+    [InlineData("countries/ARG.json", """{"captial":2}""", "captial")]
+    [InlineData("countries/ARG.json", """{"capital":"two"}""", "capital")]
+    [InlineData("countries/ARG.json", """{"capital":3}""", "CHL")]
+    [InlineData("countries/ARG.json", """{"capital":null}""", "capital")]
+    [InlineData("countries/ARG.json", """{"treasuryE2":null}""", "treasuryE2")]
+    [InlineData("countries/ARG.json", """{"name":"A","name":"B"}""", "name")]
+    [InlineData("countries/ARH.json", """{"capital":2}""", "name")]
+    [InlineData("countries/arg.json", """{"capital":2}""", "ARG")]
+    [InlineData("ownership.json", """{"2":"CHI"}""", "CHI")]
+    [InlineData("ownership.json", """{"02":"CHL"}""", "02")]
+    [InlineData("ownership.json", """{"2":5}""", "tag")]
+    [InlineData("rules.json", """{"monthlyProductionE2":-1}""", "monthlyProductionE2")]
+    [InlineData("universe.json", """{"addBodies":["pluto"]}""", "pluto")]
+    [InlineData("universe.json", """{"addBodies":"moon"}""", "addBodies")]
+    [InlineData("universe.json", """{"lanes":{"earth-mon":null}}""", "earth-mon")]
+    [InlineData("bodies/moom/body.json", """{"radiusKm":5}""", "name")]
+    [InlineData("bodies/moon/body.json", """{"look":{"low":"red"}}""", "#RRGGBB")]
+    [InlineData("bodies/earth/body.json", """{"provinces":"../map.geojson"}""", "map.geojson")]
+    [InlineData("rule.json", "{}", "rules.json")]
+    [InlineData("country/ARG.json", "{}", "countries")]
+    [InlineData("countries/ARG.json", "[]", "object")]
+    public void MistakesNameTheFileAndTheField(string file, string json, string expected)
+    {
+        AddOn("oops");
+        Write($"mods/oops/{file}", json);
+        var error = Assert.Throws<InvalidDataException>(() => Load("oops")).Message;
+        Assert.Contains(Path.Combine("mods", "oops"), error);
+        Assert.Contains(expected, error);
+    }
+
+    [Theory]
+    [InlineData(""","disable":{"countries":["AGR"]}""", "AGR")]
+    [InlineData(""","clear":["country"]""", "country")]
+    public void ManifestMistakesAreNamed(string extra, string expected)
+    {
+        AddOn("oops", extra);
+        Assert.Contains(expected, Assert.Throws<InvalidDataException>(() => Load("oops")).Message);
+    }
+
+    [Fact]
+    public void BrokenPackDoesNotHideOthers()
+    {
+        Write("mods/broken/pack.json", """{"id":"other","version":"1.0"}""");
+        Write("mods/earth/pack.json", """{"id":"earth","version":"9.0"}""");
+        Directory.CreateDirectory(PathOf("mods/leftover"));
+        var library = PackLibrary.Scan(_root.FullName);
+        Assert.Equal(["core", "earth"], library.Packs.Keys);
+        Assert.Equal("1.0", library.Packs["earth"].Manifest.Version);
+        Assert.Equal(["broken", "earth"], library.Broken.Select(b => Path.GetFileName(b.Folder)));
+        Assert.Contains("broken:", Assert.Throws<InvalidDataException>(() => library.Resolve("broken")).Message);
+    }
+
+    [Fact]
+    public void OnlyFittingPacksCanBeCombined()
+    {
+        Write("mods/realms/pack.json", """{"id":"realms","version":"1.0","playable":true}""");
+        Write("mods/library/pack.json", """{"id":"library","version":"1.0"}""");
+        Write("mods/uses/pack.json", """{"id":"uses","version":"1.0","targets":["earth"],"requires":["library"]}""");
+        Write("mods/smuggler/pack.json", """{"id":"smuggler","version":"1.0","targets":["earth"],"requires":["realms"]}""");
+        Write("mods/x/pack.json", """{"id":"x","version":"1.0","targets":["earth"],"requires":["y"]}""");
+        Write("mods/y/pack.json", """{"id":"y","version":"1.0","requires":["x"]}""");
+        var library = PackLibrary.Scan(_root.FullName);
+        Assert.Equal(["core", "earth", "library", "uses"], library.Resolve("earth", "uses").Select(p => p.Id));
+        Fails("not playable", "library");
+        Fails("does not fit", "realms", "uses");
+        Fails("not an add-on", "earth", "library");
+        Fails("game of its own", "earth", "smuggler");
+        Fails("requires itself", "earth", "x");
+        Fails("not installed", "earth", "missing");
+
+        void Fails(string expected, string playable, params string[] addOns) =>
+            Assert.Contains(expected, Assert.Throws<InvalidDataException>(() => library.Resolve(playable, addOns)).Message);
+    }
+
+    private PackContent Load(params string[] addOns) =>
+        PackContent.Load(PackLibrary.Scan(_root.FullName).Resolve("earth", addOns));
+
+    private void AddOn(string id, string extra = "") =>
+        Write($"mods/{id}/pack.json", $$"""{"id":"{{id}}","version":"1.0","targets":["earth"]{{extra}}}""");
+
+    private static string Body(string name) =>
+        $$$"""{"name":"{{{name}}}","radiusKm":1737,"look":{"position":[36,0,0],"low":"#444444","high":"#FFFFFF"}}""";
+
+    private string PathOf(string name) => Path.GetFullPath(name.Replace('/', Path.DirectorySeparatorChar), _root.FullName);
+
+    private void Write(string name, string contents)
+    {
+        var path = PathOf(name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, contents);
+    }
+}

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using SimEngine.Ids;
 using SimEngine.State;
 using SimEngine.State.Components;
@@ -13,7 +14,15 @@ public sealed record BodyLook(float[] Position, string Low, string High, string?
 
 /// <summary>The contents of <c>bodies/&lt;id&gt;/body.json</c>.</summary>
 /// <param name="Gateway">The body's own province where lanes arrive. A body without a map has only province 1.</param>
-public sealed record BodySpec(string Name, int RadiusKm, uint Gateway = 1, BodyLook? Look = null);
+public sealed record BodySpec(string Name, int RadiusKm, uint Gateway = 1, BodyLook? Look = null)
+{
+    // Only packs in the new layout have these: files beside body.json.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Provinces { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? PhysicalLand { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Climate { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Marine { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool PhysicalWeather { get; init; }
+}
 public sealed record LaneSpec(string From, string To, int DistanceKm, int Zones);
 
 /// <summary>The contents of <c>universe.json</c>.</summary>
@@ -78,25 +87,35 @@ public sealed class Universe
 
     public static UniverseFiles ReadFiles(string universePath)
     {
-        var spec = ContentPacks.Read(universePath, PackJson.Default.UniverseSpec);
-        if (!spec.Bodies.Contains(spec.Home) || spec.Bodies.Distinct(StringComparer.Ordinal).Count() != spec.Bodies.Length)
-            throw new InvalidDataException("bodies must list the home body, and each body once.");
-
         var root = Path.Combine(Path.GetDirectoryName(universePath)!, "bodies");
-        string BodyPath(string id) => Path.Combine(root, ContentPacks.Identifier(id), "body.json");
+        string BodyPath(string id) => Path.Combine(root, id, "body.json");
+        var defined = ContentPacks.Directories(root).Select(folder => ContentPacks.Identifier(Path.GetFileName(folder)))
+            .Where(id => File.Exists(BodyPath(id)))
+            .ToDictionary(id => id, id => ContentPacks.Read(BodyPath(id), PackJson.Default.BodySpec), StringComparer.Ordinal);
+        return Check(ContentPacks.Read(universePath, PackJson.Default.UniverseSpec), defined, universePath, BodyPath);
+    }
+
+    /// <summary>Checks the listed bodies, and leaves out the others and the lanes to them.</summary>
+    /// <param name="defined">Every body that has a file, listed or not.</param>
+    /// <param name="universeFile">Named in errors, like the result of <paramref name="bodyFile"/>.</param>
+    internal static UniverseFiles Check(UniverseSpec spec, IReadOnlyDictionary<string, BodySpec> defined,
+        string universeFile, Func<string, string> bodyFile)
+    {
+        if (!spec.Bodies.Contains(spec.Home) || spec.Bodies.Distinct(StringComparer.Ordinal).Count() != spec.Bodies.Length)
+            throw new InvalidDataException($"{universeFile}: bodies must list the home body '{spec.Home}', and each body once.");
+
         var bodies = new SortedDictionary<string, BodySpec>(StringComparer.Ordinal);
         foreach (var id in spec.Bodies)
         {
-            var path = BodyPath(id);
-            if (!File.Exists(path)) throw new InvalidDataException($"Body '{id}' has no {path}.");
-            var body = ContentPacks.Read(path, PackJson.Default.BodySpec);
+            if (!defined.TryGetValue(id, out var body))
+                throw new InvalidDataException($"{universeFile}: body '{id}' has no body.json.");
             if (string.IsNullOrWhiteSpace(body.Name) || body.RadiusKm <= 0)
-                throw new InvalidDataException($"{path}: name and radiusKm are required.");
+                throw new InvalidDataException($"{bodyFile(id)}: name and radiusKm are required.");
             if (id == spec.Home ? body.Gateway is 0 or >= ProvincesPerBody : body.Gateway != 1)
-                throw new InvalidDataException($"{path}: gateway must be a province of this body. Without a map that is always 1.");
+                throw new InvalidDataException($"{bodyFile(id)}: gateway must be a province of this body. Without a map that is always 1.");
             if (body.Look is null ? id != spec.Home : !IsValid(body.Look))
                 throw new InvalidDataException(
-                    $"{path}: every body except home needs a look with a position of three numbers and #RRGGBB colours.");
+                    $"{bodyFile(id)}: every body except home needs a look with a position of three numbers and #RRGGBB colours.");
             bodies.Add(id, body);
         }
 
@@ -105,8 +124,8 @@ public sealed class Universe
         {
             // A body can be defined without being in this universe; a misspelled one is an error.
             foreach (var end in new[] { lane.From, lane.To })
-                if (!File.Exists(BodyPath(end)))
-                    throw new InvalidDataException($"Lane '{id}' leads to undefined body '{end}'.");
+                if (!defined.ContainsKey(end))
+                    throw new InvalidDataException($"{universeFile}: lane '{id}' leads to undefined body '{end}'.");
             if (bodies.ContainsKey(lane.From) && bodies.ContainsKey(lane.To))
                 lanes.Add(id, lane);
         }

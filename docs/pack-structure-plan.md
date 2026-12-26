@@ -1,7 +1,8 @@
 # Pack structure plan
 
-**Status:** step 1 is built, but its 3D view has not been checked on screen. The rest is planned. The [data guide](../src/SimEngine.Game/data/README.md)
-describes how it works today.
+**Status:** steps 1 and 2 are built. The game does not use the
+[layer loader](../src/SimEngine.Game/Packs/PackContent.cs) of step 2 yet. The rest is planned.
+The [data guide](../src/SimEngine.Game/data/README.md) describes how it works today.
 
 **A pack is a layer. A game is a stack of packs.** Scenarios and worlds
 disappear as separate concepts. A pack can add to, change or disable anything
@@ -59,7 +60,7 @@ Built-in packs live in `packs/` and installed ones in `mods/`. The format is the
 ```json
 {
   "id": "cold-war", "name": "Cold War", "version": "1.0.0",
-  "requires": ["earth"], "playable": true, "clear": ["countries", "ownership"]
+  "requires": ["earth"], "playable": true, "clear": ["countries"]
 }
 ```
 
@@ -68,8 +69,8 @@ Built-in packs live in `packs/` and installed ones in `mods/`. The format is the
 | `requires` | Packs that load below this one |
 | `playable` | Can be started. Default `false` |
 | `targets` | Makes this an add-on, offered when **any** listed pack is in the stack. A mod for `earth` therefore also fits `cold-war` |
-| `clear` | Drops everything inherited of that kind before this pack's own files load |
-| `disable` | Drops single records: `{ "countries": ["ARG"], "lanes": ["earth-mars"] }`. Bodies are removed in `universe.json` instead |
+| `clear` | Drops everything inherited of a kind before this pack's own files load: `countries` (and all ownership) or only `ownership` |
+| `disable` | Drops single records: `{ "countries": ["ARG"] }`. Its provinces become unowned. Bodies and lanes are removed in `universe.json` instead |
 | `order` | Menu position |
 
 ### body.json
@@ -119,7 +120,7 @@ A pack above can change the body list in two ways:
 `addBodies` lets two mods each add a body. If both had to set the whole list, the
 last one would remove the other's body.
 
-Lanes have IDs so that a mod can change one. A lane to a body that is not in the
+Lanes have IDs so that a mod can change one, or remove it with `"earth-mars": null`. A lane to a body that is not in the
 universe is left out, so removing Mars needs no change here. A lane to a body
 that no pack defines is an error.
 
@@ -155,13 +156,14 @@ One loader handles all record types except events.
 1. **New ID:** adds the record. All required fields must be present.
 2. **Existing ID:** changes only the fields given. Nested objects merge, lists
    are replaced whole, and `null` removes an optional field.
-3. **`disable`:** removes the record. An unknown ID is an error.
+3. **`disable`:** removes the record. An ID that no pack below ever defined is an error.
 4. After the last layer, check the **result**: every capital exists and is owned
    by its country, every listed body has a `body.json`, `home` is listed, and
    every lane end and province owner is defined.
 
 Errors name the pack, file and field. Unknown fields stay errors, so a misspelled
-field is caught. A misspelled ID is caught because the "new" record is incomplete.
+field is caught. A misspelled ID is caught because the "new" record is incomplete, and a
+misspelled file or folder name in a pack is an error too.
 
 Two kinds keep their own rules:
 

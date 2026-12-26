@@ -119,14 +119,14 @@ internal static class ContentPacks
         }
     }
 
-    private static IEnumerable<string> Directories(string path) => Directory.Exists(path)
+    internal static IEnumerable<string> Directories(string path) => Directory.Exists(path)
         ? Directory.EnumerateDirectories(path).Order(StringComparer.Ordinal) : [];
 
     internal static string Identifier(string id) => !string.IsNullOrEmpty(id)
         && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')
         ? id : throw new InvalidDataException($"Invalid content id '{id}'.");
 
-    private static string Asset(string root, string file)
+    internal static string Asset(string root, string file)
     {
         if (file.Contains('\\') || file.Contains(':') || file.Split('/').Any(s => s.Trim() is "" or "." or ".."))
             throw new InvalidDataException($"{root}: invalid relative asset path '{file}'.");

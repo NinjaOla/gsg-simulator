@@ -80,6 +80,7 @@ Game/
  GameWorldSeederTests.cs
  NarrativeTests.cs
  OceanBasinTests.cs
+ PackLayerTests.cs
  PhysicalWeatherTests.cs
  PlanetaryHeatTests.cs
  PopulationSystemTests.cs
