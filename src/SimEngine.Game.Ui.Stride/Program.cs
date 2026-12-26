@@ -145,7 +145,7 @@ void Start(Scene rootScene)
         overlay.VerticalAlignment = VerticalAlignment.Top;
         var path = selection.ResolvePath();
         var asset = WorldCatalog.All.FirstOrDefault(a => WorldCatalog.ResolvePath(a) == Path.GetFullPath(path));
-        StartGameScene(path, asset is null ? null : SpaceMap.Load(asset));
+        StartGameScene(path, asset is null ? null : Universe.Load(asset));
     }
 
     void BeginSession(SessionSetup options)
@@ -438,7 +438,7 @@ void UpdateSession(TextBlock text, SessionSetup options)
 
     if (globes.Count == 0)
     {
-        StartGameScene(connection.MapPath!, connection.Space);
+        StartGameScene(connection.MapPath!, connection.Universe);
         overlay!.VerticalAlignment = VerticalAlignment.Top;
         if (connection.ClimateMap?.Planetary == true || state.PhysicalWeather)
         {
@@ -450,7 +450,7 @@ void UpdateSession(TextBlock text, SessionSetup options)
     var news = state.News is { Count: > 0 } headlines ? $"\n{labels.FormatEvent(headlines[^1])}" : "";
     var readings = "";
     if (physicalWeather is null && state.Weather is { } summary && connection.ClimateMap is { } map &&
-        orbit is { InOverview: false } && orbit.Target.Body is not { Id: not "earth" })
+        orbit is { InOverview: false } && orbit.Target.IsHome)
     {
         if (climate != null)
             readings = climate.Readings(summary);
@@ -503,7 +503,7 @@ int MoveSelection(int index, int count)
     return (index + delta + count) % count;
 }
 
-void StartGameScene(string geoJsonPath, SpaceMap? space)
+void StartGameScene(string geoJsonPath, Universe? universe)
 {
     if (activeScene is null)
     {
@@ -519,16 +519,15 @@ void StartGameScene(string geoJsonPath, SpaceMap? space)
     }
 
     var targets = new List<GlobeTarget>();
-    var earth = AddGlobe(new GlobeTarget(Vector3.Zero, GlobeRadius, space?.Bodies["earth"]),
+    var home = AddGlobe(new GlobeTarget(Vector3.Zero, GlobeRadius, universe?.Home),
         GlobeSurface.CreateTexture(game.GraphicsDevice, land ?? provinceIndex, out var backdrop));
-    earth.Add(new BackgroundComponent { Texture = starfield, Is2D = false, Intensity = 1f });
-    if (space is not null)
+    home.Add(new BackgroundComponent { Texture = starfield, Is2D = false, Intensity = 1f });
+    foreach (var body in universe?.Bodies.Where(b => !b.IsHome) ?? [])
     {
         // Display spacing is independent of simulation distances.
-        AddGlobe(new GlobeTarget(new Vector3(36, 0, 0), GlobeRadius * 0.273f, space.Bodies["moon"]),
-            GlobeSurface.CreateRockyTexture(game.GraphicsDevice, mars: false));
-        AddGlobe(new GlobeTarget(new Vector3(-48, 0, -24), GlobeRadius * 0.532f, space.Bodies["mars"]),
-            GlobeSurface.CreateRockyTexture(game.GraphicsDevice, mars: true));
+        var look = body.Look!;
+        AddGlobe(new GlobeTarget(new Vector3(look.Position), GlobeRadius * body.RadiusKm / universe!.Home.RadiusKm, body),
+            GlobeSurface.CreateRockyTexture(game.GraphicsDevice, look));
     }
 
     Entity AddGlobe(GlobeTarget target, Texture texture)
@@ -579,17 +578,17 @@ void StartGameScene(string geoJsonPath, SpaceMap? space)
         };
         activeCameraEntity.Add(picker);
         if (connection.ClimateMap is { WeatherCells.IsEmpty: false } map)
-            climate = new ClimateOverlay(game.GraphicsDevice, earth.Get<ModelComponent>(), picker, map);
+            climate = new ClimateOverlay(game.GraphicsDevice, home.Get<ModelComponent>(), picker, map);
         if (connection is { State.PhysicalWeather: true, Session: { } simulated })
         {
-            physicalWeather = new PhysicalWeatherOverlay(game, activeScene, earth.Get<ModelComponent>(), GlobeRadius, borderEntity, picker,
+            physicalWeather = new PhysicalWeatherOverlay(game, activeScene, home.Get<ModelComponent>(), GlobeRadius, borderEntity, picker,
                 status!.Font, stationMarkers, climate, simulated);
             gameHud.Children.Add(physicalWeather.Details);
             gameHud.Children.Add(physicalWeather.Choices);
         }
         else if (connection.ClimateMap != null || selection.IsPreview || connection.State?.WorldId == "grid4")
         {
-            weather = new WeatherOverlay(game.GraphicsDevice, earth.Get<ModelComponent>(), backdrop, status!.Font,
+            weather = new WeatherOverlay(game.GraphicsDevice, home.Get<ModelComponent>(), backdrop, status!.Font,
                 stationMarkers, climate, connection.ClimateMap);
             picker.Panels = [weather.Modes.Panel];
             gameHud.Children.Add(weather.Panel);

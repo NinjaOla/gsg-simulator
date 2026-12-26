@@ -1,0 +1,4 @@
+{
+  "name": "Mars", "radiusKm": 3390,
+  "look": { "position": [-48, 0, -24], "low": "#642A20", "high": "#EC8F52", "polarCap": "#E7D5BE", "craters": 180, "seed": 4 }
+}

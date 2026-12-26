@@ -54,9 +54,9 @@ internal sealed class GlobePickScript : SyncScript
         }
 
         var (lon, lat) = GeoProjection.ToLonLat(hitPoint - target.Center);
-        if (target.Body is { Id: not "earth" } body)
+        if (target.Body is { IsHome: false } body)
         {
-            Console.WriteLine($"Pick lon/lat=({lon:F4},{lat:F4}) province={body.Name} [{body.Gateway}]");
+            Console.WriteLine($"Pick lon/lat=({lon:F4},{lat:F4}) province={body.Name} [{body.Gateway.Value}]");
             return;
         }
         var result = ProvinceIndex.Lookup(lon, lat);

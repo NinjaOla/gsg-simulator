@@ -1,0 +1,266 @@
+# Pack structure plan
+
+**Status:** step 1 is built, but its 3D view has not been checked on screen. The rest is planned. The [data guide](../src/SimEngine.Game/data/README.md)
+describes how it works today.
+
+**A pack is a layer. A game is a stack of packs.** Scenarios and worlds
+disappear as separate concepts. A pack can add to, change or disable anything
+the packs below it define.
+
+## Why change
+
+| Today | Problem |
+| --- | --- |
+| Pack, scenario and world are three concepts | Hard to know what goes where, or what you select |
+| Mods can edit events and labels, and add materials | Changing one country means copying the whole scenario |
+| Code checks for `world_admin1` | Physical weather cannot be offered by any other pack |
+| `mods/enabled.json` applies to the whole installation | Two games cannot use different mods |
+| Countries list provinces by generated number | Regenerating the map can silently move borders |
+
+## What the player selects
+
+1. **One playable pack**, such as Modern World. Its dependencies load by themselves.
+2. **Any add-ons** that fit it, in order.
+3. **Options:** start date, seed and weather.
+
+`core` is always the bottom layer and is never shown.
+
+```text
+core → dependencies → playable pack → add-ons in chosen order → host's options
+```
+
+The last layer wins. Every installed pack is found without enabling it first.
+A broken pack is listed with its error and cannot be selected; it must not stop
+the menu from opening.
+
+## Layout
+
+```text
+packs/earth/
+  pack.json               the only required file
+  universe.json           which bodies exist, and the travel lanes between them
+  bodies/earth/body.json
+  bodies/earth/provinces.geojson
+  bodies/earth/climate.json
+  bodies/moon/body.json
+  bodies/mars/body.json
+  countries/ARG.json      one file per country
+  ownership.json          province → country
+  rules.json              only what differs from core
+  events/*.json
+  materials.json
+  localization/en/*.json
+```
+
+Built-in packs live in `packs/` and installed ones in `mods/`. The format is the same.
+
+### pack.json
+
+```json
+{
+  "id": "cold-war", "name": "Cold War", "version": "1.0.0",
+  "requires": ["earth"], "playable": true, "clear": ["countries", "ownership"]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `requires` | Packs that load below this one |
+| `playable` | Can be started. Default `false` |
+| `targets` | Makes this an add-on, offered when **any** listed pack is in the stack. A mod for `earth` therefore also fits `cold-war` |
+| `clear` | Drops everything inherited of that kind before this pack's own files load |
+| `disable` | Drops single records: `{ "countries": ["ARG"], "lanes": ["earth-mars"] }`. Bodies are removed in `universe.json` instead |
+| `order` | Menu position |
+
+### body.json
+
+```json
+{
+  "name": "Mars", "radiusKm": 3390,
+  "look": { "position": [-48, 0, -24], "low": "#642A20", "high": "#EC8F52", "polarCap": "#E7D5BE", "craters": 180, "seed": 4 }
+}
+```
+
+- The folder name is the body ID.
+- `provinces`, `physicalLand`, `climate` and `marine` name files beside `body.json`.
+- `"physicalWeather": true` replaces the `world_admin1` checks. The physical
+  model's start files are Earth-only, so validation allows it only where they fit.
+- Province IDs belong to their body and need only be unique within it. The loader
+  gives the engine one number per province: home keeps its own, and each other
+  body gets its own range of a million.
+- `gateway` is the home province where lanes arrive. Bodies without a map leave it out.
+- A body's climate covers only its own provinces.
+- `look` is presentation only. Clients without 3D ignore it. Globe size follows `radiusKm`.
+- A body without `provinces` gets one empty province, like the Moon today.
+
+### universe.json
+
+```json
+{
+  "home": "earth",
+  "bodies": ["earth", "moon", "mars"],
+  "lanes": {
+    "earth-moon": { "from": "earth", "to": "moon", "distanceKm": 384400, "zones": 3 }
+  }
+}
+```
+
+Each name in `bodies` is a folder under `bodies/`, in this pack or one below it.
+Only listed bodies exist in the game. `home` replaces the rule that a body must
+be called `earth`.
+
+A pack above can change the body list in two ways:
+
+| To | Write | Result |
+| --- | --- | --- |
+| Set the whole list | `{ "bodies": ["earth"] }` | The Moon and Mars are gone |
+| Add to it | `{ "addBodies": ["venus"] }` | Venus joins whatever is already there |
+
+`addBodies` lets two mods each add a body. If both had to set the whole list, the
+last one would remove the other's body.
+
+Lanes have IDs so that a mod can change one. A lane to a body that is not in the
+universe is left out, so removing Mars needs no change here. A lane to a body
+that no pack defines is an error.
+
+### Countries and ownership
+
+```json
+{ "name": "Argentina", "capital": 108 }
+```
+
+```json
+{ "108": "ARG", "109": "ARG" }
+```
+
+Ownership moves out of the country files. Giving a province to another country
+is then one line, and two mods only clash if they move the same province. A
+province set to `null` becomes unowned.
+
+### rules.json
+
+`core` must supply every rule. Others list only changes. Today's
+[defaults.json](../src/SimEngine.Game/data/packs/core/setup/defaults.json) splits up:
+
+| Field | Goes to |
+| --- | --- |
+| `annualGrowthRateE6`, `monthlyProductionE2`, `initialTreasuryE2` | `core/rules.json`. A country may set its own `treasuryE2` |
+| `startDate` | The playable pack's `rules.json`, required there |
+| `standalone` | Test code |
+
+## How layers combine
+
+One loader handles all record types except events.
+
+1. **New ID:** adds the record. All required fields must be present.
+2. **Existing ID:** changes only the fields given. Nested objects merge, lists
+   are replaced whole, and `null` removes an optional field.
+3. **`disable`:** removes the record. An unknown ID is an error.
+4. After the last layer, check the **result**: every capital exists and is owned
+   by its country, every listed body has a `body.json`, `home` is listed, and
+   every lane end and province owner is defined.
+
+Errors name the pack, file and field. Unknown fields stay errors, so a misspelled
+field is caught. A misspelled ID is caught because the "new" record is incomplete.
+
+Two kinds keep their own rules:
+
+- **Events** keep `events`, `replace` and `disable`, without field merging.
+- **Geometry** is replaced per body, never merged. A pack with a new map for an
+  inherited body must clear countries and ownership.
+
+## Existing content after the move
+
+| Today | Becomes |
+| --- | --- |
+| `earth` + scenario `world_admin1` | `earth`, playable |
+| `test-worlds` + `grid4` | `grid4`, playable |
+| `olympics` | Unchanged, still required by both |
+| `mods/quiet-summer` | Add-on with `targets: ["earth", "grid4"]` |
+| `mods/divide` | `divide`, playable |
+| Fixtures `germany`, `climate`, `valleys` | One small test pack each |
+| World editor project with several scenarios | One shared map pack, plus one playable pack per scenario |
+
+Several start dates on one map means several small packs. That is the price of
+dropping scenarios.
+
+## Steps
+
+Each step ends with a working game and passing tests.
+
+### 1. Bodies as data
+
+Replace `space.json` with `universe.json` and `bodies/<id>/body.json`, still inside
+today's world folder. Stride creates its globes, number keys and help text from
+them. Remove the hardcoded Moon and Mars, and code that expects a body called `earth`.
+
+`addBodies`, and changing bodies from another pack, wait for the layer loader.
+
+**Done when** a test-only Venus loads and can be selected without a code change,
+and Earth, Moon and Mars look as before.
+
+### 2. The layer loader
+
+Build and test the combining rules alone, without using them in the game yet.
+
+**Done when** tests cover add, change, disable, clear, load order, two mods
+editing one record, and each error above.
+
+### 3. Switch to the new layout
+
+Convert the packs, fixtures and importers ([WorldGen](../tools/SimEngine.WorldGen/Program.cs),
+[world_climate.py](../tools/world_climate.py)), then the
+[editor export](../tools/SimEngine.WorldEditor/PackExporter.cs). Replace the
+`world_admin1` and `grid4` checks with body settings. Delete the old reader; do
+not support two formats.
+
+Also update the Git LFS path in `.gitattributes`, the copy rules in the project
+files, [THIRD-PARTY.md](../THIRD-PARTY.md) and the data guide.
+
+**Done when** the old and new Earth produce the same provinces, borders, owners,
+capitals, populations and weather for the same seed. Capture the old results
+before converting.
+
+### 4. Choose packs per game
+
+- Replace `WorldId` with the playable pack ID plus an ordered add-on list in
+  [CreateGameRequest](../src/SimEngine.Contracts/CreateGameRequest.cs), listings,
+  snapshots and saves.
+- Resolve a stack on request. Today `WorldCatalog.All` is one fixed list per process.
+- Add the add-on list to the Console and Stride menus. `enabled.json` goes away.
+- When joining or loading, name each missing pack or wrong version before
+  comparing the content hash. Downloading packs from the host is not included.
+
+**Done when** one server runs two Earth games at once, one with `quiet-summer`
+and one without, and both can be saved and loaded.
+
+### 5. Readable province keys
+
+Use a text key such as `ZWE-532` in ownership, capitals, climate and editor
+projects. Earth's map already has one in `adm1_code`: all 4,596 are present and
+unique. Keys look like `<body>:<key>` when a file refers to another body.
+
+The engine still uses numbers. The loader assigns them in sorted key order, so
+server and clients agree. Move population from the geometry to `provinces.json`,
+so that a mod can change it without copying a 30 MB map.
+
+**Done when** adding a province to the map leaves every other province with its
+owner, capital and climate.
+
+## Saves and multiplayer
+
+- **Old saves stop working** in steps 1, 3, 4 and 5, because the content hash
+  changes. No migration is planned while the game is in development.
+- A save records the pack stack with versions, and loads only with the same stack.
+- The hash covers all files that affect the simulation, in stack order. Labels,
+  `look` and marine borders stay out. As `look` shares a file with `radiusKm`,
+  hash the combined result without `look` instead of the raw `body.json`.
+
+## Not included
+
+- **Several bodies with full maps.** The layout allows it, but the engine has one
+  radius, one province graph and one climate. Only `home` may have provinces at
+  first; the loader says so clearly.
+- Mods with code, a mod browser, or automatic downloads.
+- Sea provinces. The [ocean plan](ocean-geometry-plan.md) wants a separate world ID
+  for them; in this structure that would be a playable pack that requires `earth`.

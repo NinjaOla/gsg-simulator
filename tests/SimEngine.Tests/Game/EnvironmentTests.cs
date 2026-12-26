@@ -462,11 +462,11 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
     {
         var world = StaticWorld.Load("world_admin1");
         var map = Assert.IsType<EnvironmentMap>(world.Environment);
-        var space = Assert.IsType<SpaceMap>(world.Space);
+        var universe = Assert.IsType<Universe>(world.Universe);
         foreach (var province in world.Provinces)
         {
             var id = province.ProvinceId;
-            Assert.Equal(space.BodyOf(id) == "earth", map.ProvinceRegions.ContainsKey(id.Value));
+            Assert.Equal(universe.BodyOf(id) == "earth", map.ProvinceRegions.ContainsKey(id.Value));
         }
         Assert.Equal("Tropical rainforest", map.ProvinceRegions[472]); // Amazonas
         Assert.Equal("Ice cap", map.ProvinceRegions[148]); // Antarctica

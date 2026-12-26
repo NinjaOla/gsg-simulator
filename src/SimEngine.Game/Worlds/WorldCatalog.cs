@@ -13,7 +13,7 @@ namespace SimEngine.Game.Worlds;
 public sealed record WorldAssetInfo(string WorldId, string DisplayName, string ProvinceFileName, string CountryFileName)
 {
     public int RadiusKm { get; init; } = State.SimulationState.DefaultRadiusKm;
-    public string? SpacePath { get; init; }
+    public string? UniversePath { get; init; }
     public string? MarinePath { get; init; }
     public DateOnly? StartDate { get; init; }
     public IReadOnlyList<string> PackVersions { get; init; } = [];
@@ -76,16 +76,15 @@ public static class WorldCatalog
         ContentHasher.ComputeFromFiles(
             [ResolvePath(asset), ResolveCountriesPath(asset), asset.DefaultsPath ?? SetupPath, .. asset.EventFiles, .. asset.ManifestFiles,
                 .. asset.MaterialFiles, .. asset.PhysicalLandPath is { } land ? new[] { land } : Array.Empty<string>(),
-                .. asset.SpacePath is { } path ? new[] { path } : Array.Empty<string>(),
                 .. asset.EnvironmentPath is { } profile ? new[] { profile } : Array.Empty<string>()],
-            $"{GameContentDefaults.ContentVersion}:{asset.WorldId}:{string.Join(',', asset.PackVersions)}", asset.DefaultFeatures);
+            $"{GameContentDefaults.ContentVersion}:{asset.WorldId}:{string.Join(',', asset.PackVersions)}{Universe.Load(asset)?.Fingerprint}", asset.DefaultFeatures);
 
-    public static WorldLoadResult LoadWorld(WorldAssetInfo asset, out SpaceMap? space)
+    public static WorldLoadResult LoadWorld(WorldAssetInfo asset, out Universe? universe)
     {
         using var stream = File.OpenRead(ResolvePath(asset));
         var surface = new GeoJsonWorldLoader().Load(stream);
-        space = SpaceMap.Load(asset);
-        return (space?.AddSurfaces(surface) ?? surface) with { RadiusKm = asset.RadiusKm };
+        universe = Universe.Load(asset);
+        return (universe?.AddSurfaces(surface) ?? surface) with { RadiusKm = asset.RadiusKm };
     }
 
     private static readonly Lazy<IReadOnlyList<WorldAssetInfo>> Catalog = new(() => ContentPacks.Discover(Root));
@@ -101,7 +100,7 @@ public static class WorldCatalog
         var world = LoadWorld(asset, out _);
         GameWorldSeeder.Seed(WorldLoaders.LoadIntoState(world), world, ResolveCountriesPath(asset), GameSetup.Load(asset.DefaultsPath!));
         if (asset.LoadEnvironment() is { } map &&
-            !world.Provinces.Select(p => p.ProvinceId.Value).ToHashSet().SetEquals(map.Provinces.Keys.Concat(map.DisabledProvinces)))
+            !world.Provinces.Where(p => Universe.IsHome(p.ProvinceId)).Select(p => p.ProvinceId.Value).ToHashSet().SetEquals(map.Provinces.Keys.Concat(map.DisabledProvinces)))
             throw new InvalidDataException($"{scenarioId}: missing or unknown province in environment grid.");
         return asset;
     }

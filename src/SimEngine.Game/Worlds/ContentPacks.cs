@@ -5,7 +5,7 @@ using System.Text.Json.Serialization.Metadata;
 namespace SimEngine.Game.Worlds;
 
 internal sealed record PackSpec(string Id, string Version, string[]? Requires = null, string[]? Targets = null);
-internal sealed record MapSpec(string Provinces, string? Space = null, string? Environment = null, string? Marine = null,
+internal sealed record MapSpec(string Provinces, string? Universe = null, string? Environment = null, string? Marine = null,
     int RadiusKm = State.SimulationState.DefaultRadiusKm, string? PhysicalLand = null);
 internal sealed record ScenarioSpec(string Id, string Name, string World, string Countries,
     string[]? Requires = null, string? Environment = null, DateOnly? StartDate = null, int Order = 100);
@@ -16,6 +16,8 @@ internal sealed record ScenarioSpec(string Id, string Name, string World, string
 [JsonSerializable(typeof(PackSpec))]
 [JsonSerializable(typeof(MapSpec))]
 [JsonSerializable(typeof(ScenarioSpec))]
+[JsonSerializable(typeof(UniverseSpec))]
+[JsonSerializable(typeof(BodySpec))]
 [JsonSerializable(typeof(string[]))]
 internal sealed partial class PackJson : JsonSerializerContext;
 
@@ -85,7 +87,7 @@ internal static class ContentPacks
             RadiusKm = map.RadiusKm,
             PhysicalLandPath = map.PhysicalLand == null ? null : Asset(mapRoot, map.PhysicalLand),
             MaterialFiles = active.Select(p => Path.Combine(p.Root, "materials.json")).Where(File.Exists).ToArray(),
-            SpacePath = map.Space is null ? null : Asset(mapRoot, map.Space),
+            UniversePath = map.Universe is null ? null : Asset(mapRoot, map.Universe),
             MarinePath = map.Marine is null ? null : Asset(mapRoot, map.Marine),
             EnvironmentPath = scenario.Environment is not null ? Asset(owner.Root, scenario.Environment)
                 : map.Environment is null ? null : Asset(mapRoot, map.Environment),
@@ -120,7 +122,7 @@ internal static class ContentPacks
     private static IEnumerable<string> Directories(string path) => Directory.Exists(path)
         ? Directory.EnumerateDirectories(path).Order(StringComparer.Ordinal) : [];
 
-    private static string Identifier(string id) => !string.IsNullOrEmpty(id)
+    internal static string Identifier(string id) => !string.IsNullOrEmpty(id)
         && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')
         ? id : throw new InvalidDataException($"Invalid content id '{id}'.");
 
@@ -132,7 +134,7 @@ internal static class ContentPacks
         return File.Exists(path) ? path : throw new InvalidDataException($"Missing asset: {path}");
     }
 
-    private static T Read<T>(string path, JsonTypeInfo<T> type) where T : class
+    internal static T Read<T>(string path, JsonTypeInfo<T> type) where T : class
     {
         try
         {

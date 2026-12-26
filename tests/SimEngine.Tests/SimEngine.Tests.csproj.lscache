@@ -83,6 +83,7 @@ Game/
  PhysicalWeatherTests.cs
  PlanetaryHeatTests.cs
  PopulationSystemTests.cs
+ UniverseTests.cs
  WeatherMapTests.cs
  WorldEditorTests.cs
 GameUiConsole/

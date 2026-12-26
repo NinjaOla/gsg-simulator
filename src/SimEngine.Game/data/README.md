@@ -44,11 +44,25 @@ mods/realms/
 { "id": "realms", "version": "1.0.0" }
 ```
 
-**world.json** (paths relative to this map; `space`, `environment` and `marine` are optional):
+**world.json** (paths relative to this map; `universe`, `environment` and `marine` are optional):
 
 ```json
 { "provinces": "provinces.geojson" }
 ```
+
+<a id="bodies"></a>**universe.json** lists the bodies and the travel lanes between them. Each body is a
+folder beside it, `bodies/<id>/body.json`. See [Earth's](packs/earth/worlds/world_admin1/universe.json)
+and [Mars](packs/earth/worlds/world_admin1/bodies/mars/body.json).
+
+- `home` is the body with the province map. Its `radiusKm` must match `world.json`.
+- Province IDs belong to their body, so they only have to be unique within it.
+- `gateway` is the home province where lanes arrive. Leave it out on other bodies:
+  they have no map yet and get one empty province.
+- `look` is required on all but the home body and is only for display: `position` relative to
+  home, `low` and `high` colours, and optionally `polarCap`, `craters` and `seed`.
+  It is not in the content hash. Globe size follows `radiusKm`.
+- A lane to a body that is defined but not listed is left out.
+- An environment profile covers only the home body. Other bodies have no weather.
 
 **scenario.json** (globally unique scenario ID, also used as the network and save world ID):
 
@@ -125,7 +139,7 @@ There is no additional greenhouse or glacial shift in this scenario.
   Natural Earth polygons with those cells in a spherical equal-area projection,
   joining both halves of the date-line cell. All 4,596 land provinces overlap
   at least one of 7,833 land or coastal cells. The other 10,215 cells are
-  open water with no province links. Moon and Mars are explicitly disabled.
+  open water with no province links. The Moon and Mars are not part of the profile.
 - Open water uses the same air temperature and precipitation data, not sea
   surface temperature. A warmest month below 10 C gives polar ocean; otherwise
   a coldest month below 18 C gives temperate ocean. Warmer water cells use

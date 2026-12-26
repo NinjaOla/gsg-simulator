@@ -128,7 +128,7 @@ internal sealed class WeatherOverlay : IDisposable
     public void Update(InputManager input, CommandList commands, GlobeOrbitCameraController orbit,
         DateTimeOffset? sessionTime, TimeSpan tickDuration, WeatherSummary? summary, bool showUiText)
     {
-        var visible = !orbit.InOverview && orbit.Target.Body is not { Id: not "earth" };
+        var visible = !orbit.InOverview && orbit.Target.IsHome;
         Modes.Update(input, visible);
         if (Modes.Selected != _layer)
             SetLayer(Modes.Selected, sessionTime is null);

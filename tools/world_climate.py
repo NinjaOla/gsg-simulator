@@ -239,9 +239,7 @@ def build(directory, planetary_output=None, overrides=None):
             cell["upwind"] = upwind
     if not stations.keys() <= cells.keys():
         raise ValueError("Station outside mapped cells")
-    bodies = json.loads((WORLD / "space.json").read_bytes())["bodies"]
     profile = dict(version=1, worldId="world_admin1", stations=sorted(stations),
-                   disabledProvinces=sorted(body["gateway"] for body in bodies if body["id"] != "earth"),
                    layers=[], bindings=[], normals=normals, cells=list(cells.values()))
     output = planetary_output or WORLD / "environment/world_admin1.json"
     if planetary:

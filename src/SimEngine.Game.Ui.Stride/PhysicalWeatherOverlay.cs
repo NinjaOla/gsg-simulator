@@ -190,7 +190,7 @@ internal sealed class PhysicalWeatherOverlay : IDisposable
 
     public void Update(InputManager input, CommandList commands, GlobeOrbitCameraController orbit, DateTimeOffset now, bool showUiText, float seconds)
     {
-        var visible = !orbit.InOverview && orbit.Target.Body is not { Id: not "earth" };
+        var visible = !orbit.InOverview && orbit.Target.IsHome;
         if (visible) ReadKeys(input);
         var layer = _layer is null ? null : MapLayer.Find(_layer);
         Choices.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;

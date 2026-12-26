@@ -1,4 +1,5 @@
 using SimEngine.Game.Weather;
+using SimEngine.Game.Worlds;
 using Stride.Core.Mathematics;
 using Stride.Graphics;
 using Stride.Rendering;
@@ -144,14 +145,15 @@ internal static class GlobeSurface
         Color.Lerp(new(25, 77, 133), Color.Lerp(new(78, 170, 105), new(230, 174, 110),
             Math.Min(1, surface.ElevationM / 2000f)), surface.LandFractionE6 / 1_000_000f);
 
-    public static Texture CreateRockyTexture(GraphicsDevice device, bool mars)
+    public static Texture CreateRockyTexture(GraphicsDevice device, BodyLook look)
     {
         const int width = 1024;
         const int height = width / 2;
         var pixels = new Color[width * height];
-        var random = new System.Random(mars ? 4 : 2);
-        var low = mars ? new Color(100, 42, 32) : new Color(68, 71, 79);
-        var high = mars ? new Color(236, 143, 82) : new Color(196, 193, 185);
+        var random = new System.Random(look.Seed);
+        var low = ParseColor(look.Low);
+        var high = ParseColor(look.High);
+        Color? polarCap = look.PolarCap is { } cap ? ParseColor(cap) : null;
         for (var y = 0; y < height; y++)
         {
             for (var x = 0; x < width; x++)
@@ -160,15 +162,15 @@ internal static class GlobeSurface
                 var relief = MathF.Sin(8 * p.X + 3 * MathF.Sin(6 * p.Z)) *
                     MathF.Cos(10 * p.Y + 2 * MathF.Sin(9 * p.X)) + 0.4f * MathF.Sin(34 * (p.Z + p.Y * p.X));
                 var color = Color.Lerp(low, high, 0.4f + 0.25f * relief + 0.2f * random.NextSingle());
-                if (mars)
-                    color = Color.Lerp(color, new Color(231, 213, 190),
+                if (polarCap is { } ice)
+                    color = Color.Lerp(color, ice,
                         Math.Clamp((MathF.Abs(p.Y) + 0.008f * relief - 0.965f) * 36f, 0f, 1f));
                 pixels[y * width + x] = color;
             }
         }
 
         // Wrap crater rims across the texture seam and compensate for polar stretching.
-        for (var i = 0; i < (mars ? 180 : 1400); i++)
+        for (var i = 0; i < look.Craters; i++)
         {
             var cx = random.Next(width);
             var cy = random.Next(24, height - 24);
@@ -188,6 +190,12 @@ internal static class GlobeSurface
             }
         }
         return Texture.New2D(device, width, height, PixelFormat.R8G8B8A8_UNorm_SRgb, pixels);
+    }
+
+    private static Color ParseColor(string hex)
+    {
+        var rgb = Convert.FromHexString(hex.AsSpan(1));
+        return new Color(rgb[0], rgb[1], rgb[2]);
     }
 
     internal static Color ClimateTint(string region) => region switch

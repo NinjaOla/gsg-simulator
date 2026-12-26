@@ -1,3 +1,5 @@
+using SimEngine.Game.Worlds;
+using SimEngine.Ids;
 using SimEngine.Events;
 using SimEngine.State;
 using SimEngine.State.Components;
@@ -69,7 +71,9 @@ public sealed class EnvironmentSystem(EnvironmentMap map) : ISimulationSystem
         ArgumentNullException.ThrowIfNull(events);
         if (options.StartDate.Offset != TimeSpan.Zero || currentTime.Offset != TimeSpan.Zero)
             throw new InvalidDataException("Environment requires a UTC clock.");
-        var provinces = state.Entities.Query<ProvinceComponent>().Select(e => e.Id.Value).ToHashSet();
+        // The profile is the home body's climate. Provinces on other bodies have no weather.
+        var provinces = state.Entities.Query<ProvinceComponent>().Where(e => Universe.IsHome(ProvinceId.OfEntity(e.Id)))
+            .Select(e => e.Id.Value).ToHashSet();
         if (provinces.Count != 0 && !provinces.SetEquals(map.Provinces.Keys.Concat(map.DisabledProvinces)))
             throw new InvalidDataException($"{map.WorldId}: missing or unknown province in environment grid.");
         var start = DateOnly.FromDateTime(options.StartDate.UtcDateTime);

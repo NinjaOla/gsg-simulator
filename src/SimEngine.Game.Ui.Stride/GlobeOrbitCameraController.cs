@@ -10,6 +10,7 @@ namespace SimEngine.Game.Ui.Stride;
 internal sealed record GlobeTarget(Vector3 Center, float Radius, CelestialBody? Body)
 {
     public TextBlock? Label { get; set; }
+    public bool IsHome => Body is null or { IsHome: true };
 }
 
 internal sealed class GlobeOrbitCameraController : SyncScript
@@ -21,7 +22,7 @@ internal sealed class GlobeOrbitCameraController : SyncScript
     public float Zoom => Math.Max(zoom, 0.5f);
     public bool InOverview => Targets.Count > 1 && zoom < 0.5f;
     public string TargetHelp => Targets.Count == 1 ? "" :
-        $"\nTarget: {(InOverview ? "Solar system" : Target.Body!.Name)}   0: Overview   1: Earth   2: Moon   3: Mars   Tab: cycle";
+        $"\nTarget: {(InOverview ? "Solar system" : Target.Body!.Name)}   0: Overview   {string.Join("   ", Targets.Take(9).Select((t, i) => $"{i + 1}: {t.Body!.Name}"))}   Tab: cycle";
 
     private const float OverviewZoom = 0.125f;
     private const float InitialYaw = 0.3f;
@@ -57,14 +58,11 @@ internal sealed class GlobeOrbitCameraController : SyncScript
         var next = -1;
         if (Input.IsKeyPressed(Keys.Tab))
             next = (targetIndex + 1) % Targets.Count;
-        else if (Input.IsKeyPressed(Keys.D1) || Input.IsKeyPressed(Keys.NumPad1))
-            next = 0;
-        else if (Input.IsKeyPressed(Keys.D2) || Input.IsKeyPressed(Keys.NumPad2))
-            next = 1;
-        else if (Input.IsKeyPressed(Keys.D3) || Input.IsKeyPressed(Keys.NumPad3))
-            next = 2;
+        for (var i = 0; i < Math.Min(9, Targets.Count); i++)
+            if (Input.IsKeyPressed(Keys.D1 + i) || Input.IsKeyPressed(Keys.NumPad1 + i))
+                next = i;
 
-        if (next >= 0 && next < Targets.Count)
+        if (next >= 0)
             Focus(next);
         if (Targets.Count > 1 && (Input.IsKeyPressed(Keys.D0) || Input.IsKeyPressed(Keys.NumPad0)))
             zoom = OverviewZoom;

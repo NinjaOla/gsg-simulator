@@ -103,7 +103,7 @@ public sealed class MovementTests
     public void FullWorldHasIsolatedSurfacesAndBidirectionalSpaceRoutes()
     {
         var world = StaticWorld.Load("world_admin1");
-        var space = Assert.IsType<SpaceMap>(world.Space);
+        var space = Assert.IsType<Universe>(world.Universe);
         var earth = space.Gateway("earth");
         var moon = space.Gateway("moon");
         var mars = space.Gateway("mars");

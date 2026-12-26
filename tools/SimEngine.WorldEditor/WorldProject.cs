@@ -28,6 +28,9 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
     public string[] Requires { get; init; } = [];
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string[]? InheritedMaterials { get; init; }
+    public UniverseFiles? Universe { get; init; }
+    /// <summary>Only in projects saved before <see cref="Universe"/>: an unedited copy of the source's bodies and lanes.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public JsonElement? Space { get; init; }
     public bool RebuildGrid { get; init; }
     public Geometry? PhysicalLand { get; init; }
@@ -76,8 +79,8 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
             InitialClimate = null,
         };
         if (source == "world_admin1" && profile is { GridColumns: null }) profile = profile with { GridColumns = 192 };
-        var space = SpaceMap.Load(asset);
-        var last = Math.Max(states.Max(s => s.Id), space?.Bodies.Values.Max(b => b.Gateway) ?? 0);
+        var universe = asset.UniversePath == null ? null : Game.Worlds.Universe.ReadFiles(asset.UniversePath);
+        var last = states.Max(s => s.Id);
         // Scenario-targeted mods cannot be required by a new ID. Keep their resolved materials inline.
         var inherited = asset.MaterialFiles.Where(file => !asset.TargetedPacks.Contains(Path.GetFileName(Path.GetDirectoryName(file))!));
         var project = new WorldProject(1, id, asset.RadiusKm, checked(last + 1), states,
@@ -89,7 +92,7 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
             Requires = [.. asset.PackVersions.Select(p => p.Split('@')[0]).Where(p => p != "core" && !asset.TargetedPacks.Contains(p))],
             InheritedMaterials = asset.MaterialFiles.Count == 0 ? null :
                 [.. inherited.SelectMany(file => EnvironmentProfile.ReadMaterials(file)).Select(m => m.Id)],
-            Space = asset.SpacePath == null ? null : Read<JsonElement>(asset.SpacePath),
+            Universe = universe,
         };
         return Validate(project, source);
     }
@@ -178,7 +181,23 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
         }
     }
 
-    public static WorldProject Load(string path) => Validate(Read<WorldProject>(path), path);
+    public static WorldProject Load(string path)
+    {
+        var project = Read<WorldProject>(path);
+        if (project.Space is { ValueKind: not JsonValueKind.Null })
+        {
+            var source = WorldCatalog.Browse().FirstOrDefault(a => a.WorldId == project.Source)?.UniversePath
+                ?? throw new InvalidDataException($"{path}: the bodies of its source '{project.Source}' are not installed.");
+            // The climate used to list the provinces of the other bodies.
+            project = project with
+            {
+                Universe = Game.Worlds.Universe.ReadFiles(source),
+                Scenarios = [.. project.Scenarios.Select(s => s.Environment is not { } old ? s :
+                    s with { Environment = old with { DisabledProvinces = [] } })],
+            };
+        }
+        return Validate(project with { Space = null }, path);
+    }
 
     private static WorldProject Validate(WorldProject project, string path)
     {
@@ -272,12 +291,6 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
         var profile = columns == 0 && !Planetary ? null : ClimateGrid.Create(current.Id, columns, Planetary);
         if (profile != null && current.Environment is { Version: 2 } existing)
             profile = profile with { Planet = existing.Planet, Materials = existing.Materials };
-        if (profile != null && Space is { } space)
-            profile = profile with
-            {
-                DisabledProvinces = [.. space.GetProperty("bodies").EnumerateArray()
-                    .Where(b => b.GetProperty("id").GetString() != "earth").Select(b => b.GetProperty("gateway").GetUInt32())],
-            };
         return SetScenario(index, current with
         {
             Environment = profile, RebuildGrid = true, GridRevision = current.GridRevision + 1,

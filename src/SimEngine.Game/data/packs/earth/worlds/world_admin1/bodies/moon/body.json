@@ -1,0 +1,4 @@
+{
+  "name": "Moon", "radiusKm": 1737,
+  "look": { "position": [36, 0, 0], "low": "#44474F", "high": "#C4C1B9", "craters": 1400, "seed": 2 }
+}

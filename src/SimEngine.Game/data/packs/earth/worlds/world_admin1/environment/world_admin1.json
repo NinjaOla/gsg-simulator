@@ -2,7 +2,6 @@
   "version":1,
   "worldId":"world_admin1",
   "stations":[115006,131041,131144,148160,159071],
-  "disabledProvinces":[5001,5002],
   "simulation": {
     "climateBaseline": true,
     "physicsFirst": false

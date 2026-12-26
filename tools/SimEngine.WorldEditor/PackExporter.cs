@@ -43,18 +43,24 @@ public static class PackExporter
             var map = Directory.CreateDirectory(Path.Combine(pack, "worlds", "globe")).FullName;
             var version = project.Scenarios.Any(s => s.Environment?.Planet != null) ? "2.0.0" : "1.0.0";
             Write(pack, "pack.json", new { project.Id, version, project.Requires });
-            var spacePath = project.Space == null ? null : "space.json";
+            var universe = project.Universe == null ? null : "universe.json";
             if (project.Planetary)
             {
                 if (project.PhysicalLand == null || project.States.Any(s => !project.PhysicalLand.Covers(s.Shape)))
                     throw new InvalidDataException("Planetary states must lie inside physical land.");
                 Write(map, "world.json", new { provinces = "states.geojson", project.RadiusKm,
-                    physicalLand = "land.geojson", space = spacePath });
+                    physicalLand = "land.geojson", universe });
             }
-            else Write(map, "world.json", new { provinces = "states.geojson", project.RadiusKm, space = spacePath });
+            else Write(map, "world.json", new { provinces = "states.geojson", project.RadiusKm, universe });
             if (project.PhysicalLand is { } land)
                 Write<NetTopologySuite.Geometries.Geometry>(map, "land.geojson", land);
-            if (project.Space is { } space) Write(map, "space.json", space);
+            if (project.Universe is { } copied)
+            {
+                Write(map, "universe.json", copied.Universe);
+                foreach (var (id, body) in copied.Bodies)
+                    Write(Directory.CreateDirectory(Path.Combine(map, "bodies", id)).FullName, "body.json",
+                        id == copied.Universe.Home ? body with { RadiusKm = project.RadiusKm } : body);
+            }
             Write(map, "states.geojson", new
             {
                 type = "FeatureCollection",
