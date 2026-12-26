@@ -1,9 +1,12 @@
+using System.Reflection;
 using SimEngine.Game;
 using SimEngine.Game.Seeding;
 using SimEngine.Game.Weather;
 using SimEngine.Game.Worlds;
 using SimEngine.State;
 using SimEngine.State.Loading;
+using WeatherSim;
+using WeatherSim.Compute;
 using WeatherSim.Maps;
 using Xunit;
 
@@ -151,6 +154,72 @@ public sealed class PhysicalWeatherTests
         Assert.Throws<InvalidDataException>(() => MapFrame.Unpack([1, 2, 3]));
     }
 
+    [Fact]
+    public void GraphicsCard_CalculatesTheSameWeather_AndItsSavesLoadWithoutOne()
+    {
+        var engine = Create();
+        var live = LiveWeather.For(engine.State)!;
+        Assert.False(live.OnGpu);
+        Assert.Empty(live.GpuNote);
+        live.UseGpu(Gpu.Test);
+        Assert.True(live.OnGpu, live.GpuNote);
+        var reference = Create();
+        engine.StepMany(3);
+        reference.StepMany(3);
+        Assert.True(live.OnGpu, live.GpuNote);
+        var card = MapFrame.Unpack(live.Map("temperature"));
+        var cpu = MapFrame.Unpack(LiveWeather.For(reference.State)!.Map("temperature"));
+        foreach (var (latitude, longitude) in new[] { (55.75f, 37.6f), (-33.5f, 150f), (0f, 23f), (40f, -40f) })
+            Assert.Equal(cpu.Value(latitude, longitude), card.Value(latitude, longitude), 0.3f);
+
+        var saved = new LiveWeather();
+        saved.Load(Earth.LoadEnvironment()!, live.Seed, live.Save());
+        Assert.False(saved.OnGpu);
+        Assert.Equal(live.Now, saved.Now);
+        Assert.Equal(live.Map("temperature"), saved.Map("temperature"));
+        live.Dispose();
+        Assert.False(live.OnGpu);
+    }
+
+    [Fact]
+    public void MissingGraphicsCard_LeavesTheWeatherOnTheCpu()
+    {
+        var engine = Create();
+        var live = LiveWeather.For(engine.State)!;
+        live.UseGpu("no such card");
+        Assert.False(live.OnGpu);
+        Assert.NotEmpty(live.GpuNote);
+        var reference = Create();
+        engine.StepMany(2);
+        reference.StepMany(2);
+        Assert.Equal(LiveWeather.For(reference.State)!.Map("temperature"), live.Map("temperature"));
+    }
+
+    [Fact]
+    public void GraphicsCardThatFails_HasItsDayCalculatedAgainOnTheCpu()
+    {
+        var engine = Create();
+        var live = LiveWeather.For(engine.State)!;
+        live.UseGpu(Gpu.Test);
+        engine.StepMany(2);
+        Assert.True(live.OnGpu, live.GpuNote);
+
+        // An error in the middle of a run on the card. The copy that the day starts again from does not have this layer.
+        var simulation = (Simulation)typeof(LiveWeather)
+            .GetField("_simulation", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(live)!;
+        simulation.AddOnTop(new BrokenCard());
+        engine.StepMany(1);
+        Assert.False(live.OnGpu);
+        Assert.Contains("stopped working", live.GpuNote, StringComparison.Ordinal);
+
+        // The whole day is on the CPU now, so it equals a game that never had a card.
+        engine.StepMany(23);
+        var reference = Create();
+        reference.StepMany(26);
+        Assert.Equal(Readings(reference.State), Readings(engine.State));
+        Assert.Equal(LiveWeather.For(reference.State)!.Map("temperature"), live.Map("temperature"));
+    }
+
     [Theory]
     [InlineData(1, 1, 1)]
     [InlineData(2, 15, 1)]
@@ -161,4 +230,11 @@ public sealed class PhysicalWeatherTests
     [InlineData(12, 31, 1)]
     public void StartsFromTheNearestSeason(int month, int day, int season) =>
         Assert.Equal(season, LiveWeather.NearestSeason(new(2024, month, day)));
+
+    private sealed class BrokenCard : ILayer
+    {
+        public string Name => "Broken card";
+        public Cadence Every => Cadence.Hourly;
+        public void Update(World world) => throw new InvalidOperationException("device lost");
+    }
 }

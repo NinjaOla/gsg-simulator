@@ -41,9 +41,13 @@ The feature `weathersim` in a game's definition replaces the normals model on
 - Clients ask for one map or place at a time (`GetWeatherMapAsync`, `GetWeatherPlaceAsync`).
   `MapPainter` in WeatherSim.Core draws it for both Stride and the console.
 - It can't be combined with climate layers from mods.
-- Extremes are more frequent than in the normals model. In a 40-day July run, land
-  cells had drought on 18% of days (normals model 7%) and cold snaps on 7% (1%).
-  Nothing is tuned to hide this.
+- Drought is about as common as in the normals model: 28% of land cells after 40 days
+  from 1 July, against 25% there once it has run for a year. The normals model starts
+  with half-full soil everywhere, so new games show almost no drought for the first month.
+- Cold snaps are more common (7% of land-cell days against 1%). "Normal" is a single
+  simulated year, and that July run was 1.4 C colder than it on average. With each
+  place's own offset removed, cold snaps and heatwaves are 1.2% each (0.4% in the normals model).
+- Not built yet: a [30-day weather forecast](weather-forecast-spec.md).
 
 For regional elevation, drawable mountain ranges and simulated ocean currents
 on Earth and fantasy maps, see the [regional climate plan](planetary-climate-plan.md).

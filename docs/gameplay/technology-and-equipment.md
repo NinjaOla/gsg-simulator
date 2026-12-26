@@ -61,6 +61,9 @@ Ammunition and spare parts are standing orders: "keep stocks for 60 days". Weapo
 use materials, machinery and workers from the same economy as everything else, so a
 war boom has a price in the shops.
 
+equipment should go to storage like in hoi4, but i think size of storage should depend on strategic reservces buildings the government can build.
+Univirsities and research statation buildings?
+
 ## Start small
 
 First version: 8 fields, about 40 breakthroughs, 10 equipment types. Not prototyped.

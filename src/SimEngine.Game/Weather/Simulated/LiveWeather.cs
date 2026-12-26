@@ -17,7 +17,7 @@ internal readonly record struct SimulatedDay(float Temperature, float Normal, fl
 /// game time. It hands every finished day to <see cref="SimulatedWeather"/>, which turns it into the same
 /// <see cref="WeatherDay"/> readings as the regional model.
 /// </summary>
-public sealed class LiveWeather
+public sealed class LiveWeather : IDisposable
 {
     private const int Attempts = 5;
     private const int StateFormat = 1;
@@ -31,6 +31,8 @@ public sealed class LiveWeather
     private DaySums _today = new(0, 0, 0);
     private Simulation? _dawn;
     private DaySums? _dawnSums;
+    private string? _card;
+    private string? _cardProblem;
 
     private Simulation Running => _simulation ?? throw new InvalidOperationException("The physical weather simulation is not enabled.");
     internal ulong Seed { get; private set; }
@@ -45,6 +47,28 @@ public sealed class LiveWeather
     }
 
     public DateTimeOffset Now => new(Running.World.Clock.Now, TimeSpan.Zero);
+
+    /// <summary>True while the weather is calculated on a graphics card.</summary>
+    public bool OnGpu => Running.OnGpu;
+
+    /// <summary>The graphics card in use, or why there is none. Empty when nobody asked for one.</summary>
+    public string GpuNote => _cardProblem ?? Running.GpuNote;
+
+    /// <summary>
+    /// Calculates on a graphics card from now on, or on the CPU as before if none works (<see cref="GpuNote"/> says why).
+    /// Rounding differs between the two, so the same game gets other weather after a few weeks. Not kept in saves.
+    /// </summary>
+    /// <param name="name">Part of the card's name. Empty = the best one.</param>
+    public void UseGpu(string name = "")
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        _card = name;
+        _cardProblem = null;
+        ChooseDevice();
+    }
+
+    /// <summary>Gives back the graphics card's memory.</summary>
+    public void Dispose() => _simulation?.Dispose();
 
     /// <summary>One map layer (see <see cref="MapLayer"/>), packed for <see cref="MapFrame.Unpack"/>.</summary>
     public byte[] Map(string layer)
@@ -138,42 +162,92 @@ public sealed class LiveWeather
     private void Hour()
     {
         var target = Running.World.Clock.Now.AddHours(1);
+        Simulation? dawn;
         try
+        {
+            dawn = RunTo(target);
+        }
+        catch (Exception e) when (e is WeatherUnstableException or GpuFailedException)
+        {
+            dawn = Retry(target, e);
+        }
+        if (dawn == null) return;
+        _finished.Enqueue((DateOnly.FromDateTime(target), Finish()));
+        _today = NewSums(Running.World);
+        _dawn = dawn;
+        _dawnSums = _today.Copy();
+    }
+
+    /// <summary>Simulates up to this time. At midnight it returns a copy to start the new day from, if that day must be simulated again.</summary>
+    private Simulation? RunTo(DateTime target)
+    {
+        while (Running.World.Clock.Now < target)
         {
             Running.Run(1);
             _today.Add(Running.World, _cells);
         }
-        catch (WeatherUnstableException)
+        if (target.TimeOfDay != TimeSpan.Zero) return null;
+        try
         {
-            Retry(target);
+            return Running.Copy();
         }
-        if (target.TimeOfDay != TimeSpan.Zero) return;
-        _finished.Enqueue((DateOnly.FromDateTime(target), Finish()));
-        _today = NewSums(Running.World);
-        RememberDawn();
+        catch (Exception e) when (Running.OnGpu && e is not WeatherUnstableException)
+        {
+            // Copying fetches the rest of the world from the card, which can fail like a run.
+            throw new GpuFailedException(e);
+        }
     }
 
-    /// <summary>Rarely the numbers blow up. Then the day is simulated again from its start, slightly disturbed, which gives other weather.</summary>
-    private void Retry(DateTime target)
+    /// <summary>
+    /// Simulates the day again from its start. After a failure of the graphics card that is done on the CPU, which then keeps
+    /// the game. Rarely the numbers blow up; then the start is slightly disturbed, which gives other weather.
+    /// </summary>
+    private Simulation? Retry(DateTime target, Exception problem)
     {
-        for (var attempt = 1; ; attempt++)
+        var attempt = 0;
+        while (true)
         {
+            if (problem is GpuFailedException) LeaveCard(problem.Message);
+            else attempt++;
+            Running.Dispose();
             _simulation = _dawn!.Copy();
             _today = _dawnSums!.Copy();
-            Running.World.Nudge(unchecked(Running.World.Options.Seed + attempt * 7919 + target.DayOfYear), 0.5f);
+            if (attempt > 0)
+                Running.World.Nudge(unchecked(Running.World.Options.Seed + attempt * 7919 + target.DayOfYear), 0.5f);
+            ChooseDevice();
             try
             {
-                while (Running.World.Clock.Now < target)
-                {
-                    Running.Run(1);
-                    _today.Add(Running.World, _cells);
-                }
-                return;
+                return RunTo(target);
             }
-            catch (WeatherUnstableException) when (attempt < Attempts)
+            catch (Exception e) when (e is GpuFailedException || e is WeatherUnstableException && attempt < Attempts)
             {
+                problem = e;
             }
         }
+    }
+
+    private void ChooseDevice()
+    {
+        var options = Running.World.Options;
+        if (options.UseGpu != (_card != null) || options.GpuName != (_card ?? ""))
+            Running.World.Options = options with { UseGpu = _card != null, GpuName = _card ?? "" };
+        if (_card == null) return;
+        try
+        {
+            Running.ChooseDevice();
+        }
+        catch (Exception e)
+        {
+            // A card that works can still refuse, for example when other games have filled its memory.
+            LeaveCard($"The graphics card could not be used: {e.Message}");
+            Running.World.Options = Running.World.Options with { UseGpu = false, GpuName = "" };
+        }
+    }
+
+    private void LeaveCard(string problem)
+    {
+        _card = null;
+        _cardProblem = $"{problem.TrimEnd('.')}. Calculating on the CPU.";
     }
 
     private void RememberDawn()

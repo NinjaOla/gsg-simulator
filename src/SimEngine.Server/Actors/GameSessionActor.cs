@@ -46,6 +46,7 @@ public sealed class GameSessionActor : ReceiveActor
     private NarrativeNews[] _lastPublishedNews = [];
     private IEnvironmentView? _environment;
     private LiveWeather? _live;
+    private string _gpuNote = string.Empty;
     private readonly Dictionary<string, byte[]> _weatherMaps = new(StringComparer.Ordinal);
     private long _weatherMapsTick = -1;
     private DateOnly? _lastWeather;
@@ -572,6 +573,7 @@ public sealed class GameSessionActor : ReceiveActor
 
         _pendingOrders.Clear();
         engine.Step();
+        LogGpuChange();
         PublishUpdate(CurrentTick(engine, ticksExecuted: 1));
         if (started != 0)
         {
@@ -740,7 +742,9 @@ public sealed class GameSessionActor : ReceiveActor
         _lastPublishedFunds.Clear();
         _lastPublishedNews = [];
         _environment = null;
+        _live?.Dispose();
         _live = null;
+        _gpuNote = string.Empty;
         _weatherMaps.Clear();
         _weatherMapsTick = -1;
         _lastWeather = null;
@@ -756,6 +760,12 @@ public sealed class GameSessionActor : ReceiveActor
         if (engine.Options.StateSectionCodecs.Any(c => c is EnvironmentCodec))
             _environment = EnvironmentState.For(engine.State);
         _live = LiveWeather.For(engine.State);
+        if (_options.UseGpu)
+        {
+            _live?.UseGpu();
+            LogGpuChange();
+        }
+
         _rejectionSubscription = engine.Events.Subscribe<EntityCommandRejected>(e =>
         {
             if (_pendingStreamEvents.Count < MaxEventsPerUpdate)
@@ -771,6 +781,25 @@ public sealed class GameSessionActor : ReceiveActor
                     $"{e.Date:yyyy-MM-dd} {e.CountryTag} collected {FormatE2(e.IncomeE2)} (treasury {FormatE2(e.FundsE2)})");
             }
         });
+    }
+
+    /// <summary>Logs which graphics card calculates the weather, or why none does. That changes if a card fails during the game.</summary>
+    private void LogGpuChange()
+    {
+        if (_live is null || _live.GpuNote == _gpuNote)
+        {
+            return;
+        }
+
+        _gpuNote = _live.GpuNote;
+        if (_live.OnGpu)
+        {
+            _log.Info("Weather of session {0} runs on {1}", _sessionId, _gpuNote);
+        }
+        else
+        {
+            _log.Warning("Weather of session {0} does not run on a graphics card: {1}", _sessionId, _gpuNote);
+        }
     }
 
     /// <summary>Publishes a stage, speed, settings, or membership change without a tick (no-op before initialization).</summary>

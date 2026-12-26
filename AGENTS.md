@@ -5,6 +5,21 @@ through [CLAUDE.md](CLAUDE.md), GitHub Copilot through
 [.github/copilot-instructions.md](.github/copilot-instructions.md), which also
 holds the architecture rules.
 
+
+## tools and helper scripts:
+### .NET 10+ File-Based Apps (Project-Less C#)
+
+Prefer single-file `.cs` apps without a `.csproj` for standalone C# scripts, tools, or prototypes unless multiple files are required.
+
+- **CLI:** Run with `dotnet run <file>.cs` or `dotnet <file>.cs` (pass app args after `--`). Build with `dotnet build <file>.cs`. Convert to a standard project with `dotnet project convert <file>.cs`.
+- **Directives:** Place at the very top of the `.cs` file (above `using` statements):
+  - `#:package <Id>@<Version>` (version optional)
+  - `#:sdk <SdkName>` (e.g., `Microsoft.NET.Sdk.Web`)
+  - `#:property <Key>=<Value>` (e.g., `PublishAot=false`)
+  - `#:project <PathToCsproj>`
+- **Constraints:** Keep all code in a single `.cs` file; `ImplicitUsings` and `Nullable` are enabled by default.
+
+
 ## Third-party licences
 
 [THIRD-PARTY.md](THIRD-PARTY.md) lists everything here that somebody else made.

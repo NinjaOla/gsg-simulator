@@ -17,6 +17,12 @@ public sealed record SessionRuntimeOptions
     public Func<EntityId, EntityIntent, IEntityCommand?>? CreateEntityCommand { get; init; }
 
     /// <summary>
+    /// Calculates physical weather (<see cref="CreateGameRequest.PhysicalWeather"/>) on a graphics card if there is one that
+    /// works, and otherwise on the CPU. Nothing else uses the card.
+    /// </summary>
+    public bool UseGpu { get; init; }
+
+    /// <summary>
     /// Minimum wall-clock time per tick, indexed by speed level − 1. The next
     /// tick starts at <c>max(previousStart + interval, previousFinish)</c>.
     /// </summary>

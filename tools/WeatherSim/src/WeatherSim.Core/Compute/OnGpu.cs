@@ -31,13 +31,16 @@ public sealed class OnGpu : IRunner, IDisposable
     internal OnGpu(World world, Accelerator card)
     {
         World = world; _card = card;
-        _memory = card.Allocate1D<float>(GpuWorld.Length);
-        _memory.MemSetToZero(); card.Synchronize();
-        _view = new GpuWorld(_memory.View);
-        _open = [.. GpuWorld.Open(world)]; _openTiles = [.. GpuWorld.OpenTiles(world)]; _private = [.. GpuWorld.Private(world)]; _monthly = [.. GpuWorld.Monthly(world)];
-        foreach (var (a, at) in _open.Concat(_openTiles).Concat(_private).Concat(_monthly).Concat(GpuWorld.Sea(world))) _places[a] = at;
-        foreach (var (a, at) in GpuWorld.Constants()) Send(a, at);
-        foreach (var (a, at) in GpuWorld.Sea(world)) Send(a, at);
+        lock (card)     // another simulation may be using it
+        {
+            _memory = card.Allocate1D<float>(GpuWorld.Length);
+            _memory.MemSetToZero(); card.Synchronize();
+            _view = new GpuWorld(_memory.View);
+            _open = [.. GpuWorld.Open(world)]; _openTiles = [.. GpuWorld.OpenTiles(world)]; _private = [.. GpuWorld.Private(world)]; _monthly = [.. GpuWorld.Monthly(world)];
+            foreach (var (a, at) in _open.Concat(_openTiles).Concat(_private).Concat(_monthly).Concat(GpuWorld.Sea(world))) _places[a] = at;
+            foreach (var (a, at) in GpuWorld.Constants()) Send(a, at);
+            foreach (var (a, at) in GpuWorld.Sea(world)) Send(a, at);
+        }
     }
 
     // --- running jobs ---
@@ -107,5 +110,5 @@ public sealed class OnGpu : IRunner, IDisposable
         if (World.DryAir == 0) World.DryAir = air;
     }
 
-    public void Dispose() => _memory.Dispose();
+    public void Dispose() { lock (_card) _memory.Dispose(); }
 }

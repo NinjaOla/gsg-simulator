@@ -149,6 +149,14 @@ games; it does not create a game on a dedicated server. The example binds
 only to loopback. Without `--host` or `--listen`, the server listens on
 `0.0.0.0:8110`.
 
+Add `--gpu` to calculate the weather of games with physical weather on a graphics
+card (NVIDIA through CUDA, AMD and Intel through OpenCL). Nothing else uses the card.
+At startup the server says which card it found. Without one that works, or if it
+fails during a game, the server uses the CPU. Saves work with or without a card,
+but rounding differs, so the weather of the same game drifts apart after a few
+weeks. The game runs one hour at a time, which gains less than the long runs
+measured in the [WeatherSim README](tools/WeatherSim/README.md#on-the-graphics-card).
+
 - The first player to join becomes host. Host privileges and clock permissions
   are independent of country selection. A spectator can host.
 - Each country can have one player. Selections lock when the game starts.

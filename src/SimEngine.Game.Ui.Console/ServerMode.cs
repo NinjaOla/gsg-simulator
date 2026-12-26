@@ -11,6 +11,7 @@ using SimEngine.Networking.Tcp;
 using SimEngine.Server;
 using SimEngine.Server.Gateway;
 using Spectre.Console;
+using WeatherSim.Compute;
 
 namespace SimEngine.Game.Ui.Console;
 
@@ -18,7 +19,8 @@ namespace SimEngine.Game.Ui.Console;
 /// Runs the console as a standalone network server: clients connect to the
 /// gateway over TCP (<c>--listen</c>). Selected with <c>--server</c>; the
 /// multiplayer host spawns this mode as a child process (<c>--parent-pid</c>
-/// stops it when the host exits). Once bound, it prints <c>READY &lt;endpoint...&gt;</c>.
+/// stops it when the host exits). <c>--gpu</c> calculates physical weather on a
+/// graphics card. Once bound, it prints <c>READY &lt;endpoint...&gt;</c>.
 /// </summary>
 internal static class ServerMode
 {
@@ -36,6 +38,7 @@ internal static class ServerMode
     private const string SystemName = "SimEngineServer";
     private const string HostArg = "--host";
     private const string PortArg = "--port";
+    private const string GpuArg = "--gpu";
     private const string DefaultHost = "0.0.0.0";
 
     /// <summary>True when <paramref name="args"/> requests server mode.</summary>
@@ -80,6 +83,7 @@ internal static class ServerMode
         }
 
         var gatewayOptions = new GatewayOptions { SaveDirectory = SaveGamePaths.SavesDirectory };
+        var sessionOptions = new SessionRuntimeOptions { UseGpu = options.UseGpu };
         using var host = new HostBuilder()
             .ConfigureServices(services =>
             {
@@ -90,7 +94,7 @@ internal static class ServerMode
                         builder.ConfigureLoggers(loggers => loggers.AddLoggerFactory(loggerFactory));
                     }
 
-                    builder.WithSimEngineActors(AkkaExecutionMode.LocalTest);
+                    builder.WithSimEngineActors(AkkaExecutionMode.LocalTest, sessionOptions: sessionOptions);
                     foreach (var listener in listeners)
                     {
                         builder.WithSimEngineGateway(listener, gatewayOptions);
@@ -100,7 +104,7 @@ internal static class ServerMode
             .Build();
 
         await host.StartAsync(cancellationToken);
-        RenderBanner(listeners);
+        RenderBanner(listeners, options.UseGpu);
         await System.Console.Out.WriteLineAsync(ReadyPrefix + string.Join(' ', listeners.Select(l => l.LocalEndpoint)));
         await System.Console.Out.FlushAsync(cancellationToken);
 
@@ -135,13 +139,14 @@ internal static class ServerMode
         }
     }
 
-    private static bool TryParseOptions(string[] args, out ServerOptions options, out string error)
+    internal static bool TryParseOptions(string[] args, out ServerOptions options, out string error)
     {
         var listen = new List<TransportEndpoint>();
         string? host = null;
         int? port = null;
         int? parentPid = null;
-        options = new ServerOptions([], null);
+        var useGpu = false;
+        options = new ServerOptions([], null, false);
         error = string.Empty;
 
         for (var i = 0; i < args.Length; i++)
@@ -149,6 +154,9 @@ internal static class ServerMode
             switch (args[i])
             {
                 case Switch:
+                    break;
+                case GpuArg:
+                    useGpu = true;
                     break;
                 case ListenArg:
                     if (!TryTakeValue(args, ref i, ListenArg, out var raw, out error))
@@ -202,7 +210,7 @@ internal static class ServerMode
             listen.Add(TcpTransport.CreateEndpoint(DefaultHost, DefaultPort));
         }
 
-        options = new ServerOptions(listen, parentPid);
+        options = new ServerOptions(listen, parentPid, useGpu);
         return true;
     }
 
@@ -221,7 +229,7 @@ internal static class ServerMode
         return true;
     }
 
-    private static void RenderBanner(IEnumerable<ITransportListener> listeners)
+    private static void RenderBanner(IEnumerable<ITransportListener> listeners, bool useGpu)
     {
         AnsiConsole.Write(
             new Rule("[bold gold1]SimEngine Server[/]").RuleStyle("gold1 dim"));
@@ -230,9 +238,15 @@ internal static class ServerMode
             AnsiConsole.MarkupLine($"[dim]Listening for clients on[/] [green]{Markup.Escape(listener.LocalEndpoint.ToString())}[/]");
         }
 
+        if (useGpu)
+        {
+            var use = Gpu.Available ? "Used for games with physical weather." : "Calculating on the CPU.";
+            AnsiConsole.MarkupLine($"[dim]{Markup.Escape(Gpu.Summary)} {use}[/]");
+        }
+
         AnsiConsole.MarkupLine("[dim]Press Ctrl+C to stop.[/]");
         AnsiConsole.WriteLine();
     }
 
-    private sealed record ServerOptions(IReadOnlyList<TransportEndpoint> Listen, int? ParentPid);
+    internal sealed record ServerOptions(IReadOnlyList<TransportEndpoint> Listen, int? ParentPid, bool UseGpu);
 }
