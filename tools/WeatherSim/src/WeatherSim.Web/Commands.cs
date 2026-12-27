@@ -40,17 +40,17 @@ public static class Commands
                 else
                 {
                     string name = string.Join(' ', words[1..^1]);
-                    if (Volcano.Find(name) is not { } v) return $"No volcano called \"{name}\". Type volcanoes for a list, or give latitude and longitude.";
+                    if (PlanetData.Earth.FindVolcano(name) is not { } v) return $"No volcano called \"{name}\". Type volcanoes for a list, or give latitude and longitude.";
                     e = QuakeLayer.Erupt(w, v, (int)size);
                 }
                 return $"{e.Volcano} erupts, size {e.Size}, at {Place(e.Lat, e.Lon)}{In(e.Zone)}. " + (e.Lasts == 0 ? "Too small to put ash in the wind." : $"It blows ash for {e.Lasts} hours. See the map \"Volcanic ash\".");
             case "tsunami" or "tsunamis":
                 return w.Tsunamis.Count == 0 ? "No tsunami under way." : string.Join('\n', w.Tsunamis.Select(x => $"Magnitude {T(x.Quake.Size)} at {Place(x.Quake.Lat, x.Quake.Lon)}, {w.Clock.Hour - x.Quake.Hour} hours ago. " + Describe(w, x)));
             case "zones":
-                return $"{"Zone",-32}{"Quake 6+",12}{"Largest",9}{"Eruption",13}{"Largest",9}\n" + string.Join('\n', QuakeZone.Earth.Select(z =>
+                return $"{"Zone",-32}{"Quake 6+",12}{"Largest",9}{"Eruption",13}{"Largest",9}\n" + string.Join('\n', PlanetData.Earth.Zones.Select(z =>
                     $"{z.Name,-32}{z.QuakePercent,10} %{T(z.LargestQuake),9}{(decimal)z.EruptionPercent,11} %{z.LargestEruption,9}{(z.RingOfFire ? "  ring of fire" : "")}")) + $"\nChances are per day, before the rate of {T(w.Options.QuakeRate)}. Random events are {(w.Options.Quakes ? "on" : "off")}.";
             case "volcanoes":
-                var found = Volcano.Earth.Where(v => rest == "" || v.Zone.Name.Contains(rest, StringComparison.OrdinalIgnoreCase) || v.Name.Contains(rest, StringComparison.OrdinalIgnoreCase)).GroupBy(v => v.Zone.Name).ToList();
+                var found = PlanetData.Earth.Volcanoes.Where(v => rest == "" || v.Zone.Name.Contains(rest, StringComparison.OrdinalIgnoreCase) || v.Name.Contains(rest, StringComparison.OrdinalIgnoreCase)).GroupBy(v => v.Zone.Name).ToList();
                 return found.Count == 0 ? $"Nothing found for \"{rest}\"." : string.Join('\n', found.Select(g => $"{g.Key}: {string.Join(", ", g.Select(v => v.Name))}"));
             case "help" or "?": return Help;
             default: return $"Unknown command \"{words[0]}\". Type help for a list.";

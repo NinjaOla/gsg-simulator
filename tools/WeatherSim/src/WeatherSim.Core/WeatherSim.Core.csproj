@@ -9,10 +9,11 @@
     <PackageReference Include="ILGPU.Algorithms" Version="1.5.3" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Data/earth.bin.gz" LogicalName="earth.bin.gz" WithCulture="false" />
-    <!-- Which zones shake and erupt, and how often: edit zones.csv. The other two come from tools/build_quake_data.py -->
-    <EmbeddedResource Include="Data/zones.csv" LogicalName="zones.csv" WithCulture="false" />
-    <EmbeddedResource Include="Data/plates.csv" LogicalName="plates.csv" WithCulture="false" />
-    <EmbeddedResource Include="Data/volcanoes.csv" LogicalName="volcanoes.csv" WithCulture="false" />
+    <!-- The game's Earth pack is the only copy. tools/build_quake_data.py makes plates.csv and volcanoes.csv; the rest is edited by hand. -->
+    <EmbeddedResource Include="../../../../src/SimEngine.Game/data/packs/earth/bodies/earth/climate/terrain.bin.gz" LogicalName="terrain.bin.gz" WithCulture="false" />
+    <EmbeddedResource Include="../../../../src/SimEngine.Game/data/packs/earth/bodies/earth/climate/geography.json" LogicalName="geography.json" WithCulture="false" />
+    <EmbeddedResource Include="../../../../src/SimEngine.Game/data/packs/earth/bodies/earth/climate/quake-zones.csv" LogicalName="quake-zones.csv" WithCulture="false" />
+    <EmbeddedResource Include="../../../../src/SimEngine.Game/data/packs/earth/bodies/earth/climate/plates.csv" LogicalName="plates.csv" WithCulture="false" />
+    <EmbeddedResource Include="../../../../src/SimEngine.Game/data/packs/earth/bodies/earth/climate/volcanoes.csv" LogicalName="volcanoes.csv" WithCulture="false" />
   </ItemGroup>
 </Project>

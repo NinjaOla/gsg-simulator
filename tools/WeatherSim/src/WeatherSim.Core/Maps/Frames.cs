@@ -191,7 +191,7 @@ public sealed record PlaceReport
             CurrentE = w.SeaEast(f), CurrentN = w.SeaNorth(f),
             Monsoon = w.Climate.Monsoon[c], WindTurn = ClimateLayer.WindTurn(w.Climate, c),
             Range = Enumerable.Range(a, b - a).Select(t => w.Terrain.TileRange[t]).Where(r => r >= 0).Select(r => w.Terrain.Ranges[r].Name).FirstOrDefault(),
-            Zone = Geography.QuakeZone.At(LatDeg(j), LonDeg(i))?.Name, Tsunami = w.TsunamiHeight[c], TsunamiHours = w.TsunamiArrives[c] - w.Clock.Hour, Ash = w.Ash[c],
+            Zone = w.Options.Planet.ZoneAt(LatDeg(j), LonDeg(i))?.Name, Tsunami = w.TsunamiHeight[c], TsunamiHours = w.TsunamiArrives[c] - w.Clock.Hour, Ash = w.Ash[c],
             MonthlyRain = [.. months.Select(m => w.Climate.Rain[m][c])], MonthlyT = [.. months.Select(m => w.Climate.AirT[m][c] - 273.15f)],
             MonthlyWindE = [.. months.Select(m => w.Climate.WindE[m][c])], MonthlyWindN = [.. months.Select(m => w.Climate.WindN[m][c])],
             Tiles = [.. Enumerable.Range(a, b - a).Select(t => new PlaceTile(w.Terrain.TileIsLand[t], w.Terrain.TileHeight[t], w.TileAirT[t] - 273.15f, w.TileRain[t] + w.TileSnow[t], w.SnowPack[t]))],

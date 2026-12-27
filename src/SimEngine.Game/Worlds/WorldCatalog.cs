@@ -53,6 +53,9 @@ public sealed record WorldAssetInfo
     public string? EnvironmentPath { get; }
     public string? MarinePath { get; }
 
+    /// <summary>What the simulated weather runs on, or null if it is not offered here.</summary>
+    public SimulatedWeatherFiles? SimulatedWeather => Content.SimulatedWeather;
+
     /// <summary>All packs as <c>id@version</c>, lowest layer first.</summary>
     public IReadOnlyList<string> PackVersions { get; }
 
@@ -83,7 +86,8 @@ public sealed record WorldAssetInfo
             Bodies = Universe.Bodies.Select(b => new { b.Id, b.Name, Content.Universe.Bodies[b.Id].Gateway, b.RadiusKm }),
             Content.Universe.Universe.Lanes,
         }),
-        ["climate"] = Hash([.. new[] { EnvironmentPath }.OfType<string>(), .. MaterialFiles], Content.SimulatedWeather),
+        ["climate"] = Hash([.. new[] { EnvironmentPath }.OfType<string>(), .. MaterialFiles, .. SimulatedWeather?.Paths ?? []],
+            SimulatedWeather is { } weather ? new { weather.Settings, weather.Geography } : null),
         ["events"] = Hash(EventFiles),
         ["map"] = Hash([MapPath, .. new[] { PhysicalLandPath }.OfType<string>()]),
         ["start"] = Hash([], new { Content.Rules, Content.Countries, Content.Owners, Content.Provinces }),

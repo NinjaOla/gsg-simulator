@@ -142,8 +142,12 @@ A body's climate is in the folder `climate/` beside `body.json`:
 | --- | --- |
 | `cells.json` | Weather grid with monthly averages, or a planet with its own physics. A mod replaces it whole, by naming it in `climate` in `body.json` |
 | `simulation.json` | Values of the [simulated weather](../../../docs/world-weather-model.md). A mod changes single fields |
+| `geography.json` | Lakes, mountain ranges, ice sheets, and land too narrow for the grid. A mod changes single ones by name; `null` removes one |
+| `terrain.bin.gz` | Heights and land. Replaced whole, like the three tables |
+| `plates.csv`, `volcanoes.csv`, `quake-zones.csv` | Where the earth shakes and erupts. Optional |
+| `start/01.state` to `12.state` | Starting weather for the first day of a month. A game uses the nearest. A mod replaces all of them together |
 
-An ice age needs only a `pack.json` and this `bodies/earth/climate/simulation.json`:
+All but `cells.json` are for the simulated weather only. An ice age needs only a `pack.json` and this `bodies/earth/climate/simulation.json`:
 
 ```json
 { "co2Ppm": 180, "sunlightWm2": 1355 }
@@ -159,8 +163,33 @@ An ice age needs only a `pack.json` and this `bodies/earth/climate/simulation.js
 | `hurricanes`, `quakes` (with volcanoes) | `true` | |
 | `quakeRate`, 1 = as in nature | 1 | 0 to 100 |
 
-Every game still starts from today's weather and changes from there, over months and
-years. Terrain, lakes, volcanoes and the starting weather are still Earth's.
+Without its own starting weather, a mod starts from the weather of the pack below and changes
+from there, over months and years. After a change of terrain or lakes the old starting weather
+no longer fits, and the game says so. Make new files with:
+
+```sh
+dotnet run tools/StartWeather.cs -- earth --add ice-age --years 3 --out my-pack/bodies/earth/climate/start
+```
+
+It takes several minutes per simulated year. The Earth pack's file for January is also the one
+that [WeatherSim's own viewer](../../../tools/WeatherSim/README.md) uses.
+
+`geography.json` lists points as `[latitude, longitude]`:
+
+```json
+{ "lakes": { "Aral Sea": { "surface": 53, "depth": 16, "shore": [[46.5, 59], [46.5, 61], [44, 60.5], [44, 58.5]] } } }
+```
+
+- A lake has a `surface` height and a `depth` in metres. Its outline must be wide enough to show on 50 km squares.
+- A mountain range has a `spine`, `halfWidthKm` and `minElevation`. It only names ground that is already high in the
+  terrain, and can add a sharper `ridge`: `[latitude, longitude, height]`.
+- An ice sheet covers land above `minElevation` inside its `shore`.
+- `landBridges` and `seaWalls` keep seas apart where land is narrower than the grid, as in Panama.
+
+`terrain.bin.gz` is a gzip of three grids of 768 × 376 squares, from 180° W at the south pole, row by row
+northwards: height in metres (int16), land from 0 to 255 (byte) and highest point (int16).
+
+The body must have `radiusKm` 6371 and a day of 24 hours: other sizes are not possible yet.
 
 ### Countries
 ### Countries

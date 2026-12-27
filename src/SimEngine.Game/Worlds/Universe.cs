@@ -96,6 +96,8 @@ public sealed class Universe
                     "only the home body can have a map, climate or weather so far."));
             if (body is { SimulatedWeather: true, Climate: null })
                 throw new InvalidDataException($"{bodyFile(id)}: simulatedWeather requires a climate.");
+            if (body.SimulatedWeather && body.RadiusKm != 6371)
+                throw new InvalidDataException($"{bodyFile(id)}: simulatedWeather only works with radiusKm 6371 so far.");
             bodies.Add(id, body);
         }
 

@@ -105,12 +105,20 @@ public sealed class LiveWeather : IDisposable
             throw new InvalidDataException("The weather simulation cannot be combined with climate layers from mods.");
         if (SphereGrid.Finer != 1)
             throw new InvalidDataException("The game needs WeatherSim built with GridScale 1.");
-        var settings = map.SimulatedWeather ??
-            throw new InvalidDataException("The weather simulation needs climate/simulation.json.");
-        var simulation = new Simulation(settings.Options(unchecked((int)(seed ^ (seed >> 32))), Midnight(start)));
-        var file = Path.Combine(AppContext.BaseDirectory, "Worlds", "weathersim", $"earth-{NearestSeason(start):D2}.state");
-        if (!File.Exists(file)) throw new FileNotFoundException("The starting weather for this season is missing.", file);
-        simulation.World.Load(file);
+        var files = map.SimulatedWeather ?? throw new InvalidDataException("This world has no simulated weather.");
+        if (files.Starts.Count == 0)
+            throw new InvalidDataException("This world has no starting weather in climate/start. Make it with tools/StartWeather.cs.");
+        var simulation = new Simulation(files.Settings.Options(files.Planet, unchecked((int)(seed ^ (seed >> 32))), Midnight(start)));
+        var file = files.Starts[SimulatedWeatherFiles.NearestStart(start, files.Starts.Keys)];
+        try
+        {
+            simulation.World.Load(file);
+        }
+        catch (Exception e) when (e is InvalidDataException or EndOfStreamException)
+        {
+            throw new InvalidDataException($"{file}: this starting weather does not fit the terrain and lakes. " +
+                "Make it again with tools/StartWeather.cs.", e);
+        }
         _start = start;
         Seed = seed;
         _normals = [.. simulation.World.Climate.AirT.Select(month => (float[])month.Clone())];
@@ -120,9 +128,6 @@ public sealed class LiveWeather : IDisposable
         _today = NewSums(simulation.World);
         _finished.Clear();
     }
-
-    /// <summary>January, April, July or October: the shipped world whose first day is closest.</summary>
-    internal static int NearestSeason(DateOnly date) => ((date.Month - 1 + (date.Day > 15 ? 1 : 0) + 1) / 3 % 4 * 3) + 1;
 
     /// <summary>
     /// The simulation keeps 50 km subcells. A game cell covers sixteen of them; one with land reads the land among them,

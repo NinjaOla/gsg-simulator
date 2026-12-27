@@ -51,7 +51,7 @@ public sealed class Tsunami
 
         // The fault: the plate edges around the quake, over the length a quake of this size breaks (Strasser 2010)
         float length = 1000 * MathF.Pow(10, 0.585f * q.Size - 2.477f);
-        var edges = PlateEdge.Earth.Where(e => e.Collides && Globe.Distance(q.Lat, q.Lon, e.Lat1, e.Lon1) < 0.5f * length).ToList();
+        var edges = w.Options.Planet.Edges.Where(e => e.Collides && Globe.Distance(q.Lat, q.Lon, e.Lat1, e.Lon1) < 0.5f * length).ToList();
         List<(float Lat, float Lon)> fault = [(q.Lat, q.Lon), .. edges.Select(e => (e.Lat1, e.Lon1))];
         // A long fault sends its waves out sideways. Trenches curve, so ask up to ten pieces of it which way they face.
         var faces = edges.Where((_, n) => n % (edges.Count / 10 + 1) == 0).Select(e => (e.Lat1, e.Lon1, Globe.Bearing(e.Lat1, e.Lon1, e.Lat2, e.Lon2))).ToArray();

@@ -11,6 +11,7 @@ using Stride.Rendering.Materials.ComputeColors;
 using Stride.UI;
 using Stride.UI.Controls;
 using Stride.UI.Panels;
+using WeatherSim.Geography;
 using WeatherSim.Maps;
 
 namespace SimEngine.Game.Ui.Stride;
@@ -50,7 +51,7 @@ internal sealed class SimulatedWeatherOverlay : IDisposable
     private readonly ClimateOverlay? _climate;
     private readonly SessionClient _session;
     private readonly CancellationTokenSource _stop = new();
-    private readonly MapPainter _painter = new(Width, Height);
+    private readonly MapPainter _painter;
     private readonly FlowStreaks _flow;
     private readonly Toggle _pressure = new("Pressure lines", Keys.P, true);
     private readonly Toggle _night = new("Night", Keys.N, true);
@@ -87,8 +88,9 @@ internal sealed class SimulatedWeatherOverlay : IDisposable
     public StackPanel Details { get; }
 
     public SimulatedWeatherOverlay(global::Stride.Engine.Game game, Scene scene, ModelComponent earth, float globeRadius, Entity borders,
-        GlobePickScript picker, SpriteFont font, Canvas labels, ClimateOverlay? climate, SessionClient session)
+        GlobePickScript picker, SpriteFont font, Canvas labels, ClimateOverlay? climate, SessionClient session, PlanetData planet)
     {
+        _painter = new(Width, Height, planet);
         _device = game.GraphicsDevice;
         _scene = scene;
         _earth = earth;
@@ -98,7 +100,7 @@ internal sealed class SimulatedWeatherOverlay : IDisposable
         _labels = labels;
         _climate = climate;
         _session = session;
-        _flow = new FlowStreaks(game, globeRadius);
+        _flow = new FlowStreaks(game, globeRadius, planet.LandMask);
         scene.Entities.Add(_flow.Entity);
 
         var choices = new StackPanel { Orientation = Orientation.Vertical };

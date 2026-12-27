@@ -51,7 +51,7 @@ public sealed class QuakeLayer : ILayer
         if (w.Options.Quakes)
         {
             var dice = new Dice(w.Options.Seed, w.Clock.Hour);
-            foreach (var z in QuakeZone.Earth)
+            foreach (var z in w.Options.Planet.Zones)
             {
                 if (RollQuake(dice, z, w.Options.QuakeRate, w.Terrain) is { } q) Strike(w, q.Lat, q.Lon, q.Size, q.Depth, q.Lift);
                 if (RollEruption(dice, z, w.Options.QuakeRate) is { } e) Erupt(w, e.Volcano, e.Size);
@@ -105,7 +105,7 @@ public sealed class QuakeLayer : ILayer
     public static Quake Strike(World w, float lat, float lon, float size, float depth = 20, float lift = 1)
     {
         lat = Math.Clamp(lat, -89, 89); lon = Globe.Wrap(lon); size = Math.Clamp(size, 1, 9.5f);
-        var q = new Quake(QuakeZone.At(lat, lon)?.Name ?? "", lat, lon, size, depth, w.Clock.Hour);
+        var q = new Quake(w.Options.Planet.ZoneAt(lat, lon)?.Name ?? "", lat, lon, size, depth, w.Clock.Hour);
         w.Quakes.Add(q);
         if ((q.Tsunami = Layers.Tsunami.From(w, q, lift)) is { } t) { w.Tsunamis.Add(t); Warn(w); }
         return q;
@@ -115,7 +115,7 @@ public sealed class QuakeLayer : ILayer
     public static Eruption Erupt(World w, float lat, float lon, int size, string name = "New volcano")
     {
         lat = Math.Clamp(lat, -89, 89); lon = Globe.Wrap(lon);
-        var e = new Eruption(name, QuakeZone.At(lat, lon)?.Name ?? "", lat, lon, Math.Clamp(size, 2, 8), w.Clock.Hour);
+        var e = new Eruption(name, w.Options.Planet.ZoneAt(lat, lon)?.Name ?? "", lat, lon, Math.Clamp(size, 2, 8), w.Clock.Hour);
         w.Eruptions.Add(e);
         return e;
     }

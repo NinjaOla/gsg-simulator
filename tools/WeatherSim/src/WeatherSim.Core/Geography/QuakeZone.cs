@@ -1,33 +1,23 @@
-using System.Globalization;
 using static WeatherSim.Grid.SphereGrid;
 
 namespace WeatherSim.Geography;
 
 /// <summary>
-/// A stretch of plate edge or a volcanic area with its own chances. Edit Data/zones.csv to change them.
+/// A stretch of plate edge or a volcanic area with its own chances. Edit quake-zones.csv to change them.
 /// Percentages are per day: of a quake of magnitude 6 or more at sea, and of an eruption of size 2 or more.
 /// </summary>
 public sealed record QuakeZone(string Name, bool RingOfFire, double QuakePercent, float LargestQuake, double EruptionPercent, int LargestEruption, float South, float North, float West, float East)
 {
     public bool Contains(float lat, float lon) => lat >= South && lat <= North && (lon >= West && lon <= East || lon + 360 <= East || lon - 360 >= West);
 
-    /// <summary>In the order of zones.csv. Where areas overlap, the first one counts.</summary>
-    public static readonly IReadOnlyList<QuakeZone> Earth = [.. Table.Read("zones.csv").Select(r => new QuakeZone(r[0], r[1] == "yes", Table.Number(r[2]), (float)Table.Number(r[3]),
-        Table.Number(r[4]), (int)Table.Number(r[5]), (float)Table.Number(r[6]), (float)Table.Number(r[7]), (float)Table.Number(r[8]), (float)Table.Number(r[9])))];
-    public static QuakeZone? At(float lat, float lon) => Earth.FirstOrDefault(z => z.Contains(lat, lon));
-
-    public IReadOnlyList<PlateEdge> Edges => _edges ??= [.. PlateEdge.Earth.Where(e => e.Zone == this)];
-    public IReadOnlyList<Volcano> Volcanoes => _volcanoes ??= [.. Volcano.Earth.Where(v => v.Zone == this)];
-    IReadOnlyList<PlateEdge>? _edges; IReadOnlyList<Volcano>? _volcanoes;
+    public IReadOnlyList<PlateEdge> Edges { get; internal set; } = [];
+    public IReadOnlyList<Volcano> Volcanoes { get; internal set; } = [];
 }
 
 /// <summary>A piece of plate edge, about 45 km long (Bird 2003). Speed is how fast the plates move against each other, mm a year.</summary>
 public sealed record PlateEdge(float Lat1, float Lon1, float Lat2, float Lon2, string Kind, float Speed)
 {
-    public static readonly IReadOnlyList<PlateEdge> Earth = [.. Table.Read("plates.csv").Select(r => new PlateEdge((float)Table.Number(r[0]), (float)Table.Number(r[1]),
-        (float)Table.Number(r[2]), (float)Table.Number(r[3]), r[4], (float)Table.Number(r[5])))];
-
-    public QuakeZone? Zone { get; } = QuakeZone.At(0.5f * (Lat1 + Lat2), Lon1);
+    public QuakeZone? Zone { get; internal init; }
     /// <summary>One plate is pushed under or against the other. Only this lifts enough water for a real tsunami.</summary>
     public bool Collides => Kind is "SUB" or "OCB" or "CCB";
     public bool Slides => Kind is "OTF" or "CTF";
@@ -38,15 +28,7 @@ public sealed record PlateEdge(float Lat1, float Lon1, float Lat2, float Lon2, s
 }
 
 /// <summary>A volcano. Weight follows how often it has erupted since 1800.</summary>
-public sealed record Volcano(string Name, QuakeZone Zone, float Lat, float Lon, float Weight)
-{
-    public static readonly IReadOnlyList<Volcano> Earth = [.. Table.Read("volcanoes.csv").Select(r => new Volcano(r[1], QuakeZone.Earth.First(z => z.Name == r[0]),
-        (float)Table.Number(r[2]), (float)Table.Number(r[3]), (float)Table.Number(r[4])))];
-    /// <summary>By name, or the start or any part of one. Case does not matter. The name of a zone gives its busiest volcano.</summary>
-    public static Volcano? Find(string name) => name.Length == 0 ? null :
-        Earth.FirstOrDefault(v => v.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? Earth.FirstOrDefault(v => v.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase))
-        ?? Earth.FirstOrDefault(v => v.Name.Contains(name, StringComparison.OrdinalIgnoreCase)) ?? Earth.FirstOrDefault(v => v.Zone.Name.Contains(name, StringComparison.OrdinalIgnoreCase));
-}
+public sealed record Volcano(string Name, QuakeZone Zone, float Lat, float Lon, float Weight);
 
 public static class Globe
 {
@@ -64,15 +46,4 @@ public static class Globe
         return MathF.Atan2(MathF.Sin(d) * MathF.Cos(lat2 * Rad), MathF.Cos(lat1 * Rad) * MathF.Sin(lat2 * Rad) - MathF.Sin(lat1 * Rad) * MathF.Cos(lat2 * Rad) * MathF.Cos(d));
     }
     public static float Wrap(float lon) => ((lon + 180) % 360 + 360) % 360 - 180;
-}
-
-static class Table
-{
-    public static IEnumerable<string[]> Read(string name)
-    {
-        using var r = new StreamReader(typeof(Table).Assembly.GetManifestResourceStream(name) ?? throw new FileNotFoundException($"{name} is missing from the build."));
-        r.ReadLine();
-        while (r.ReadLine() is { } line) if (line.Length > 0) yield return line.Split(',');
-    }
-    public static double Number(string s) => double.Parse(s, CultureInfo.InvariantCulture);
 }

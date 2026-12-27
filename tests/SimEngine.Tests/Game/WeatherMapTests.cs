@@ -1,5 +1,6 @@
 using SimEngine.Game.Ui.Console.Game;
 using SimEngine.Game.Ui.Console.Game.Commands;
+using SimEngine.Game.Worlds;
 using WeatherSim;
 using WeatherSim.Layers;
 using WeatherSim.Maps;
@@ -12,7 +13,7 @@ public class WeatherMapTests
     private static readonly Lazy<Simulation> World = new(() =>
     {
         var simulation = new Simulation(new SimOptions { Hurricanes = true, Quakes = true, Seed = 3 });
-        simulation.World.Load(Path.Combine(AppContext.BaseDirectory, "Worlds", "weathersim", "earth-07.state"));
+        simulation.World.Load(WorldCatalog.Find("earth")!.SimulatedWeather!.Starts[7]);
         HurricaneLayer.Plant(simulation.World, 20, -60, 60, "Test");
         QuakeLayer.Strike(simulation.World, 38.3f, 142.4f, 9.1f);
         simulation.Run(2);

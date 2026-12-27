@@ -1,4 +1,4 @@
-"""Builds src/WeatherSim.Core/Data/earth.bin.gz (768 x 376 subcells, south to north, 180W to 180E).
+"""Builds terrain.bin.gz of the game's Earth pack (768 x 376 subcells, south to north, 180W to 180E).
 
 Inputs (elevation and land mask are public domain, NOAA):
   etopo20data.gz                      20-arc-minute elevation, shipped with matplotlib basemap examples

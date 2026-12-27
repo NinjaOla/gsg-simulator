@@ -3,6 +3,8 @@ namespace WeatherSim;
 /// <summary>Switches for the cause behind each effect. Turn one off and the effect should disappear.</summary>
 public sealed record SimOptions
 {
+    /// <summary>The ground under the weather. A saved world only loads with the same one.</summary>
+    public Geography.PlanetData Planet { get; init; } = Geography.PlanetData.Earth;
     /// <summary>Coriolis effect on the air and the sea.</summary>
     public bool Rotation { get; init; } = true;
     /// <summary>Degrees. 0 removes the seasons.</summary>
@@ -43,7 +45,7 @@ public sealed record SimOptions
     /// </summary>
     public bool Hurricanes { get; init; }
     /// <summary>
-    /// Random earthquakes at sea along the plate edges, with tsunamis, and random volcanic eruptions. Each zone has its own chances, in Data/zones.csv.
+    /// Random earthquakes at sea along the plate edges, with tsunamis, and random volcanic eruptions. Each zone has its own chances, in quake-zones.csv.
     /// Can be switched while running. Events set off by hand work either way.
     /// </summary>
     public bool Quakes { get; init; }

@@ -1,5 +1,6 @@
 # Game content is hashed byte for byte when a client joins, so it needs the same line endings on every system.
 src/SimEngine.Game/data/**/*.json text eol=lf
 src/SimEngine.Game/data/**/*.geojson text eol=lf
+src/SimEngine.Game/data/**/*.csv text eol=lf
 
 src/SimEngine.Game/data/packs/earth/bodies/earth/marine.geojson filter=lfs diff=lfs merge=lfs -text

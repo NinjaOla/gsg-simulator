@@ -29,6 +29,8 @@ internal sealed class LayeredRecord
         }
     }
 
+    public bool IsSet => _lastFile.Length > 0;
+    public string ToJson() => _json.ToJsonString();
     public JsonNode? Get(string field) => _json[field];
 
     public void Merge(JsonObject changes, string file)

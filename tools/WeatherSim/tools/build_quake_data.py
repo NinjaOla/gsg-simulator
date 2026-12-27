@@ -1,6 +1,6 @@
-"""Builds src/WeatherSim.Core/Data/plates.csv and volcanoes.csv, and prints how often each zone in zones.csv really shakes and erupts.
+"""Builds plates.csv and volcanoes.csv of the game's Earth pack, and prints how often each zone in quake-zones.csv really shakes and erupts.
 
-zones.csv is edited by hand: its percentages were set from what this script prints.
+quake-zones.csv is edited by hand: its percentages were set from what this script prints.
 
 Inputs, all in one folder:
   steps.json   PB2002_steps.json from github.com/fraxen/tectonicplates: plate boundaries of Peter Bird (2003), converted by
@@ -13,15 +13,15 @@ Usage: python build_quake_data.py inputs-folder
 import csv, gzip, json, os, sys
 from collections import Counter, defaultdict
 
-IN, OUT = sys.argv[1], os.path.join(os.path.dirname(os.path.abspath(__file__)), "../src/WeatherSim.Core/Data")
+IN, OUT = sys.argv[1], os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../src/SimEngine.Game/data/packs/earth/bodies/earth/climate")
 rows = lambda path: list(csv.DictReader(open(path, encoding="utf-8")))
-zones = [(z["Name"], [float(z[k]) for k in ("South", "North", "West", "East")]) for z in rows(f"{OUT}/zones.csv")]
+zones = [(z["Name"], [float(z[k]) for k in ("South", "North", "West", "East")]) for z in rows(f"{OUT}/quake-zones.csv")]
 
 def find(lat, lon):
     for name, (s, n, w, e) in zones:
         if s <= lat <= n and any(w <= lon + turn <= e for turn in (-360, 0, 360)): return name
 
-raw = gzip.decompress(open(f"{OUT}/earth.bin.gz", "rb").read())
+raw = gzip.decompress(open(f"{OUT}/terrain.bin.gz", "rb").read())
 land = raw[768 * 376 * 2:768 * 376 * 3]
 at_sea = lambda lat, lon: land[min(375, int((lat + 90) / 180 * 376)) * 768 + int((lon + 180) / 360 * 768) % 768] < 128
 

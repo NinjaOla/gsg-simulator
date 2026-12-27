@@ -1,4 +1,5 @@
 using WeatherSim;
+using WeatherSim.Geography;
 
 namespace SimEngine.Game.Weather;
 
@@ -19,8 +20,9 @@ public sealed record SimulatedWeatherSettings(double AxialTilt, double SunlightW
         Co2Ppm is not (>= 100 and <= 5000) ? ("co2Ppm", "must be 100 to 5000.") :
         QuakeRate is not (>= 0 and <= 100) ? ("quakeRate", "must be 0 to 100.") : null;
 
-    internal SimOptions Options(int seed, DateTime start) => new()
+    public SimOptions Options(PlanetData planet, int seed, DateTime start) => new()
     {
+        Planet = planet,
         Seed = seed, Start = start, AxialTilt = (float)AxialTilt, Sunlight = (float)SunlightWm2, Co2Ppm = (float)Co2Ppm,
         Rotation = Rotation, OceanCurrents = OceanCurrents, AtlanticSinking = AtlanticSinking,
         Hurricanes = Hurricanes, Quakes = Quakes, QuakeRate = (float)QuakeRate,

@@ -23,7 +23,7 @@ switch (args.FirstOrDefault() ?? "quick")
         break;
     case "spinup":
         var files = args.Skip(2).Where(a => a != "gpu").ToArray();
-        string file = files.FirstOrDefault() ?? Path.Combine("src/WeatherSim.Web/data", WeatherSim.Grid.SphereGrid.StateName);
+        string file = files.FirstOrDefault() ?? WeatherSim.Grid.SphereGrid.StatePath;
         if (!int.TryParse(args.ElementAtOrDefault(1), out int years) || years < 0) { Console.WriteLine("Use: spinup <years> [file] [gpu] [file to start from]"); return 2; }
         if (files.Length == 0 && File.Exists(file)) { Console.WriteLine($"{file} is already there. To replace it, give its name: spinup {years} {file}"); return 2; }
         if (Path.GetDirectoryName(Path.GetFullPath(file)) is { } folder && !Directory.Exists(folder)) { Console.WriteLine($"There is no folder {folder}. Run this from tools/WeatherSim."); return 2; }

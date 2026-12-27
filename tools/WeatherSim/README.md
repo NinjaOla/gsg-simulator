@@ -39,7 +39,7 @@ Use it as a library:
 
 ```csharp
 var sim = new Simulation();
-sim.World.Load("earth.state");          // optional
+sim.World.Load(SphereGrid.StatePath);          // optional
 sim.RunDays(30);
 
 int bergen = SphereGrid.CellAt(60.4f, 5.3f);
@@ -68,7 +68,7 @@ dotnet run -c Release --project src/WeatherSim.Web -p:GridScale=2
 
 Subcells stay about 50 km, so the map of land and mountains is the same on all three. Time steps, smoothing and small-scale mixing follow the cell size.
 
-Each grid needs its own saved world: `earth.state` for the normal grid, `earth-x2.state` and `earth-x4.state` for the others. Those two are not included, so the viewer starts from still air on a finer grid. To make one, with `gpu` at the end to use the graphics card. Three years on an RTX 5070 Ti should take about 10 minutes with `GridScale=2` and 1.5 to 2 hours with `GridScale=4`; on the CPU a year with `GridScale=2` takes over an hour:
+Each grid needs its own saved world: `climate/start/01.state` of the game's Earth pack for the normal grid, `earth-x2.state` and `earth-x4.state` for the others. Those two are not included, so the viewer starts from still air on a finer grid. To make one, with `gpu` at the end to use the graphics card. Three years on an RTX 5070 Ti should take about 10 minutes with `GridScale=2` and 1.5 to 2 hours with `GridScale=4`; on the CPU a year with `GridScale=2` takes over an hour:
 
 ```
 dotnet run -c Release --project src/WeatherSim.Proofs -p:GridScale=2 -- spinup 3 gpu
@@ -405,7 +405,7 @@ The grid sees only about half of a storm's strongest wind. `Hurricane.Wind` has 
 
 Switch random events on with `new SimOptions { Quakes = true }`, `--quakes true` or in the "What if" panel. Events set off by hand work either way.
 
-**Chance.** 37 zones, such as Japan, Chile, Iceland, Italy and the Grand Canyon, each have their own percentage per day for a quake of magnitude 6 or more at sea and for an eruption of size 2 or more. They are in `src/WeatherSim.Core/Data/zones.csv`; edit it and rebuild. The numbers come from the quakes of 1976 to 2025 and the eruptions since 1900. Zones where nothing has happened since then (the Grand Canyon, Yellowstone, Korea) have a guess: about once in a thousand years, ten thousand for Yellowstone. There are no random quakes on land, no stress that builds up and no aftershocks.
+**Chance.** 37 zones, such as Japan, Chile, Iceland, Italy and the Grand Canyon, each have their own percentage per day for a quake of magnitude 6 or more at sea and for an eruption of size 2 or more. They are in `quake-zones.csv` in `climate/` of the game's Earth pack; edit it and rebuild. The numbers come from the quakes of 1976 to 2025 and the eruptions since 1900. Zones where nothing has happened since then (the Grand Canyon, Yellowstone, Korea) have a guess: about once in a thousand years, ten thousand for Yellowstone. There are no random quakes on land, no stress that builds up and no aftershocks.
 
 **Tsunamis.** Worked out in full when the quake strikes, on the 50 km subcells. Every cell with a coast in the path is marked at once, hours before the water comes:
 

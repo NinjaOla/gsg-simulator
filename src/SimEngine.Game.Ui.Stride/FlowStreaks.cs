@@ -18,6 +18,7 @@ internal sealed class FlowStreaks : IDisposable
     private const float AirSpeed = 1.55f;
     private const float SeaSpeed = 112f;
 
+    private readonly bool[] _land;
     private readonly float _radius;
     private readonly System.Random _random = new(5);
     private readonly Vector2[] _place = new Vector2[Count];
@@ -32,8 +33,9 @@ internal sealed class FlowStreaks : IDisposable
 
     public Entity Entity { get; }
 
-    public FlowStreaks(global::Stride.Engine.Game game, float globeRadius)
+    public FlowStreaks(global::Stride.Engine.Game game, float globeRadius, bool[] land)
     {
+        _land = land;
         _radius = globeRadius + 0.014f;
         _dark = game.CreateFlatMaterial(new Color(20, 41, 61));
         _light = game.CreateFlatMaterial(new Color(255, 255, 255));
@@ -103,7 +105,7 @@ internal sealed class FlowStreaks : IDisposable
         }
         var (lon, lat) = _place[i];
         var (east, north) = frame.FlowAt(lat, lon);
-        if (MathF.Abs(lat) > 87 || sea && (MapGround.Land[frame.SubcellY(lat) * frame.SX + frame.SubcellX(lon)] || east == 0 && north == 0))
+        if (MathF.Abs(lat) > 87 || sea && (_land[frame.SubcellY(lat) * frame.SX + frame.SubcellX(lon)] || east == 0 && north == 0))
         {
             Start(i, middle, cap);
             _age[i] = LifeSteps;

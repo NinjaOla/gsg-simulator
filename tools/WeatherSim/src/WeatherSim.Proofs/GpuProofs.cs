@@ -9,7 +9,7 @@ public static class GpuProofs
 {
     static Simulation Settled()
     {
-        var sim = new Simulation(); string file = Path.Combine("src/WeatherSim.Web/data", StateName);
+        var sim = new Simulation(); string file = StatePath;
         if (File.Exists(file)) sim.World.Load(file);
         sim.Run(1);
         return sim;

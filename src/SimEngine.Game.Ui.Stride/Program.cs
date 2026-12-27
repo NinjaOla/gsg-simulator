@@ -579,10 +579,10 @@ void StartGameScene(string geoJsonPath, Universe? universe)
         activeCameraEntity.Add(picker);
         if (connection.ClimateMap is { WeatherCells.IsEmpty: false } map)
             climate = new ClimateOverlay(game.GraphicsDevice, home.Get<ModelComponent>(), picker, map);
-        if (connection is { State.SimulatedWeather: true, Session: { } simulated })
+        if (connection is { State.SimulatedWeather: true, Session: { } simulated, ClimateMap.SimulatedWeather: { } files })
         {
             simulatedWeather = new SimulatedWeatherOverlay(game, activeScene, home.Get<ModelComponent>(), GlobeRadius, borderEntity, picker,
-                status!.Font, stationMarkers, climate, simulated);
+                status!.Font, stationMarkers, climate, simulated, files.Planet);
             gameHud.Children.Add(simulatedWeather.Details);
             gameHud.Children.Add(simulatedWeather.Choices);
         }

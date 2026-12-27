@@ -25,12 +25,10 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
     /// <summary>Provinces that a pack defined and a higher one took away. Lower packs may still mention them.</summary>
     public required IReadOnlySet<uint> RemovedProvinces { get; init; }
 
-    /// <summary>The values of the home body's simulated weather, or null if it is not offered.</summary>
-    public SimulatedWeatherSettings? SimulatedWeather { get; init; }
+    /// <summary>The simulated weather of the home body, or null if it is not offered.</summary>
+    public SimulatedWeatherFiles? SimulatedWeather { get; init; }
 
     private static readonly string[] KnownFiles = ["pack.json", "universe.json", "rules.json", "ownership.json", "materials.json"];
-    private const string SimulationFile = "simulation.json";
-    private static readonly string[] ClimateFiles = ["cells.json", SimulationFile];
     private static readonly string[] KnownFolders = ["bodies", "countries", "events", "localization"];
 
     public static PackContent Load(IReadOnlyList<InstalledPack> stack)
@@ -42,7 +40,7 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
         var knownTags = new HashSet<string>(StringComparer.Ordinal);
         var owners = new SortedDictionary<uint, (string Tag, string File)>();
         var provinces = new SortedDictionary<string, SortedDictionary<uint, LayeredRecord>>(StringComparer.Ordinal); // by body
-        var simulations = new SortedDictionary<string, LayeredRecord>(StringComparer.Ordinal); // by body
+        var climates = new SortedDictionary<string, ClimateLayers>(StringComparer.Ordinal); // by body
         // The pack that added each province, and the last file to mention it.
         var knownProvinces = new Dictionary<uint, (string Pack, string File)>();
         foreach (var pack in stack)
@@ -58,7 +56,7 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
                     universe = new LayeredRecord();
                     bodies.Clear();
                     provinces.Clear();
-                    simulations.Clear();
+                    climates.Clear();
                     knownProvinces.Clear();
                     owners.Clear();
                     continue;
@@ -87,13 +85,17 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
                 if (PackFiles.IsEmpty(folder)) continue;
                 var file = Path.Combine(folder, "body.json");
                 var list = Path.Combine(folder, "provinces.json");
-                var simulation = Path.Combine(folder, "climate", SimulationFile);
-                if (PackFiles.Json(Path.Combine(folder, "climate")).FirstOrDefault(f => !ClimateFiles.Contains(Path.GetFileName(f))) is { } odd)
-                    throw new InvalidDataException($"{odd}: not part of a climate. Files: {string.Join(", ", ClimateFiles)}.");
+                var climate = Path.Combine(folder, "climate");
+                var hasClimate = Directory.Exists(climate) && !PackFiles.IsEmpty(climate);
                 if (File.Exists(file)) Merge(bodies, Path.GetFileName(folder), file);
-                else if (!File.Exists(list) && !File.Exists(simulation) || !bodies.ContainsKey(Path.GetFileName(folder)))
+                else if (!File.Exists(list) && !hasClimate || !bodies.ContainsKey(Path.GetFileName(folder)))
                     throw new InvalidDataException($"{folder}: body.json is missing.");
-                if (File.Exists(simulation)) Merge(simulations, Path.GetFileName(folder), simulation);
+                if (hasClimate)
+                {
+                    if (!climates.TryGetValue(Path.GetFileName(folder), out var layers))
+                        climates.Add(Path.GetFileName(folder), layers = new ClimateLayers());
+                    layers.Merge(climate);
+                }
                 if (File.Exists(list)) MergeProvinces(Path.GetFileName(folder), list, pack.Id);
             }
             foreach (var file in PackFiles.Json(Path.Combine(pack.Root, "countries")))
@@ -118,8 +120,6 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
         var home = files.Universe.Home;
         if (provinces.Keys.FirstOrDefault(id => id != home && files.Bodies.ContainsKey(id)) is { } unmapped)
             throw new InvalidDataException($"{bodies[unmapped].FileOf(null)}: only the home body can have provinces.json so far.");
-        if (simulations.Keys.FirstOrDefault(id => id != home && files.Bodies.ContainsKey(id)) is { } still)
-            throw new InvalidDataException($"{simulations[still].FileOf(null)}: only the home body can have simulated weather so far.");
         var listed = provinces.GetValueOrDefault(home) ?? [];
         if (listed.Count == 0)
             throw new InvalidDataException($"{bodies[home].FileOf("provinces")}: provinces.json beside it must list the provinces of the map.");
@@ -134,7 +134,8 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
             new(listed.ToDictionary(p => p.Key, p => p.Value.Build(LayerJson.Default.ProvinceSpec))))
         {
             RemovedProvinces = removed,
-            SimulatedWeather = files.Bodies[home].SimulatedWeather ? Simulation() : null,
+            SimulatedWeather = !files.Bodies[home].SimulatedWeather ? null :
+                climates.TryGetValue(home, out var weather) ? weather.Build() : throw Invalid(bodies[home], "simulatedWeather", "needs a folder climate."),
         };
         foreach (var (id, province) in result.Provinces)
             if (province.Population < 0) throw Invalid(listed[id], "population", $"of {id} must not be negative.");
@@ -156,14 +157,6 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
                     (owners.TryGetValue(country.Capital, out var other) ? $", but by {other.Tag} in {other.File}." : "."));
         }
         return result;
-
-        SimulatedWeatherSettings Simulation()
-        {
-            if (!simulations.TryGetValue(home, out var record))
-                throw Invalid(bodies[home], "simulatedWeather", $"needs climate/{SimulationFile}.");
-            var settings = record.Build(LayerJson.Default.SimulatedWeatherSettings);
-            return settings.Invalid() is var (field, problem) ? throw Invalid(record, field, problem) : settings;
-        }
 
         string Missing(uint province) => knownProvinces.TryGetValue(province, out var known)
             ? $"was removed by {known.File}." : "is not a province of the home body.";
@@ -266,7 +259,7 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
             id => bodies[id].FileOf(null));
     }
 
-    private static InvalidDataException Invalid(LayeredRecord record, string field, string problem) =>
+    internal static InvalidDataException Invalid(LayeredRecord record, string field, string problem) =>
         new($"{record.FileOf(field)}: {field} {problem}");
 
     /// <summary>A misspelled file or folder would otherwise be ignored without a word.</summary>

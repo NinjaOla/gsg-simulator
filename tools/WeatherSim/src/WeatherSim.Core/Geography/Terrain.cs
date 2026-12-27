@@ -1,5 +1,3 @@
-using System.IO.Compression;
-using System.Runtime.InteropServices;
 using WeatherSim.Grid;
 using static WeatherSim.Grid.SphereGrid;
 
@@ -47,22 +45,24 @@ public sealed class Terrain
 
     public Terrain(SimOptions options)
     {
-        Ranges = MountainRange.Earth();
+        var planet = options.Planet;
+        Ranges = [.. planet.Ranges.Select(r => r with { })];
         foreach (var r in Ranges)
             if (options.RemovedRanges.Contains(r.Name) || options.RemoveAllMountains) { r.Enabled = false; r.Standing = 0; }
 
-        var (elev, land, ridge) = LoadEarth();
+        var (elev, land, ridge) = (planet.Elevation.ToArray(), planet.Land.ToArray(), planet.Ridge.ToArray());
         if (options.AllOcean) { Array.Clear(elev); Array.Clear(land); Array.Clear(ridge); }
 
         var lakeAt = new Lake?[SX * SY];
         if (options.Lakes && !options.AllOcean)
             for (int s = 0; s < lakeAt.Length; s++)
-                if (land[s] >= 128 && MathF.Abs(LatOf(s)) < 68 && Lake.Earth.FirstOrDefault(l => l.Contains(LatOf(s), LonOf(s))) is { } lake) { lakeAt[s] = lake; land[s] = 0; }
+                if (land[s] >= 128 && planet.Lakes.FirstOrDefault(l => l.Contains(LatOf(s), LonOf(s))) is { } lake) { lakeAt[s] = lake; land[s] = 0; }
 
         for (int s = 0; s < SubDepth.Length; s++)
             if (land[s] < 128 && lakeAt[s] == null) SubDepth[s] = options.AllOcean ? (short)4000 : (short)Math.Max(10, -elev[s]);
-        // Panama is narrower than a subcell and has holes in it. Close them, or waves cross from one ocean to the other.
-        if (!options.AllOcean) for (int x = (int)((-82.3f + 180) / 360 * SX); x <= (int)((-77.4f + 180) / 360 * SX); x++) SubDepth[(int)((8.9f + 90) / 180 * SY) * SX + x] = 0;
+        if (!options.AllOcean)
+            foreach (var wall in planet.SeaWalls)
+                for (int x = (int)((wall.West + 180) / 360 * SX); x <= (int)((wall.East + 180) / 360 * SX); x++) SubDepth[Math.Min(SY - 1, (int)((wall.Latitude + 90) / 180 * SY)) * SX + x] = 0;
 
         for (int j = 0; j < NY; j++)
             for (int i = 0; i < NX; i++)
@@ -72,8 +72,7 @@ public sealed class Terrain
                 LandFraction[C(i, j)] = f / (Sub * Sub);
             }
         if (!options.AllOcean)
-            // Central America is narrower than a cell; keep the Pacific and Atlantic apart.
-            foreach (var (lat, lon) in new[] { (8.6f, -79.7f), (8.6f, -81.6f), (10.5f, -84f) })
+            foreach (var (lat, lon) in planet.LandBridges)
                 LandFraction[CellAt(lat, lon)] = MathF.Max(LandFraction[CellAt(lat, lon)], 0.55f);
 
         var tileLand = new List<bool>(); var tileH = new List<float>(); var tileRange = new List<short>();
@@ -113,7 +112,7 @@ public sealed class Terrain
                     if (isLand && refine && range[k] >= 0) top = MathF.Max(top, Ranges[range[k]].RidgeAt(LatOf(s), LonOf(s)));
                     tileTop.Add(top);
                     tileRange.Add(refine ? range[k] : (short)-1);
-                    tileIce.Add(isLand && IsIceSheet(LatDeg(j), LonDeg(i), h));
+                    tileIce.Add(isLand && planet.IceSheets.Any(sheet => sheet.Covers(LatDeg(j), LonDeg(i), h)));
                 }
             }
         TileStart[Cells] = TileCount = tileLand.Count;
@@ -123,9 +122,6 @@ public sealed class Terrain
         for (int r = 0; r < Ranges.Count; r++) Ranges[r].CellCount = rangeCells[r].Count;
         Rebuild();
     }
-
-    static bool IsIceSheet(float lat, float lon, float h) =>
-        lat < -62 || lat > 59 && lon is > -73 and < -12 && h > 500 && !(lat < 67 && lon > -25) && !(lon < -56 && lat < 74);
 
     static int SubIndex(int i, int j, int k) => (j * Sub + k / Sub) * SX + i * Sub + k % Sub;
 
@@ -138,16 +134,6 @@ public sealed class Terrain
         for (short r = 0; r < Ranges.Count; r++)
             if (h >= Ranges[r].MinElevation && Ranges[r].Contains(lat, lon)) return r;
         return -1;
-    }
-
-    static (short[] Elevation, byte[] Land, short[] Ridge) LoadEarth()
-    {
-        using var raw = typeof(Terrain).Assembly.GetManifestResourceStream("earth.bin.gz")!;
-        using var gz = new GZipStream(raw, CompressionMode.Decompress);
-        var bytes = new byte[SX * SY * 5];
-        gz.ReadExactly(bytes);
-        return (MemoryMarshal.Cast<byte, short>(bytes.AsSpan(0, SX * SY * 2)).ToArray(), bytes[(SX * SY * 2)..(SX * SY * 3)],
-            MemoryMarshal.Cast<byte, short>(bytes.AsSpan(SX * SY * 3)).ToArray());
     }
 
     /// <summary>Which tile covers subcell (sx, sy) of the 768 x 376 map.</summary>

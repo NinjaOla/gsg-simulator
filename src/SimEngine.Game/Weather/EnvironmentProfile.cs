@@ -299,8 +299,8 @@ public sealed class EnvironmentMap
 {
     public bool HasNormals { get; }
     public PlanetSettings? Planet { get; }
-    /// <summary>The values of the simulated weather, or null if the world does not offer it.</summary>
-    public SimulatedWeatherSettings? SimulatedWeather { get; internal init; }
+    /// <summary>The simulated weather, or null if the world does not offer it.</summary>
+    public SimulatedWeatherFiles? SimulatedWeather { get; internal init; }
     internal bool OceanExperiment { get; private init; }
     public bool SeaIceExperiment { get; private init; }
     public bool PartialIceCover { get; private init; }

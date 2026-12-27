@@ -45,7 +45,7 @@ public static class QuickProofs
         for (long h = 0; h < years * 8766; h++)
         {
             var dice = new Dice(1, h);
-            foreach (var z in QuakeZone.Earth)
+            foreach (var z in PlanetData.Earth.Zones)
             {
                 if (QuakeLayer.RollQuake(dice, z, 1, w.Terrain) is { } q)
                 {
@@ -66,7 +66,7 @@ public static class QuickProofs
         r.Title("Volcanic ash");
         var with = new Simulation(); var without = new Simulation(); var w = with.World;
         for (int h = 0; h < 24; h++) { with.Tick(); without.Tick(); }
-        var e = QuakeLayer.Erupt(w, Volcano.Find("Pinatubo")!, 6); int c = CellAt(e.Lat, e.Lon);
+        var e = QuakeLayer.Erupt(w, PlanetData.Earth.FindVolcano("Pinatubo")!, 6); int c = CellAt(e.Lat, e.Lon);
         double sun = 0, usual = 0, most = 0; float drift = 0;
         for (int h = 0; h < 24 * 20; h++)
         {
@@ -126,7 +126,7 @@ public static class QuickProofs
     {
         r.Title(ash ? "Heat in the air, with volcanic ash" : "Heat in the air");
         var sim = new Simulation(); var w = sim.World;
-        if (ash) foreach (var v in new[] { "Pinatubo", "Etna", "Krakatau", "Cotopaxi" }) QuakeLayer.Erupt(w, Volcano.Find(v)!, 7);
+        if (ash) foreach (var v in new[] { "Pinatubo", "Etna", "Krakatau", "Cotopaxi" }) QuakeLayer.Erupt(w, PlanetData.Earth.FindVolcano(v)!, 7);
         for (int h = 0; h < 24; h++) sim.Tick();                     // a day, so there are clouds, winds and warm ground
         double Heat()
         {

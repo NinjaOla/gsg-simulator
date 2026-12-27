@@ -11,7 +11,7 @@ builder.Services.AddSingleton<SimHost>();
 builder.Services.AddHostedService(s => s.GetRequiredService<SimHost>());
 
 var app = builder.Build();
-var zones = QuakeZone.Earth.ToList();
+var zones = PlanetData.Earth.Zones.ToList();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
@@ -25,9 +25,9 @@ app.MapPost("/api/whatif", (SimHost sim, WhatIf q) => { sim.Apply(q); return sim
 app.MapPost("/api/command", (SimHost sim, CommandRequest r) => new { reply = sim.Command(r.Text ?? "") });
 app.MapGet("/api/plates", () => new
 {
-    edges = PlateEdge.Earth.Select(e => new object[] { e.Lat1, e.Lon1, e.Lat2, e.Lon2, e.Kind, e.Zone == null ? -1 : zones.IndexOf(e.Zone) }),
+    edges = PlanetData.Earth.Edges.Select(e => new object[] { e.Lat1, e.Lon1, e.Lat2, e.Lon2, e.Kind, e.Zone == null ? -1 : zones.IndexOf(e.Zone) }),
     zones = zones.Select(z => new { z.Name, ring = z.RingOfFire, quake = z.QuakePercent, largestQuake = z.LargestQuake, eruption = z.EruptionPercent, z.LargestEruption }),
-    volcanoes = Volcano.Earth.Select(v => new object[] { v.Name, v.Lat, v.Lon, zones.IndexOf(v.Zone) }),
+    volcanoes = PlanetData.Earth.Volcanoes.Select(v => new object[] { v.Name, v.Lat, v.Lon, zones.IndexOf(v.Zone) }),
 });
 app.MapGet("/api/forecast", (SimHost sim, float? lat, float? lon) => sim.Outlooks(lat, lon));
 app.MapPost("/api/forecast", (SimHost sim, LookRequest r) => new { reply = sim.LookAhead(r.Months) });

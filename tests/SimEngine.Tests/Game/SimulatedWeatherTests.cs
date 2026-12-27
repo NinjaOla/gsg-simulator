@@ -7,6 +7,7 @@ using SimEngine.State;
 using SimEngine.State.Loading;
 using WeatherSim;
 using WeatherSim.Compute;
+using WeatherSim.Geography;
 using WeatherSim.Grid;
 using WeatherSim.Layers;
 using WeatherSim.Maps;
@@ -59,8 +60,9 @@ public sealed class SimulatedWeatherTests
     [Fact]
     public void ThePackSetsThePlanetsValues()
     {
-        var settings = Earth.LoadEnvironment()!.SimulatedWeather!;
-        var options = settings.Options(5, Start.UtcDateTime);
+        var files = Earth.SimulatedWeather!;
+        var settings = files.Settings;
+        var options = settings.Options(PlanetData.Earth, 5, Start.UtcDateTime);
         // Earth's pack and the values the shipped worlds were made with must agree.
         var made = new SimOptions { Hurricanes = true, Quakes = true, Seed = 5, Start = Start.UtcDateTime, RemovedRanges = options.RemovedRanges };
         Assert.Equal(made, options);
@@ -70,10 +72,10 @@ public sealed class SimulatedWeatherTests
         // Double CO2 traps 3.7 W/m2 before the air has warmed.
         Assert.InRange(sky - Noon(settings with { Co2Ppm = 840 }).ToSpace, 3.2, 4.2);
 
-        static (double Sun, double ToSpace) Noon(SimulatedWeatherSettings settings)
+        (double Sun, double ToSpace) Noon(SimulatedWeatherSettings settings)
         {
-            var world = new World(settings.Options(1, Start.UtcDateTime));
-            world.Load(Path.Combine(AppContext.BaseDirectory, "Worlds", "weathersim", "earth-07.state"));
+            var world = new World(settings.Options(files.Planet, 1, Start.UtcDateTime));
+            world.Load(files.Starts[7]);
             world.SetDate(Start.UtcDateTime);
             new SunLayer().Update(world);
             new RadiationLayer().Update(world);
@@ -89,6 +91,65 @@ public sealed class SimulatedWeatherTests
                 area += SphereGrid.Area[c / SphereGrid.NX];
             }
             return sum / area;
+        }
+    }
+
+    [Fact]
+    public void APackCanDescribeAnotherPlanet()
+    {
+        const string geography = """
+            {
+              "lakes": { "Round Sea": { "surface": 100, "depth": 50, "shore": [[5, -5], [5, 5], [-5, 5], [-5, -5]] } },
+              "mountainRanges": { "The Wall": { "halfWidthKm": 200, "minElevation": 100, "spine": [[-15, -15], [15, -15]] } },
+              "iceSheets": { "North Ice": { "minElevation": 0, "shore": [[60, -30], [60, 30], [75, 30], [75, -30]] } }
+            }
+            """;
+        var planet = new PlanetData(Continent(), geography,
+            new StringReader("Name,RingOfFire,QuakePercent,LargestQuake,EruptionPercent,LargestEruption,South,North,West,East\nWest,yes,1,8,1,6,-30,30,-60,0"),
+            null, new StringReader("Zone,Name,Lat,Lon,Weight\nWest,Smoky,10,-20,1"));
+        Assert.Equal("Smoky", Assert.Single(planet.ZoneAt(0, -20)!.Volcanoes).Name);
+        Assert.Null(planet.ZoneAt(0, 100));
+
+        var simulation = new Simulation(Earth.SimulatedWeather!.Settings.Options(planet, 1, Start.UtcDateTime));
+        var ground = simulation.World.Terrain;
+        Assert.True(ground.IsLake[SphereGrid.CellAt(0, 0)]);
+        Assert.True(ground.IsLand[SphereGrid.CellAt(20, 0)]);
+        Assert.False(ground.IsLand[SphereGrid.CellAt(20, 100)]);
+        Assert.True(ground.TileIsIceSheet[ground.TileStart[SphereGrid.CellAt(65, 0)]]);
+        Assert.True(ground.TileRange[ground.TileStart[SphereGrid.CellAt(0, -15)]] >= 0);
+
+        // From still air. Weather of its own, and not Earth's starting weather.
+        simulation.RunDays(3);
+        Assert.InRange(SphereGrid.GlobalMean(c => simulation.World.AirT[c]) - 273.15f, 0, 30);
+        Assert.True(simulation.World.Rain.Sum() + simulation.World.Snow.Sum() > 0);
+        Assert.Throws<InvalidDataException>(() => simulation.World.Load(Earth.SimulatedWeather!.Starts[7]));
+
+        Assert.Contains("fewer than 768 x 376", Assert.Throws<InvalidDataException>(() => new PlanetData(Zip(new byte[10]), "{}")).Message);
+        Assert.Contains("Pond", Assert.Throws<InvalidDataException>(() =>
+            new PlanetData(Continent(), """{"lakes":{"Pond":{"surface":1,"depth":5,"shore":[[95,0],[0,0],[0,5]]}}}""")).Message);
+        Assert.Contains("line 2", Assert.Throws<InvalidDataException>(() => new PlanetData(Continent(), "{}", plates: new StringReader("head\n1,2"))).Message);
+
+        // Land 500 m high from 30 W to 30 E, sea 4 km deep elsewhere.
+        static Stream Continent()
+        {
+            const int n = PlanetData.Width * PlanetData.Height;
+            var bytes = new byte[n * 5];
+            for (var i = 0; i < n; i++)
+            {
+                var land = Math.Abs((i % PlanetData.Width + 0.5) * 360 / PlanetData.Width - 180) < 30;
+                BitConverter.TryWriteBytes(bytes.AsSpan(i * 2), (short)(land ? 500 : -4000));
+                bytes[n * 2 + i] = land ? (byte)255 : (byte)0;
+                BitConverter.TryWriteBytes(bytes.AsSpan(n * 3 + i * 2), (short)(land ? 600 : 0));
+            }
+            return Zip(bytes);
+        }
+
+        static Stream Zip(byte[] bytes)
+        {
+            var stream = new MemoryStream();
+            using (var gz = new System.IO.Compression.GZipStream(stream, System.IO.Compression.CompressionLevel.Fastest, leaveOpen: true)) gz.Write(bytes);
+            stream.Position = 0;
+            return stream;
         }
     }
 
@@ -267,7 +328,7 @@ public sealed class SimulatedWeatherTests
     [InlineData(11, 15, 10)]
     [InlineData(12, 31, 1)]
     public void StartsFromTheNearestSeason(int month, int day, int season) =>
-        Assert.Equal(season, LiveWeather.NearestSeason(new(2024, month, day)));
+        Assert.Equal(season, SimulatedWeatherFiles.NearestStart(new(2024, month, day), [1, 4, 7, 10]));
 
     private sealed class BrokenCard : ILayer
     {

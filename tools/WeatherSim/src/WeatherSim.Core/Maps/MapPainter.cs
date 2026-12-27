@@ -45,8 +45,12 @@ public sealed class MapPainter
     public int Height => _h;
     public MapColor[] Pixels => _to;
 
-    public MapPainter(int width, int height)
+    readonly PlanetData _planet;
+
+    /// <param name="planet">Whose coasts, plates and volcanoes to draw. Must be the one the maps come from. Null = Earth.</param>
+    public MapPainter(int width, int height, PlanetData? planet = null)
     {
+        _planet = planet ?? PlanetData.Earth;
         ArgumentOutOfRangeException.ThrowIfLessThan(width, 16); ArgumentOutOfRangeException.ThrowIfLessThan(height, 8);
         _w = width; _h = height; _to = new MapColor[width * height]; _mask = new byte[width * height]; _wide = width >= 512;
     }
@@ -71,7 +75,7 @@ public sealed class MapPainter
 
     void Fill(MapFrame frame, MapLook look)
     {
-        int sx = frame.SX, sy = frame.SY; float scale = frame.Head.Scale; var layer = frame.Layer; var data = frame.Data; var land = MapGround.Land;
+        int sx = frame.SX, sy = frame.SY; float scale = frame.Head.Scale; var layer = frame.Layer; var data = frame.Data; var land = _planet.LandMask;
         if (land.Length != sx * sy) throw new InvalidDataException("The map has other subcells than the ground.");
         var colors = new MapColor[sx * sy];
         layer.Color(0);                                             // builds the table before the threads need it
@@ -128,7 +132,7 @@ public sealed class MapPainter
         var view = (_west, _span, _north, _tall, _line);
         if (_coast == null || _coastView != view)
         {
-            var land = MapGround.Land; int sx = frame.SX, sy = frame.SY;
+            var land = _planet.LandMask; int sx = frame.SX, sy = frame.SY;
             for (int y = 0; y < sy; y++)
                 for (int x = 0; x < sx; x++)
                 {
@@ -238,10 +242,10 @@ public sealed class MapPainter
         {
             foreach (bool ring in new[] { false, true })
             {
-                foreach (var e in PlateEdge.Earth) if ((e.Zone?.RingOfFire == true) == ring) Line(e.Lat1, e.Lon1, e.Lat2, e.Lon2, 0.9f);
+                foreach (var e in _planet.Edges) if ((e.Zone?.RingOfFire == true) == ring) Line(e.Lat1, e.Lon1, e.Lat2, e.Lon2, 0.9f);
                 Stamp(MapColor.Hex(ring ? "#c2412f" : "#7d8b96"));
             }
-            foreach (var v in Volcano.Earth) Triangle(v.Lat, v.Lon, 0.55f);
+            foreach (var v in _planet.Volcanoes) Triangle(v.Lat, v.Lon, 0.55f);
             Stamp(MapColor.Hex("#5a504b"));
             foreach (var c in head.Coasts.OrderBy(c => c[2]))
             {

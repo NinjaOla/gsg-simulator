@@ -12,9 +12,9 @@ public static class ClimateProofs
     static string StateFile()
     {
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
-            foreach (var p in new[] { StateName, "src/WeatherSim.Web/data/" + StateName })
+            foreach (var p in new[] { StateName, StatePath })
                 if (File.Exists(Path.Combine(d.FullName, p))) return Path.Combine(d.FullName, p);
-        throw new FileNotFoundException($"{StateName} not found. Make one with: spinup 3 src/WeatherSim.Web/data/{StateName}");
+        throw new FileNotFoundException($"{StateName} not found. Make one with: spinup 3 {StatePath}");
     }
 
     static World Load() { var w = new World(new SimOptions()); w.Load(StateFile()); return w; }

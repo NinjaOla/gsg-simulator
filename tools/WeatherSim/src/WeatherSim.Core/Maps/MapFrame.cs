@@ -139,17 +139,3 @@ public sealed class MapFrame
         return text;
     }
 }
-
-/// <summary>Which 50 km subcells are land, for coastlines. Part of the program, so it needs no simulation.</summary>
-public static class MapGround
-{
-    static readonly Lazy<bool[]> Mask = new(() =>
-    {
-        var ground = new Terrain(new SimOptions()); int sx = Grid.SphereGrid.NX * Grid.SphereGrid.Sub, sy = Grid.SphereGrid.NY * Grid.SphereGrid.Sub;
-        var land = new bool[sx * sy];
-        for (int y = 0; y < sy; y++) for (int x = 0; x < sx; x++) land[y * sx + x] = ground.TileIsLand[ground.TileAt(x, y)];
-        return land;
-    });
-    /// <summary>768 x 376, from 180 W and the south pole. The same on every grid size.</summary>
-    public static bool[] Land => Mask.Value;
-}

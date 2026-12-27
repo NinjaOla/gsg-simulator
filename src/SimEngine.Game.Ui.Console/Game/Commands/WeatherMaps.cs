@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using SimEngine.Client;
 using Spectre.Console;
+using WeatherSim.Geography;
 using WeatherSim.Maps;
 
 namespace SimEngine.Game.Ui.Console.Game.Commands;
@@ -123,7 +124,8 @@ internal static class WeatherMaps
         var rows = Math.Max(10, AnsiConsole.Profile.Height - 4);
         AnsiConsole.MarkupLine($"[bold]{Markup.Escape(view.Layer.Title)}[/]   {frame.Head.Time:yyyy-MM-dd HH:mm} UTC   " +
             string.Create(CultureInfo.InvariantCulture, $"[dim]world average {frame.Head.MeanTemperature:F1} °C, {frame.Head.MeanRain:F1} mm/day[/]"));
-        AnsiConsole.Write(Draw(frame, view, AnsiConsole.Profile.Width, rows, AnsiConsole.Profile.Capabilities.ColorSystem != ColorSystem.NoColors));
+        AnsiConsole.Write(Draw(frame, view, AnsiConsole.Profile.Width, rows, AnsiConsole.Profile.Capabilities.ColorSystem != ColorSystem.NoColors,
+            session.World.Environment?.SimulatedWeather?.Planet));
         AnsiConsole.Write(Legend(view.Layer));
         if (view.Place is { } p)
             AnsiConsole.WriteLine($"+ {view.PlaceName ?? PlaceText.Position(p.Lat, p.Lon)}: {frame.Describe(p.Lat, p.Lon)}");
@@ -140,7 +142,7 @@ internal static class WeatherMaps
         string.Concat(head.Eruptions.Where(e => e.Blowing).Select(e => $"; {e.Name} is erupting"));
 
     /// <summary>The map as characters: the upper half of each has its own colour, so pixels are square.</summary>
-    internal static Paragraph Draw(MapFrame frame, View view, int columns, int rows, bool colors)
+    internal static Paragraph Draw(MapFrame frame, View view, int columns, int rows, bool colors, PlanetData? planet = null)
     {
         var width = Math.Max(16, Math.Min(columns, rows * 4));
         var height = Math.Max(8, width / 4 * 2);
@@ -149,7 +151,7 @@ internal static class WeatherMaps
         var (lat, lon) = view.Place ?? (0, 0);
         var south = Math.Clamp(lat - span / 4, -90, 90 - span / 2);
         var look = new MapLook { West = lon - span / 2, Span = span, South = south, North = Math.Min(90, south + span / 2) };
-        var painter = new MapPainter(width, height);
+        var painter = new MapPainter(width, height, planet);
         var signs = painter.Paint(frame, look);
 
         var letters = new Dictionary<(int, int), (char Letter, Color? Color)>();
