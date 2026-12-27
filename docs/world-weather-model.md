@@ -13,7 +13,7 @@ only the comparison needs switching off. Retain terrain for offline experiments.
 ## Engine boundary
 
 - `BodyState` chooses the primary [IWeatherEngine](../src/SimEngine.Game/Weather/IWeatherEngine.cs)
-  and optional comparison once per body. [PredefinedModel](../src/SimEngine.Game/Weather/PredefinedModel/EarthWeather.cs)
+  and optional comparison once per body. [Regional](../src/SimEngine.Game/Weather/Regional/EarthWeather.cs)
   implements the normals model; [Physics](../src/SimEngine.Game/Weather/Physics/PhysicsWeatherEngine.cs)
   owns atmospheric and planetary state.
 - [WeatherEngine](../src/SimEngine.Game/Weather/WeatherEngine.cs) shares the clock, seeded streams, double buffers, water
@@ -29,12 +29,12 @@ only the comparison needs switching off. Retain terrain for offline experiments.
 ### Optional: the WeatherSim engine
 
 The feature `weathersim` in a game's definition replaces the normals model on
-the `earth` pack. It is chosen in `CreateGameRequest.PhysicalWeather` and kept in saves.
+the `earth` pack. It is chosen in `CreateGameRequest.SimulatedWeather` and kept in saves.
 
-- [LiveWeather](../src/SimEngine.Game/Weather/Simulated/LiveWeather.cs) owns the running
+- [LiveWeather](../src/SimEngine.Game/Weather/WeatherSim/LiveWeather.cs) owns the running
   simulation. `LiveWeatherSystem` advances it every hour. It starts from the shipped
   world of the nearest season in `data/weathersim`, disturbed by the game's seed.
-- [SimulatedWeather](../src/SimEngine.Game/Weather/Simulated/SimulatedWeather.cs) is an
+- [SimulatedWeatherEngine](../src/SimEngine.Game/Weather/WeatherSim/SimulatedWeatherEngine.cs) is an
   `IWeatherEngine` that turns each finished day into the usual `WeatherDay`, so
   hazards, provinces and events work as before.
 - Saves hold the simulation without loss: a loaded game continues exactly the same.
@@ -131,7 +131,7 @@ The [World campaign](../src/SimEngine.Game/data/README.md#earth-climate) uses 19
 normals for Earth's land provinces. The [environmental layers specification](environmental-layers-spec.md)
 describes how two Grid 4 sandboxes change those inputs over time.
 
-The standalone [weather model](../src/SimEngine.Game/Weather/PredefinedModel/EarthWeather.cs)
+The standalone [weather model](../src/SimEngine.Game/Weather/Regional/EarthWeather.cs)
 demo uses five real station profiles, not a full Earth dataset.
 From the repository root with .NET 10:
 
@@ -160,7 +160,7 @@ to playing through the preceding eight months. History matters.
 
 ## What comes from observations?
 
-The [example profiles](../src/SimEngine.Game/Weather/PredefinedModel/EarthExamples.cs) use the
+The [example profiles](../src/SimEngine.Game/Weather/Regional/EarthExamples.cs) use the
 Japan Meteorological Agency's [ClimatView 1991–2020 normals](https://www.data.jma.go.jp/tcc/tcc/products/climate/climatview/outline.html).
 Each month supplies a mean air temperature and a **monthly total** of
 precipitation, including snow as liquid water. Sample inputs:

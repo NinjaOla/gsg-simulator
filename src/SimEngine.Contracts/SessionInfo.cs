@@ -33,6 +33,6 @@ public sealed record SessionInfo
     /// <summary>Number of undirected adjacency edges in the world.</summary>
     public int AdjacencyEdgeCount { get; init; }
 
-    /// <summary>The game runs the physical weather simulation, so weather maps can be requested.</summary>
-    public bool PhysicalWeather { get; init; }
+    /// <summary>The game runs the weather simulation, so weather maps can be requested.</summary>
+    public bool SimulatedWeather { get; init; }
 }

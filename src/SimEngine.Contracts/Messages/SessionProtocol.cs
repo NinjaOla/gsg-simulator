@@ -14,7 +14,7 @@ public static class SessionProtocol
     /// Reply: <see cref="SessionInfo"/>.
     /// </summary>
     public sealed record Initialize(string SessionId, string WorldId, DateTimeOffset StartDate, ulong Seed,
-        bool PhysicalWeather = false, string[]? AddOns = null) : IWithSessionId;
+        bool SimulatedWeather = false, string[]? AddOns = null) : IWithSessionId;
 
     /// <summary>
     /// Initializes the session from a save file on the server's file system.
@@ -83,12 +83,12 @@ public static class SessionProtocol
     public sealed record GetSnapshot(string SessionId) : IWithSessionId;
 
     /// <summary>
-    /// Draws one map of the physical weather. Reply: <see cref="WeatherData"/>, or <see cref="Status.Failure"/>
+    /// Draws one map of the simulated weather. Reply: <see cref="WeatherData"/>, or <see cref="Status.Failure"/>
     /// wrapping <see cref="CommandRejectedException"/> when the game uses another weather model.
     /// </summary>
     public sealed record GetWeatherMap(string SessionId, string Layer) : IWithSessionId;
 
-    /// <summary>Describes the physical weather and climate of one place. Reply: as <see cref="GetWeatherMap"/>.</summary>
+    /// <summary>Describes the simulated weather and climate of one place. Reply: as <see cref="GetWeatherMap"/>.</summary>
     public sealed record GetWeatherPlace(string SessionId, float Latitude, float Longitude) : IWithSessionId;
 
     /// <summary>An encoded <c>MapFrame</c> or <c>PlaceReport</c> of WeatherSim.</summary>

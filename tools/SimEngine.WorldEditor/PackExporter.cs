@@ -101,7 +101,7 @@ public static class PackExporter
             // Lanes must arrive at a state that still exists.
             ("gateway", project.States.Any(s => s.Id == gateway) ? gateway : project.States.Min(s => s.Id)),
             ("look", project.Universe?.Bodies[home].Look), ("provinces", "provinces.geojson"),
-            ("physicalLand", project.PhysicalLand == null ? null : "land.geojson"), ("climate", climate ? "climate.json" : null)));
+            ("physicalLand", project.PhysicalLand == null ? null : "land.geojson"), ("climate", climate ? "climate/cells.json" : null)));
         if (own != null) WriteStart(own, pack);
     }
 
@@ -113,7 +113,7 @@ public static class PackExporter
         WriteStart(scenario, pack);
         var folder = Path.Combine(pack, "bodies", HomeId(project));
         if (WriteClimate(project, scenario, folder, warmed, initial))
-            Write(folder, "body.json", new { climate = "climate.json" });
+            Write(folder, "body.json", new { climate = "climate/cells.json" });
         else if (project.Scenarios.Any(s => s.Id == project.Id && s.Environment != null))
             Write(folder, "body.json", new { climate = (string?)null });
     }
@@ -141,7 +141,7 @@ public static class PackExporter
         }
         if (profile.Version == 2 && project.InheritedMaterials is { } inherited)
             profile = profile with { Materials = [.. profile.Materials.Where(m => !inherited.Contains(m.Id))] };
-        Write(folder, "climate.json", profile);
+        Write(Path.Combine(folder, "climate"), "cells.json", profile);
         return true;
     }
 

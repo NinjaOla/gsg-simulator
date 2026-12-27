@@ -1,6 +1,6 @@
 # Pack structure plan
 
-**Status:** steps 1 to 5 are built. Step 6 is planned. The [data guide](../src/SimEngine.Game/data/README.md) describes how it works today.
+**Status:** steps 1 to 5 are built, and part 1 of [moddable weather](#moddable-weather). The rest of it and step 6 are planned. The [data guide](../src/SimEngine.Game/data/README.md) describes how it works today.
 
 **A pack is a layer. A game is a stack of packs.** Scenarios and worlds
 disappear as separate concepts. A pack can add to, change or disable anything
@@ -12,7 +12,7 @@ the packs below it define.
 | --- | --- |
 | Pack, scenario and world are three concepts | Hard to know what goes where, or what you select |
 | Mods can edit events and labels, and add materials | Changing one country means copying the whole scenario |
-| Code checks for `world_admin1` | Physical weather cannot be offered by any other pack |
+| Code checks for `world_admin1` | Simulated weather cannot be offered by any other pack |
 | `mods/enabled.json` applies to the whole installation | Two games cannot use different mods |
 | Countries list provinces by generated number | Regenerating the map can silently move borders |
 
@@ -41,7 +41,8 @@ packs/earth/
   bodies/earth/body.json
   bodies/earth/provinces.geojson
   bodies/earth/provinces.json    population of each province
-  bodies/earth/climate.json
+  bodies/earth/climate/cells.json          weather grid and monthly averages
+  bodies/earth/climate/simulation.json     values of the simulated weather
   bodies/moon/body.json
   bodies/mars/body.json
   countries/ARG.json      one file per country
@@ -83,8 +84,8 @@ Built-in packs live in `packs/` and installed ones in `mods/`. The format is the
 
 - The folder name is the body ID.
 - `provinces`, `physicalLand`, `climate` and `marine` name files beside `body.json`.
-- `"physicalWeather": true` replaces the `world_admin1` checks. The physical
-  model's start files are Earth-only, so validation allows it only where they fit.
+- `"simulatedWeather": true` replaces the `world_admin1` checks. Its values are in
+  `climate/simulation.json`. The start files are Earth-only until part 3 of [moddable weather](#moddable-weather).
 - Province IDs belong to their body and need only be unique within it. The loader
   gives the engine one number per province: home keeps its own, and each other
   body gets its own range of a million.
@@ -265,7 +266,8 @@ Mod authors do not have to label anything.
 | Labels, looks, sea borders | Allowed. Players may also differ in these |
 | Events | Allowed. An open decision or planned follow-up of a removed event is dropped, after asking |
 | Countries, ownership, rules | Allowed, but has no effect: they were copied into the save at the start. The menu says so |
-| Climate, ground materials, weather settings | Allowed. The weather starts again from the new climate on the saved date. Countries, money and people stay |
+| Values in `simulation.json` | Allowed. The saved weather goes on and adjusts by itself |
+| Weather grid, ground materials, terrain | Allowed. The weather starts again from the new climate on the saved date. Countries, money and people stay |
 | Bodies, lanes | Allowed. A body with units on it cannot be removed |
 | Map | Allowed. Provinces are matched by the IDs of step 5, which is why that comes first |
 
@@ -279,6 +281,28 @@ counts all of this before the player continues.
 
 **Done when** a weather mod and a map with one province added can each be put into a
 running Earth campaign, and everything else in it is unchanged.
+
+## Moddable weather
+
+The layers of the simulated weather stay in C#. Everything that describes a planet
+comes from the pack, in `bodies/<body>/climate/`. No mods with code.
+
+1. **Values** (built): `simulation.json` with tilt, sunlight, CO2, currents, hurricanes and quakes.
+   Merged field by field, so a weather mod is one small file.
+2. **Effects:** the `layers` that `cells.json` already has for the other models, such as soot or rising
+   CO2, also act on the simulated weather. Today it refuses them.
+3. **The planet itself:** move what is still Earth's in the code to files in `climate/`.
+   - Radius, length of day and orbit
+   - Terrain, lakes, mountain ranges, ice sheets and narrow straits
+   - Plate edges, volcanoes and quake zones
+   - Starting weather, one file per season
+4. **Starting weather for modders**, either way:
+   - Set start values in the editor: temperature, ice, snow and soil water. Quick, and the weather settles in the game.
+   - Simulate some years and save the result, building on the `spinup` command of
+     [WeatherSim](../tools/WeatherSim/README.md). Also for trying out values before playing.
+
+**Done when** a pack can describe another planet with its own terrain and starting
+weather, without a change to the code, and Earth's weather is the same as before.
 
 ## Saves and multiplayer
 

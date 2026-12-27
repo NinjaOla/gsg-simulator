@@ -7,13 +7,15 @@ using SimEngine.State;
 using SimEngine.State.Loading;
 using WeatherSim;
 using WeatherSim.Compute;
+using WeatherSim.Grid;
+using WeatherSim.Layers;
 using WeatherSim.Maps;
 using Xunit;
 
 namespace SimEngine.Tests.Game;
 
 /// <summary>The optional WeatherSim weather, as a system of the engine.</summary>
-public sealed class PhysicalWeatherTests
+public sealed class SimulatedWeatherTests
 {
     private static readonly DateTimeOffset Start = new(2024, 7, 1, 0, 0, 0, TimeSpan.Zero);
     private static readonly WorldAssetInfo Earth = WorldCatalog.Find("earth")!;
@@ -48,10 +50,46 @@ public sealed class PhysicalWeatherTests
     [Fact]
     public void RegionalModelStaysTheDefault()
     {
-        Assert.DoesNotContain(GameFeatures.PhysicalWeather, Define(false).Manifest.EnabledFeatures);
+        Assert.DoesNotContain(GameFeatures.SimulatedWeather, Define(false).Manifest.EnabledFeatures);
         var engine = Create(physical: false);
         Assert.Null(LiveWeather.For(engine.State));
-        Assert.Throws<ArgumentException>(() => WorldCatalog.Find("grid4")!.FeaturesFor(physicalWeather: true));
+        Assert.Throws<ArgumentException>(() => WorldCatalog.Find("grid4")!.FeaturesFor(simulatedWeather: true));
+    }
+
+    [Fact]
+    public void ThePackSetsThePlanetsValues()
+    {
+        var settings = Earth.LoadEnvironment()!.SimulatedWeather!;
+        var options = settings.Options(5, Start.UtcDateTime);
+        // Earth's pack and the values the shipped worlds were made with must agree.
+        var made = new SimOptions { Hurricanes = true, Quakes = true, Seed = 5, Start = Start.UtcDateTime, RemovedRanges = options.RemovedRanges };
+        Assert.Equal(made, options);
+
+        var (sun, sky) = Noon(settings);
+        Assert.Equal(sun * 0.95, Noon(settings with { SunlightWm2 = 1361 * 0.95 }).Sun, sun * 1e-4);
+        // Double CO2 traps 3.7 W/m2 before the air has warmed.
+        Assert.InRange(sky - Noon(settings with { Co2Ppm = 840 }).ToSpace, 3.2, 4.2);
+
+        static (double Sun, double ToSpace) Noon(SimulatedWeatherSettings settings)
+        {
+            var world = new World(settings.Options(1, Start.UtcDateTime));
+            world.Load(Path.Combine(AppContext.BaseDirectory, "Worlds", "weathersim", "earth-07.state"));
+            world.SetDate(Start.UtcDateTime);
+            new SunLayer().Update(world);
+            new RadiationLayer().Update(world);
+            return (Mean(world.SunTop), Mean(world.HeatOut));
+        }
+
+        static double Mean(float[] cells)
+        {
+            double sum = 0, area = 0;
+            for (var c = 0; c < SphereGrid.Cells; c++)
+            {
+                sum += cells[c] * (double)SphereGrid.Area[c / SphereGrid.NX];
+                area += SphereGrid.Area[c / SphereGrid.NX];
+            }
+            return sum / area;
+        }
     }
 
     [Fact]
@@ -94,7 +132,7 @@ public sealed class PhysicalWeatherTests
         {
             File.WriteAllBytes(path, saved.ToArray());
             var definition = GameSaves.ReadDefinition(path);
-            Assert.Contains(GameFeatures.PhysicalWeather, definition.Manifest.EnabledFeatures);
+            Assert.Contains(GameFeatures.SimulatedWeather, definition.Manifest.EnabledFeatures);
             var loaded = SimulationEngine.Load(path, definition.Systems, definition.ComponentCodecs, definition.StateSectionCodecs,
                 definition.SaveMetadata);
             Assert.Equal(expected.Now, LiveWeather.For(loaded.State)!.Now);

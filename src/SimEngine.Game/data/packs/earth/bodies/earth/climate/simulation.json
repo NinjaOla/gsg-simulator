@@ -1,0 +1,5 @@
+{
+  "axialTilt": 23.44, "sunlightWm2": 1361, "co2Ppm": 420, "rotation": true,
+  "oceanCurrents": true, "atlanticSinking": true,
+  "hurricanes": true, "quakes": true, "quakeRate": 1
+}

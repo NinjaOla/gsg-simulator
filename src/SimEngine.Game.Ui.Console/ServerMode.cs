@@ -19,7 +19,7 @@ namespace SimEngine.Game.Ui.Console;
 /// Runs the console as a standalone network server: clients connect to the
 /// gateway over TCP (<c>--listen</c>). Selected with <c>--server</c>; the
 /// multiplayer host spawns this mode as a child process (<c>--parent-pid</c>
-/// stops it when the host exits). <c>--gpu</c> calculates physical weather on a
+/// stops it when the host exits). <c>--gpu</c> calculates simulated weather on a
 /// graphics card. Once bound, it prints <c>READY &lt;endpoint...&gt;</c>.
 /// </summary>
 internal static class ServerMode
@@ -240,7 +240,7 @@ internal static class ServerMode
 
         if (useGpu)
         {
-            var use = Gpu.Available ? "Used for games with physical weather." : "Calculating on the CPU.";
+            var use = Gpu.Available ? "Used for games with simulated weather." : "Calculating on the CPU.";
             AnsiConsole.MarkupLine($"[dim]{Markup.Escape(Gpu.Summary)} {use}[/]");
         }
 

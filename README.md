@@ -149,9 +149,9 @@ games; it does not create a game on a dedicated server. The example binds
 only to loopback. Without `--host` or `--listen`, the server listens on
 `0.0.0.0:8110`.
 
-Add `--gpu` to calculate the weather of games with physical weather on a graphics
+Add `--gpu` to calculate the weather of games with simulated weather on a graphics
 card (NVIDIA through CUDA, AMD and Intel through OpenCL). Nothing else uses the card.
-Every new game on a world that supports it then gets physical weather. Clients cannot
+Every new game on a world that supports it then gets simulated weather. Clients cannot
 switch it off: the server tells them, and they show it in the list of games.
 At startup the server says which card it found. Without one that works, or if it
 fails during a game, the server uses the CPU. Saves work with or without a card,

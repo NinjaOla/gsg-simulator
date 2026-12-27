@@ -290,7 +290,7 @@ surface reading, and the largest absolute daily energy residual for each cell.
 ```sh
 console=src/SimEngine.Game.Ui.Console
 dotnet run -c Release --project "$console" -- --weather-calibration
-WeatherProbe__Profile=src/SimEngine.Game/data/mods/divide/bodies/globe/climate.json \
+WeatherProbe__Profile=src/SimEngine.Game/data/mods/divide/bodies/globe/climate/cells.json \
   dotnet run -c Release --project "$console" -- --weather-probe
 python tools/world_climate.py /path/to/noaa-cache --planetary /tmp/earth-v2.json
 WeatherProbe__Profile=/tmp/earth-v2.json \

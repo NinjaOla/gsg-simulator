@@ -42,7 +42,7 @@ public static class SinglePlayerFlow
                         options.World.AddOns,
                         options.StartDate,
                         options.Seed,
-                        options.PhysicalWeather);
+                        options.SimulatedWeather);
                 });
 
             if (lobby is null)

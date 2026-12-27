@@ -60,7 +60,7 @@ bool showUiText = true;
 var globes = new List<(Entity Entity, Texture Texture)>();
 GlobeOrbitCameraController? orbit = null;
 WeatherOverlay? weather = null;
-PhysicalWeatherOverlay? physicalWeather = null;
+SimulatedWeatherOverlay? simulatedWeather = null;
 ClimateOverlay? climate = null;
 Entity? borderEntity = null;
 StackPanel? overlay = null;
@@ -81,7 +81,7 @@ try
 finally
 {
     weather?.Dispose();
-    physicalWeather?.Dispose();
+    simulatedWeather?.Dispose();
     climate?.Dispose();
     foreach (var globe in globes)
         globe.Texture.Dispose();
@@ -265,12 +265,12 @@ void Update(Scene _, GameTime gameTime)
                 weather.Dispose();
                 weather = null;
             }
-            if (physicalWeather is not null)
+            if (simulatedWeather is not null)
             {
-                gameHud.Children.Remove(physicalWeather.Details);
-                gameHud.Children.Remove(physicalWeather.Choices);
-                physicalWeather.Dispose();
-                physicalWeather = null;
+                gameHud.Children.Remove(simulatedWeather.Details);
+                gameHud.Children.Remove(simulatedWeather.Choices);
+                simulatedWeather.Dispose();
+                simulatedWeather = null;
             }
             foreach (var globe in globes)
             {
@@ -331,9 +331,9 @@ void Update(Scene _, GameTime gameTime)
         weather.Update(game.Input, game.GraphicsContext.CommandList, orbit, state?.CurrentDate,
             state?.TickDuration ?? TimeSpan.FromHours(1), state?.Weather, showUiText);
     }
-    if (physicalWeather is not null && orbit is not null && connection.State is { } world)
+    if (simulatedWeather is not null && orbit is not null && connection.State is { } world)
     {
-        physicalWeather.Update(game.Input, game.GraphicsContext.CommandList, orbit, world.CurrentDate, showUiText,
+        simulatedWeather.Update(game.Input, game.GraphicsContext.CommandList, orbit, world.CurrentDate, showUiText,
             (float)gameTime.Elapsed.TotalSeconds);
     }
 }
@@ -378,8 +378,8 @@ void UpdateSession(TextBlock text, SessionSetup options)
         lobbyIndex = MoveSelection(lobbyIndex, lobbies.Length + 1);
         var existing = lobbyIndex == lobbies.Length ? null : lobbies[lobbyIndex];
         // The server decides the weather of games on it; this only shows it.
-        var simulated = existing?.PhysicalWeather ??
-            connection.Worlds.Any(w => w.WorldId == options.WorldId && w.AlwaysPhysicalWeather);
+        var simulated = existing?.SimulatedWeather ??
+            connection.Worlds.Any(w => w.WorldId == options.WorldId && w.AlwaysSimulatedWeather);
         var label = (existing is null ? $"Create game: {options.WorldId}" : $"Join {existing.Name} ({existing.PlayerCount} players)") +
             string.Concat((existing?.AddOns ?? options.AddOns).Select(a => $" + {a}")) + (simulated ? "   Weather: simulated" : "");
         text.Text = $"Multiplayer   {lobbyIndex + 1}/{lobbies.Length + 1}\n{label}\nLeft/Right: browse   Enter: open   R: refresh   Esc: main menu{notice}";
@@ -440,7 +440,7 @@ void UpdateSession(TextBlock text, SessionSetup options)
     {
         StartGameScene(connection.MapPath!, connection.Universe);
         overlay!.VerticalAlignment = VerticalAlignment.Top;
-        if (connection.ClimateMap?.Planetary == true || state.PhysicalWeather)
+        if (connection.ClimateMap?.Planetary == true || state.SimulatedWeather)
         {
             overlay.BackgroundColor = new Color(9, 20, 38, 205);
             text.TextSize = 17f;
@@ -449,7 +449,7 @@ void UpdateSession(TextBlock text, SessionSetup options)
 
     var news = state.News is { Count: > 0 } headlines ? $"\n{labels.FormatEvent(headlines[^1])}" : "";
     var readings = "";
-    if (physicalWeather is null && state.Weather is { } summary && connection.ClimateMap is { } map &&
+    if (simulatedWeather is null && state.Weather is { } summary && connection.ClimateMap is { } map &&
         orbit is { InOverview: false } && orbit.Target.IsHome)
     {
         if (climate != null)
@@ -579,12 +579,12 @@ void StartGameScene(string geoJsonPath, Universe? universe)
         activeCameraEntity.Add(picker);
         if (connection.ClimateMap is { WeatherCells.IsEmpty: false } map)
             climate = new ClimateOverlay(game.GraphicsDevice, home.Get<ModelComponent>(), picker, map);
-        if (connection is { State.PhysicalWeather: true, Session: { } simulated })
+        if (connection is { State.SimulatedWeather: true, Session: { } simulated })
         {
-            physicalWeather = new PhysicalWeatherOverlay(game, activeScene, home.Get<ModelComponent>(), GlobeRadius, borderEntity, picker,
+            simulatedWeather = new SimulatedWeatherOverlay(game, activeScene, home.Get<ModelComponent>(), GlobeRadius, borderEntity, picker,
                 status!.Font, stationMarkers, climate, simulated);
-            gameHud.Children.Add(physicalWeather.Details);
-            gameHud.Children.Add(physicalWeather.Choices);
+            gameHud.Children.Add(simulatedWeather.Details);
+            gameHud.Children.Add(simulatedWeather.Choices);
         }
         else if (connection.ClimateMap != null || selection.IsPreview || connection.State?.WorldId == "grid4")
         {

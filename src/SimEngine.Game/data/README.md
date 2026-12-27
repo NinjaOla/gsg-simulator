@@ -103,9 +103,8 @@ with a `body.json`, such as [Earth](packs/earth/bodies/earth/body.json) and
 - `{ "bodies": ["earth"] }` in an add-on removes the Moon and Mars.
   `{ "addBodies": ["venus"] }` adds one to whatever is there.
 - `home` is the body with the province map. Only it can have `provinces`, `physicalLand`,
-  `climate`, `marine` and `physicalWeather` so far. The first four name files beside `body.json`.
-- `physicalWeather` offers the [simulated weather](../../../docs/world-weather-model.md).
-  Its starting data only fits Earth.
+  `climate`, `marine` and `simulatedWeather` so far. The first four name files beside `body.json`.
+- `simulatedWeather` offers the simulated weather. See [Climate](#climate).
 - `gateway` is the home province where lanes arrive, or the one with the lowest ID if left out. Leave it out on other bodies:
   they have no map yet and get one empty province.
 - `look` is required on all but the home body and is only for display: `position` relative to
@@ -134,6 +133,34 @@ of the map with its starting population:
 - Two packs that do not build on each other cannot add the same ID: the game does not load and
   the error names both. To change another mod's province, list that mod in `requires` or `targets`.
 - A province that the climate file does not mention gets the weather of the nearest land.
+
+### Climate
+
+A body's climate is in the folder `climate/` beside `body.json`:
+
+| File | Contents |
+| --- | --- |
+| `cells.json` | Weather grid with monthly averages, or a planet with its own physics. A mod replaces it whole, by naming it in `climate` in `body.json` |
+| `simulation.json` | Values of the [simulated weather](../../../docs/world-weather-model.md). A mod changes single fields |
+
+An ice age needs only a `pack.json` and this `bodies/earth/climate/simulation.json`:
+
+```json
+{ "co2Ppm": 180, "sunlightWm2": 1355 }
+```
+
+| Field | Earth | Allowed |
+| --- | --- | --- |
+| `axialTilt`, degrees. 0 = no seasons | 23.44 | 0 to 45 |
+| `sunlightWm2`, above the air | 1361 | 1225 to 1500 |
+| `co2Ppm` | 420 | 100 to 5000 |
+| `rotation`, `oceanCurrents` | `true` | |
+| `atlanticSinking`, which drives the northern Gulf Stream | `true` | |
+| `hurricanes`, `quakes` (with volcanoes) | `true` | |
+| `quakeRate`, 1 = as in nature | 1 | 0 to 100 |
+
+Every game still starts from today's weather and changes from there, over months and
+years. Terrain, lakes, volcanoes and the starting weather are still Earth's.
 
 ### Countries
 ### Countries
@@ -173,7 +200,7 @@ Projects copy the packs into their build output (`Worlds/`) via `<Content Includ
 
 ## Earth climate
 
-[Earth's climate file](packs/earth/bodies/earth/climate.json) uses 1981–2010
+[Earth's climate file](packs/earth/bodies/earth/climate/cells.json) uses 1981–2010
 monthly means from the NCEP/NCAR Reanalysis 1. Data provided by the
 [NOAA Physical Sciences Laboratory, Boulder, Colorado, USA](https://psl.noaa.gov/):
 [2 m air temperature](https://psl.noaa.gov/thredds/fileServer/Datasets/ncep.reanalysis.derived/surface_gauss/air.2m.mon.ltm.1981-2010.nc)

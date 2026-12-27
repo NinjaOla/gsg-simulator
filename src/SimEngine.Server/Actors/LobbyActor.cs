@@ -19,17 +19,17 @@ public sealed class LobbyActor : ReceiveActor
 
     private readonly Dictionary<string, GameListing> _games = new(StringComparer.Ordinal);
     private readonly IActorRef _sessions;
-    private readonly bool _alwaysPhysicalWeather;
+    private readonly bool _alwaysSimulatedWeather;
 
     /// <summary>Creates the props for the lobby actor.</summary>
-    public static Props Props(IActorRef sessions, bool alwaysPhysicalWeather) =>
-        Akka.Actor.Props.Create(() => new LobbyActor(sessions, alwaysPhysicalWeather));
+    public static Props Props(IActorRef sessions, bool alwaysSimulatedWeather) =>
+        Akka.Actor.Props.Create(() => new LobbyActor(sessions, alwaysSimulatedWeather));
 
-    public LobbyActor(IActorRef sessions, bool alwaysPhysicalWeather)
+    public LobbyActor(IActorRef sessions, bool alwaysSimulatedWeather)
     {
         ArgumentNullException.ThrowIfNull(sessions);
         _sessions = sessions;
-        _alwaysPhysicalWeather = alwaysPhysicalWeather;
+        _alwaysSimulatedWeather = alwaysSimulatedWeather;
         foreach (var problem in WorldCatalog.Problems)
             Context.GetLogger().Warning("Pack left out: {0}", problem);
 
@@ -63,13 +63,13 @@ public sealed class LobbyActor : ReceiveActor
         var sessionId = Guid.NewGuid().ToString("N");
         var replyTo = Sender;
 
-        var physicalWeather = request.PhysicalWeather ||
-            _alwaysPhysicalWeather && WorldCatalog.Find(request.WorldId) is { SupportsPhysicalWeather: true };
+        var simulatedWeather = request.SimulatedWeather ||
+            _alwaysSimulatedWeather && WorldCatalog.Find(request.WorldId) is { SupportsSimulatedWeather: true };
 
         // Initialize first: if the world is unknown the session replies with a
         // failure and the game is never registered.
         _sessions.Ask<SessionInfo>(
-            new SessionProtocol.Initialize(sessionId, request.WorldId, request.StartDate, request.Seed, physicalWeather, request.AddOns),
+            new SessionProtocol.Initialize(sessionId, request.WorldId, request.StartDate, request.Seed, simulatedWeather, request.AddOns),
             AskTimeout)
             .ContinueWith<object>(t => t.IsFaulted || t.IsCanceled
                 ? new GameInitFailed(Flatten(t.Exception), replyTo)
@@ -110,7 +110,7 @@ public sealed class LobbyActor : ReceiveActor
             Packs = msg.Info.Packs,
             WorldName = msg.Info.WorldName,
             CreatedAt = DateTimeOffset.UtcNow,
-            PhysicalWeather = msg.Info.PhysicalWeather,
+            SimulatedWeather = msg.Info.SimulatedWeather,
         };
 
         _games[msg.SessionId] = listing;
@@ -202,8 +202,8 @@ public sealed class LobbyActor : ReceiveActor
     private WorldOption[] ListWorlds() =>
         [.. WorldCatalog.All.Select(w => new WorldOption
         {
-            WorldId = w.WorldId, DisplayName = w.DisplayName, SupportsPhysicalWeather = w.SupportsPhysicalWeather,
-            AlwaysPhysicalWeather = _alwaysPhysicalWeather && w.SupportsPhysicalWeather,
+            WorldId = w.WorldId, DisplayName = w.DisplayName, SupportsSimulatedWeather = w.SupportsSimulatedWeather,
+            AlwaysSimulatedWeather = _alwaysSimulatedWeather && w.SupportsSimulatedWeather,
         })];
 
     private static Exception Flatten(AggregateException? aggregate)

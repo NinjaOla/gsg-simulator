@@ -34,7 +34,7 @@ internal sealed class BodyState
         Body = body;
         var bodySeed = seed ^ body.Id;
         if (live != null)
-            Weather = new SimulatedWeather(body, start, live);
+            Weather = new SimulatedWeatherEngine(body, start, live);
         else
         {
             if (simulation.PhysicsFirst) Physics = PhysicsWeatherEngine.Create(body, start, bodySeed, detailedHeat);
@@ -135,7 +135,7 @@ public interface IEnvironmentView
 public sealed class EnvironmentModel : IEnvironmentView
 {
     internal EnvironmentMap Map { get; }
-    /// <summary>The physical weather simulation behind the readings, or null for the model in the world's profile.</summary>
+    /// <summary>The weather simulation behind the readings, or null for the model in the world's profile.</summary>
     internal LiveWeather? Live { get; }
     internal int SolverVersion => Live != null ? LiveSolver : Map.SolverVersion;
     private const int LiveSolver = 100;

@@ -241,7 +241,7 @@ def build(directory, planetary_output=None, overrides=None):
         raise ValueError("Station outside mapped cells")
     profile = dict(version=1, gridColumns=len(lon), normalsPeriod="1981-2010", stations=sorted(stations),
                    layers=[], bindings=[], normals=normals, cells=list(cells.values()))
-    output = planetary_output or WORLD / "climate.json"
+    output = planetary_output or WORLD / "climate/cells.json"
     if planetary:
         profile.update(version=2, worldId="earth-planetary", planet={},
                        simulation=dict(climateBaseline=False, physicsFirst=True),

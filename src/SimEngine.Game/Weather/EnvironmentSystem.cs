@@ -23,14 +23,14 @@ public readonly record struct ProvinceExposure(DateOnly Date, int TemperatureC10
     int SnowfallMm10, int RunoffMm10, int FloodAreaE6, Int128 RunoffDecilitres);
 
 /// <summary>
-/// Runs the optional physical weather one hour per hour of game time, which spreads the work of a day over its ticks.
+/// Runs the optional simulated weather one hour per hour of game time, which spreads the work of a day over its ticks.
 /// <see cref="EnvironmentSystem"/> collects each finished day.
 /// </summary>
 internal sealed class LiveWeatherSystem(EnvironmentMap map) : ISimulationSystem
 {
     internal static StateKey LiveKey { get; } = new("game/environment/live");
 
-    public string Name => "Physical weather";
+    public string Name => "Simulated weather";
     public string Key => "game.weathersim.v1";
     public TickCadence Cadence => TickCadence.Hourly;
     public int Order => -1;

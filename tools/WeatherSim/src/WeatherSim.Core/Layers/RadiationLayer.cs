@@ -20,11 +20,18 @@ public sealed class RadiationLayer : ICellLayer
     const float WarmBottom = 0.02f;
     const float WindowShare = 0.33f;       // part of surface infrared that escapes straight to space in clear, dry air
     const float VapourAbsorption = 0.14f;  // m2/kg
-    const float Co2Absorption = 1.5e-4f;   // m2/kg of air
+    const float Co2Absorption = 1.5e-4f;   // m2/kg of air, with today's CO2
+    public const float TodaysCo2 = 420f;   // ppm
+    /// <summary>Growth of the absorption per doubling. Chosen to trap the well-known 3.7 W/m2, measured on the shipped worlds.</summary>
+    const float PerDoubling = 0.175f;
+
+    /// <summary>Each doubling of CO2 traps about as much extra heat as the one before, because the strongest lines are already full.</summary>
+    static float Absorption(float ppm) => Co2Absorption * MathF.Max(0, 1 + PerDoubling * MathF.Log2(ppm / TodaysCo2));
 
     public void Update(World w) => Run(new OnCpu(w));
-    public void Run(IRunner run) => run.Cells<Glow>();
+    public void Run(IRunner run) => run.Cells<Glow>(new Now { A = Absorption(run.World.Options.Co2Ppm) });
 
+    /// <summary>Now: A = absorption by CO2.</summary>
     struct Glow : ICell
     {
         public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
@@ -53,7 +60,7 @@ public sealed class RadiationLayer : ICellLayer
                 previous = cloud;
                 thickness += cloud * opacity * w.Thick(k);
                 vap[k] = q * mass; water += vap[k];
-                float x = (VapourAbsorption * q * (0.3f + 0.7f * w.Mid(k)) + Co2Absorption) * mass;
+                float x = (VapourAbsorption * q * (0.3f + 0.7f * w.Mid(k)) + now.A) * mass;
                 float ce = cloud * (0.15f + 0.8f * opacity);
                 eps[k] = 1 - MathF.Exp(-x) * (1 - ce);
                 epsW[k] = 1 - (1 - ce) * (1 - MathF.Min(0.5f, 18f * q * q * mass));

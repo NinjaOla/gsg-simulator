@@ -1,1 +1,1 @@
-{"name":"divide","radiusKm":6371,"gateway":1,"provinces":"provinces.geojson","physicalLand":"land.geojson","climate":"climate.json"}
+{"name":"divide","radiusKm":6371,"gateway":1,"provinces":"provinces.geojson","physicalLand":"land.geojson","climate":"climate/cells.json"}

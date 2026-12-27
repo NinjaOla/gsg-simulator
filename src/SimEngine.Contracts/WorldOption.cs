@@ -12,11 +12,11 @@ public sealed record WorldOption
     /// <summary>Human-readable world name for display.</summary>
     public string DisplayName { get; init; } = string.Empty;
 
-    /// <summary>Whether <see cref="CreateGameRequest.PhysicalWeather"/> may be chosen.</summary>
-    public bool SupportsPhysicalWeather { get; init; }
+    /// <summary>Whether <see cref="CreateGameRequest.SimulatedWeather"/> may be chosen.</summary>
+    public bool SupportsSimulatedWeather { get; init; }
 
     /// <summary>
-    /// The server gives every new game here physical weather, whatever <see cref="CreateGameRequest.PhysicalWeather"/> says.
+    /// The server gives every new game here simulated weather, whatever <see cref="CreateGameRequest.SimulatedWeather"/> says.
     /// </summary>
-    public bool AlwaysPhysicalWeather { get; init; }
+    public bool AlwaysSimulatedWeather { get; init; }
 }

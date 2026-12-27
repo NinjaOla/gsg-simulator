@@ -105,7 +105,7 @@ public sealed class GameSessionActor : ReceiveActor
         Receive<SessionProtocol.Save>(msg => Reply(() => Save(msg)));
         Receive<SessionProtocol.GetWeatherMap>(msg => Reply(() => WeatherMap(msg.Layer)));
         Receive<SessionProtocol.GetWeatherPlace>(msg => Reply(() =>
-            new SessionProtocol.WeatherData(PhysicalWeather().Place(msg.Latitude, msg.Longitude))));
+            new SessionProtocol.WeatherData(SimulatedWeather().Place(msg.Latitude, msg.Longitude))));
         Receive<SessionProtocol.GetTickNumber>(_ => Reply(() => GetEngine().TickNumber));
         Receive<SessionProtocol.GetCurrentDate>(_ => Reply(() => GetEngine().Time.GetUtcNow()));
         Receive<SessionProtocol.Subscribe>(msg => Reply(() => Subscribe(msg)));
@@ -137,7 +137,7 @@ public sealed class GameSessionActor : ReceiveActor
             scenarioId: msg.WorldId,
             contentVersion: GameContentDefaults.ContentVersion,
             contentHash: _contentHash,
-            enabledFeatures: asset.FeaturesFor(msg.PhysicalWeather),
+            enabledFeatures: asset.FeaturesFor(msg.SimulatedWeather),
             addOns: asset.AddOns);
         _manifest = definition.Manifest;
 
@@ -982,7 +982,7 @@ public sealed class GameSessionActor : ReceiveActor
             CurrentDate = engine.Time.GetUtcNow(),
             ProvinceCount = engine.State.Entities.CountOf<ProvinceComponent>(),
             AdjacencyEdgeCount = engine.State.Adjacency.EdgeCount,
-            PhysicalWeather = _live != null,
+            SimulatedWeather = _live != null,
         };
     }
 
@@ -1034,7 +1034,7 @@ public sealed class GameSessionActor : ReceiveActor
             Countries = [.. countries],
             News = ProjectNews(narrative.News),
             Weather = _environment == null ? null : WeatherProjection.Project(_environment),
-            PhysicalWeather = _live != null,
+            SimulatedWeather = _live != null,
             PendingDecisions = ProjectDecisions(narrative),
             Sequence = _sequence,
             Stage = _stage,
@@ -1045,16 +1045,16 @@ public sealed class GameSessionActor : ReceiveActor
         };
     }
 
-    private LiveWeather PhysicalWeather()
+    private LiveWeather SimulatedWeather()
     {
         GetEngine();
-        return _live ?? throw new CommandRejectedException("This game does not use the physical weather simulation.");
+        return _live ?? throw new CommandRejectedException("This game does not use the weather simulation.");
     }
 
     /// <summary>Drawn when asked for and kept until the next tick, so several viewers of one map cost no more than one.</summary>
     private SessionProtocol.WeatherData WeatherMap(string layer)
     {
-        var live = PhysicalWeather();
+        var live = SimulatedWeather();
         var tick = GetEngine().TickNumber;
         if (tick != _weatherMapsTick)
         {

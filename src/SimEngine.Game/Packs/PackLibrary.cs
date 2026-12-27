@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using SimEngine.Game.Weather;
 using SimEngine.Game.Worlds;
 
 namespace SimEngine.Game.Packs;
@@ -24,6 +25,7 @@ internal sealed record InstalledPack(string Root, PackManifest Manifest)
 [JsonSerializable(typeof(ProvinceSpec))]
 [JsonSerializable(typeof(CountrySpec))]
 [JsonSerializable(typeof(GameRules))]
+[JsonSerializable(typeof(SimulatedWeatherSettings))]
 [JsonSerializable(typeof(string[]))]
 internal sealed partial class LayerJson : JsonSerializerContext;
 

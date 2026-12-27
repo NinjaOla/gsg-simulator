@@ -55,6 +55,35 @@ public sealed class PackLayerTests : IDisposable
     }
 
     [Fact]
+    public void SimulatedWeatherCombinesFieldByField()
+    {
+        const string climate = "bodies/earth/climate";
+        Write("packs/earth/bodies/earth/body.json",
+            """{"name":"Earth","radiusKm":6371,"provinces":"map.geojson","climate":"climate/cells.json","simulatedWeather":true}""");
+        Write($"packs/earth/{climate}/cells.json", "{}");
+        Assert.Contains("simulation.json", Assert.Throws<InvalidDataException>(() => Load()).Message);
+        Write($"packs/earth/{climate}/simulation.json", """
+            {"axialTilt":23.44,"sunlightWm2":1361,"co2Ppm":420,"rotation":true,"oceanCurrents":true,
+             "atlanticSinking":true,"hurricanes":true,"quakes":true,"quakeRate":1}
+            """);
+        AddOn("ice"); // one small file and no body.json
+        Write($"mods/ice/{climate}/simulation.json", """{"co2Ppm":180}""");
+        AddOn("tilt");
+        Write($"mods/tilt/{climate}/simulation.json", """{"axialTilt":24.5}""");
+        var normal = Load().SimulatedWeather!;
+        Assert.Equal(normal with { Co2Ppm = 180, AxialTilt = 24.5 }, Load("ice", "tilt").SimulatedWeather);
+
+        Write($"mods/ice/{climate}/simulation.json", """{"co2Ppm":18}""");
+        var error = Assert.Throws<InvalidDataException>(() => Load("ice")).Message;
+        Assert.Contains(PathOf($"mods/ice/{climate}/simulation.json"), error);
+        Assert.Contains("co2Ppm must be 100 to 5000", error);
+        Write($"mods/ice/{climate}/simulation.json", """{"co2":180}""");
+        Assert.Throws<InvalidDataException>(() => Load("ice"));
+        File.Move(PathOf($"mods/ice/{climate}/simulation.json"), PathOf($"mods/ice/{climate}/simulations.json"));
+        Assert.Contains("not part of a climate", Assert.Throws<InvalidDataException>(() => Load("ice")).Message);
+    }
+
+    [Fact]
     public void TwoAddOnsCombineAndTheLastOneWins()
     {
         AddOn("a");

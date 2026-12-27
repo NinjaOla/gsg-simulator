@@ -67,7 +67,7 @@ public static class GameSaves
         if (installed is { EnvironmentPath: not null } sandbox &&
             (string.IsNullOrWhiteSpace(contentHash) || contentHash == LegacyContentHash ||
              !enabledFeatures.Order(StringComparer.Ordinal).SequenceEqual(sandbox
-                 .FeaturesFor(sandbox.SupportsPhysicalWeather && enabledFeatures.Contains(GameFeatures.PhysicalWeather))
+                 .FeaturesFor(sandbox.SupportsSimulatedWeather && enabledFeatures.Contains(GameFeatures.SimulatedWeather))
                  .Order(StringComparer.Ordinal))))
             throw new InvalidDataException("Environment save requires the installed profile and its enabled features.");
 

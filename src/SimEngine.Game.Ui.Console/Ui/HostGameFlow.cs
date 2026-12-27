@@ -41,7 +41,7 @@ public static class HostGameFlow
                 options.World.AddOns,
                 options.StartDate,
                 options.Seed,
-                options.PhysicalWeather,
+                options.SimulatedWeather,
                 owned));
     }
 

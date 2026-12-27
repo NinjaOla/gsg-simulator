@@ -7,6 +7,10 @@ public sealed record SimOptions
     public bool Rotation { get; init; } = true;
     /// <summary>Degrees. 0 removes the seasons.</summary>
     public float AxialTilt { get; init; } = 23.44f;
+    /// <summary>Sunlight above the air, averaged over the year, W/m2.</summary>
+    public float Sunlight { get; init; } = Physics.SolarConstant;
+    /// <summary>CO2 in the air, parts per million. The model is tuned to today's <see cref="Layers.RadiationLayer.TodaysCo2"/>.</summary>
+    public float Co2Ppm { get; init; } = Layers.RadiationLayer.TodaysCo2;
     public bool RemoveAllMountains { get; init; }
     public HashSet<string> RemovedRanges { get; init; } = [];
     /// <summary>Wind-driven ocean currents. Off = the sea only stores heat in place.</summary>

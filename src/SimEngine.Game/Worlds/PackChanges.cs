@@ -31,6 +31,7 @@ internal static class PackChanges
         Records("lane", "lanes", Json(old.Universe.Universe.Lanes!, l => l.ToString()), Json(now.Universe.Universe.Lanes!, l => l.ToString()));
         if (before.MapPath != after.MapPath || before.PhysicalLandPath != after.PhysicalLandPath) lines.Add("new map");
         if (before.EnvironmentPath != after.EnvironmentPath) lines.Add(after.EnvironmentPath == null ? "climate removed" : "new climate");
+        if (old.SimulatedWeather != now.SimulatedWeather && now.SimulatedWeather != null) lines.Add("simulated weather changed");
         if (before.MarinePath != after.MarinePath) lines.Add("new sea borders");
         Count(after.MaterialFiles.Except(before.MaterialFiles).Sum(f => EnvironmentProfile.ReadMaterials(f).Length),
             "ground material", "ground materials", "added");

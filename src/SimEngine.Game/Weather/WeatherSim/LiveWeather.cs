@@ -13,8 +13,8 @@ internal readonly record struct SimulatedDay(float Temperature, float Normal, fl
     float Soil, float Evaporation, bool Hurricane);
 
 /// <summary>
-/// The optional physical weather of Earth: a running <see cref="Simulation"/> of air, sea and land, one hour per hour of
-/// game time. It hands every finished day to <see cref="SimulatedWeather"/>, which turns it into the same
+/// The optional simulated weather of Earth: a running <see cref="Simulation"/> of air, sea and land, one hour per hour of
+/// game time. It hands every finished day to <see cref="SimulatedWeatherEngine"/>, which turns it into the same
 /// <see cref="WeatherDay"/> readings as the regional model.
 /// </summary>
 public sealed class LiveWeather : IDisposable
@@ -34,11 +34,11 @@ public sealed class LiveWeather : IDisposable
     private string? _card;
     private string? _cardProblem;
 
-    private Simulation Running => _simulation ?? throw new InvalidOperationException("The physical weather simulation is not enabled.");
+    private Simulation Running => _simulation ?? throw new InvalidOperationException("The weather simulation is not enabled.");
     internal ulong Seed { get; private set; }
     internal bool Enabled => _simulation != null;
 
-    /// <summary>The state's physical weather, or null when the game uses another model.</summary>
+    /// <summary>The state's simulated weather, or null when the game uses another model.</summary>
     public static LiveWeather? For(SimulationState state)
     {
         ArgumentNullException.ThrowIfNull(state);
@@ -100,15 +100,14 @@ public sealed class LiveWeather : IDisposable
     private void Create(EnvironmentMap map, DateOnly start, ulong seed)
     {
         if (map.WeatherCells.IsEmpty || map.Bodies.Length != 1)
-            throw new InvalidDataException("The physical weather simulation needs a climate with one global grid.");
+            throw new InvalidDataException("The weather simulation needs a climate with one global grid.");
         if (map.Layers.Count != 0)
-            throw new InvalidDataException("The physical weather simulation cannot be combined with climate layers from mods.");
+            throw new InvalidDataException("The weather simulation cannot be combined with climate layers from mods.");
         if (SphereGrid.Finer != 1)
             throw new InvalidDataException("The game needs WeatherSim built with GridScale 1.");
-        var simulation = new Simulation(new SimOptions
-        {
-            Seed = unchecked((int)(seed ^ (seed >> 32))), Hurricanes = true, Quakes = true, Start = Midnight(start),
-        });
+        var settings = map.SimulatedWeather ??
+            throw new InvalidDataException("The weather simulation needs climate/simulation.json.");
+        var simulation = new Simulation(settings.Options(unchecked((int)(seed ^ (seed >> 32))), Midnight(start)));
         var file = Path.Combine(AppContext.BaseDirectory, "Worlds", "weathersim", $"earth-{NearestSeason(start):D2}.state");
         if (!File.Exists(file)) throw new FileNotFoundException("The starting weather for this season is missing.", file);
         simulation.World.Load(file);

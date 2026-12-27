@@ -83,28 +83,28 @@ public abstract class GatewayTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task PhysicalWeatherIsChosenAtCreation_AndSendsMapsOnRequest()
+    public async Task SimulatedWeatherIsChosenAtCreation_AndSendsMapsOnRequest()
     {
         var world = StaticWorld.Load("earth");
         var host = await _harness.ConnectAsync("Host", Ct);
         var worlds = await host.ListWorldsAsync(Ct);
-        Assert.True(worlds.Single(w => w.WorldId == world.WorldId).SupportsPhysicalWeather);
-        Assert.False(worlds.Single(w => w.WorldId == WorldId).SupportsPhysicalWeather);
+        Assert.True(worlds.Single(w => w.WorldId == world.WorldId).SupportsSimulatedWeather);
+        Assert.False(worlds.Single(w => w.WorldId == WorldId).SupportsSimulatedWeather);
         await Assert.ThrowsAsync<ArgumentException>(() => host.CreateGameAsync(new CreateGameRequest
         {
-            Name = "flat", WorldId = WorldId, StartDate = StartDate, PhysicalWeather = true,
+            Name = "flat", WorldId = WorldId, StartDate = StartDate, SimulatedWeather = true,
         }, Ct));
 
         var listing = await host.CreateGameAsync(new CreateGameRequest
         {
-            Name = "weather", WorldId = world.WorldId, StartDate = StartDate, Seed = 9, PhysicalWeather = true,
+            Name = "weather", WorldId = world.WorldId, StartDate = StartDate, Seed = 9, SimulatedWeather = true,
         }, Ct);
-        Assert.True(listing.PhysicalWeather);
+        Assert.True(listing.SimulatedWeather);
         var session = await host.JoinGameAsync(listing.SessionId, world.ContentHash, Ct);
         await session.UpdateSettingsAsync(new GameSettings { AllowDebugCommands = true }, Ct);
         await session.StartGameAsync(paused: true, Ct);
         await using var stream = await session.SubscribeAsync(Ct);
-        Assert.True(stream.Cache.PhysicalWeather);
+        Assert.True(stream.Cache.SimulatedWeather);
         Assert.Equal(new DateOnly(2000, 1, 1), stream.Cache.Weather!.Date);
         await session.DebugStepAsync(3, Ct);
 
@@ -117,14 +117,14 @@ public abstract class GatewayTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task GpuOption_RunsPhysicalWeather_WithOrWithoutACard()
+    public async Task GpuOption_RunsSimulatedWeather_WithOrWithoutACard()
     {
         await using var server = await ServerTestHarness.StartAsync(new SessionRuntimeOptions { UseGpu = true }, Ct);
         var world = StaticWorld.Load("earth");
         var host = await server.ConnectAsync("Host", Ct);
         var listing = await host.CreateGameAsync(new CreateGameRequest
         {
-            Name = "weather", WorldId = world.WorldId, StartDate = StartDate, Seed = 9, PhysicalWeather = true,
+            Name = "weather", WorldId = world.WorldId, StartDate = StartDate, Seed = 9, SimulatedWeather = true,
         }, Ct);
         var session = await host.JoinGameAsync(listing.SessionId, world.ContentHash, Ct);
         await session.UpdateSettingsAsync(new GameSettings { AllowDebugCommands = true }, Ct);
@@ -140,17 +140,17 @@ public abstract class GatewayTests : IAsyncLifetime
         await using var server = await ServerTestHarness.StartAsync(new SessionRuntimeOptions { UseGpu = true }, Ct);
         var client = await server.ConnectAsync("Host", Ct);
         var worlds = await client.ListWorldsAsync(Ct);
-        Assert.All(worlds, w => Assert.Equal(w.SupportsPhysicalWeather, w.AlwaysPhysicalWeather));
-        Assert.Contains(worlds, w => w.AlwaysPhysicalWeather);
+        Assert.All(worlds, w => Assert.Equal(w.SupportsSimulatedWeather, w.AlwaysSimulatedWeather));
+        Assert.Contains(worlds, w => w.AlwaysSimulatedWeather);
 
         // Not asked for by the client.
         async Task<GameListing> Create(string world) => await client.CreateGameAsync(
             new CreateGameRequest { Name = world, WorldId = world, StartDate = StartDate, Seed = 9 }, Ct);
-        Assert.True((await Create("earth")).PhysicalWeather);
-        Assert.False((await Create("grid4")).PhysicalWeather);
+        Assert.True((await Create("earth")).SimulatedWeather);
+        Assert.False((await Create("grid4")).SimulatedWeather);
 
         var other = await _harness.ConnectAsync("Other", Ct);
-        Assert.DoesNotContain(await other.ListWorldsAsync(Ct), w => w.AlwaysPhysicalWeather);
+        Assert.DoesNotContain(await other.ListWorldsAsync(Ct), w => w.AlwaysSimulatedWeather);
     }
 
     [Fact]

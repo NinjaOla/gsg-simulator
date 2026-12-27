@@ -97,7 +97,7 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
         return Validate(project, source);
     }
 
-    /// <summary>The bodies without their files: the project has its own map and climate, which no longer fit the marine borders or physical weather.</summary>
+    /// <summary>The bodies without their files: the project has its own map and climate, which no longer fit the marine borders or simulated weather.</summary>
     private static UniverseFiles Copy(UniverseFiles files) => files with
     {
         Bodies = new(files.Bodies.ToDictionary(b => b.Key,

@@ -328,7 +328,7 @@ mods/settlement/                   playable, requires archipelago
   ownership.json
   countries/ISL.json
   bodies/globe/body.json           names the climate
-  bodies/globe/climate.json
+  bodies/globe/climate/cells.json
 mods/winter/                       the same files as settlement
 ```
 

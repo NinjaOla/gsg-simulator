@@ -26,7 +26,7 @@ public sealed record WorldAssetInfo
         PhysicalLandPath = home.PhysicalLand;
         EnvironmentPath = home.Climate;
         MarinePath = home.Marine;
-        SupportsPhysicalWeather = home.PhysicalWeather;
+        SupportsSimulatedWeather = home.SimulatedWeather;
         Countries = [.. Content.Countries.Select(c => new CountryDefinition(c.Key, c.Value.Name, new(c.Value.Capital),
             [.. Content.Owners.Where(o => o.Value == c.Key).Select(o => new Ids.ProvinceId(o.Key))]) { TreasuryE2 = c.Value.TreasuryE2 })];
         PackVersions = [.. stack.Select(p => $"{p.Id}@{p.Manifest.Version}")];
@@ -63,14 +63,14 @@ public sealed record WorldAssetInfo
     internal IReadOnlyList<string> EventFiles { get; }
     internal IReadOnlyList<string> DefaultFeatures => EnvironmentPath == null ? ["movement"] : ["movement", "environment"];
 
-    /// <summary>Whether a game here can use the physical weather simulation instead of the model in the climate file.</summary>
-    public bool SupportsPhysicalWeather { get; }
+    /// <summary>Whether a game here can use the weather simulation instead of the model in the climate file.</summary>
+    public bool SupportsSimulatedWeather { get; }
 
     /// <summary>The features of a new game. Not part of the content hash: every client has the files for both kinds of weather.</summary>
-    public IReadOnlyList<string> FeaturesFor(bool physicalWeather) =>
-        !physicalWeather ? DefaultFeatures :
-        SupportsPhysicalWeather ? [.. DefaultFeatures, GameFeatures.PhysicalWeather] :
-        throw new ArgumentException($"{DisplayName} has no physical weather simulation.", nameof(physicalWeather));
+    public IReadOnlyList<string> FeaturesFor(bool simulatedWeather) =>
+        !simulatedWeather ? DefaultFeatures :
+        SupportsSimulatedWeather ? [.. DefaultFeatures, GameFeatures.SimulatedWeather] :
+        throw new ArgumentException($"{DisplayName} has no weather simulation.", nameof(simulatedWeather));
 
     /// <summary>
     /// A hash for each kind of content. Saves keep them, so that a later version can tell what changed in the packs.
@@ -83,7 +83,7 @@ public sealed record WorldAssetInfo
             Bodies = Universe.Bodies.Select(b => new { b.Id, b.Name, Content.Universe.Bodies[b.Id].Gateway, b.RadiusKm }),
             Content.Universe.Universe.Lanes,
         }),
-        ["climate"] = Hash([.. new[] { EnvironmentPath }.OfType<string>(), .. MaterialFiles], SupportsPhysicalWeather),
+        ["climate"] = Hash([.. new[] { EnvironmentPath }.OfType<string>(), .. MaterialFiles], Content.SimulatedWeather),
         ["events"] = Hash(EventFiles),
         ["map"] = Hash([MapPath, .. new[] { PhysicalLandPath }.OfType<string>()]),
         ["start"] = Hash([], new { Content.Rules, Content.Countries, Content.Owners, Content.Provinces }),
@@ -126,7 +126,7 @@ public sealed record WorldAssetInfo
         var added = known.Count == Content.Provinces.Count ? [] : WorldCatalog.LoadMap(this).Provinces
             .Where(p => !known.Contains(p.ProvinceId.Value))
             .ToDictionary(p => p.ProvinceId.Value, p => profile.NearestLand(p.CentroidLatE6, p.CentroidLonE6));
-        var map = new EnvironmentMap(profile, EnvironmentPath!, added);
+        var map = new EnvironmentMap(profile, EnvironmentPath!, added) { SimulatedWeather = Content.SimulatedWeather };
         if (map.Planet is { } planet && planet.RadiusKm != RadiusKm)
             throw new InvalidDataException($"{EnvironmentPath}: planet radiusKm differs from the body's.");
         return map;

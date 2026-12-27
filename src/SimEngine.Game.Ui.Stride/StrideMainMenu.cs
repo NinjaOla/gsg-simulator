@@ -29,7 +29,7 @@ internal sealed class StrideMainMenu
     private readonly string _address;
     private string _name;
     private int _world;
-    private bool _physicalWeather;
+    private bool _simulatedWeather;
     private readonly Dictionary<string, IReadOnlyList<string>> _addOns = new(StringComparer.Ordinal);
     private int _selected;
     private bool _main;
@@ -154,8 +154,8 @@ internal sealed class StrideMainMenu
             world.Text = $"World: {World.DisplayName}";
             addOns.Text = WorldCatalog.AddOnsFor(World.WorldId, []).Count == 0 ? "Add-ons: none available"
                 : AddOns.Count == 0 ? "Add-ons: none" : $"Add-ons: {AddOns.Count} on";
-            weather.Text = !World.SupportsPhysicalWeather ? "Weather: only one model for this world" :
-                _physicalWeather ? "Weather: simulated every hour, with maps" : "Weather: regional";
+            weather.Text = !World.SupportsSimulatedWeather ? "Weather: only one model for this world" :
+                _simulatedWeather ? "Weather: simulated every hour, with maps" : "Weather: regional";
         }
         ShowChoices();
         EditText? dateField = null;
@@ -176,7 +176,7 @@ internal sealed class StrideMainMenu
         }, "Add-ons");
         AddButton(weather, () =>
         {
-            _physicalWeather = !_physicalWeather;
+            _simulatedWeather = !_simulatedWeather;
             ShowChoices();
         }, "Weather model");
         var date = dateField = Field("Start date (yyyy-MM-dd)", draft?.Date ?? DefaultDate(), 10);
@@ -191,7 +191,7 @@ internal sealed class StrideMainMenu
             }
 
             Submit(name, port, new SessionSetup(_name, World.WorldId, start, value,
-                PhysicalWeather: _physicalWeather) { AddOns = AddOns });
+                SimulatedWeather: _simulatedWeather) { AddOns = AddOns });
         });
     }
 

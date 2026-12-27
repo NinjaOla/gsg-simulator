@@ -81,9 +81,9 @@ Game/
  NarrativeTests.cs
  OceanBasinTests.cs
  PackLayerTests.cs
- PhysicalWeatherTests.cs
  PlanetaryHeatTests.cs
  PopulationSystemTests.cs
+ SimulatedWeatherTests.cs
  UniverseTests.cs
  WeatherMapTests.cs
  WorldEditorTests.cs

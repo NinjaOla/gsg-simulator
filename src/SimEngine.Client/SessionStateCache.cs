@@ -22,7 +22,7 @@ public sealed class SessionStateCache
     private WorldNews[] _news = [];
     private PendingDecision[] _pendingDecisions = [];
     private WeatherSummary? _weather;
-    private bool _physicalWeather;
+    private bool _simulatedWeather;
 
     private string _worldName = string.Empty;
     private string _worldId = string.Empty;
@@ -89,9 +89,9 @@ public sealed class SessionStateCache
     }
 
     /// <summary>Whether <see cref="SessionClient.GetWeatherMapAsync"/> and <see cref="SessionClient.GetWeatherPlaceAsync"/> work in this game.</summary>
-    public bool PhysicalWeather
+    public bool SimulatedWeather
     {
-        get { lock (_gate) { return _physicalWeather; } }
+        get { lock (_gate) { return _simulatedWeather; } }
     }
 
     /// <summary>Number of provinces in the world (static).</summary>
@@ -273,7 +273,7 @@ public sealed class SessionStateCache
             _currentDate = snapshot.CurrentDate;
             _tickDuration = snapshot.TickDuration;
             _weather = snapshot.Weather;
-            _physicalWeather = snapshot.PhysicalWeather;
+            _simulatedWeather = snapshot.SimulatedWeather;
             _provinceCount = snapshot.ProvinceCount;
             _adjacencyEdgeCount = snapshot.AdjacencyEdgeCount;
             _sequence = snapshot.Sequence;

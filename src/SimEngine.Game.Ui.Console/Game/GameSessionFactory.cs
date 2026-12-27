@@ -24,7 +24,7 @@ internal static class GameSessionFactory
         IReadOnlyList<string> addOns,
         DateTimeOffset startDate,
         ulong seed,
-        bool physicalWeather = false,
+        bool simulatedWeather = false,
         IAsyncDisposable? owned = null)
     {
         ArgumentNullException.ThrowIfNull(client);
@@ -42,7 +42,7 @@ internal static class GameSessionFactory
             AddOns = [.. addOns],
             StartDate = startDate,
             Seed = seed,
-            PhysicalWeather = physicalWeather,
+            SimulatedWeather = simulatedWeather,
         }).GetAwaiter().GetResult();
 
         try

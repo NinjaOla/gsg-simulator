@@ -49,12 +49,12 @@ public sealed class SessionClient
         (await Client.Connection.RequestAsync<ServerMessages.StatusReply>(
             id => new ClientMessages.GetStatus(id, SessionId), GameClient.RequestTimeout, ct).ConfigureAwait(false)).Status;
 
-    /// <summary>One map of the physical weather as it is now; see <see cref="MapLayer.All"/> for the layers.</summary>
+    /// <summary>One map of the simulated weather as it is now; see <see cref="MapLayer.All"/> for the layers.</summary>
     public async Task<MapFrame> GetWeatherMapAsync(string layer, CancellationToken ct = default) =>
         MapFrame.Unpack((await Client.Connection.RequestAsync<ServerMessages.WeatherReply>(
             id => new ClientMessages.GetWeatherMap(id, SessionId, layer), GameClient.RequestTimeout, ct).ConfigureAwait(false)).Data);
 
-    /// <summary>The physical weather and the last year's climate at one place.</summary>
+    /// <summary>The simulated weather and the last year's climate at one place.</summary>
     public async Task<PlaceReport> GetWeatherPlaceAsync(float latitude, float longitude, CancellationToken ct = default) =>
         PlaceReport.Decode((await Client.Connection.RequestAsync<ServerMessages.WeatherReply>(
             id => new ClientMessages.GetWeatherPlace(id, SessionId, latitude, longitude), GameClient.RequestTimeout, ct).ConfigureAwait(false)).Data);

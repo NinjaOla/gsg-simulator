@@ -16,10 +16,10 @@ using WeatherSim.Maps;
 namespace SimEngine.Game.Ui.Stride;
 
 /// <summary>
-/// The maps of a game with physical weather: the same layers, extras and colours as WeatherSim's browser viewer, on the
+/// The maps of a game with simulated weather: the same layers, extras and colours as WeatherSim's browser viewer, on the
 /// globe. The server makes a map when asked; asking and painting happen in the background, one map at a time.
 /// </summary>
-internal sealed class PhysicalWeatherOverlay : IDisposable
+internal sealed class SimulatedWeatherOverlay : IDisposable
 {
     private const int Width = 2048;
     private const int Height = Width / 2;
@@ -86,7 +86,7 @@ internal sealed class PhysicalWeatherOverlay : IDisposable
     /// <summary>Chosen place and legend, left.</summary>
     public StackPanel Details { get; }
 
-    public PhysicalWeatherOverlay(global::Stride.Engine.Game game, Scene scene, ModelComponent earth, float globeRadius, Entity borders,
+    public SimulatedWeatherOverlay(global::Stride.Engine.Game game, Scene scene, ModelComponent earth, float globeRadius, Entity borders,
         GlobePickScript picker, SpriteFont font, Canvas labels, ClimateOverlay? climate, SessionClient session)
     {
         _device = game.GraphicsDevice;

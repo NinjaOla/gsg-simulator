@@ -34,7 +34,7 @@ public sealed class SunLayer : ICellLayer
     public void Run(IRunner run)
     {
         var w = run.World; double day = w.Clock.DayOfYear;
-        run.Cells<Shine>(new Now { A = Declination(day, w.Options.AxialTilt), B = Physics.SolarConstant * DistanceFactor(day), C = (float)w.Clock.Now.TimeOfDay.TotalHours });
+        run.Cells<Shine>(new Now { A = Declination(day, w.Options.AxialTilt), B = w.Options.Sunlight * DistanceFactor(day), C = (float)w.Clock.Now.TimeOfDay.TotalHours });
     }
 
     /// <summary>Now: A = declination, B = strength, C = time of day in UTC.</summary>

@@ -4,7 +4,7 @@ namespace SimEngine.Game.Weather;
 /// Daily readings from <see cref="LiveWeather"/> in the units and grid of the regional model, so that provinces, hazards,
 /// events and the interface work the same with both. It adds nothing to the weather; it only keeps count of dry and extreme days.
 /// </summary>
-internal sealed class SimulatedWeather(BodyMap body, DateOnly start, LiveWeather live) : IWeatherEngine
+internal sealed class SimulatedWeatherEngine(BodyMap body, DateOnly start, LiveWeather live) : IWeatherEngine
 {
     /// <summary>The simulated ground holds 200 mm and the regional model 150, on which the drought limit is based.</summary>
     private const float SoilScale = 150f / WeatherSim.Layers.SurfaceLayer.SoilCapacity;

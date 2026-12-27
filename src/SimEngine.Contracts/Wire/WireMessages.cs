@@ -93,10 +93,10 @@ public static class ClientMessages
     /// <summary>Reply: <see cref="ServerMessages.StatusReply"/>.</summary>
     public sealed record GetStatus(long RequestId, string SessionId) : SessionRequest(RequestId, SessionId);
 
-    /// <summary>One map of the physical weather. Reply: <see cref="ServerMessages.WeatherReply"/>.</summary>
+    /// <summary>One map of the simulated weather. Reply: <see cref="ServerMessages.WeatherReply"/>.</summary>
     public sealed record GetWeatherMap(long RequestId, string SessionId, string Layer) : SessionRequest(RequestId, SessionId);
 
-    /// <summary>The physical weather of one place. Reply: <see cref="ServerMessages.WeatherReply"/>.</summary>
+    /// <summary>The simulated weather of one place. Reply: <see cref="ServerMessages.WeatherReply"/>.</summary>
     public sealed record GetWeatherPlace(long RequestId, string SessionId, float Latitude, float Longitude)
         : SessionRequest(RequestId, SessionId);
 

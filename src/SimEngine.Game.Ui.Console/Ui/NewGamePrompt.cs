@@ -5,7 +5,7 @@ using Spectre.Console;
 namespace SimEngine.Game.Ui.Console.Ui;
 
 /// <summary>New-game choices shared by single-player and hosting.</summary>
-internal sealed record NewGameOptions(WorldAssetInfo World, DateTimeOffset StartDate, ulong Seed, bool PhysicalWeather);
+internal sealed record NewGameOptions(WorldAssetInfo World, DateTimeOffset StartDate, ulong Seed, bool SimulatedWeather);
 
 /// <summary>Prompts for world, add-ons, weather model, start date, and seed.</summary>
 internal static class NewGamePrompt
@@ -24,16 +24,16 @@ internal static class NewGamePrompt
                 .AddChoices(WorldCatalog.All));
         world = AddOnPrompt.Run(world);
 
-        var physicalWeather = world.SupportsPhysicalWeather && AnsiConsole.Prompt(
+        var simulatedWeather = world.SupportsSimulatedWeather && AnsiConsole.Prompt(
             new SelectionPrompt<bool>()
                 .Title("Weather:")
                 .UseConverter(p => p
                     ? "Simulated: air and sea calculated every hour, with weather maps (needs a fast processor)"
                     : "Regional: daily weather from each region's climate (light)")
                 .AddChoices(false, true));
-        if (world.SupportsPhysicalWeather)
+        if (world.SupportsSimulatedWeather)
         {
-            AnsiConsole.MarkupLine($"Weather: {(physicalWeather ? "simulated" : "regional")}");
+            AnsiConsole.MarkupLine($"Weather: {(simulatedWeather ? "simulated" : "regional")}");
         }
 
         var startDateStr = AnsiConsole.Prompt(
@@ -62,6 +62,6 @@ internal static class NewGamePrompt
 
         AnsiConsole.MarkupLine($"[dim]Seed: {seed}[/]");
         AnsiConsole.WriteLine();
-        return new NewGameOptions(world, startDate, seed, physicalWeather);
+        return new NewGameOptions(world, startDate, seed, simulatedWeather);
     }
 }

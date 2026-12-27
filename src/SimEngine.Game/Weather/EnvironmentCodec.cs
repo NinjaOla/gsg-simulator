@@ -101,7 +101,7 @@ internal sealed record EnvironmentSnapshot(int Version, string WorldId, DateOnly
     }
 }
 
-/// <summary>Saves the physical weather simulation to the last digit. Must be read before <see cref="EnvironmentCodec"/>.</summary>
+/// <summary>Saves the weather simulation to the last digit. Must be read before <see cref="EnvironmentCodec"/>.</summary>
 internal sealed class LiveWeatherCodec(EnvironmentMap map) : IStateSectionCodec
 {
     private sealed record Payload(ulong Seed, byte[] World);

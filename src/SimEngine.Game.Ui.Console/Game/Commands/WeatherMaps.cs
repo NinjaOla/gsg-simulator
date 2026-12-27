@@ -7,7 +7,7 @@ using WeatherSim.Maps;
 namespace SimEngine.Game.Ui.Console.Game.Commands;
 
 /// <summary>
-/// The maps of a game with physical weather, drawn in the terminal: the same picture as in the other viewers, with two
+/// The maps of a game with simulated weather, drawn in the terminal: the same picture as in the other viewers, with two
 /// pixels in every character.
 /// </summary>
 internal static class WeatherMaps
@@ -23,7 +23,7 @@ internal static class WeatherMaps
 
     public static void Execute(GameSession session, string[] args)
     {
-        if (!session.State.PhysicalWeather)
+        if (!session.State.SimulatedWeather)
         {
             AnsiConsole.WriteLine("Weather maps need a game with simulated weather. Choose it when you create a game.");
             return;

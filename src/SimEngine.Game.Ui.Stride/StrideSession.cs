@@ -14,7 +14,7 @@ using SimEngine.Server.Gateway;
 namespace SimEngine.Game.Ui.Stride;
 
 internal sealed record SessionSetup(string PlayerName, string WorldId, DateOnly? StartDate = null,
-    ulong Seed = 0, string? Address = null, int? HostPort = null, string? Save = null, bool PhysicalWeather = false)
+    ulong Seed = 0, string? Address = null, int? HostPort = null, string? Save = null, bool SimulatedWeather = false)
 {
     public IReadOnlyList<string> AddOns { get; init; } = [];
 }
@@ -130,7 +130,7 @@ internal sealed class StrideSession(ILoggerFactory? loggerFactory) : IAsyncDispo
                 AddOns = [.. asset.AddOns],
                 StartDate = new DateTimeOffset((setup.StartDate ?? asset.StartDate).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
                 Seed = setup.Seed == 0 ? (ulong)DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() : setup.Seed,
-                PhysicalWeather = setup.PhysicalWeather && asset.SupportsPhysicalWeather,
+                SimulatedWeather = setup.SimulatedWeather && asset.SupportsSimulatedWeather,
             }, ct);
             joined = await client.JoinGameAsync(listing.SessionId, world.ContentHash, ct);
             _subscription = await joined.SubscribeAsync(ct);
