@@ -12,6 +12,12 @@ public sealed record SessionInfo
     /// <summary>Stable world id; clients load this world's static data locally.</summary>
     public string WorldId { get; init; } = string.Empty;
 
+    /// <summary>The add-ons in this game, in order. Clients load the same ones.</summary>
+    public string[] AddOns { get; init; } = [];
+
+    /// <summary>Every pack in this game as <c>id@version</c>, so that a client can name the ones it lacks.</summary>
+    public string[] Packs { get; init; } = [];
+
     /// <summary>The session's authoritative content hash, checked on join.</summary>
     public string ContentHash { get; init; } = string.Empty;
 

@@ -14,7 +14,10 @@ using SimEngine.Server.Gateway;
 namespace SimEngine.Game.Ui.Stride;
 
 internal sealed record SessionSetup(string PlayerName, string WorldId, DateOnly? StartDate = null,
-    ulong Seed = 0, string? Address = null, int? HostPort = null, string? Save = null, bool PhysicalWeather = false);
+    ulong Seed = 0, string? Address = null, int? HostPort = null, string? Save = null, bool PhysicalWeather = false)
+{
+    public IReadOnlyList<string> AddOns { get; init; } = [];
+}
 
 /// <summary>Owns the client and, when hosting, an in-process or child server.</summary>
 internal sealed class StrideSession(ILoggerFactory? loggerFactory) : IAsyncDisposable
@@ -116,13 +119,15 @@ internal sealed class StrideSession(ILoggerFactory? loggerFactory) : IAsyncDispo
                 listing = await client.LoadGameAsync(Path.GetFileNameWithoutExtension(save), save, ct);
             }
 
-            var asset = WorldCatalog.Find(listing?.WorldId ?? setup.WorldId)
+            if (listing is not null) WorldCatalog.RequirePacks(listing.Packs);
+            var asset = WorldCatalog.Find(listing?.WorldId ?? setup.WorldId, listing?.AddOns ?? setup.AddOns)
                 ?? throw new InvalidDataException("The selected world is not installed.");
-            var world = StaticWorld.Load(asset.WorldId);
+            var world = StaticWorld.Load(asset.WorldId, asset.AddOns);
             listing ??= await client.CreateGameAsync(new CreateGameRequest
             {
                 Name = $"{setup.PlayerName}'s game",
                 WorldId = asset.WorldId,
+                AddOns = [.. asset.AddOns],
                 StartDate = new DateTimeOffset((setup.StartDate ?? asset.StartDate).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
                 Seed = setup.Seed == 0 ? (ulong)DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() : setup.Seed,
                 PhysicalWeather = setup.PhysicalWeather && asset.SupportsPhysicalWeather,

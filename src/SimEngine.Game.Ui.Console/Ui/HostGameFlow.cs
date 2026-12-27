@@ -38,6 +38,7 @@ public static class HostGameFlow
                 services,
                 $"{playerName}'s game",
                 options.World.WorldId,
+                options.World.AddOns,
                 options.StartDate,
                 options.Seed,
                 options.PhysicalWeather,

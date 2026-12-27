@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SimEngine.Game.Worlds;
 
 namespace SimEngine.Game;
 
@@ -47,12 +48,14 @@ public static class GameSaves
 
         entries.TryGetValue(GameManifestMetadata.ContentVersionKey, out var contentVersion);
         entries.TryGetValue(GameManifestMetadata.ContentHashKey, out var contentHash);
-        if (entries.TryGetValue(GameManifestMetadata.PacksKey, out var packs) &&
-            (Worlds.WorldCatalog.Find(scenarioId) is not { } installed || string.Join(',', installed.PackVersions) != packs))
-            throw new InvalidDataException($"Save requires the pack '{scenarioId}' with packs: {packs}.");
+        if (entries.TryGetValue(GameManifestMetadata.PacksKey, out var packs)) WorldCatalog.RequirePacks(packs.Split(','));
+        string[] addOns = entries.TryGetValue(GameManifestMetadata.AddOnsKey, out var chosen) ? chosen.Split(',') : [];
+        var installed = WorldCatalog.Find(scenarioId, addOns);
+        if (packs != null && (installed == null || string.Join(',', installed.PackVersions) != packs))
+            throw new InvalidDataException($"The installed packs combine differently than in this save, which used: {packs}.");
         if (!string.IsNullOrWhiteSpace(contentHash) && contentHash != LegacyContentHash
-            && Worlds.WorldCatalog.Find(scenarioId) is { } world
-            && contentHash != Worlds.WorldCatalog.ComputeContentHash(world))
+            && installed is { } world
+            && contentHash != WorldCatalog.ComputeContentHash(world))
         {
             throw new InvalidDataException("Saved world or event packs differ from installed content.");
         }
@@ -61,7 +64,7 @@ public static class GameSaves
             && !string.IsNullOrWhiteSpace(featureCsv)
             ? featureCsv.Split(GameManifestMetadata.FeatureSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             : [];
-        if (Worlds.WorldCatalog.Find(scenarioId) is { EnvironmentPath: not null } sandbox &&
+        if (installed is { EnvironmentPath: not null } sandbox &&
             (string.IsNullOrWhiteSpace(contentHash) || contentHash == LegacyContentHash ||
              !enabledFeatures.Order(StringComparer.Ordinal).SequenceEqual(sandbox
                  .FeaturesFor(sandbox.SupportsPhysicalWeather && enabledFeatures.Contains(GameFeatures.PhysicalWeather))
@@ -72,6 +75,7 @@ public static class GameSaves
             scenarioId: scenarioId,
             contentVersion: string.IsNullOrWhiteSpace(contentVersion) ? DefaultContentVersion : contentVersion,
             contentHash: string.IsNullOrWhiteSpace(contentHash) ? DefaultContentHash : contentHash,
-            enabledFeatures: enabledFeatures);
+            enabledFeatures: enabledFeatures,
+            addOns: addOns);
     }
 }

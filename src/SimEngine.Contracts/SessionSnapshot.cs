@@ -22,6 +22,9 @@ public sealed record SessionSnapshot
     /// <summary>Stable world id; clients load this world's static data locally.</summary>
     public string WorldId { get; init; } = string.Empty;
 
+    /// <summary>The add-ons in this game, in order.</summary>
+    public string[] AddOns { get; init; } = [];
+
     /// <summary>The session's authoritative content hash, checked on join.</summary>
     public string ContentHash { get; init; } = string.Empty;
 

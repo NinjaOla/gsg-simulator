@@ -17,6 +17,8 @@ public sealed record GameManifest(
     IReadOnlyList<string> EnabledFeatures)
 {
     public IReadOnlyList<string> PackVersions { get; init; } = [];
+    public IReadOnlyList<string> AddOns { get; init; } = [];
+    internal IReadOnlyDictionary<string, string> Parts { get; init; } = new Dictionary<string, string>();
 
     internal IReadOnlyDictionary<string, string> ToSaveMetadata()
     {
@@ -51,6 +53,8 @@ public sealed record GameManifest(
                 EnabledFeatures.OrderBy(feature => feature, StringComparer.Ordinal)),
         };
         if (PackVersions.Count != 0) metadata[GameManifestMetadata.PacksKey] = string.Join(',', PackVersions);
+        if (AddOns.Count != 0) metadata[GameManifestMetadata.AddOnsKey] = string.Join(',', AddOns);
+        foreach (var (part, hash) in Parts) metadata[GameManifestMetadata.PartKeyPrefix + part] = hash;
         return metadata;
     }
 }
@@ -96,9 +100,10 @@ public sealed class GameDefinition
         string scenarioId,
         string contentVersion,
         string contentHash,
-        IReadOnlyList<string>? enabledFeatures = null)
+        IReadOnlyList<string>? enabledFeatures = null,
+        IReadOnlyList<string>? addOns = null)
     {
-        var asset = WorldCatalog.Find(scenarioId);
+        var asset = WorldCatalog.Find(scenarioId, addOns ?? []);
         var manifest = new GameManifest(
             GameId: "simengine.game",
             ScenarioId: scenarioId,
@@ -107,6 +112,8 @@ public sealed class GameDefinition
             EnabledFeatures: enabledFeatures ?? asset?.DefaultFeatures ?? ["movement"])
         {
             PackVersions = asset?.PackVersions ?? [],
+            AddOns = asset?.AddOns ?? [],
+            Parts = asset?.Parts ?? new Dictionary<string, string>(),
         };
 
         // A save's explicit feature list must reproduce its original system RNG keys.

@@ -56,6 +56,7 @@ public sealed class GameSessionActor : ReceiveActor
 
     private SimulationEngine? _engine;
     private string? _contentHash;
+    private GameManifest? _manifest;
     private IDisposable? _engineEventSubscription;
     private IDisposable? _rejectionSubscription;
     private SessionStage _stage = SessionStage.Lobby;
@@ -121,7 +122,7 @@ public sealed class GameSessionActor : ReceiveActor
         EnsureNotInitialized();
         ArgumentException.ThrowIfNullOrWhiteSpace(msg.WorldId);
 
-        var asset = WorldCatalog.Find(msg.WorldId)
+        var asset = WorldCatalog.Find(msg.WorldId, msg.AddOns ?? [])
             ?? throw new ArgumentException($"Unknown world id '{msg.WorldId}'.", nameof(msg));
 
         var worldResult = WorldCatalog.LoadWorld(asset);
@@ -136,7 +137,9 @@ public sealed class GameSessionActor : ReceiveActor
             scenarioId: msg.WorldId,
             contentVersion: GameContentDefaults.ContentVersion,
             contentHash: _contentHash,
-            enabledFeatures: asset.FeaturesFor(msg.PhysicalWeather));
+            enabledFeatures: asset.FeaturesFor(msg.PhysicalWeather),
+            addOns: asset.AddOns);
+        _manifest = definition.Manifest;
 
         _engine = new SimulationEngine(
             new SimulationEngineOptions
@@ -174,6 +177,7 @@ public sealed class GameSessionActor : ReceiveActor
             definition.StateSectionCodecs,
             definition.SaveMetadata);
         _contentHash = definition.Manifest.ContentHash;
+        _manifest = definition.Manifest;
         _settings = SessionSaveSettings.Read(_engine.State.Metadata);
         _speed = _settings.InitialSpeed;
 
@@ -971,6 +975,8 @@ public sealed class GameSessionActor : ReceiveActor
         {
             WorldName = worldName,
             WorldId = GetWorldId(engine),
+            AddOns = [.. _manifest?.AddOns ?? []],
+            Packs = [.. _manifest?.PackVersions ?? []],
             ContentHash = _contentHash ?? string.Empty,
             TickNumber = engine.TickNumber,
             CurrentDate = engine.Time.GetUtcNow(),
@@ -1018,6 +1024,7 @@ public sealed class GameSessionActor : ReceiveActor
             SessionId = _sessionId,
             WorldName = worldName,
             WorldId = GetWorldId(engine),
+            AddOns = [.. _manifest?.AddOns ?? []],
             ContentHash = _contentHash ?? string.Empty,
             TickNumber = engine.TickNumber,
             CurrentDate = engine.Time.GetUtcNow(),

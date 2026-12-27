@@ -2,7 +2,6 @@ using System.Net.Sockets;
 using SimEngine.Client;
 using SimEngine.Contracts;
 using SimEngine.Game.Ui.Console.Game;
-using SimEngine.Game.Worlds;
 using SimEngine.Networking;
 using SimEngine.Networking.Tcp;
 using Spectre.Console;
@@ -48,13 +47,6 @@ public static class JoinGameFlow
                 return null;
             }
 
-            if (WorldCatalog.Find(listing.WorldId) is null)
-            {
-                MainMenu.ShowNotice(
-                    $"[red]You don't have the world[/] {Markup.Escape(listing.WorldName)} [dim]({Markup.Escape(listing.WorldId)})[/].");
-                return null;
-            }
-
             LobbyGame? lobby = null;
             AnsiConsole.Status()
                 .Spinner(Spinner.Known.Dots)
@@ -94,7 +86,7 @@ public static class JoinGameFlow
 
             var choices = games
                 .Select(g => new GameChoice(
-                    $"{Markup.Escape(g.Name)}  [dim]{Markup.Escape(g.WorldName)} · {g.PlayerCount} player(s){(g.PhysicalWeather ? " · simulated weather" : "")}[/]", g))
+                    $"{Markup.Escape(g.Name)}  [dim]{Markup.Escape(g.WorldName)} · {g.PlayerCount} player(s){(g.PhysicalWeather ? " · simulated weather" : "")}{Markup.Escape(string.Concat(g.AddOns.Select(a => $" + {a}")))}[/]", g))
                 .Append(new GameChoice("[dim]Refresh[/]", null, Refresh: true))
                 .Append(new GameChoice("[dim]Back[/]", null))
                 .ToArray();

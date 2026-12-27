@@ -21,6 +21,7 @@ internal static class GameSessionFactory
         IServiceProvider services,
         string name,
         string worldId,
+        IReadOnlyList<string> addOns,
         DateTimeOffset startDate,
         ulong seed,
         bool physicalWeather = false,
@@ -31,13 +32,14 @@ internal static class GameSessionFactory
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(worldId);
 
-        var world = StaticWorld.Load(worldId);
+        var world = StaticWorld.Load(worldId, addOns);
 
         // Console host is sync throughout; blocking here is safe (no sync context).
         var listing = client.CreateGameAsync(new CreateGameRequest
         {
             Name = name,
             WorldId = worldId,
+            AddOns = [.. addOns],
             StartDate = startDate,
             Seed = seed,
             PhysicalWeather = physicalWeather,
@@ -64,7 +66,14 @@ internal static class GameSessionFactory
         ArgumentNullException.ThrowIfNull(listing);
         ArgumentNullException.ThrowIfNull(services);
 
-        return Join(client, listing, StaticWorld.Load(listing.WorldId), services, owned);
+        return Join(client, listing, LoadWorld(listing), services, owned);
+    }
+
+    /// <summary>Loads the packs of a game from the local files, or names the ones that are missing.</summary>
+    private static StaticWorld LoadWorld(GameListing listing)
+    {
+        WorldCatalog.RequirePacks(listing.Packs);
+        return StaticWorld.Load(listing.WorldId, listing.AddOns);
     }
 
     /// <summary>Joins and subscribes, so lobby changes and the start reach the cache.</summary>
@@ -109,12 +118,7 @@ internal static class GameSessionFactory
 
         try
         {
-            if (WorldCatalog.Find(listing.WorldId) is null)
-            {
-                throw new InvalidDataException($"The save uses the world '{listing.WorldId}', which is not installed.");
-            }
-
-            return Join(client, listing, StaticWorld.Load(listing.WorldId), services, owned);
+            return Join(client, listing, LoadWorld(listing), services, owned);
         }
         catch
         {

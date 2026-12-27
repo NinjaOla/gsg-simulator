@@ -1,0 +1,61 @@
+using System.Text.Json;
+using SimEngine.Game.Narrative;
+using SimEngine.Game.Packs;
+using SimEngine.Game.Weather;
+
+namespace SimEngine.Game.Worlds;
+
+/// <summary>Counts what differs between two stacks of packs, for the menus. It does not list the values.</summary>
+internal static class PackChanges
+{
+    public static IReadOnlyList<string> Between(WorldAssetInfo before, WorldAssetInfo after)
+    {
+        var lines = new List<string>();
+        var (old, now) = (before.Content, after.Content);
+
+        Records("event", "events", Events(before), Events(after), gone: "disabled");
+        Records("country", "countries", Json(old.Countries, c => JsonSerializer.Serialize(c, LayerJson.Default.CountrySpec)),
+            Json(now.Countries, c => JsonSerializer.Serialize(c, LayerJson.Default.CountrySpec)));
+        var moved = old.Owners.Keys.Union(now.Owners.Keys).Count(p => old.Owners.GetValueOrDefault(p) != now.Owners.GetValueOrDefault(p));
+        Count(moved, "province", "provinces", "with another owner");
+        var rules = new[]
+        {
+            old.Rules.StartDate != now.Rules.StartDate, old.Rules.AnnualGrowthRateE6 != now.Rules.AnnualGrowthRateE6,
+            old.Rules.MonthlyProductionE2 != now.Rules.MonthlyProductionE2, old.Rules.InitialTreasuryE2 != now.Rules.InitialTreasuryE2,
+        };
+        Count(rules.Count(changed => changed), "rule", "rules", "changed");
+
+        // File paths differ whenever a pack replaces a file, and get their own lines below.
+        Records("body", "bodies", Json(old.Universe.Bodies, Body), Json(now.Universe.Bodies, Body));
+        Records("lane", "lanes", Json(old.Universe.Universe.Lanes!, l => l.ToString()), Json(now.Universe.Universe.Lanes!, l => l.ToString()));
+        if (before.MapPath != after.MapPath || before.PhysicalLandPath != after.PhysicalLandPath) lines.Add("new map");
+        if (before.EnvironmentPath != after.EnvironmentPath) lines.Add(after.EnvironmentPath == null ? "climate removed" : "new climate");
+        if (before.MarinePath != after.MarinePath) lines.Add("new sea borders");
+        Count(after.MaterialFiles.Except(before.MaterialFiles).Sum(f => EnvironmentProfile.ReadMaterials(f).Length),
+            "ground material", "ground materials", "added");
+        if (!before.LocalizationRoots.SequenceEqual(after.LocalizationRoots)) lines.Add("texts changed");
+        return lines;
+
+        void Records(string one, string many, Dictionary<string, string> a, Dictionary<string, string> b, string gone = "removed")
+        {
+            Count(b.Keys.Count(k => !a.ContainsKey(k)), one, many, "added");
+            Count(b.Count(r => a.TryGetValue(r.Key, out var value) && value != r.Value), one, many, "changed");
+            Count(a.Keys.Count(k => !b.ContainsKey(k)), one, many, gone);
+        }
+
+        void Count(int count, string one, string many, string what)
+        {
+            if (count > 0) lines.Add($"{count} {(count == 1 ? one : many)} {what}");
+        }
+    }
+
+    private static string Body(BodySpec body) => JsonSerializer.Serialize(
+        body with { Provinces = null, PhysicalLand = null, Climate = null, Marine = null }, LayerJson.Default.BodySpec);
+
+    private static Dictionary<string, string> Events(WorldAssetInfo asset) =>
+        Json(EventCatalog.Resolve(asset.EventFiles).ToDictionary(e => e.Key, e => e.Value.Spec),
+            spec => JsonSerializer.Serialize(spec, EventJson.Default.EventSpec));
+
+    private static Dictionary<string, string> Json<T>(IEnumerable<KeyValuePair<string, T>> records, Func<T, string> text) =>
+        records.ToDictionary(r => r.Key, r => text(r.Value), StringComparer.Ordinal);
+}

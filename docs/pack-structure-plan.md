@@ -1,7 +1,6 @@
 # Pack structure plan
 
-**Status:** steps 1 to 3 are built. Steps 4 and 5 are planned: until then `mods/enabled.json`
-still chooses the add-ons for the whole installation. The [data guide](../src/SimEngine.Game/data/README.md) describes how it works today.
+**Status:** steps 1 to 4 are built. Steps 5 and 6 are planned. The [data guide](../src/SimEngine.Game/data/README.md) describes how it works today.
 
 **A pack is a layer. A game is a stack of packs.** Scenarios and worlds
 disappear as separate concepts. A pack can add to, change or disable anything
@@ -222,15 +221,18 @@ files, [THIRD-PARTY.md](../THIRD-PARTY.md) and the data guide.
 capitals, populations and weather for the same seed. Capture the old results
 before converting.
 
-### 4. Choose packs per game
+### 4. Choose add-ons per game
 
-- Replace `WorldId` with the playable pack ID plus an ordered add-on list in
-  [CreateGameRequest](../src/SimEngine.Contracts/CreateGameRequest.cs), listings,
-  snapshots and saves.
-- Resolve a stack on request. Today `WorldCatalog.All` is one fixed list per process.
-- Add the add-on list to the Console and Stride menus. `enabled.json` goes away.
-- When joining or loading, name each missing pack or wrong version before
-  comparing the content hash. Downloading packs from the host is not included.
+- A game is its playable pack (`WorldId`) plus an ordered add-on list, in
+  [CreateGameRequest](../src/SimEngine.Contracts/CreateGameRequest.cs), listings, snapshots and saves.
+  `enabled.json` is gone.
+- **The player sets the order.** The menus list the add-ons that fit, and remember the
+  last choice per game.
+- The menus count what each add-on changes, such as "3 countries changed". They do not
+  list values or warn about conflicts.
+- Joining and loading name each missing pack or wrong version before comparing the
+  content hash. Downloading packs from the host is not included.
+- Saves keep a hash per kind of content (`content.map`, `content.events` and so on) for step 6.
 
 **Done when** one server runs two Earth games at once, one with `quiet-summer`
 and one without, and both can be saved and loaded.
@@ -248,11 +250,36 @@ so that a mod can change it without copying a 30 MB map.
 **Done when** adding a province to the map leaves every other province with its
 owner, capital and climate.
 
+### 6. Change packs in a saved game
+
+When a save is loaded with other add-ons or versions, compare the content of then and now.
+Mod authors do not have to label anything.
+
+| What changed | When loading |
+| --- | --- |
+| Labels, looks, sea borders | Allowed. Players may also differ in these |
+| Events | Allowed. An open decision or planned follow-up of a removed event is dropped, after asking |
+| Countries, ownership, rules | Allowed, but has no effect: they were copied into the save at the start. The menu says so |
+| Climate, ground materials, weather settings | Allowed. The weather starts again from the new climate on the saved date. Countries, money and people stay |
+| Bodies, lanes | Allowed. A body with units on it cannot be removed |
+| Map | Allowed. Provinces are matched by the keys of step 5, which is why that comes first |
+
+For a new map: a province that is in both keeps its owner and people. A new one starts
+unowned with the population from the pack. A removed one disappears. A country that
+loses its capital gets another of its provinces, and one without provinces is removed. The menu
+counts all of this before the player continues.
+
+- Changing add-ons happens when loading, not while a game runs. All players join with the new list.
+- The old save file is not touched until the player saves again.
+
+**Done when** a weather mod and a map with one province added can each be put into a
+running Earth campaign, and everything else in it is unchanged.
+
 ## Saves and multiplayer
 
 - **Old saves stop working** in steps 1, 3, 4 and 5, because the content hash
   changes. No migration is planned while the game is in development.
-- A save records the pack stack with versions, and loads only with the same stack.
+- A save records the pack stack with versions, and loads only with the same stack until step 6.
 - The hash covers all files that affect the simulation, in stack order. Labels,
   `look` and marine borders stay out. As `look` shares a file with `radiusKm`,
   hash the combined result without `look` instead of the raw `body.json`.

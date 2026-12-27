@@ -12,6 +12,9 @@ public sealed record CreateGameRequest
     /// <summary>Stable catalog id of the world to load (see <c>ListWorldsAsync</c>).</summary>
     public string WorldId { get; init; } = string.Empty;
 
+    /// <summary>Ids of the add-ons to load on top of the world, in order: the last one wins.</summary>
+    public string[] AddOns { get; init; } = [];
+
     /// <summary>Simulation start date.</summary>
     public DateTimeOffset StartDate { get; init; }
 

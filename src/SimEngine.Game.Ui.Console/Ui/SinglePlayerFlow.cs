@@ -39,6 +39,7 @@ public static class SinglePlayerFlow
                         services,
                         options.World.DisplayName,
                         options.World.WorldId,
+                        options.World.AddOns,
                         options.StartDate,
                         options.Seed,
                         options.PhysicalWeather);

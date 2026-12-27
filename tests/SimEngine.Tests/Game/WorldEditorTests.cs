@@ -341,11 +341,10 @@ public sealed class WorldEditorTests : IDisposable
         Write("packs/first/countries/BET.json", """{"name":"Beta","capital":3}""");
         Write("packs/first/ownership.json", """{"1":"ALP","3":"BET"}""");
         Directory.CreateDirectory(Path.Combine(root, "packs", "stale", "countries"));
-        Assert.Empty(Assert.Single(WorldCatalog.Browse(root)).TargetedPacks);
-        Write("mods/enabled.json", """["season"]""");
+        Assert.Empty(Assert.Single(WorldCatalog.Browse(root)).AddOns);
         Write("mods/season/pack.json", """{"id":"season","version":"1.0","targets":["first"]}""");
-        var asset = Assert.Single(WorldCatalog.Browse(root));
-        Assert.Contains("season", asset.TargetedPacks);
+        Assert.Equal("first", Assert.Single(WorldCatalog.Browse(root)).WorldId);
+        var asset = new GameCatalog(root).Find("first", ["season"])!;
         var copy = WorldProject.Fork(asset, "second");
         Assert.Equal("first", Assert.Single(copy.Requires));
         copy = copy.SetScenario(0, copy.Scenarios[0] with { Countries = [copy.Scenarios[0].Countries[0]] });

@@ -7,7 +7,7 @@ namespace SimEngine.Game.Ui.Console.Ui;
 /// <summary>New-game choices shared by single-player and hosting.</summary>
 internal sealed record NewGameOptions(WorldAssetInfo World, DateTimeOffset StartDate, ulong Seed, bool PhysicalWeather);
 
-/// <summary>Prompts for world, weather model, start date, and seed.</summary>
+/// <summary>Prompts for world, add-ons, weather model, start date, and seed.</summary>
 internal static class NewGamePrompt
 {
     public static NewGameOptions Run()
@@ -22,6 +22,7 @@ internal static class NewGamePrompt
                 .Title("Select a world:")
                 .UseConverter(w => w.DisplayName)
                 .AddChoices(WorldCatalog.All));
+        world = AddOnPrompt.Run(world);
 
         var physicalWeather = world.SupportsPhysicalWeather && AnsiConsole.Prompt(
             new SelectionPrompt<bool>()

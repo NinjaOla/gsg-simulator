@@ -81,15 +81,15 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
             InitialClimate = null,
         };
         var last = states.Max(s => s.Id);
-        // Scenario-targeted mods cannot be required by a new ID. Keep their resolved materials inline.
-        var inherited = asset.MaterialFiles.Where(file => !asset.TargetedPacks.Contains(Path.GetFileName(Path.GetDirectoryName(file))!));
+        // Add-ons target the original and cannot be required by a new ID. Keep their resolved materials inline.
+        var inherited = asset.MaterialFiles.Where(file => !asset.AddOns.Contains(Path.GetFileName(Path.GetDirectoryName(file))!));
         var project = new WorldProject(1, id, asset.RadiusKm, checked(last + 1), states,
             [new(id, $"{asset.DisplayName} - {id}", asset.StartDate,
                 countries, profile)])
         {
             Source = source,
             PhysicalLand = asset.PhysicalLandPath == null ? null : Read<Geometry>(asset.PhysicalLandPath),
-            Requires = [.. asset.PackVersions.Select(p => p.Split('@')[0]).Where(p => p != "core" && !asset.TargetedPacks.Contains(p))],
+            Requires = [.. asset.PackVersions.Select(p => p.Split('@')[0]).Where(p => p != "core" && !asset.AddOns.Contains(p))],
             InheritedMaterials = asset.MaterialFiles.Count == 0 ? null :
                 [.. inherited.SelectMany(file => EnvironmentProfile.ReadMaterials(file)).Select(m => m.Id)],
             Universe = Copy(asset.UniverseFiles),

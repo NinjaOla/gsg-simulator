@@ -36,7 +36,7 @@ public sealed class MapCommand : ICommand
         }
 
         var worldId = session.World.WorldId;
-        var asset = WorldCatalog.Find(worldId);
+        var asset = WorldCatalog.Find(worldId, session.World.AddOns);
         if (asset is null)
         {
             AnsiConsole.MarkupLine($"[red]Cannot render:[/] no catalog entry for world [yellow]{Markup.Escape(worldId)}[/].");

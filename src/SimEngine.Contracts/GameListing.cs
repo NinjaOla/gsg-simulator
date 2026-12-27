@@ -16,6 +16,12 @@ public sealed record GameListing
     /// <summary>Stable catalog id of the world the game was created from.</summary>
     public string WorldId { get; init; } = string.Empty;
 
+    /// <summary>The add-ons in this game, in order. Clients load the same ones.</summary>
+    public string[] AddOns { get; init; } = [];
+
+    /// <summary>Every pack in this game as <c>id@version</c>, so that a client can name the ones it lacks.</summary>
+    public string[] Packs { get; init; } = [];
+
     /// <summary>Display name of the loaded world.</summary>
     public string WorldName { get; init; } = string.Empty;
 

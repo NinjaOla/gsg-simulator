@@ -10,7 +10,7 @@ internal static class PlayerProfile
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     private static string SettingsPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "gsg", "settings.json");
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create), "gsg", "settings.json");
 
     /// <summary>The saved name, or the OS user name if none was saved yet.</summary>
     public static string GetName() => Load().PlayerName is { Length: > 0 } name ? name : DefaultName();

@@ -154,6 +154,59 @@ public abstract class GatewayTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task OneServerRunsGamesWithDifferentAddOns_AndTheirSavesKeepThem()
+    {
+        var hashes = new List<string>();
+        foreach (string[] addOns in new string[][] { [], ["quiet-summer"] })
+        {
+            // A client is in one game at a time, and a game ends when its host leaves.
+            var client = await _harness.ConnectAsync($"Host{addOns.Length}", Ct);
+            var second = await _harness.ConnectAsync($"Reload{addOns.Length}", Ct);
+            var created = await client.CreateGameAsync(
+                new CreateGameRequest { Name = "game", WorldId = WorldId, AddOns = addOns, StartDate = StartDate, Seed = 9 }, Ct);
+            Assert.Equal(addOns, created.AddOns);
+            WorldCatalog.RequirePacks(created.Packs);
+            var world = StaticWorld.Load(WorldId, created.AddOns);
+            hashes.Add(world.ContentHash);
+            var session = await client.JoinGameAsync(created.SessionId, world.ContentHash, Ct);
+            await using var view = await session.SubscribeAsync(Ct);
+            Assert.Equal(addOns, view.Cache.AddOns);
+            var name = $"game{addOns.Length}";
+            await session.SaveAsync(name, Ct);
+
+            var loaded = await second.LoadGameAsync(name, name, Ct);
+            Assert.Equal(created.Packs, loaded.Packs);
+            Assert.Equal(addOns, loaded.AddOns);
+            await second.JoinGameAsync(loaded.SessionId, world.ContentHash, Ct);
+        }
+
+        Assert.NotEqual(hashes[0], hashes[1]);
+        // Both games are still there, and the one with the add-on refuses a client without it.
+        var guest = await _harness.ConnectAsync("Guest", Ct);
+        var games = (await guest.ListGamesAsync(Ct)).Where(g => g.Name == "game").ToArray();
+        Assert.Equal(2, games.Length);
+        await Assert.ThrowsAsync<ContentMismatchException>(() =>
+            guest.JoinGameAsync(games.Single(g => g.AddOns.Length == 1).SessionId, hashes[0], Ct));
+    }
+
+    [Fact]
+    public async Task SaveNamesThePacksThatAreMissing()
+    {
+        var (client, session) = await HostGameAsync();
+        await session.SaveAsync("changed", Ct);
+        var path = Path.Combine(_harness.SaveDirectory, "changed.json");
+        var json = await File.ReadAllTextAsync(path, Ct);
+        Assert.Contains("content.climate", json, StringComparison.Ordinal); // what changing packs of a save will need
+        await File.WriteAllTextAsync(path, json.Replace("grid4@", "winter@1.0,grid4@", StringComparison.Ordinal), Ct);
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => client.LoadGameAsync("changed", "changed", Ct));
+        Assert.Contains("winter 1.0 (not installed)", error.Message, StringComparison.Ordinal);
+
+        error = await Assert.ThrowsAnyAsync<Exception>(() => client.CreateGameAsync(
+            new CreateGameRequest { Name = "x", WorldId = WorldId, AddOns = ["winter"], StartDate = StartDate, Seed = 1 }, Ct));
+        Assert.Contains("'winter'", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task WeatherMapsAreRefusedByOtherWeatherModels()
     {
         var (_, session) = await HostGameAsync();

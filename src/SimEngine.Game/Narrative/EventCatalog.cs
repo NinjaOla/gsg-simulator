@@ -30,9 +30,9 @@ internal sealed class EventCatalog
     public GameplayRegistry Registry { get; } = new();
     public SortedDictionary<string, Story> Stories { get; } = new(StringComparer.Ordinal);
 
-    public static EventCatalog Load(IEnumerable<string> files)
+    /// <summary>Combines the event files of a stack of packs, without checking that the events work.</summary>
+    public static Dictionary<string, (string File, EventSpec Spec)> Resolve(IEnumerable<string> files)
     {
-        var catalog = new EventCatalog();
         var resolved = new Dictionary<string, (string File, EventSpec Spec)>(StringComparer.Ordinal);
         foreach (var file in files)
         {
@@ -76,7 +76,13 @@ internal sealed class EventCatalog
             }
         }
 
-        foreach (var (file, spec) in resolved.Values)
+        return resolved;
+    }
+
+    public static EventCatalog Load(IEnumerable<string> files)
+    {
+        var catalog = new EventCatalog();
+        foreach (var (file, spec) in Resolve(files).Values)
         {
             try
             {

@@ -26,6 +26,7 @@ public sealed class SessionStateCache
 
     private string _worldName = string.Empty;
     private string _worldId = string.Empty;
+    private string[] _addOns = [];
     private long _tickNumber;
     private DateTimeOffset _currentDate;
     private TimeSpan _tickDuration;
@@ -57,6 +58,12 @@ public sealed class SessionStateCache
     public string WorldId
     {
         get { lock (_gate) { return _worldId; } }
+    }
+
+    /// <summary>The add-ons in this game, in order.</summary>
+    public IReadOnlyList<string> AddOns
+    {
+        get { lock (_gate) { return _addOns; } }
     }
 
     /// <summary>Most recently observed tick number.</summary>
@@ -253,13 +260,14 @@ public sealed class SessionStateCache
         lock (_gate)
         {
             _worldName = snapshot.WorldName;
-            if (_worldId != snapshot.WorldId)
+            if (_worldId != snapshot.WorldId || !_addOns.SequenceEqual(snapshot.AddOns))
             {
-                var roots = SimEngine.Game.Worlds.WorldCatalog.Find(snapshot.WorldId)?.LocalizationRoots;
+                var roots = SimEngine.Game.Worlds.WorldCatalog.Find(snapshot.WorldId, snapshot.AddOns)?.LocalizationRoots;
                 Labels = roots is { Count: > 0 }
                     ? LocalizationCatalog.Load(Environment.GetEnvironmentVariable("GSG_LANGUAGE") ?? System.Globalization.CultureInfo.CurrentUICulture.Name, null, roots)
                     : LocalizationCatalog.Current;
                 _worldId = snapshot.WorldId;
+                _addOns = snapshot.AddOns;
             }
             _tickNumber = snapshot.TickNumber;
             _currentDate = snapshot.CurrentDate;

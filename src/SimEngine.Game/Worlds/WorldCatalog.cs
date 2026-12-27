@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using SimEngine.Game.Packs;
 using SimEngine.Game.Seeding;
@@ -14,7 +15,7 @@ namespace SimEngine.Game.Worlds;
 /// </summary>
 public sealed record WorldAssetInfo
 {
-    internal WorldAssetInfo(InstalledPack playable, IReadOnlyList<InstalledPack> stack)
+    internal WorldAssetInfo(InstalledPack playable, IReadOnlyList<InstalledPack> stack, IReadOnlyList<string>? addOns = null)
     {
         Content = PackContent.Load(stack);
         Universe = new Universe(Content.Universe);
@@ -29,7 +30,7 @@ public sealed record WorldAssetInfo
         Countries = [.. Content.Countries.Select(c => new CountryDefinition(c.Key, c.Value.Name, new(c.Value.Capital),
             [.. Content.Owners.Where(o => o.Value == c.Key).Select(o => new Ids.ProvinceId(o.Key))]) { TreasuryE2 = c.Value.TreasuryE2 })];
         PackVersions = [.. stack.Select(p => $"{p.Id}@{p.Manifest.Version}")];
-        TargetedPacks = [.. stack.Where(p => p.Manifest.Targets != null).Select(p => p.Id)];
+        AddOns = [.. addOns ?? []];
         EventFiles = [.. stack.SelectMany(p => PackFiles.Json(Path.Combine(p.Root, "events")))];
         MaterialFiles = [.. stack.Select(p => Path.Combine(p.Root, "materials.json")).Where(File.Exists)];
         LocalizationRoots = [.. stack.Select(p => Path.Combine(p.Root, "localization")).Where(Directory.Exists)];
@@ -52,7 +53,9 @@ public sealed record WorldAssetInfo
 
     /// <summary>All packs as <c>id@version</c>, lowest layer first.</summary>
     public IReadOnlyList<string> PackVersions { get; }
-    public IReadOnlyList<string> TargetedPacks { get; }
+
+    /// <summary>The add-ons the player chose, in order: the last one wins.</summary>
+    public IReadOnlyList<string> AddOns { get; }
     public IReadOnlyList<string> LocalizationRoots { get; }
     public IReadOnlyList<string> MaterialFiles { get; }
     internal IReadOnlyList<string> EventFiles { get; }
@@ -66,6 +69,36 @@ public sealed record WorldAssetInfo
         !physicalWeather ? DefaultFeatures :
         SupportsPhysicalWeather ? [.. DefaultFeatures, GameFeatures.PhysicalWeather] :
         throw new ArgumentException($"{DisplayName} has no physical weather simulation.", nameof(physicalWeather));
+
+    /// <summary>
+    /// A hash for each kind of content. Saves keep them, so that a later version can tell what changed in the packs.
+    /// Labels, looks and marine borders are left out: they do not affect the simulation.
+    /// </summary>
+    internal IReadOnlyDictionary<string, string> Parts => _parts ??= new SortedDictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["bodies"] = Hash([], new
+        {
+            Bodies = Universe.Bodies.Select(b => new { b.Id, b.Name, b.Gateway.Value, b.RadiusKm }),
+            Content.Universe.Universe.Lanes,
+        }),
+        ["climate"] = Hash([.. new[] { EnvironmentPath }.OfType<string>(), .. MaterialFiles], SupportsPhysicalWeather),
+        ["events"] = Hash(EventFiles),
+        ["map"] = Hash([MapPath, .. new[] { PhysicalLandPath }.OfType<string>()]),
+        ["start"] = Hash([], new { Content.Rules, Content.Countries, Content.Owners }),
+    };
+    private SortedDictionary<string, string>? _parts;
+
+    private static string Hash(IReadOnlyList<string> files, object? values = null)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(values));
+        foreach (var file in files)
+        {
+            using var stream = File.OpenRead(file);
+            hash.AppendData(SHA256.HashData(stream));
+        }
+        return Convert.ToHexStringLower(hash.GetHashAndReset());
+    }
 
     public EnvironmentProfile? ReadEnvironment()
     {
@@ -98,42 +131,47 @@ public sealed record WorldAssetInfo
 public static class WorldCatalog
 {
     private static string Root => Path.Combine(AppContext.BaseDirectory, "Worlds");
-    private static readonly Lazy<Catalog> Installed = new(() => Discover(Root));
+    private static readonly Lazy<GameCatalog> Installed = new(() => new GameCatalog(Root));
 
-    private sealed record Catalog(IReadOnlyList<WorldAssetInfo> Games, IReadOnlyList<string> Problems);
-
+    /// <summary>Every playable pack, without add-ons.</summary>
     public static IReadOnlyList<WorldAssetInfo> All => Installed.Value.Games;
 
-    /// <summary>Packs that were left out, each with the reason.</summary>
+    /// <inheritdoc cref="GameCatalog.Problems"/>
     public static IReadOnlyList<string> Problems => Installed.Value.Problems;
 
     /// <summary>Rescan installed packs without changing the running game's catalog.</summary>
-    public static IReadOnlyList<WorldAssetInfo> Browse(string? installedRoot = null) => Discover(installedRoot ?? Root).Games;
+    public static IReadOnlyList<WorldAssetInfo> Browse(string? installedRoot = null) => new GameCatalog(installedRoot ?? Root).Games;
 
     /// <summary>Finds a game by its stable id, or null if unknown.</summary>
-    public static WorldAssetInfo? Find(string worldId) =>
-        All.FirstOrDefault(w => string.Equals(w.WorldId, worldId, StringComparison.Ordinal));
+    public static WorldAssetInfo? Find(string worldId) => Installed.Value.Find(worldId);
+
+    /// <inheritdoc cref="GameCatalog.Find(string, IReadOnlyList{string})"/>
+    public static WorldAssetInfo? Find(string worldId, IReadOnlyList<string> addOns) => Installed.Value.Find(worldId, addOns);
+
+    /// <inheritdoc cref="GameCatalog.AddOnsFor"/>
+    public static IReadOnlyList<AddOnInfo> AddOnsFor(string worldId, IReadOnlyList<string> chosen) => Installed.Value.AddOnsFor(worldId, chosen);
+
+    /// <inheritdoc cref="GameCatalog.Usable"/>
+    public static IReadOnlyList<string> UsableAddOns(string worldId, IEnumerable<string> addOns) => Installed.Value.Usable(worldId, addOns);
+
+    /// <inheritdoc cref="GameCatalog.ChangesBy"/>
+    public static IReadOnlyList<string> ChangesBy(string worldId, IReadOnlyList<string> chosen, string addOn) =>
+        Installed.Value.ChangesBy(worldId, chosen, addOn);
+
+    /// <inheritdoc cref="GameCatalog.Require"/>
+    public static void RequirePacks(IEnumerable<string> packs) => Installed.Value.Require(packs);
 
     /// <summary>
-    /// Hashes what the packs add up to, plus the files that are used as they are. Labels, looks and marine borders
-    /// are left out: they do not affect the simulation.
+    /// Covers the packs with their versions and order, and everything in them that affects the simulation.
+    /// Must be equal on the server and each client.
     /// </summary>
     public static string ComputeContentHash(WorldAssetInfo asset)
     {
         ArgumentNullException.ThrowIfNull(asset);
-        var content = JsonSerializer.Serialize(new
+        return Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
         {
-            asset.Content.Rules,
-            Bodies = asset.Universe.Bodies.Select(b => new { b.Id, b.Name, b.Gateway.Value, b.RadiusKm }),
-            asset.UniverseFiles.Universe.Lanes,
-            asset.Content.Countries,
-            asset.Content.Owners,
-            asset.SupportsPhysicalWeather,
-        });
-        return ContentHasher.ComputeFromFiles(
-            [asset.MapPath, .. asset.EventFiles, .. asset.MaterialFiles,
-                .. new[] { asset.PhysicalLandPath, asset.EnvironmentPath }.OfType<string>()],
-            $"{GameContentDefaults.ContentVersion}:{asset.WorldId}:{string.Join(',', asset.PackVersions)}:{content}", asset.DefaultFeatures);
+            GameContentDefaults.ContentVersion, asset.WorldId, asset.PackVersions, asset.DefaultFeatures, asset.Parts,
+        })));
     }
 
     public static WorldLoadResult LoadWorld(WorldAssetInfo asset)
@@ -153,7 +191,7 @@ public static class WorldCatalog
         var full = Path.GetFullPath(folder);
         var beside = Path.Combine(Path.GetDirectoryName(full)!, worldId);
         var library = PackLibrary.Scan(root, Path.GetFileName(full) == worldId ? [full] : [full, beside]);
-        var asset = Create(library, worldId, EnabledAddOns(root));
+        var asset = new WorldAssetInfo(library.Resolve(worldId)[^1], library.Resolve(worldId));
         var world = LoadWorld(asset);
         GameWorldSeeder.Seed(WorldLoaders.LoadIntoState(world), world, asset);
         if (asset.LoadEnvironment() is { } map &&
@@ -161,46 +199,4 @@ public static class WorldCatalog
             throw new InvalidDataException($"{worldId}: missing or unknown province in environment grid.");
         return asset;
     }
-
-    private static Catalog Discover(string root)
-    {
-        var library = PackLibrary.Scan(root);
-        var problems = library.Broken.Select(b => b.Error).ToList();
-        var enabled = EnabledAddOns(root);
-        problems.AddRange(enabled.Where(id => !library.Packs.ContainsKey(id)).Select(id => $"Enabled mod '{id}' is not installed."));
-        var games = new List<WorldAssetInfo>();
-        foreach (var pack in library.Packs.Values.Where(p => p.Manifest.Playable)
-            .OrderBy(p => p.Manifest.Order).ThenBy(p => p.Id, StringComparer.Ordinal))
-        {
-            try
-            {
-                games.Add(Create(library, pack.Id, enabled));
-            }
-            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
-            {
-                problems.Add($"{pack.Id}: {ex.Message}");
-            }
-        }
-        return games.Count > 0 ? new Catalog(games, problems)
-            : throw new InvalidDataException($"No playable pack in {root}. {string.Join(' ', problems)}");
-    }
-
-    private static WorldAssetInfo Create(PackLibrary library, string id, IReadOnlyList<string> enabled)
-    {
-        var stack = library.Resolve(id);
-        var addOns = new List<string>();
-        foreach (var addOn in enabled)
-        {
-            if (!library.Packs.TryGetValue(addOn, out var pack) || pack.Manifest.Targets?.Any(t => stack.Any(p => p.Id == t)) != true)
-                continue;
-            addOns.Add(addOn);
-            stack = library.Resolve(id, addOns);
-        }
-        return new WorldAssetInfo(library.Packs[id], stack);
-    }
-
-    /// <summary>The add-ons every new game uses, in order, until players can choose them per game.</summary>
-    private static string[] EnabledAddOns(string root) =>
-        Path.Combine(root, "mods", "enabled.json") is var path && File.Exists(path)
-            ? PackFiles.Read(path, LayerJson.Default.StringArray) : [];
 }

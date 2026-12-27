@@ -381,7 +381,7 @@ void UpdateSession(TextBlock text, SessionSetup options)
         var simulated = existing?.PhysicalWeather ??
             connection.Worlds.Any(w => w.WorldId == options.WorldId && w.AlwaysPhysicalWeather);
         var label = (existing is null ? $"Create game: {options.WorldId}" : $"Join {existing.Name} ({existing.PlayerCount} players)") +
-            (simulated ? "   Weather: simulated" : "");
+            string.Concat((existing?.AddOns ?? options.AddOns).Select(a => $" + {a}")) + (simulated ? "   Weather: simulated" : "");
         text.Text = $"Multiplayer   {lobbyIndex + 1}/{lobbies.Length + 1}\n{label}\nLeft/Right: browse   Enter: open   R: refresh   Esc: main menu{notice}";
         if (game.Input.IsKeyPressed(Keys.R))
         {

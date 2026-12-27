@@ -30,6 +30,7 @@ internal sealed class StrideMainMenu
     private string _name;
     private int _world;
     private bool _physicalWeather;
+    private readonly Dictionary<string, IReadOnlyList<string>> _addOns = new(StringComparer.Ordinal);
     private int _selected;
     private bool _main;
 
@@ -131,34 +132,55 @@ internal sealed class StrideMainMenu
         }
     }
 
-    private void ShowSetup(bool host)
+    private WorldAssetInfo World => WorldCatalog.All[_world];
+
+    /// <summary>The add-ons chosen for a game, starting with those of last time.</summary>
+    private IReadOnlyList<string> AddOns => _addOns.TryGetValue(World.WorldId, out var chosen) ? chosen
+        : _addOns[World.WorldId] = WorldCatalog.UsableAddOns(World.WorldId, AddOnChoices.For(World.WorldId));
+
+    private string DefaultDate() => WorldCatalog.Find(World.WorldId, AddOns)!.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private void ShowSetup(bool host, SetupDraft? draft = null)
     {
-        Reset(LocalizationCatalog.Current.Format(host ? "ui.menu.host" : "ui.menu.single"), "Select the world or weather button to change it");
+        Reset(LocalizationCatalog.Current.Format(host ? "ui.menu.host" : "ui.menu.single"), "Select a button to change it");
         if (WorldCatalog.Problems.Count > 0) _message.Text = $"Left out: {string.Join(" ", WorldCatalog.Problems)}";
-        var name = host ? Field("Player name", _name, 24) : null;
-        var port = host ? Field("TCP port", ServerProcess.DefaultPort.ToString(CultureInfo.InvariantCulture), 5) : null;
-        var world = Label($"World: {WorldCatalog.All[_world].DisplayName}", 21, Color.White);
+        var name = host ? Field("Player name", draft?.Name ?? _name, 24) : null;
+        var port = host ? Field("TCP port", draft?.Port ?? ServerProcess.DefaultPort.ToString(CultureInfo.InvariantCulture), 5) : null;
+        var world = Label("", 21, Color.White);
+        var addOns = Label("", 21, Color.White);
         var weather = Label("", 21, Color.White);
-        void ShowWeather() => weather.Text = !WorldCatalog.All[_world].SupportsPhysicalWeather ? "Weather: only one model for this world" :
-            _physicalWeather ? "Weather: simulated every hour, with maps" : "Weather: regional";
-        ShowWeather();
-        string DefaultDate() => WorldCatalog.All[_world].StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        void ShowChoices()
+        {
+            world.Text = $"World: {World.DisplayName}";
+            addOns.Text = WorldCatalog.AddOnsFor(World.WorldId, []).Count == 0 ? "Add-ons: none available"
+                : AddOns.Count == 0 ? "Add-ons: none" : $"Add-ons: {AddOns.Count} on";
+            weather.Text = !World.SupportsPhysicalWeather ? "Weather: only one model for this world" :
+                _physicalWeather ? "Weather: simulated every hour, with maps" : "Weather: regional";
+        }
+        ShowChoices();
         EditText? dateField = null;
+        EditText? seedField = null;
         AddButton(world, () =>
         {
             var previousDate = DefaultDate();
             _world = (_world + 1) % WorldCatalog.All.Count;
-            world.Text = $"World: {WorldCatalog.All[_world].DisplayName}";
-            ShowWeather();
+            ShowChoices();
             if (dateField?.Text == previousDate) dateField.Text = DefaultDate();
         }, "Cycle world");
+        AddButton(addOns, () =>
+        {
+            if (WorldCatalog.AddOnsFor(World.WorldId, []).Count == 0) return;
+            // Null follows the add-ons, which can change the start date.
+            var changedDate = dateField!.Text == DefaultDate() ? null : dateField.Text;
+            ShowAddOns(new SetupDraft(host, name?.Text, port?.Text, changedDate, seedField!.Text));
+        }, "Add-ons");
         AddButton(weather, () =>
         {
             _physicalWeather = !_physicalWeather;
-            ShowWeather();
+            ShowChoices();
         }, "Weather model");
-        var date = dateField = Field("Start date (yyyy-MM-dd)", DefaultDate(), 10);
-        var seed = Field("Seed (0 = random)", "0", 20);
+        var date = dateField = Field("Start date (yyyy-MM-dd)", draft?.Date ?? DefaultDate(), 10);
+        var seed = seedField = Field("Seed (0 = random)", draft?.Seed ?? "0", 20);
         FinishForm(host ? "Host game" : "Open lobby", () =>
         {
             if (!DateOnly.TryParseExact(date.Text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var start)
@@ -168,10 +190,78 @@ internal sealed class StrideMainMenu
                 return;
             }
 
-            Submit(name, port, new SessionSetup(_name, WorldCatalog.All[_world].WorldId, start, value,
-                PhysicalWeather: _physicalWeather));
+            Submit(name, port, new SessionSetup(_name, World.WorldId, start, value,
+                PhysicalWeather: _physicalWeather) { AddOns = AddOns });
         });
     }
+
+    private void ShowAddOns(SetupDraft draft, int page = 0, int selected = 0, string message = "")
+    {
+        const int PageSize = 6;
+        var chosen = AddOns.ToList();
+        var fitting = WorldCatalog.AddOnsFor(World.WorldId, chosen);
+        var rows = chosen.Select(id => fitting.First(a => a.Id == id)).Concat(fitting.Where(a => !chosen.Contains(a.Id))).ToArray();
+        var pages = (rows.Length + PageSize - 1) / PageSize;
+        page = Math.Min(page, pages - 1);
+        Reset($"Add-ons  {page + 1}/{pages}", "Loaded from 1 up. If two change the same thing, the last one wins.");
+        foreach (var addOn in rows.Skip(page * PageSize).Take(PageSize))
+        {
+            var at = chosen.IndexOf(addOn.Id);
+            var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+            _panel.Children.Add(row);
+            var label = Label($"{(at < 0 ? "Off" : $"{at + 1}.")}  {addOn.Name}\n{Changes(addOn.Id)}", 17, at < 0 ? Muted : Color.White);
+            label.WrapText = true;
+            AddButton(label, () => Change(next =>
+            {
+                if (!next.Remove(addOn.Id)) next.Add(addOn.Id);
+            }), addOn.Name, row, at < 0 ? 470 : 270);
+            if (at < 0) continue;
+            AddButton(Label("Up", 17, at > 0 ? Color.White : Muted), () => Move(at, at - 1), $"Up {addOn.Name}", row, 74);
+            AddButton(Label("Down", 17, at < chosen.Count - 1 ? Color.White : Muted), () => Move(at, at + 1), $"Down {addOn.Name}", row, 74);
+        }
+        if (pages > 1) AddButton("More add-ons", () => ShowAddOns(draft, (page + 1) % pages));
+        AddButton("Done", () => ShowSetup(draft.Host, draft));
+        _panel.Children.Add(Label("Up / Down: actions     Enter: change     Esc: main menu", 16, Muted));
+        _message.Text = message;
+        _panel.Children.Add(_message);
+        _selected = Math.Min(selected, _buttons.Count - 1);
+
+        void Move(int from, int to) => Change(next =>
+        {
+            if (to >= 0 && to < next.Count) (next[from], next[to]) = (next[to], next[from]);
+        });
+
+        void Change(Action<List<string>> edit)
+        {
+            var next = chosen.ToList();
+            edit(next);
+            try
+            {
+                _ = WorldCatalog.Find(World.WorldId, next);
+                _addOns[World.WorldId] = next;
+                ShowAddOns(draft, page, _selected);
+            }
+            catch (InvalidDataException ex)
+            {
+                ShowAddOns(draft, page, _selected, ex.Message);
+            }
+        }
+
+        string Changes(string id)
+        {
+            try
+            {
+                return WorldCatalog.ChangesBy(World.WorldId, chosen, id) is { Count: > 0 } changes ? string.Join(", ", changes) : "no changes";
+            }
+            catch (InvalidDataException)
+            {
+                return "does not work here: select it to see why";
+            }
+        }
+    }
+
+    /// <summary>What was typed in the new-game form while another page is open.</summary>
+    private sealed record SetupDraft(bool Host, string? Name, string? Port, string? Date, string Seed);
 
     private void ShowJoin()
     {
@@ -186,7 +276,7 @@ internal sealed class StrideMainMenu
                 return;
             }
 
-            Submit(name, null, new SessionSetup(_name, WorldCatalog.All[_world].WorldId, Address: address.Text.Trim()));
+            Submit(name, null, new SessionSetup(_name, WorldCatalog.All[_world].WorldId, Address: address.Text.Trim()) { AddOns = AddOns });
         });
     }
 
@@ -249,6 +339,7 @@ internal sealed class StrideMainMenu
         }
 
         _name = player;
+        if (setup.Save is null && setup.Address is null) AddOnChoices.Remember(setup.WorldId, setup.AddOns);
         ClearFocus();
         _start(setup with { PlayerName = player, HostPort = hostPort });
     }
@@ -306,11 +397,11 @@ internal sealed class StrideMainMenu
 
     private void AddButton(string text, Action activate) => AddButton(Label(text, 21, Color.White), activate, text);
 
-    private void AddButton(TextBlock label, Action activate, string action)
+    private void AddButton(TextBlock label, Action activate, string action, StackPanel? parent = null, float width = 500)
     {
         var border = new Border
         {
-            Content = label, Width = 500, Padding = new Thickness(6, 5, 6, 5),
+            Content = label, Width = width, Padding = new Thickness(6, 5, 6, 5),
             BorderThickness = new Thickness(1, 1, 1, 1),
         };
         var button = new Button
@@ -327,6 +418,6 @@ internal sealed class StrideMainMenu
 
         button.Click += (_, _) => Activate();
         _buttons.Add((button, border, Activate));
-        _panel.Children.Add(button);
+        (parent ?? _panel).Children.Add(button);
     }
 }

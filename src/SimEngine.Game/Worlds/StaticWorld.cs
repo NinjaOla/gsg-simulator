@@ -25,6 +25,9 @@ public sealed class StaticWorld
 
     public string WorldId { get; }
 
+    /// <summary>The add-ons in this game, in order.</summary>
+    public IReadOnlyList<string> AddOns { get; private init; } = [];
+
     public string ContentHash { get; }
 
     /// <summary>All provinces, ordered by id.</summary>
@@ -39,11 +42,11 @@ public sealed class StaticWorld
         _byId.TryGetValue(id, out province);
 
     /// <summary>Loads the world's static data from the local content files.</summary>
-    public static StaticWorld Load(string worldId)
+    public static StaticWorld Load(string worldId, IReadOnlyList<string>? addOns = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(worldId);
 
-        var asset = WorldCatalog.Find(worldId)
+        var asset = WorldCatalog.Find(worldId, addOns ?? [])
             ?? throw new ArgumentException($"Unknown world id '{worldId}'.", nameof(worldId));
         var result = WorldCatalog.LoadWorld(asset);
 
@@ -52,6 +55,6 @@ public sealed class StaticWorld
         var provinces = result.Provinces.OrderBy(p => p.ProvinceId.Value).ToArray();
         var contentHash = WorldCatalog.ComputeContentHash(asset);
 
-        return new StaticWorld(worldId, contentHash, provinces, adjacency) { Universe = asset.Universe, Environment = asset.LoadEnvironment() };
+        return new StaticWorld(worldId, contentHash, provinces, adjacency) { AddOns = asset.AddOns, Universe = asset.Universe, Environment = asset.LoadEnvironment() };
     }
 }

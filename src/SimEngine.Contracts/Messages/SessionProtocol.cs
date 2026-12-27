@@ -14,7 +14,7 @@ public static class SessionProtocol
     /// Reply: <see cref="SessionInfo"/>.
     /// </summary>
     public sealed record Initialize(string SessionId, string WorldId, DateTimeOffset StartDate, ulong Seed,
-        bool PhysicalWeather = false) : IWithSessionId;
+        bool PhysicalWeather = false, string[]? AddOns = null) : IWithSessionId;
 
     /// <summary>
     /// Initializes the session from a save file on the server's file system.

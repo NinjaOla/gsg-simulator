@@ -69,7 +69,7 @@ public sealed class LobbyActor : ReceiveActor
         // Initialize first: if the world is unknown the session replies with a
         // failure and the game is never registered.
         _sessions.Ask<SessionInfo>(
-            new SessionProtocol.Initialize(sessionId, request.WorldId, request.StartDate, request.Seed, physicalWeather),
+            new SessionProtocol.Initialize(sessionId, request.WorldId, request.StartDate, request.Seed, physicalWeather, request.AddOns),
             AskTimeout)
             .ContinueWith<object>(t => t.IsFaulted || t.IsCanceled
                 ? new GameInitFailed(Flatten(t.Exception), replyTo)
@@ -106,6 +106,8 @@ public sealed class LobbyActor : ReceiveActor
             SessionId = msg.SessionId,
             Name = msg.Name,
             WorldId = msg.Info.WorldId,
+            AddOns = msg.Info.AddOns,
+            Packs = msg.Info.Packs,
             WorldName = msg.Info.WorldName,
             CreatedAt = DateTimeOffset.UtcNow,
             PhysicalWeather = msg.Info.PhysicalWeather,

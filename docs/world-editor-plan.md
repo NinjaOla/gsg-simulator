@@ -62,10 +62,9 @@ captures the flat editor without keeping a container running.
    and use **Save as** with a new name to recover it. **Validate and export** writes `exports/<pack-id>` beside the
    project, never overwriting an existing export. Set another output under
    **World → Apply scenario and folder**.
-6. Copy the exported directory to `src/SimEngine.Game/data/mods/` and add its
-   ID to `mods/enabled.json` there, then rebuild. For an installed game use
-   `Worlds/mods/` instead. Restart both client and server with matching
-   content. Select the scenario in the normal new-game menu.
+6. Copy the exported directory to `src/SimEngine.Game/data/mods/`, then rebuild.
+   For an installed game use `Worlds/mods/` instead. Restart both client and
+   server with matching content. Select the world in the normal new-game menu.
 
 Under **World → Project path**, choose **Browse** (Ctrl+O) to search the current folder
 for `.world.json` projects and `.world.json.autosave` backups. Select a folder

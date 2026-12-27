@@ -29,13 +29,15 @@ Each pack can add to, change or remove what the packs below it define. The last 
 ## Making a mod
 
 Built-in packs and mods use the same format. To try the included
-[quiet-summer](mods/quiet-summer/pack.json) add-on, put `["quiet-summer"]` in
-[mods/enabled.json](mods/enabled.json), rebuild and restart both client and server.
-It disables just the summer Olympics. Restore `[]` to turn it off. For an installed
-game, edit `Worlds/mods/` beside the executable instead. Clean stale output after
-deleting or renaming content.
+[quiet-summer](mods/quiet-summer/pack.json) add-on, choose **Add-ons** when you start a game.
+It disables just the summer Olympics. For an installed game, put mods in `Worlds/mods/`
+beside the executable. Clean stale output after deleting or renaming content.
 
-Playable packs are found without being enabled. A pack with a mistake is left out, and
+You choose the add-ons of each game, and their order: if two change the same thing, the last
+one wins. The menu counts what each one changes and remembers your last choice per game.
+Every player needs the same packs, but does not have to choose them.
+
+Packs are found without being enabled. A pack with a mistake is left out, and
 the menu or server log says why.
 
 Only `pack.json` is required. Its folder name is the pack ID (letters, digits, `_` and `-`):
@@ -139,7 +141,7 @@ Starting population is each GeoJSON feature's `population`.
 
 ### Saves and multiplayer
 
-Saves record the packs with their versions. The content hash covers the combined rules, bodies,
+Saves record the packs with their versions, and load only with the same ones. The content hash covers the combined rules, bodies,
 countries and ownership, plus the bytes of the map, land, climate, material and event files.
 Reformatting one of those files changes the hash. Labels, looks and marine borders are not
 included. Clients and servers need matching packs. Loading a save does not start countries over.
