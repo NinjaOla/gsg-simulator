@@ -37,10 +37,23 @@ public static class ClimateGrid
                 GridColumns = columns, Materials = SurfaceMaterial.EarthLike, Planet = new(),
                 Simulation = new() { ClimateBaseline = false, PhysicsFirst = true },
             };
-        return new(1, id, [Preset("Oceanic", 15, 80), Preset("Desert", 29, 5),
-            Preset("Tropical rainforest", 27, 240), Preset("Tundra", -4, 25)], cells.MoveToImmutable(), [], [])
-        { GridColumns = columns };
+        return new(1, id, [.. Presets.Select(p => Preset(p.Name, p.Celsius, p.Mm))], cells.MoveToImmutable(), [], [])
+        {
+            GridColumns = columns,
+            ClimateZones = new(Presets.Select(p => KeyValuePair.Create(p.Name, new ClimateZone
+            {
+                Color = p.Color, Surface = p.Surface,
+                TemperatureC = [.. Enumerable.Repeat((decimal)p.Celsius, 12)], RainMm = [.. Enumerable.Repeat((decimal)p.Mm, 12)],
+            }))),
+        };
     }
+
+    private static readonly (string Name, int Celsius, int Mm, ThermalSurface Surface, string Color)[] Presets =
+    [
+        ("Oceanic", 15, 80, ThermalSurface.Grassland, "#4BA598"), ("Hot desert", 29, 5, ThermalSurface.Desert, "#E39550"),
+        ("Cold desert", 5, 10, ThermalSurface.Desert, "#BD9480"),
+        ("Tropical rainforest", 27, 240, ThermalSurface.Forest, "#156447"), ("Tundra", -4, 25, ThermalSurface.Grassland, "#ADB8D1"),
+    ];
 
     public static NormalSeries Preset(string id, int celsius, int mm) =>
         new(id, [.. Enumerable.Repeat(new MonthlyNormal(celsius * 10, mm * 10), 12)]);

@@ -174,7 +174,7 @@ internal sealed class Atlas : IDisposable
             if (tool == PaintTool.Climate && profile.Version == 1)
             {
                 var normals = profile.Normals.ToDictionary(n => n.Id, n => n.Months);
-                oceanTints = [.. profile.Cells.Select(c => GlobeSurface.ClimateTint(c.ClimateAt(false, normals[c.Normal!].AsSpan())))];
+                oceanTints = [.. profile.Cells.Select(c => GlobeSurface.ClimateTint(c.ClimateAt(false, normals[c.Normal!].AsSpan()), profile.ClimateZones))];
             }
             var effect = profile.Layers.ElementAtOrDefault(layer);
             var stations = profile.Stations.ToHashSet();
@@ -187,7 +187,7 @@ internal sealed class Atlas : IDisposable
             tints = [.. profile.Cells.Select(c => tool switch
             {
                 PaintTool.Climate or PaintTool.Weather when c.Physical != null => GlobeSurface.PhysicalTint(c.Physical),
-                PaintTool.Climate => GlobeSurface.ClimateTint(c.Region),
+                PaintTool.Climate => GlobeSurface.ClimateTint(c.Region, profile.ClimateZones),
                 PaintTool.Weather when crossings?.Contains(c.CellId) == true => Color.Gold,
                 PaintTool.Weather => c.Monsoon ? new Color(73, 197, 188) : c.RidgeBlockPercent > 0 ?
                     new Color(195, 141, 104) : c.Upwind > c.CellId ? new Color(123, 116, 202) : new Color(82, 139, 186),

@@ -128,6 +128,9 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
     /// <summary>The years the normals describe, for display.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? NormalsPeriod { get; init; }
+    /// <summary>The kinds of climate that <c>region</c> of a cell can name. A name that is not here is only a label.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public OrderedDictionary<string, ClimateZone>? ClimateZones { get; init; }
     public SimulationSettings Simulation { get; init; } = new();
     public ImmutableArray<AirCrossing> Crossings { get; init; } = [];
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -170,22 +173,92 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
         return library;
     }
 
-    /// <summary>Adds the averages of each <c>normals.json</c>. A later file replaces the ones it names.</summary>
-    internal EnvironmentProfile WithNormals(IReadOnlyList<string> files)
+    /// <summary>
+    /// Gives every cell its averages: its own from a <c>normals.json</c>, where a later file replaces the ones it names; without any, those of
+    /// the zone in <c>region</c>; and in the areas of a zone always the zone's.
+    /// </summary>
+    /// <param name="zones">Zones from the packs. They change the ones with the same name in this profile.</param>
+    internal EnvironmentProfile WithAverages(IReadOnlyList<string> files, OrderedDictionary<string, ClimateZone> zones, string path)
     {
-        if (files.Count == 0) return this;
+        if (Version != 1 || files.Count + zones.Count == 0 && ClimateZones == null) return this;
+        var all = new OrderedDictionary<string, ClimateZone>(ClimateZones ?? [], StringComparer.Ordinal);
+        foreach (var (name, zone) in zones) all[name] = all.TryGetValue(name, out var below) ? below.With(zone) : zone;
+        foreach (var (name, zone) in all)
+            if (zone.Invalid() is var (field, problem)) throw new InvalidDataException($"{path}: climate zone {name}: {field} {problem}");
+            else if (zone.TemperatureC == null && zone.RainMm == null)
+                throw new InvalidDataException($"{path}: climate zone {name} needs temperatureC, rainMm or both.");
+
         var used = Cells.Select(c => c.Normal).ToHashSet(StringComparer.Ordinal);
-        var normals = Normals.ToList();
-        var places = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var normal in normals) places.TryAdd(normal.Id, places.Count);
+        var normals = new OrderedDictionary<string, NormalSeries>(StringComparer.Ordinal);
+        foreach (var normal in Normals)
+            if (!normals.TryAdd(normal.Id, normal)) throw new InvalidDataException($"{path}: duplicate normal '{normal.Id}'.");
+        var original = new Dictionary<string, NormalSeries>(normals, StringComparer.Ordinal);
         foreach (var file in files)
             foreach (var normal in ReadNormals(file))
             {
                 if (!used.Contains(normal.Id)) throw new InvalidDataException($"{file}: no cell of the weather grid uses '{normal.Id}'.");
-                if (places.TryAdd(normal.Id, normals.Count)) normals.Add(normal);
-                else normals[places[normal.Id]] = normal;
+                original.TryAdd(normal.Id, normal);
+                normals[normal.Id] = normal;
             }
-        return this with { Normals = [.. normals] };
+
+        var placed = all.Where(z => z.Value.Areas != null).ToArray();
+        var found = new HashSet<string>();
+        var cells = Cells.Select(Settle).ToImmutableArray();
+        if (placed.FirstOrDefault(z => !found.Contains(z.Key)).Key is { } nowhere)
+            throw new InvalidDataException($"{path}: the areas of climate zone {nowhere} hold no cell of the weather grid. Points are [latitude, longitude]; only a zone with surface ocean is for the sea.");
+        // The areas are used up: saved again, they must not undo later changes.
+        foreach (var (name, zone) in placed) all[name] = zone with { Areas = null };
+        return this with { Cells = cells, Normals = [.. normals.Values], ClimateZones = all.Count == 0 ? null : all };
+
+        ClimateCell Settle(ClimateCell cell)
+        {
+            var south = cell.LatitudeE6 < 0;
+            if (cell.Normal == null || !normals.ContainsKey(cell.Normal))
+            {
+                if (!all.TryGetValue(cell.Region, out var own) || !own.IsWhole)
+                    throw new InvalidDataException($"{path}: cell {cell.CellId} has no averages, and its region '{cell.Region}' is no climate zone with temperatureC and rainMm.");
+                cell = cell with { Normal = Whole(cell.Region, own, south), Monsoon = own.Monsoon ?? cell.Monsoon };
+            }
+            else if (original[cell.Normal] is var before && normals[cell.Normal] is var now && before != now &&
+                Nearest(cell, now.Months) is { } name && name != Nearest(cell, before.Months))
+                cell = Become(cell, name);
+
+            var months = normals[cell.Normal!].Months;
+            var over = "";
+            foreach (var (name, zone) in placed)
+            {
+                if (!zone.Covers(cell)) continue;
+                found.Add(name);
+                months = zone.Over(months, south);
+                if (zone.IsWhole)
+                {
+                    cell = Become(cell, name) with { Normal = Whole(name, zone, south) };
+                    over = "";
+                }
+                else over += $"+{name}";
+            }
+            if (over.Length == 0) return cell;
+            var id = $"{cell.CellId}{over}";
+            normals[id] = new(id, months);
+            return (Nearest(cell, months) is { } mixed ? Become(cell, mixed) : cell) with { Normal = id };
+        }
+
+        string Whole(string name, ClimateZone zone, bool south)
+        {
+            var id = $"zone:{name}{(south ? ":south" : "")}";
+            if (!normals.ContainsKey(id)) normals.Add(id, new(id, zone.Over([], south)));
+            return id;
+        }
+
+        string? Nearest(ClimateCell cell, ImmutableArray<MonthlyNormal> months) => all.Where(z => z.Value.IsWhole && z.Value.Fits(cell))
+            .OrderBy(z => z.Value.Distance(months, cell.LatitudeE6 < 0)).Select(z => z.Key).FirstOrDefault();
+
+        // A coast stays a coast: the sea evens out its days and nights.
+        ClimateCell Become(ClimateCell cell, string name) => cell with
+        {
+            Region = name, Monsoon = all[name].Monsoon ?? false,
+            Surface = cell.Surface is ThermalSurface.Coast or ThermalSurface.Ocean ? cell.Surface : all[name].Surface ?? cell.Surface,
+        };
     }
 
     /// <summary>Reads <c>normals.json</c>: for each ID twelve pairs of degrees Celsius and millimetres a month.</summary>
@@ -207,10 +280,8 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
         {
             if (months?.Length != 12 || months.Any(m => m is not [>= -100 and <= 60, >= 0 and <= 10_000]))
                 throw new InvalidDataException($"{file}: '{id}' must have 12 pairs of degrees Celsius (-100 to 60) and millimetres (0 to 10000).");
-            return [.. months.Select(m => new MonthlyNormal(Tenths(m[0]), Tenths(m[1])))];
+            return [.. months.Select(m => new MonthlyNormal(ClimateZone.Tenths(m[0]), ClimateZone.Tenths(m[1])))];
         }
-
-        static int Tenths(decimal value) => (int)Math.Round(value * 10, MidpointRounding.AwayFromZero);
     }
 
     /// <summary>Identifies the weather, whatever provinces are in it.</summary>
@@ -342,6 +413,7 @@ public sealed class EnvironmentMap
 {
     /// <summary>The normals are for twelve parts of this year: see <see cref="WeatherSim.YearPart"/>.</summary>
     public int YearDays { get; }
+    public IReadOnlyDictionary<string, ClimateZone>? ClimateZones { get; }
     public bool HasNormals { get; }
     public PlanetSettings? Planet { get; }
     /// <summary>The simulated weather, or null if the world does not offer it.</summary>
@@ -441,6 +513,7 @@ public sealed class EnvironmentMap
         Require(planetary || Planet == null, "planet requires profile version 2");
         Planet?.Validate(file);
         Crossings = profile.Crossings;
+        ClimateZones = profile.ClimateZones;
         WorldId = profile.WorldId;
         HasNormals = !profile.Normals.IsDefaultOrEmpty;
         Simulation = profile.Simulation ?? throw new InvalidDataException($"{file}: missing simulation settings.");

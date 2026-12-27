@@ -196,7 +196,8 @@ public sealed record GroundType(string Name, float Reflects, float SoilWater, fl
 
 public sealed record SeaWall(float Latitude, float West, float East);
 
-static class Outline
+/// <summary>Shapes given as points. They cannot cross the date line.</summary>
+public static class Outline
 {
     public static bool Contains((float Lat, float Lon)[] shore, float lat, float lon)
     {

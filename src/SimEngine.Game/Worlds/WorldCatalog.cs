@@ -87,7 +87,11 @@ public sealed record WorldAssetInfo
             Content.Universe.Universe.Lanes,
         }),
         ["climate"] = Hash([.. new[] { EnvironmentPath }.OfType<string>(), .. Content.NormalFiles, .. MaterialFiles, .. SimulatedWeather?.Paths ?? []],
-            SimulatedWeather is { } weather ? new { weather.Settings, weather.Geography } : null),
+            new
+            {
+                SimulatedWeather?.Settings, SimulatedWeather?.Geography,
+                Zones = Content.ClimateZones.Select(z => new { z.Key, Zone = z.Value with { Color = null } }),
+            }),
         ["events"] = Hash(EventFiles),
         ["map"] = Hash([MapPath, .. new[] { PhysicalLandPath }.OfType<string>()]),
         ["start"] = Hash([], new { Content.Rules, Content.Countries, Content.Owners, Content.Provinces }),
@@ -109,7 +113,7 @@ public sealed record WorldAssetInfo
     public EnvironmentProfile? ReadEnvironment()
     {
         if (EnvironmentPath == null) return null;
-        var profile = EnvironmentProfile.Read(EnvironmentPath).WithNormals(Content.NormalFiles).WithoutProvinces(Content.RemovedProvinces) with { WorldId = WorldId };
+        var profile = EnvironmentProfile.Read(EnvironmentPath).WithAverages(Content.NormalFiles, Content.ClimateZones, EnvironmentPath).WithoutProvinces(Content.RemovedProvinces) with { WorldId = WorldId };
         if (profile.Version != 2 || MaterialFiles.Count == 0) return profile;
         var materials = profile.Materials.IsDefault ? [] : profile.Materials;
         foreach (var path in MaterialFiles)

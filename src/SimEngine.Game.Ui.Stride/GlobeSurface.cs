@@ -46,7 +46,7 @@ internal static class GlobeSurface
         }
         // Draw the water beneath every v1 cell, then clip land colours to province polygons.
         var oceanTints = climate?.WeatherCells.Select(id =>
-            ClimateTint(climate.Cell(id).ClimateAt(false, climate.Region(id).Months.AsSpan()))).ToArray();
+            ClimateTint(climate.Cell(id).ClimateAt(false, climate.Region(id).Months.AsSpan()), climate.ClimateZones)).ToArray();
         for (var y = 0; y < Height; y++)
         {
             var polar = MathF.Abs(2f * y / Height - 1f);
@@ -70,7 +70,7 @@ internal static class GlobeSurface
         foreach (var (id, polygon) in index.Polygons)
         {
             var tint = climate != null && climate.ProvinceRegions.TryGetValue(uint.Parse(id, System.Globalization.CultureInfo.InvariantCulture), out var regionName)
-                ? ClimateTint(regionName) : (Color?)null;
+                ? ClimateTint(regionName, climate.ClimateZones) : (Color?)null;
             AddRing(polygon.Exterior);
             foreach (var hole in polygon.Holes)
             {
@@ -198,27 +198,8 @@ internal static class GlobeSurface
         return new Color(rgb[0], rgb[1], rgb[2]);
     }
 
-    internal static Color ClimateTint(string region) => region switch
-    {
-        "Polar ocean" => new(115, 168, 206),
-        "Temperate ocean" => new(33, 78, 143),
-        "Tropical ocean" => new(12, 125, 167),
-        "Monsoon ocean" => new(45, 66, 127),
-        "Ice cap" => new(237, 246, 255),
-        "Tundra" => new(173, 184, 209),
-        "Subarctic" => new(104, 145, 163),
-        "Continental" => new(158, 181, 124),
-        "Oceanic" => new(75, 165, 152),
-        "Mediterranean" => new(215, 183, 111),
-        "Humid subtropical" => new(131, 191, 91),
-        "Dry winter" => new(181, 198, 74),
-        "Desert" => new(227, 149, 80),
-        "Steppe" => new(226, 204, 135),
-        "Tropical savanna" => new(99, 151, 66),
-        "Tropical monsoon" => new(38, 146, 91),
-        "Tropical rainforest" => new(21, 100, 71),
-        _ => CustomTint(region),
-    };
+    internal static Color ClimateTint(string region, IReadOnlyDictionary<string, ClimateZone>? zones) =>
+        zones?.GetValueOrDefault(region)?.Color is { } color ? ParseColor(color) : CustomTint(region);
 
     private static Color CustomTint(string region)
     {

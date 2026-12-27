@@ -90,8 +90,7 @@ public sealed partial record WorldProject
             cells[i] = cells[i] with
             {
                 Normal = preset, Region = region,
-                Surface = region switch { "Desert" => ThermalSurface.Desert, "Tropical rainforest" => ThermalSurface.Forest,
-                    _ => ThermalSurface.Grassland },
+                Surface = profile.ClimateZones?.GetValueOrDefault(region)?.Surface ?? ThermalSurface.Grassland,
             };
         return SetScenario(scenario, Scenarios[scenario] with
         {

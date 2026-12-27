@@ -43,6 +43,7 @@ packs/earth/
   bodies/earth/provinces.json    population of each province
   bodies/earth/climate/cells.json                 weather grid, for both kinds of weather
   bodies/earth/climate/regional/normals.json      averages for twelve parts of the year
+  bodies/earth/climate/regional/climateZones.json  kinds of climate: temperature, rain, colour
   bodies/earth/climate/simulated/simulation.json  values of the simulated weather
   bodies/moon/body.json
   bodies/mars/body.json

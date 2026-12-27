@@ -29,6 +29,8 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
     public SimulatedWeatherFiles? SimulatedWeather { get; init; }
     /// <summary>Every <c>climate/regional/normals.json</c> of the home body, lowest pack first.</summary>
     public IReadOnlyList<string> NormalFiles { get; init; } = [];
+    /// <summary>From <c>climate/regional/climateZones.json</c>. Where the areas of two overlap, the last one wins.</summary>
+    public OrderedDictionary<string, ClimateZone> ClimateZones { get; init; } = [];
 
     private static readonly string[] KnownFiles = ["pack.json", "universe.json", "rules.json", "ownership.json", "materials.json"];
     private static readonly string[] KnownFolders = ["bodies", "countries", "events", "localization"];
@@ -137,6 +139,7 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
             new(listed.ToDictionary(p => p.Key, p => p.Value.Build(LayerJson.Default.ProvinceSpec))))
         {
             RemovedProvinces = removed,
+            ClimateZones = climates.GetValueOrDefault(home)?.BuildZones() ?? [],
             NormalFiles = climates.GetValueOrDefault(home)?.Normals ?? [],
             SimulatedWeather = !files.Bodies[home].SimulatedWeather ? null :
                 climates.TryGetValue(home, out var weather) ? weather.Build(files.Bodies[home]) : throw Invalid(bodies[home], "simulatedWeather", "needs a folder climate."),

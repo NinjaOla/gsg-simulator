@@ -6,18 +6,19 @@ namespace SimEngine.Game.Packs;
 /// <summary>The folder <c>climate</c> of one body, built up by several packs.</summary>
 internal sealed class ClimateLayers
 {
-    private const string CellsFile = "cells.json", NormalsFile = "normals.json", SimulationFile = "simulation.json", GeographyFile = "geography.json",
+    private const string CellsFile = "cells.json", NormalsFile = "normals.json", ZonesFile = "climateZones.json", SimulationFile = "simulation.json", GeographyFile = "geography.json",
         Regional = "regional", Simulated = "simulated";
     /// <summary>The files of each folder. The weather grid is for both kinds of weather.</summary>
     private static readonly Dictionary<string, string[]> Names = new()
     {
         [""] = [CellsFile],
-        [Regional] = [NormalsFile],
+        [Regional] = [NormalsFile, ZonesFile],
         [Simulated] = [SimulationFile, GeographyFile, .. SimulatedWeatherFiles.Names],
     };
 
     private readonly LayeredRecord _simulation = new();
     private readonly LayeredRecord _geography = new();
+    private readonly LayeredRecord _zones = new();
     private readonly SortedDictionary<string, string> _files = new(StringComparer.Ordinal);
     private readonly List<string> _normals = [];
     private string _folder = "";
@@ -47,10 +48,20 @@ internal sealed class ClimateLayers
                         ? $"{path}: belongs in {Path.Combine(folder, right)}." : $"{path}: not part of a climate. Files: {string.Join(", ", names)}.");
                 if (name == SimulationFile) _simulation.Merge(LayeredRecord.ReadObject(path), path);
                 else if (name == GeographyFile) _geography.Merge(LayeredRecord.ReadObject(path), path);
+                else if (name == ZonesFile) _zones.Merge(LayeredRecord.ReadObject(path), path);
                 else if (name == NormalsFile) _normals.Add(path);
                 else if (part == Simulated) _files[name] = path;
             }
         }
+    }
+
+    public OrderedDictionary<string, ClimateZone> BuildZones()
+    {
+        if (!_zones.IsSet) return [];
+        var zones = _zones.Build(LayerJson.Default.OrderedDictionaryStringClimateZone);
+        foreach (var (name, zone) in zones)
+            if (zone.Invalid() is var (field, problem)) throw PackContent.Invalid(_zones, $"{name}.{field}", problem);
+        return zones;
     }
 
     public SimulatedWeatherFiles Build(BodySpec body)

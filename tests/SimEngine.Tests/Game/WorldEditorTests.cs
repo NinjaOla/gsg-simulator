@@ -637,7 +637,7 @@ public sealed class WorldEditorTests : IDisposable
         var map = WorldCatalog.ValidateStagedPack(pack, reopened.Id).LoadEnvironment()!;
         Assert.True(map.Simulation.ClimateBaseline);
         Assert.False(map.Simulation.PhysicsFirst);
-        Assert.Equal("Desert", map.Cell(13).Normal);
+        Assert.Equal("Hot desert", map.Cell(13).Normal);
         Assert.Equal(85, map.Cell(13).RidgeBlockPercent);
         Assert.Equal(13u, Assert.Single(map.Stations));
         Assert.Equal(Assert.Single(dual.Crossings), Assert.Single(map.Crossings));

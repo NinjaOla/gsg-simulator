@@ -58,7 +58,9 @@ def classify(t, p, latitude):
     threshold = 20 * sum(t) / 12
     threshold += 280 if sum(summer) >= 0.7 * rain else 0 if sum(winter) >= 0.7 * rain else 140
     if rain < threshold:
-        return "Desert" if rain < threshold / 2 else "Steppe"
+        # Koeppen's line between hot and cold: 18 C over the whole year.
+        heat = "Hot" if sum(t) / 12 >= 18 else "Cold"
+        return f"{heat} desert" if rain < threshold / 2 else f"{heat} steppe"
     if cold >= 18:
         if min(p) >= 60:
             return "Tropical rainforest"
@@ -72,6 +74,23 @@ def classify(t, p, latitude):
     if min(winter) * 10 < max(summer):
         return "Dry winter"
     return "Humid subtropical" if hot >= 22 else "Oceanic"
+
+
+def write_zones(path, cells, normals):
+    """Sets the averages of each zone to the mean of its cells, seen from the northern half. Keeps the colours and other fields."""
+    zones = json.loads(path.read_text(encoding="utf8")) if path.exists() else {}
+    months = {n["id"]: n["months"] for n in normals}
+    by_zone = defaultdict(list)
+    for cell in cells:
+        by_zone[cell["region"]].append(cell)
+    for name, members in by_zone.items():
+        area = sum(c["areaM2"] for c in members)
+        for field, key in (("temperatureC", "temperatureC10"), ("rainMm", "precipitationMm10")):
+            zones.setdefault(name, {})[field] = [round(sum(
+                months[c["normal"]][(m + 6) % 12 if c["latitudeE6"] < 0 else m][key] * c["areaM2"] for c in members) / area / 10, 1) for m in range(12)]
+    with path.open("w", encoding="utf8", newline="\n") as file:
+        file.write("{\n" + ",\n".join(f"  {json.dumps(name)}: {{\n" + ",\n".join(
+            f"    {json.dumps(field)}: {json.dumps(value)}" for field, value in zone.items()) + "\n  }" for name, zone in zones.items()) + "\n}\n")
 
 
 def equal_area(points):
@@ -201,7 +220,7 @@ def build(directory, planetary_output=None, overrides=None):
         else:
             zone = classify(t, p, lat[row])
             coast = sum(link["areaM2"] for link in links) < area * 0.5
-            surface = "coast" if coast else "desert" if zone == "Desert" else (
+            surface = "coast" if coast else "desert" if zone.endswith("desert") else (
                 "forest" if zone in ("Tropical rainforest", "Tropical monsoon", "Subarctic") else "grassland")
             monsoon = zone in ("Tropical monsoon", "Dry winter")
             if not links:
@@ -263,6 +282,7 @@ def build(directory, planetary_output=None, overrides=None):
         tenths = lambda value: value / 10 if value % 10 else value // 10
         averages = output.parent / "regional/normals.json"
         averages.parent.mkdir(exist_ok=True)
+        write_zones(averages.with_name("climateZones.json"), cells.values(), normals)
         with averages.open("w", encoding="utf8", newline="\n") as file:
             file.write("{\n" + ",\n".join(f'  "{n["id"]}": ' + json.dumps(
                 [[tenths(m["temperatureC10"]), tenths(m["precipitationMm10"])] for m in n["months"]]) for n in profile.pop("normals")) + "\n}\n")

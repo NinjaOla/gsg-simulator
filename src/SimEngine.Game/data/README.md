@@ -145,6 +145,7 @@ simulated weather, and both use the grid:
 | --- | --- |
 | `cells.json` | Weather grid, or a planet with its own physics. A mod replaces it whole, by naming it in `climate` in `body.json` |
 | `regional/normals.json` | Average temperature and rain for the weather grid. A mod changes single ones by ID |
+| `regional/climateZones.json` | Kinds of climate, such as hot and cold desert: temperature, rain and colour. A mod changes single fields |
 | `simulated/simulation.json` | Values of the [simulated weather](../../../docs/world-weather-model.md). A mod changes single fields |
 | `simulated/geography.json` | Lakes, mountain ranges, ice sheets, ground types, and land too narrow for the grid. A mod changes single ones by name; `null` removes one |
 | `simulated/terrain.bin.gz` | Heights and land. Replaced whole, like the tables and `start.state` |
@@ -182,7 +183,37 @@ always with all twelve pairs:
 ```
 
 An ID that no cell uses is an error. A pack that names its own `climate` starts without the averages below it.
-A small grid can also keep them inside `cells.json`, as `normals`.
+A small grid can also keep them inside `cells.json`, as `normals`, and its zones as `climateZones`.
+
+**Climate zones.** `regional/climateZones.json` describes each kind of climate as a combination of temperature and rain:
+
+```json
+{
+  "Cold desert": {
+    "color": "#BD9480",
+    "surface": "desert",
+    "temperatureC": [-1, 1.5, 6.3, 12.2, 17.7, 22, 24.2, 22.7, 17.8, 11.3, 5, 0.5],
+    "rainMm": [9.9, 10, 12.3, 10.2, 8.9, 7.4, 7.7, 8, 6.8, 5.8, 7.7, 9.1],
+    "areas": [[[58, 6], [58, 18], [63, 18], [63, 6]]]
+  }
+}
+```
+
+A cell gets its averages in this order:
+
+1. In the `areas` of a zone, from the zone. This makes southern Norway and Sweden a cold desert.
+2. Its own in `normals.json`. All of Earth has these.
+3. The zone that its `region` in `cells.json` names. A new planet needs only a few zones and no `normals.json`.
+
+- The twelve values are for north of the equator. South of it they are shifted by half a year.
+- A zone with only `rainMm` keeps the temperature of the cells, and one with only `temperatureC` their rain. Where the areas
+  of two such zones overlap, both count. Otherwise the last zone in the list wins.
+- A cell whose averages a mod changes is named after the zone it is most like now. A dry Norway shows as cold desert.
+- `areas` are outlines of `[latitude, longitude]`, which cannot cross the date line. They are for land only, unless `surface` is `ocean`.
+- `surface` is `desert`, `grassland`, `forest` or `ocean`. Days are hottest and nights coldest in a desert. `"monsoon": true`
+  gives longer wet and dry spells.
+
+They do not change the simulated weather, where deserts come from its geography.
 
 **Year and calendar.** Both kinds of weather describe a climate with averages of twelve parts of the year. On
 Earth these are the months. With another `yearDays` they are twelfths of that year, and its first day is
