@@ -12,8 +12,9 @@ public sealed class SurfaceLayer : ICellLayer
     public string Name => "Surface heat and moisture";
     public Cadence Every => Cadence.Hourly;
 
-    public const float SoilCapacity = 200f;                                         // mm
     const float SkinHeat = 1.6e5f, SoilHeat = 3.0e6f, SoilConduction = 3.5f;        // J/m2K, J/m2K, W/m2K
+    /// <summary>Share of sunlight reflected by ground covered in plants.</summary>
+    const float Green = 0.35f - 0.20f;               // written so that ordinary soil gives exactly 0.20 less
     const float Dt = 3600, Sigma = Physics.StefanBoltzmann;
 
     public void Update(World w) => Run(new OnCpu(w));
@@ -37,17 +38,17 @@ public sealed class SurfaceLayer : ICellLayer
                 if (!w.TileIsLand(t)) { seaTiles++; continue; }
                 float dz = w.TileHeight[t] - w.Height[c];
                 float ta = air - 0.0065f * dz, p = ps * (1 - dz * 1.2e-4f), qa = MathF.Min(q, Physics.Qsat(ta, p));
-                float ts = w.SkinT[t], snow = w.SnowPack[t], green = w.Greenness[t];
+                float ts = w.SkinT[t], snow = w.SnowPack[t], green = w.Greenness[t], bare = w.TileReflects[t], room = w.TileSoilRoom[t], skinHeat = SkinHeat * w.TileHeatStorage[t];
 
                 float cover = snow / (snow + 12f);
                 float melting = Physics.Saturate((ts - 268f) / 5f);
                 float snowAlbedo = w.TileIsIceSheet(t) ? 0.81f - 0.12f * melting : Physics.Lerp(0.72f, 0.42f, green) - 0.12f * melting;
-                float albedo = Physics.Lerp(0.35f - 0.20f * green, snowAlbedo, cover);
+                float albedo = Physics.Lerp(bare - (bare - Green) * green, snowAlbedo, cover);
                 float cd = 0.0035f + MathF.Min(0.008f, w.Roughness[c] * 1.2e-5f);
                 float ch = 0.0032f * Stability(ta - ts, speed);
 
                 float qs = Physics.Qsat(ts, p), dqs = Physics.DqsatDt(ts, qs);
-                float wet = snow > 1 ? 1 : MathF.Min(1, w.SoilWater[t] / (0.45f * SoilCapacity));
+                float wet = snow > 1 ? 1 : MathF.Min(1, w.SoilWater[t] / (0.45f * room));
                 if (snow <= 1) wet /= 1 + LeafResistance * ch * speed;                       // plants and soil hold water back, s/m
                 if (qs < qa) wet = 1;                                                   // dew or frost
                 float latent = snow > 1 ? Physics.Ls : Physics.Lv;
@@ -56,22 +57,22 @@ public sealed class SurfaceLayer : ICellLayer
 
                 float net = sun * (1 - albedo) + sky - Sigma * ts * ts * ts * ts - gH * (ts - ta) - latent * gE * (qs - qa) - conduct * (ts - w.SoilT[t]);
                 float slope = 4 * Sigma * ts * ts * ts + gH + latent * gE * dqs + conduct;
-                float dT = net * Dt / (SkinHeat + slope * Dt);
+                float dT = net * Dt / (skinHeat + slope * Dt);
                 float tn = ts + dT;
                 float h = gH * (tn - ta), e = gE * (qs + dqs * dT - qa) * Dt;           // e in mm (kg/m2) this hour
                 float glow = Sigma * ts * ts * ts * (ts + 4 * dT);
-                w.SoilT[t] += conduct * (tn - w.SoilT[t]) * Dt / SoilHeat;
+                w.SoilT[t] += conduct * (tn - w.SoilT[t]) * Dt / (SoilHeat * w.TileHeatStorage[t]);
 
                 // Never evaporate more water than is there.
                 float store = snow > 1 ? snow : w.SoilWater[t];
-                if (e > store) { tn += (e - store) * latent / SkinHeat; e = store; }
+                if (e > store) { tn += (e - store) * latent / skinHeat; e = store; }
                 if (snow > 1) snow -= e; else w.SoilWater[t] -= e;
                 if (snow > 0 && tn > Physics.Freezing)
                 {
-                    float melt = MathF.Min(snow, SkinHeat * (tn - Physics.Freezing) / Physics.Lf);
-                    tn -= melt * Physics.Lf / SkinHeat; snow -= melt; w.SoilWater[t] += melt;
+                    float melt = MathF.Min(snow, skinHeat * (tn - Physics.Freezing) / Physics.Lf);
+                    tn -= melt * Physics.Lf / skinHeat; snow -= melt; w.SoilWater[t] += melt;
                 }
-                w.SoilWater[t] = MathF.Min(w.SoilWater[t], SoilCapacity);               // the rest runs off in rivers
+                w.SoilWater[t] = MathF.Min(w.SoilWater[t], room);               // the rest runs off in rivers
                 w.SnowPack[t] = MathF.Max(0, snow); w.SkinT[t] = tn;
                 w.TileAirT[t] = 0.55f * ta + 0.45f * tn;
 

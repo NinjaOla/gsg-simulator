@@ -41,6 +41,8 @@ public sealed class PlanetData
     public IReadOnlyList<Lake> Lakes { get; }
     public IReadOnlyList<MountainRange> Ranges { get; }
     public IReadOnlyList<IceSheet> IceSheets { get; }
+    /// <summary>Ground that is not ordinary soil. Where areas overlap, the last type counts.</summary>
+    public IReadOnlyList<GroundType> GroundTypes { get; }
     /// <summary>Points on land that is narrower than a cell but keeps two seas apart.</summary>
     public IReadOnlyList<(float Lat, float Lon)> LandBridges { get; }
     /// <summary>Lines from west to east that waves cannot cross, where land narrower than a subcell has holes in it.</summary>
@@ -51,7 +53,7 @@ public sealed class PlanetData
     public IReadOnlyList<Volcano> Volcanoes { get; }
 
     /// <param name="terrain">Gzip of height (int16), land (byte) and highest point (int16), each for all subcells from the south-west corner eastwards.</param>
-    /// <param name="geography">JSON with lakes, mountainRanges, iceSheets, landBridges and seaWalls, all optional.</param>
+    /// <param name="geography">JSON with lakes, mountainRanges, iceSheets, groundTypes, landBridges and seaWalls, all optional.</param>
     /// <param name="zones">Like <paramref name="plates"/> and <paramref name="volcanoes"/> a table with a heading, or null for a planet without any.</param>
     /// <exception cref="InvalidDataException">Something in the files is wrong.</exception>
     public PlanetData(Stream terrain, string geography, TextReader? zones = null, TextReader? plates = null, TextReader? volcanoes = null)
@@ -77,6 +79,11 @@ public sealed class PlanetData
             Ridge = [.. (m.Value.Ridge ?? []).Select(p => p is [var lat, var lon, var top] && OnGlobe(lat, lon) ? (lat, lon, top) : throw new InvalidDataException($"geography: the ridge of {m.Key} needs [latitude, longitude, height]."))],
         })];
         IceSheets = [.. Each(file.IceSheets).Select(i => new IceSheet(i.Key, i.Value.MinElevation, Points(i.Key, i.Value.Shore, 3)))];
+        GroundTypes = [.. Each(file.GroundTypes).Select(g => new GroundType(g.Key, g.Value.Reflects, g.Value.SoilWaterMm, g.Value.HeatStorage, g.Value.Plants, [.. (g.Value.Areas ?? []).Select(a => Points(g.Key, a, 3))]))];
+        foreach (var g in GroundTypes)
+            if (g.Reflects is not (>= 0.02f and <= 0.9f) || g.SoilWater is not (>= 1 and <= 500) || g.HeatStorage is not (>= 0.2f and <= 5))
+                throw new InvalidDataException($"geography: {g.Name} needs reflects 0.02 to 0.9, soilWaterMm 1 to 500 and heatStorage 0.2 to 5.");
+        if (GroundTypes.Count > 255) throw new InvalidDataException("geography: at most 255 groundTypes.");
         LandBridges = [.. Each(file.LandBridges).SelectMany(b => Points(b.Key, b.Value, 1))];
         SeaWalls = [.. Each(file.SeaWalls).Select(w => OnGlobe(w.Value.Latitude, w.Value.West) && OnGlobe(w.Value.Latitude, w.Value.East) && w.Value.West < w.Value.East && w.Value.East < 180 ? w.Value
             : throw new InvalidDataException($"geography: the sea wall {w.Key} needs a latitude, and a west that is less than its east."))];
@@ -134,18 +141,39 @@ public sealed class PlanetData
         public OrderedDictionary<string, LakeFile>? Lakes { get; init; }
         public OrderedDictionary<string, RangeFile>? MountainRanges { get; init; }
         public OrderedDictionary<string, IceFile>? IceSheets { get; init; }
+        public OrderedDictionary<string, GroundFile>? GroundTypes { get; init; }
         public OrderedDictionary<string, float[][]>? LandBridges { get; init; }
         public OrderedDictionary<string, SeaWall>? SeaWalls { get; init; }
     }
     sealed record LakeFile(float Surface, float Depth, float[][] Shore);
     sealed record RangeFile(float HalfWidthKm, float MinElevation, float[][] Spine) { public float[][]? Ridge { get; init; } }
     sealed record IceFile(float MinElevation, float[][] Shore);
+    sealed record GroundFile
+    {
+        public float Reflects { get; init; } = GroundType.Soil.Reflects;
+        public float SoilWaterMm { get; init; } = GroundType.Soil.SoilWater;
+        public float HeatStorage { get; init; } = GroundType.Soil.HeatStorage;
+        public bool Plants { get; init; } = GroundType.Soil.Plants;
+        public float[][][]? Areas { get; init; }
+    }
 }
 
 /// <summary>Permanent ice on all land above a height within an outline.</summary>
 public sealed record IceSheet(string Name, float MinElevation, (float Lat, float Lon)[] Shore)
 {
     public bool Covers(float lat, float lon, float height) => height > MinElevation && Outline.Contains(Shore, lat, lon);
+}
+
+/// <summary>What the ground is made of. Rain, snow and plants work on top of it.</summary>
+/// <param name="Reflects">Share of sunlight that dry, bare ground sends back.</param>
+/// <param name="SoilWater">Water it can hold, mm. The rest runs off.</param>
+/// <param name="HeatStorage">Heat needed to warm it, compared with ordinary soil. Little gives hot days and cold nights.</param>
+/// <param name="Plants">False = stays bare however much it rains.</param>
+/// <param name="Areas">Outlines of where it is.</param>
+public sealed record GroundType(string Name, float Reflects, float SoilWater, float HeatStorage, bool Plants, (float Lat, float Lon)[][] Areas)
+{
+    /// <summary>Everywhere else.</summary>
+    public static readonly GroundType Soil = new("Soil", 0.35f, 200, 1, true, []);
 }
 
 public sealed record SeaWall(float Latitude, float West, float East);

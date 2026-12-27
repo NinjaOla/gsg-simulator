@@ -12,7 +12,7 @@ public static class PlaceText
     public static string Position(float lat, float lon) => Invariant($"{MathF.Abs(lat):F0}° {(lat >= 0 ? "N" : "S")}, {MathF.Abs(lon):F0}° {(lon >= 0 ? "E" : "W")}");
 
     public static string Subtitle(this PlaceReport p) =>
-        Invariant($"{(p.Land ? "Land" : "Ocean")} cell {p.Index}{(p.Range is { } range ? ", " + range : "")}{(p.Land ? Invariant($", {p.Height:F0} m") : "")}");
+        Invariant($"{(p.Land ? "Land" : "Ocean")} cell {p.Index}{(p.Range is { } range ? ", " + range : "")}{(p.Ground is { } ground ? ", " + ground : "")}{(p.Land ? Invariant($", {p.Height:F0} m") : "")}");
 
     /// <summary>Name and value of everything worth knowing here now.</summary>
     public static List<(string Name, string Value)> Now(this PlaceReport p)

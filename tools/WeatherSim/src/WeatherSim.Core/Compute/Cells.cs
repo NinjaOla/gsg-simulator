@@ -34,8 +34,11 @@ public interface IWorld<F> where F : struct, IField
 
     // the ground, fixed unless mountains are switched
     F Height { get; } F Roughness { get; } F SeaFloor { get; } F LandFraction { get; } F WallEast { get; } F WallNorth { get; }
+    F TileReflects { get; } F TileSoilRoom { get; } F TileHeatStorage { get; }
     F TileHeight { get; } F ClimbFromWest { get; } F ClimbFromEast { get; } F ClimbFromSouth { get; } F ClimbFromNorth { get; }
     bool IsLand(int c); bool IsLake(int c); int TileStart(int c); bool TileIsLand(int t); bool TileIsIceSheet(int t);
+    /// <summary>False where the ground stays bare whatever the climate.</summary>
+    bool TileGrowsPlants(int t);
 
     /// <summary>Monthly averages: [12 x set + month], sets in the order of <see cref="Climate"/>: rain, wind east, wind north, air, pressure, sea.</summary>
     F Months { get; }
@@ -178,7 +181,8 @@ public readonly struct HostWorld(World w) : IWorld<HostField>
     public HostField ClimbFromWest => new(w.Terrain.ClimbFromWest); public HostField ClimbFromEast => new(w.Terrain.ClimbFromEast);
     public HostField ClimbFromSouth => new(w.Terrain.ClimbFromSouth); public HostField ClimbFromNorth => new(w.Terrain.ClimbFromNorth);
     public bool IsLand(int c) => w.Terrain.IsLand[c]; public bool IsLake(int c) => w.Terrain.IsLake[c]; public int TileStart(int c) => w.Terrain.TileStart[c];
-    public bool TileIsLand(int t) => w.Terrain.TileIsLand[t]; public bool TileIsIceSheet(int t) => w.Terrain.TileIsIceSheet[t];
+    public bool TileIsLand(int t) => w.Terrain.TileIsLand[t]; public bool TileIsIceSheet(int t) => w.Terrain.TileIsIceSheet[t]; public bool TileGrowsPlants(int t) => w.Terrain.GroundOf(t).Plants;
+    public HostField TileReflects => new(w.Terrain.TileReflects); public HostField TileSoilRoom => new(w.Terrain.TileSoilRoom); public HostField TileHeatStorage => new(w.Terrain.TileHeatStorage);
 
     public HostField Months => new(w.Climate.All); public HostField DaySums => new(w.DaySums); public HostField Pushes => new(w.Pushes); public HostField Still => new(w.Still); public HostField Diary => new(w.Diary);
     public HostField Work => new(w.Work); public HostField Coasts => new(w.Coasts); public HostField RowSums => new(w.RowSums); public HostField Totals => new(w.Totals);

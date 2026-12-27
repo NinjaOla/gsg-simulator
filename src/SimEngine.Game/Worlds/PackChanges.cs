@@ -36,7 +36,7 @@ internal static class PackChanges
             if (old.SimulatedWeather?.Settings != weather.Settings) lines.Add("simulated weather changed");
             if (old.SimulatedWeather?.Geography != weather.Geography ||
                 old.SimulatedWeather?.Paths.Except(old.SimulatedWeather.Starts.Values).SequenceEqual(weather.Paths.Except(weather.Starts.Values)) != true)
-                lines.Add("new terrain, lakes or volcanoes");
+                lines.Add("new terrain, ground, lakes or volcanoes");
             if (old.SimulatedWeather?.Starts.Values.SequenceEqual(weather.Starts.Values) != true) lines.Add("new starting weather");
         }
         if (before.MarinePath != after.MarinePath) lines.Add("new sea borders");

@@ -189,9 +189,21 @@ public sealed class World
                 GroundGlow[c] = Physics.StefanBoltzmann * MathF.Pow(seaLevelT, 4);
             }
         }
+        SettleGround();
         Layers.WarmSeaLayer.Start(this);
         FillHalo(Ps); FillHalo(ExnerS); FillHalo(SeaT); FillHalo(DeepT); FillHalo(SeaDepth);
         for (int k = 0; k < Levels; k++) { FillHalo(Theta[k]); FillHalo(Q[k]); }
+    }
+
+    /// <summary>Takes away plants and water that the ground cannot hold: a saved world may come from before a pack changed the ground.</summary>
+    internal void SettleGround()
+    {
+        for (int t = 0; t < Terrain.TileCount; t++)
+            if (Terrain.TileGround[t] != 0)
+            {
+                if (!Terrain.GroundOf(t).Plants) Greenness[t] = 0;
+                SoilWater[t] = MathF.Min(SoilWater[t], Terrain.TileSoilRoom[t]);
+            }
     }
 
     IEnumerable<float[]> SeaArrays() => [MixDepth, SeaGain, SunBelow, WindStir, .. SeaSlab];
@@ -256,6 +268,7 @@ public sealed class World
             var hiBytes = r.ReadBytes(a.Length); var loBytes = r.ReadBytes(a.Length); ushort prev = 0;
             for (int i = 0; i < a.Length; i++) { prev = (ushort)(prev + (hiBytes[i] << 8 | loBytes[i])); a[i] = lo + prev * scale; }
         }
+        SettleGround();
         if (version == 1) Layers.WarmSeaLayer.Start(this);
         Loads++; Clock.Now = now; Hurricanes.Clear(); Array.Clear(HurricaneCentre);
         Quakes.Clear(); Eruptions.Clear(); Tsunamis.Clear(); AshInAir = false;

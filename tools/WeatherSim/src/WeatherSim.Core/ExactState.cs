@@ -96,6 +96,7 @@ static class ExactState
             w.SumHours = from.ReadInt32(); w.WindSteps = from.ReadInt32(); w.DryAir = from.ReadDouble(); w.HurricanesBorn = from.ReadInt32(); w.HurricaneYear = from.ReadInt32();
             foreach (var a in Arrays(w)) Read(from, a);
 
+            w.SettleGround();
             w.Hurricanes.Clear(); w.Eruptions.Clear(); w.Quakes.Clear(); w.Tsunamis.Clear();
             for (int n = from.ReadInt32(); n > 0; n--)
             {

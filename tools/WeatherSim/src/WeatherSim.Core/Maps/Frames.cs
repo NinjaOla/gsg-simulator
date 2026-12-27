@@ -159,6 +159,8 @@ public sealed record PlaceReport
     public int Monsoon { get; init; }
     public float WindTurn { get; init; }
     public string? Range { get; init; }
+    /// <summary>The most common ground type here that is not ordinary soil.</summary>
+    public string? Ground { get; init; }
     public string? Zone { get; init; }
     public float Tsunami { get; init; }
     public double TsunamiHours { get; init; }
@@ -191,6 +193,7 @@ public sealed record PlaceReport
             CurrentE = w.SeaEast(f), CurrentN = w.SeaNorth(f),
             Monsoon = w.Climate.Monsoon[c], WindTurn = ClimateLayer.WindTurn(w.Climate, c),
             Range = Enumerable.Range(a, b - a).Select(t => w.Terrain.TileRange[t]).Where(r => r >= 0).Select(r => w.Terrain.Ranges[r].Name).FirstOrDefault(),
+            Ground = Enumerable.Range(a, b - a).Where(t => w.Terrain.TileGround[t] != 0).GroupBy(t => w.Terrain.GroundOf(t).Name).MaxBy(g => g.Count())?.Key,
             Zone = w.Options.Planet.ZoneAt(LatDeg(j), LonDeg(i))?.Name, Tsunami = w.TsunamiHeight[c], TsunamiHours = w.TsunamiArrives[c] - w.Clock.Hour, Ash = w.Ash[c],
             MonthlyRain = [.. months.Select(m => w.Climate.Rain[m][c])], MonthlyT = [.. months.Select(m => w.Climate.AirT[m][c] - 273.15f)],
             MonthlyWindE = [.. months.Select(m => w.Climate.WindE[m][c])], MonthlyWindN = [.. months.Select(m => w.Climate.WindN[m][c])],

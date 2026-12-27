@@ -292,7 +292,7 @@ public sealed class RainLayer : ICellLayer
             rain += w.TileRain[t]; snow += w.TileSnow[t];
             if (!w.TileIsLand(t)) continue;
             w.SnowPack[t] += w.TileSnow[t];
-            w.SoilWater[t] = MathF.Min(SurfaceLayer.SoilCapacity, w.SoilWater[t] + w.TileRain[t]);
+            w.SoilWater[t] = MathF.Min(w.TileSoilRoom[t], w.SoilWater[t] + w.TileRain[t]);
         }
         w.Rain[c] = rain / (b - a); w.Snow[c] = snow / (b - a);
     }

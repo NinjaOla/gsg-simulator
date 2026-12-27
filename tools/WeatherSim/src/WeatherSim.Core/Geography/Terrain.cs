@@ -22,6 +22,13 @@ public sealed class Terrain
     public readonly int TileCount;
     public readonly bool[] TileIsLand;
     public readonly bool[] TileIsIceSheet;
+    /// <summary>Number of its type in <see cref="PlanetData.GroundTypes"/> plus one, or 0 for ordinary soil.</summary>
+    public readonly byte[] TileGround;
+    /// <summary>The values of that type: sunlight reflected when bare, room for water in mm, and heat storage compared with soil.</summary>
+    public readonly float[] TileReflects, TileSoilRoom, TileHeatStorage;
+    readonly GroundType[] _types;
+    internal GroundType TypeOf(byte number) => _types[number];
+    public GroundType GroundOf(int tile) => _types[TileGround[tile]];
     public readonly float[] TileHeight;             // m above sea level, current
     /// <summary>Highest ground inside each tile, m. This is what the wind has to get over; <see cref="TileHeight"/> is the average.</summary>
     public readonly float[] TileRidge;
@@ -76,10 +83,11 @@ public sealed class Terrain
                 LandFraction[CellAt(lat, lon)] = MathF.Max(LandFraction[CellAt(lat, lon)], 0.55f);
 
         var tileLand = new List<bool>(); var tileH = new List<float>(); var tileRange = new List<short>();
-        var tileIce = new List<bool>(); var tileTop = new List<float>();
+        var tileIce = new List<bool>(); var tileTop = new List<float>(); var tileGround = new List<byte>();
         var rangeCells = new HashSet<int>[Ranges.Count];
         for (int r = 0; r < Ranges.Count; r++) rangeCells[r] = [];
         Span<short> range = stackalloc short[Sub * Sub];
+        _types = [GroundType.Soil, .. planet.GroundTypes]; var ground = GroundMap(planet);
 
         for (int j = 0; j < NY; j++)
             for (int i = 0; i < NX; i++)
@@ -113,14 +121,38 @@ public sealed class Terrain
                     tileTop.Add(top);
                     tileRange.Add(refine ? range[k] : (short)-1);
                     tileIce.Add(isLand && planet.IceSheets.Any(sheet => sheet.Covers(LatDeg(j), LonDeg(i), h)));
+                    // Cells are not split for the ground, or a pack that only adds a type would need new starting weather.
+                    tileGround.Add(!isLand ? (byte)0 : refine ? ground[s] : Commonest(ground, i, j));
                 }
             }
         TileStart[Cells] = TileCount = tileLand.Count;
-        TileIsLand = [.. tileLand]; _fullHeight = [.. tileH]; _fullRidge = [.. tileTop]; TileRange = [.. tileRange]; TileIsIceSheet = [.. tileIce];
+        TileIsLand = [.. tileLand]; _fullHeight = [.. tileH]; _fullRidge = [.. tileTop]; TileRange = [.. tileRange]; TileIsIceSheet = [.. tileIce]; TileGround = [.. tileGround];
+        TileReflects = [.. TileGround.Select(g => _types[g].Reflects)]; TileSoilRoom = [.. TileGround.Select(g => _types[g].SoilWater)]; TileHeatStorage = [.. TileGround.Select(g => _types[g].HeatStorage)];
         TileHeight = new float[TileCount]; TileRidge = new float[TileCount];
         ClimbFromWest = new float[TileCount]; ClimbFromEast = new float[TileCount]; ClimbFromSouth = new float[TileCount]; ClimbFromNorth = new float[TileCount];
         for (int r = 0; r < Ranges.Count; r++) Ranges[r].CellCount = rangeCells[r].Count;
         Rebuild();
+    }
+
+    static byte[] GroundMap(PlanetData planet)
+    {
+        var map = new byte[SX * SY];
+        for (int type = 0; type < planet.GroundTypes.Count; type++)
+            foreach (var area in planet.GroundTypes[type].Areas)
+            {
+                float south = area.Min(p => p.Lat), north = area.Max(p => p.Lat);
+                for (int s = 0; s < map.Length; s++) if (LatOf(s) >= south && LatOf(s) <= north && Outline.Contains(area, LatOf(s), LonOf(s))) map[s] = (byte)(type + 1);
+            }
+        return map;
+    }
+
+    static byte Commonest(byte[] ground, int i, int j)
+    {
+        Span<byte> here = stackalloc byte[Sub * Sub];
+        for (int k = 0; k < here.Length; k++) here[k] = ground[SubIndex(i, j, k)];
+        byte best = 0; int most = 0;
+        foreach (byte type in here) if (here.Count(type) > most) { best = type; most = here.Count(type); }
+        return best;
     }
 
     static int SubIndex(int i, int j, int k) => (j * Sub + k / Sub) * SX + i * Sub + k % Sub;

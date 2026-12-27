@@ -142,7 +142,7 @@ A body's climate is in the folder `climate/` beside `body.json`:
 | --- | --- |
 | `cells.json` | Weather grid with monthly averages, or a planet with its own physics. A mod replaces it whole, by naming it in `climate` in `body.json` |
 | `simulation.json` | Values of the [simulated weather](../../../docs/world-weather-model.md). A mod changes single fields |
-| `geography.json` | Lakes, mountain ranges, ice sheets, and land too narrow for the grid. A mod changes single ones by name; `null` removes one |
+| `geography.json` | Lakes, mountain ranges, ice sheets, ground types, and land too narrow for the grid. A mod changes single ones by name; `null` removes one |
 | `terrain.bin.gz` | Heights and land. Replaced whole, like the three tables |
 | `plates.csv`, `volcanoes.csv`, `quake-zones.csv` | Where the earth shakes and erupts. Optional |
 | `start/01.state` to `12.state` | Starting weather for the first day of a month. A game uses the nearest. A mod replaces all of them together |
@@ -184,7 +184,37 @@ that [WeatherSim's own viewer](../../../tools/WeatherSim/README.md) uses.
 - A mountain range has a `spine`, `halfWidthKm` and `minElevation`. It only names ground that is already high in the
   terrain, and can add a sharper `ridge`: `[latitude, longitude, height]`.
 - An ice sheet covers land above `minElevation` inside its `shore`.
+- A [ground type](#ground-types) says what the ground is made of.
 - `landBridges` and `seaWalls` keep seas apart where land is narrower than the grid, as in Panama.
+
+#### Ground types
+
+Without them all land is ordinary soil, and rain and temperature decide where plants grow. A mod can
+put other ground anywhere:
+
+```json
+{
+  "groundTypes": {
+    "Black lava": {
+      "reflects": 0.08, "soilWaterMm": 20, "plants": false,
+      "areas": [[[15, 5], [15, 25], [30, 25], [30, 5]]]
+    }
+  }
+}
+```
+
+| Field | Meaning | Ordinary soil | Allowed |
+| --- | --- | --- | --- |
+| `reflects` | Share of sunlight sent back when bare and dry | 0.35 | 0.02 to 0.9 |
+| `soilWaterMm` | Water it can hold. The rest runs off | 200 | 1 to 500 |
+| `heatStorage` | Less gives hotter days and colder nights | 1 | 0.2 to 5 |
+| `plants` | `false` keeps it bare | `true` | |
+| `areas` | Outlines of `[latitude, longitude]` | none | |
+
+- Leave out what is as in ordinary soil. Rain, snow and plants still work on top.
+- Where areas overlap, the last type wins. Types of a mod come after those of the packs below.
+- The old starting weather still fits. Plants and water that the new ground cannot hold are gone from the start.
+- Details are about 50 km on coasts and in mountains, and 200 km on flat land.
 
 `terrain.bin.gz` is a gzip of three grids of 768 × 376 squares, from 180° W at the south pole, row by row
 northwards: height in metres (int16), land from 0 to 255 (byte) and highest point (int16).

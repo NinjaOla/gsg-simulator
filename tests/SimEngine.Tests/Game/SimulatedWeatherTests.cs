@@ -154,6 +154,102 @@ public sealed class SimulatedWeatherTests
     }
 
     [Fact]
+    public void GroundTypesChangeTheWeatherAboveThem()
+    {
+        // Sahara and Congo forest. The last type wins where they overlap.
+        const string box = """ "plants":false,"areas":[[[15,5],[15,25],[30,25],[30,5]]] """;
+        var geographies = new[]
+        {
+            "{}",
+            "{\"groundTypes\":{\"Lava\":{\"reflects\":0.08," + box + "}}}",
+            "{\"groundTypes\":{\"Lava\":{\"reflects\":0.08," + box + "},\"Salt\":{\"reflects\":0.7," + box + "}}}",
+        };
+        var runs = new Simulation[3];
+        Parallel.For(0, 3, i => runs[i] = Run(geographies[i], 7));
+        var (normal, dark, bright) = (runs[0], runs[1], runs[2]);
+        var sahara = SphereGrid.CellAt(23, 15);
+        Assert.Equal(0.08f, dark.World.Albedo[sahara], 0.001f);
+        Assert.Equal(0.7f, bright.World.Albedo[sahara], 0.001f);
+        Assert.True(Warmth(dark) > Warmth(normal) + 0.5f && Warmth(normal) > Warmth(bright) + 0.5f);
+        Assert.Contains("Salt", PlaceReport.For(bright.World, 23, 15).Subtitle());
+
+        var rock = Run("""{"groundTypes":{"Rock":{"soilWaterMm":20,"plants":false,"heatStorage":2,"areas":[[[-8,14],[-8,28],[5,28],[5,14]]]}}}""", 1);
+        var tile = rock.World.Terrain.TileStart[SphereGrid.CellAt(-1, 22)];
+        Assert.True(normal.World.Greenness[tile] > 0.5f);
+        Assert.Equal(0, rock.World.Greenness[tile]);
+        Assert.InRange(rock.World.SoilWater[tile], 0, 20);
+        // The graphics card runs the same rules.
+        Assert.True(GpuCheck.Try(rock, "test", 2, out var note) is { Gap.Small: true }, note);
+
+        Assert.Contains("Mirror needs reflects", Assert.Throws<InvalidDataException>(() => Planet("""{"groundTypes":{"Mirror":{"reflects":1}}}""")).Message);
+
+        float Warmth(Simulation simulation)
+        {
+            var ground = simulation.World.Terrain;
+            var cells = Enumerable.Range(0, SphereGrid.Cells).Where(c => ground.IsLand[c] &&
+                SphereGrid.LatDeg(c / SphereGrid.NX) is > 17 and < 28 && SphereGrid.LonDeg(c % SphereGrid.NX) is > 7 and < 23);
+            return cells.Average(c => simulation.World.AirT[c]);
+        }
+
+        static Simulation Run(string geography, int days)
+        {
+            var files = Earth.SimulatedWeather!;
+            // The shipped starting weather still fits.
+            var simulation = new Simulation(files.Settings.Options(Planet(geography), 1, Start.UtcDateTime));
+            simulation.World.Load(files.Starts[7]);
+            simulation.World.SetDate(Start.UtcDateTime);
+            simulation.RunDays(days);
+            return simulation;
+        }
+
+        static PlanetData Planet(string ground)
+        {
+            var folder = Path.GetDirectoryName(Path.GetDirectoryName(Earth.SimulatedWeather!.Starts[7]))!;
+            var geography = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(folder, "geography.json")))!.AsObject();
+            foreach (var (name, value) in System.Text.Json.Nodes.JsonNode.Parse(ground)!.AsObject()) geography[name] = value!.DeepClone();
+            using var terrain = File.OpenRead(Path.Combine(folder, "terrain.bin.gz"));
+            return new PlanetData(terrain, geography.ToJsonString());
+        }
+    }
+
+    [Fact]
+    public void AModCanAddThinGround_WhichIsNotAlwaysInDrought()
+    {
+        var root = Directory.CreateTempSubdirectory("ground-").FullName;
+        try
+        {
+            CopyPacks(Path.Combine(AppContext.BaseDirectory, "Worlds", "packs"), Path.Combine(root, "packs"));
+            var climate = Directory.CreateDirectory(Path.Combine(root, "mods", "rock", "bodies", "earth", "climate")).FullName;
+            File.WriteAllText(Path.Combine(root, "mods", "rock", "pack.json"), """{"id":"rock","version":"1.0","targets":["earth"]}""");
+            File.WriteAllText(Path.Combine(climate, "geography.json"),
+                """{"groundTypes":{"Rock":{"soilWaterMm":20,"areas":[[[-8,14],[-8,28],[5,28],[5,14]]]}}}""");
+            var catalog = new GameCatalog(root);
+            var game = catalog.Find("earth", ["rock"])!;
+            Assert.NotEqual(WorldCatalog.ComputeContentHash(catalog.Find("earth")!), WorldCatalog.ComputeContentHash(game));
+
+            var map = game.LoadEnvironment()!;
+            var date = new DateOnly(2024, 7, 1);
+            using var live = new LiveWeather();
+            live.Start(map, date, 42);
+            var weather = new SimulatedWeatherEngine(map.Bodies[0], date, live);
+            weather.Step();
+            // Rain fills 20 mm soon. Measured against 200 mm it would never count as more than a tenth full.
+            var fullest = 0;
+            for (var i = 0; i < map.Bodies[0].Cells.Length; i++)
+                if (map.Bodies[0].Cells[i] is { LatitudeE6: > -6_000_000 and < 3_000_000, LongitudeE6: > 16_000_000 and < 26_000_000 }) fullest = Math.Max(fullest, weather.Today[i].SoilMm10);
+            Assert.InRange(fullest, 1000, 1500);
+        }
+        finally { Directory.Delete(root, true); }
+
+        static void CopyPacks(string from, string to)
+        {
+            Directory.CreateDirectory(to);
+            foreach (var file in Directory.EnumerateFiles(from)) File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
+            foreach (var folder in Directory.EnumerateDirectories(from)) CopyPacks(folder, Path.Combine(to, Path.GetFileName(folder)));
+        }
+    }
+
+    [Fact]
     public void DaysFollowTheClock_AndTheSeedChangesTheWeather()
     {
         var engine = Create();

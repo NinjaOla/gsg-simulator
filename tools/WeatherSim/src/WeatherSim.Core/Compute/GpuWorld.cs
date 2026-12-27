@@ -40,7 +40,7 @@ public readonly struct GpuWorld(ArrayView<float> all) : IWorld<GpuField>
     // --- places after the planes ---
     /// <summary>Room for one number per subcell.</summary>
     internal const int TilePlane = Cells * Sub * Sub;
-    internal const int SkinTAt = Planes * S, SoilTAt = Planes * S + 1 * TilePlane, SoilWaterAt = Planes * S + 2 * TilePlane, SnowPackAt = Planes * S + 3 * TilePlane, GreennessAt = Planes * S + 4 * TilePlane, TileAirTAt = Planes * S + 5 * TilePlane, TileRainAt = Planes * S + 6 * TilePlane, TileSnowAt = Planes * S + 7 * TilePlane, TileHeightAt = Planes * S + 8 * TilePlane, ClimbFromWestAt = Planes * S + 9 * TilePlane, ClimbFromEastAt = Planes * S + 10 * TilePlane, ClimbFromSouthAt = Planes * S + 11 * TilePlane, ClimbFromNorthAt = Planes * S + 12 * TilePlane, TileIsLandAt = Planes * S + 13 * TilePlane, TileIsIceSheetAt = Planes * S + 14 * TilePlane, Tables = Planes * S + 15 * TilePlane;
+    internal const int SkinTAt = Planes * S, SoilTAt = Planes * S + 1 * TilePlane, SoilWaterAt = Planes * S + 2 * TilePlane, SnowPackAt = Planes * S + 3 * TilePlane, GreennessAt = Planes * S + 4 * TilePlane, TileAirTAt = Planes * S + 5 * TilePlane, TileRainAt = Planes * S + 6 * TilePlane, TileSnowAt = Planes * S + 7 * TilePlane, TileHeightAt = Planes * S + 8 * TilePlane, ClimbFromWestAt = Planes * S + 9 * TilePlane, ClimbFromEastAt = Planes * S + 10 * TilePlane, ClimbFromSouthAt = Planes * S + 11 * TilePlane, ClimbFromNorthAt = Planes * S + 12 * TilePlane, TileIsLandAt = Planes * S + 13 * TilePlane, TileIsIceSheetAt = Planes * S + 14 * TilePlane, TileReflectsAt = Planes * S + 15 * TilePlane, TileSoilRoomAt = Planes * S + 16 * TilePlane, TileHeatStorageAt = Planes * S + 17 * TilePlane, TileGrowsPlantsAt = Planes * S + 18 * TilePlane, Tables = Planes * S + 19 * TilePlane;
     internal const int LatAt = Tables, DxAt = LatAt + Row0, DxFaceAt = DxAt + Row0, SinFaceAt = DxFaceAt + Row0, AreaAt = SinFaceAt + Row0, SeaTurnAt = AreaAt + Row0;
     internal const int LevelsAt = SeaTurnAt + 2 * Row0, SlabEdgeAt = LevelsAt + 4 * (N + 1), TotalsAt = SlabEdgeAt + Column.Slabs + 1, RowSumsAt = TotalsAt + Total.Count, BitesAt = RowSumsAt + 4 * NY;
     /// <summary>Weights of the polar filters: per row, the cell itself and then each distance up to half way around. Zero first = row not filtered.</summary>
@@ -66,7 +66,8 @@ public readonly struct GpuWorld(ArrayView<float> all) : IWorld<GpuField>
     public GpuField RowSums => new(_all, RowSumsAt, NY); public GpuField Totals => new(_all, TotalsAt, 1);
 
     public bool IsLand(int c) => _all[IsLandAt * S + c] != 0; public bool IsLake(int c) => _all[IsLakeAt * S + c] != 0; public int TileStart(int c) => (int)_all[TileStartAt * S + c];
-    public bool TileIsLand(int t) => _all[TileIsLandAt + t] != 0; public bool TileIsIceSheet(int t) => _all[TileIsIceSheetAt + t] != 0;
+    public bool TileIsLand(int t) => _all[TileIsLandAt + t] != 0; public bool TileIsIceSheet(int t) => _all[TileIsIceSheetAt + t] != 0; public bool TileGrowsPlants(int t) => _all[TileGrowsPlantsAt + t] != 0;
+    public GpuField TileReflects => Tile(TileReflectsAt); public GpuField TileSoilRoom => Tile(TileSoilRoomAt); public GpuField TileHeatStorage => Tile(TileHeatStorageAt);
     public float Lat(int j) => _all[LatAt + j]; public float Dx(int j) => _all[DxAt + j]; public float DxFace(int j) => _all[DxFaceAt + j]; public float SinFace(int j) => _all[SinFaceAt + j];
     public float Area(int j) => _all[AreaAt + j]; public float SeaTurn(int j) => _all[SeaTurnAt + j]; public float SeaTurnFace(int j) => _all[SeaTurnAt + Row0 + j];
     public float Thick(int k) => _all[LevelsAt + k]; public float Mid(int k) => _all[LevelsAt + (N + 1) + k]; public float ExnerK(int k) => _all[LevelsAt + 2 * (N + 1) + k]; public float Edge(int k) => _all[LevelsAt + 3 * (N + 1) + k];
@@ -113,6 +114,8 @@ public readonly struct GpuWorld(ArrayView<float> all) : IWorld<GpuField>
         yield return (g.TileHeight, TileHeightAt); yield return (g.ClimbFromWest, ClimbFromWestAt); yield return (g.ClimbFromEast, ClimbFromEastAt); yield return (g.ClimbFromSouth, ClimbFromSouthAt); yield return (g.ClimbFromNorth, ClimbFromNorthAt);
         yield return (Bits(g.IsLand), IsLandAt * S); yield return (Bits(g.IsLake), IsLakeAt * S); yield return (Array.ConvertAll(g.TileStart, x => (float)x), TileStartAt * S);
         yield return (Bits(g.TileIsLand), TileIsLandAt); yield return (Bits(g.TileIsIceSheet), TileIsIceSheetAt);
+        yield return (g.TileReflects, TileReflectsAt); yield return (g.TileSoilRoom, TileSoilRoomAt); yield return (g.TileHeatStorage, TileHeatStorageAt);
+        yield return (Array.ConvertAll(g.TileGround, x => w.Terrain.TypeOf(x).Plants ? 1f : 0f), TileGrowsPlantsAt);
     }
     internal static IEnumerable<(float[] Array, int At)> Sea(World w)
     {

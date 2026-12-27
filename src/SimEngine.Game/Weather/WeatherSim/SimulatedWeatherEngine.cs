@@ -6,8 +6,11 @@ namespace SimEngine.Game.Weather;
 /// </summary>
 internal sealed class SimulatedWeatherEngine(BodyMap body, DateOnly start, LiveWeather live) : IWeatherEngine
 {
-    /// <summary>The simulated ground holds 200 mm and the regional model 150, on which the drought limit is based.</summary>
-    private const float SoilScale = 150f / WeatherSim.Layers.SurfaceLayer.SoilCapacity;
+    /// <summary>
+    /// Full ground in the regional model, mm, on which the drought limit is based. Simulated ground holds 200, or what its
+    /// type sets, and is scaled to this: thin soil is dry when it is nearly empty, not always.
+    /// </summary>
+    private const float FullSoil = 150;
 
     private readonly WeatherDay[] _today = new WeatherDay[body.Cells.Length];
     private readonly WeatherObservation[] _observations = new WeatherObservation[body.Cells.Length];
@@ -28,7 +31,7 @@ internal sealed class SimulatedWeatherEngine(BodyMap body, DateOnly start, LiveW
         for (var i = 0; i < _today.Length; i++)
         {
             var region = body.Regions[i];
-            var (temperature, normal, rain, snow, pack, soil, evaporation, hurricane) = day[i];
+            var (temperature, normal, rain, snow, pack, soil, soilRoom, evaporation, hurricane) = day[i];
             var prior = _today[i];
             var anomaly = Tenths(temperature - normal);
             _observations[i] = new(Tenths(normal), 0, 0, 0, 0);
@@ -41,10 +44,11 @@ internal sealed class SimulatedWeatherEngine(BodyMap body, DateOnly start, LiveW
             var limit = region.Monsoon ? 20 : 50;
             var extreme = anomaly >= limit ? Math.Max(0, prior.ExtremeDays) + 1 :
                 anomaly <= -limit ? Math.Min(0, prior.ExtremeDays) - 1 : 0;
-            var ground = Tenths(soil * SoilScale);
+            var scale = FullSoil / soilRoom;
+            var ground = Tenths(soil * scale);
             // Only full ground lets water run off. What it was is what came in and did not stay.
             var runoff = _settled && ground >= 1350
-                ? Tenths(rain + snow - evaporation) + prior.SnowpackMm10 - Tenths(pack) + (int)(prior.SoilMm10 / SoilScale) - Tenths(soil)
+                ? Tenths(rain + snow - evaporation) + prior.SnowpackMm10 - Tenths(pack) + (int)(prior.SoilMm10 / scale) - Tenths(soil)
                 : 0;
             _today[i] = new(Tenths(temperature), anomaly, Tenths(rain), Tenths(snow), Tenths(pack), ground, Math.Max(0, runoff),
                 Math.Max(0, Tenths(evaporation)), ground < 300 ? prior.DrySoilDays + 1 : 0, extreme, hurricane);

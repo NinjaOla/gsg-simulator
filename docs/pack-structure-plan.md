@@ -292,13 +292,14 @@ comes from the pack, in `bodies/<body>/climate/`. No mods with code.
 2. **Effects:** the `layers` that `cells.json` already has for the other models, such as soot or rising
    CO2, also act on the simulated weather. Today it refuses them.
 3. **The planet itself:**
-   - Built: terrain, lakes, mountain ranges, ice sheets, narrow straits, plate edges, volcanoes, quake zones
+   - Built: terrain, lakes, mountain ranges, ice sheets, narrow straits, custom ground types, plate edges, volcanoes, quake zones
      and starting weather are files in `climate/`.
    - Left: radius, gravity, length of day and orbit are still Earth's in the code.
 4. **Starting weather for modders**, either way:
    - Set start values in the editor: temperature, ice, snow and soil water. Quick, and the weather settles in the game.
    - Built: simulate some years with [StartWeather.cs](../tools/StartWeather.cs) and save the result.
 5. **Remove the engine in `Weather/Physics`** when Divide and the editor use the simulated weather.
+   The editor then paints the ground types above instead of `materials.json`.
 
 **Done when** a pack can describe another planet with its own terrain and starting
 weather, without a change to the code, and Earth's weather is the same as before.

@@ -65,7 +65,7 @@ public sealed class VegetationLayer : ICellLayer
             float goal = Physics.Saturate(rain / (20 * MathF.Max(0, warmth - Physics.Freezing) + 280));
             goal *= Physics.Saturate(summer / 10);                                    // tundra and high plateaus stay nearly bare: Koppen's 10 C tree line
             for (int t = w.TileStart(c); t < w.TileStart(c + 1); t++)
-                if (w.TileIsLand(t)) w.Greenness[t] += ((w.TileIsIceSheet(t) ? 0 : goal) - w.Greenness[t]) * now.A;
+                if (w.TileIsLand(t)) w.Greenness[t] += ((w.TileIsIceSheet(t) || !w.TileGrowsPlants(t) ? 0 : goal) - w.Greenness[t]) * now.A;
         }
     }
 }

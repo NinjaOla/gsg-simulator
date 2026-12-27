@@ -10,7 +10,7 @@ namespace SimEngine.Game.Weather;
 
 /// <summary>What the simulated weather did in one grid cell of the game during one day. Millimetres and Celsius.</summary>
 internal readonly record struct SimulatedDay(float Temperature, float Normal, float Rain, float Snow, float Snowpack,
-    float Soil, float Evaporation, bool Hurricane);
+    float Soil, float SoilRoom, float Evaporation, bool Hurricane);
 
 /// <summary>
 /// The optional simulated weather of Earth: a running <see cref="Simulation"/> of air, sea and land, one hour per hour of
@@ -274,7 +274,7 @@ public sealed class LiveWeather : IDisposable
         var result = new SimulatedDay[_tiles.Length];
         Parallel.For(0, result.Length, i =>
         {
-            float air = 0, rain = 0, snow = 0, pack = 0, soil = 0, departure = 0, evaporation = 0;
+            float air = 0, rain = 0, snow = 0, pack = 0, soil = 0, room = 0, departure = 0, evaporation = 0;
             var tiles = _tiles[i];
             foreach (var tile in tiles)
             {
@@ -284,12 +284,13 @@ public sealed class LiveWeather : IDisposable
                 snow += _today.Snow[tile];
                 pack += world.SnowPack[tile];
                 soil += world.SoilWater[tile];
+                room += world.Terrain.TileSoilRoom[tile];
                 departure += _today.CellAir[cell] / hours -
                     (_normals[month][cell] * (1 - part) + _normals[other][cell] * part);
                 evaporation += _today.Evaporation[cell];
             }
             float n = tiles.Length, temperature = air / n - Physics.Freezing;
-            result[i] = new(temperature, temperature - departure / n, rain / n, snow / n, pack / n, soil / n, evaporation / n,
+            result[i] = new(temperature, temperature - departure / n, rain / n, snow / n, pack / n, soil / n, room / n, evaporation / n,
                 _today.Hurricane[i]);
         });
         return result;

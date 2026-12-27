@@ -13,7 +13,7 @@ static class DeepCopy
 {
     static readonly MethodInfo Shallow = typeof(object).GetMethod("MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic)!;
     /// <summary>These never change, so original and copy can share them. Layers also compare options by identity.</summary>
-    static bool Shared(Type t) => t == typeof(string) || t == typeof(SimOptions) || t == typeof(PlanetData) || t == typeof(QuakeZone) || t == typeof(PlateEdge) || t == typeof(Volcano) || typeof(MemberInfo).IsAssignableFrom(t);
+    static bool Shared(Type t) => t == typeof(string) || t == typeof(SimOptions) || t == typeof(PlanetData) || t == typeof(GroundType) || t == typeof(QuakeZone) || t == typeof(PlateEdge) || t == typeof(Volcano) || typeof(MemberInfo).IsAssignableFrom(t);
 
     public static T Of<T>(T original) where T : class => (T)Copy(original, new(ReferenceEqualityComparer.Instance))!;
 
