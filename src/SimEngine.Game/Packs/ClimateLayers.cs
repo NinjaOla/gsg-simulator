@@ -6,28 +6,51 @@ namespace SimEngine.Game.Packs;
 /// <summary>The folder <c>climate</c> of one body, built up by several packs.</summary>
 internal sealed class ClimateLayers
 {
-    private const string CellsFile = "cells.json", SimulationFile = "simulation.json", GeographyFile = "geography.json";
-    private static readonly string[] Names = [CellsFile, SimulationFile, GeographyFile, .. SimulatedWeatherFiles.Names];
+    private const string CellsFile = "cells.json", NormalsFile = "normals.json", SimulationFile = "simulation.json", GeographyFile = "geography.json",
+        Regional = "regional", Simulated = "simulated";
+    /// <summary>The files of each folder. The weather grid is for both kinds of weather.</summary>
+    private static readonly Dictionary<string, string[]> Names = new()
+    {
+        [""] = [CellsFile],
+        [Regional] = [NormalsFile],
+        [Simulated] = [SimulationFile, GeographyFile, .. SimulatedWeatherFiles.Names],
+    };
 
     private readonly LayeredRecord _simulation = new();
     private readonly LayeredRecord _geography = new();
     private readonly SortedDictionary<string, string> _files = new(StringComparer.Ordinal);
+    private readonly List<string> _normals = [];
     private string _folder = "";
+
+    /// <summary>Averages for the weather grid, lowest pack first.</summary>
+    public IReadOnlyList<string> Normals => _normals;
+
+    /// <summary>A pack brings its own weather grid. The averages of the packs below were for another one.</summary>
+    public void ReplaceGrid() => _normals.Clear();
 
     public void Merge(string folder)
     {
         _folder = folder;
-        foreach (var path in Directory.EnumerateFiles(folder).Order(StringComparer.Ordinal))
+        foreach (var other in PackFiles.Directories(folder).Where(d => !Names.ContainsKey(Path.GetFileName(d)) && !PackFiles.IsEmpty(d)))
+            throw new InvalidDataException($"{other}: not part of a climate. Folders: {Regional}, {Simulated}.");
+        foreach (var (part, names) in Names)
         {
-            var name = Path.GetFileName(path);
-            if (name == SimulationFile) _simulation.Merge(LayeredRecord.ReadObject(path), path);
-            else if (name == GeographyFile) _geography.Merge(LayeredRecord.ReadObject(path), path);
-            else if (SimulatedWeatherFiles.Names.Contains(name)) _files[name] = path;
-            else if (!Names.Contains(name))
-                throw new InvalidDataException($"{path}: not part of a climate. Files: {string.Join(", ", Names)}.");
+            var place = Path.Combine(folder, part);
+            if (!Directory.Exists(place)) continue;
+            if (part.Length > 0 && PackFiles.Directories(place).FirstOrDefault(d => !PackFiles.IsEmpty(d)) is { } deeper)
+                throw new InvalidDataException($"{deeper}: {part} has no folders.");
+            foreach (var path in Directory.EnumerateFiles(place).Order(StringComparer.Ordinal))
+            {
+                var name = Path.GetFileName(path);
+                if (!names.Contains(name))
+                    throw new InvalidDataException(Names.FirstOrDefault(n => n.Value.Contains(name)) is { Key: { } right }
+                        ? $"{path}: belongs in {Path.Combine(folder, right)}." : $"{path}: not part of a climate. Files: {string.Join(", ", names)}.");
+                if (name == SimulationFile) _simulation.Merge(LayeredRecord.ReadObject(path), path);
+                else if (name == GeographyFile) _geography.Merge(LayeredRecord.ReadObject(path), path);
+                else if (name == NormalsFile) _normals.Add(path);
+                else if (part == Simulated) _files[name] = path;
+            }
         }
-        foreach (var other in PackFiles.Directories(folder).Where(d => !PackFiles.IsEmpty(d)))
-            throw new InvalidDataException($"{other}: a climate has no folders.");
     }
 
     public SimulatedWeatherFiles Build(BodySpec body)
@@ -40,5 +63,5 @@ internal sealed class ClimateLayers
         return new SimulatedWeatherFiles(settings, _geography.ToJson(), _files) { RadiusKm = body.RadiusKm, YearDays = body.YearDays };
     }
 
-    private InvalidDataException Missing(string name) => new($"{_folder}: simulatedWeather in body.json needs {name}.");
+    private InvalidDataException Missing(string name) => new($"{Path.Combine(_folder, Simulated)}: simulatedWeather in body.json needs {name}.");
 }

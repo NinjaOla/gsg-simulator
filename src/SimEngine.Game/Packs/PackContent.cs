@@ -27,6 +27,8 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
 
     /// <summary>The simulated weather of the home body, or null if it is not offered.</summary>
     public SimulatedWeatherFiles? SimulatedWeather { get; init; }
+    /// <summary>Every <c>climate/regional/normals.json</c> of the home body, lowest pack first.</summary>
+    public IReadOnlyList<string> NormalFiles { get; init; } = [];
 
     private static readonly string[] KnownFiles = ["pack.json", "universe.json", "rules.json", "ownership.json", "materials.json"];
     private static readonly string[] KnownFolders = ["bodies", "countries", "events", "localization"];
@@ -90,10 +92,11 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
                 if (File.Exists(file)) Merge(bodies, Path.GetFileName(folder), file);
                 else if (!File.Exists(list) && !hasClimate || !bodies.ContainsKey(Path.GetFileName(folder)))
                     throw new InvalidDataException($"{folder}: body.json is missing.");
+                climates.TryGetValue(Path.GetFileName(folder), out var layers);
+                if (File.Exists(file) && LayeredRecord.ReadObject(file).ContainsKey("climate")) layers?.ReplaceGrid();
                 if (hasClimate)
                 {
-                    if (!climates.TryGetValue(Path.GetFileName(folder), out var layers))
-                        climates.Add(Path.GetFileName(folder), layers = new ClimateLayers());
+                    if (layers == null) climates.Add(Path.GetFileName(folder), layers = new ClimateLayers());
                     layers.Merge(climate);
                 }
                 if (File.Exists(list)) MergeProvinces(Path.GetFileName(folder), list, pack.Id);
@@ -134,6 +137,7 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
             new(listed.ToDictionary(p => p.Key, p => p.Value.Build(LayerJson.Default.ProvinceSpec))))
         {
             RemovedProvinces = removed,
+            NormalFiles = climates.GetValueOrDefault(home)?.Normals ?? [],
             SimulatedWeather = !files.Bodies[home].SimulatedWeather ? null :
                 climates.TryGetValue(home, out var weather) ? weather.Build(files.Bodies[home]) : throw Invalid(bodies[home], "simulatedWeather", "needs a folder climate."),
         };

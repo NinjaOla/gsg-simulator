@@ -31,6 +31,8 @@ internal static class PackChanges
         Records("lane", "lanes", Json(old.Universe.Universe.Lanes!, l => l.ToString()), Json(now.Universe.Universe.Lanes!, l => l.ToString()));
         if (before.MapPath != after.MapPath || before.PhysicalLandPath != after.PhysicalLandPath) lines.Add("new map");
         if (before.EnvironmentPath != after.EnvironmentPath) lines.Add(after.EnvironmentPath == null ? "climate removed" : "new climate");
+        Count(now.NormalFiles.Except(old.NormalFiles).SelectMany(f => EnvironmentProfile.ReadNormals(f).Select(n => n.Id)).Distinct().Count(),
+            "climate average", "climate averages", "changed");
         if (now.SimulatedWeather is { } weather)
         {
             if (old.SimulatedWeather?.Settings != weather.Settings) lines.Add("simulated weather changed");

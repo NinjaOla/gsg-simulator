@@ -13,7 +13,7 @@ Usage: python build_quake_data.py inputs-folder
 import csv, gzip, json, os, sys
 from collections import Counter, defaultdict
 
-IN, OUT = sys.argv[1], os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../src/SimEngine.Game/data/packs/earth/bodies/earth/climate")
+IN, OUT = sys.argv[1], os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../src/SimEngine.Game/data/packs/earth/bodies/earth/climate/simulated")
 rows = lambda path: list(csv.DictReader(open(path, encoding="utf-8")))
 zones = [(z["Name"], [float(z[k]) for k in ("South", "North", "West", "East")]) for z in rows(f"{OUT}/quake-zones.csv")]
 

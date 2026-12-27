@@ -258,6 +258,14 @@ def build(directory, planetary_output=None, overrides=None):
             if setting in previous:
                 profile[setting] = previous[setting]
     profile["crossings"] = terrain_crossings(directory, cells, profile.get("crossings", []), planetary)
+    if not planetary:
+        # The game keeps the averages in a file of their own, in degrees and millimetres, so that mods can change single ones.
+        tenths = lambda value: value / 10 if value % 10 else value // 10
+        averages = output.parent / "regional/normals.json"
+        averages.parent.mkdir(exist_ok=True)
+        with averages.open("w", encoding="utf8", newline="\n") as file:
+            file.write("{\n" + ",\n".join(f'  "{n["id"]}": ' + json.dumps(
+                [[tenths(m["temperatureC10"]), tenths(m["precipitationMm10"])] for m in n["months"]]) for n in profile.pop("normals")) + "\n}\n")
     with output.open("w", encoding="utf8", newline="\n") as file:
         # One line per spatial record keeps regenerated diffs local.
         encoder = json.JSONEncoder(separators=(",", ":"))

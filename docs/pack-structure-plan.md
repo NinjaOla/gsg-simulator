@@ -41,8 +41,9 @@ packs/earth/
   bodies/earth/body.json
   bodies/earth/provinces.geojson
   bodies/earth/provinces.json    population of each province
-  bodies/earth/climate/cells.json          weather grid and monthly averages
-  bodies/earth/climate/simulation.json     values of the simulated weather
+  bodies/earth/climate/cells.json                 weather grid, for both kinds of weather
+  bodies/earth/climate/regional/normals.json      averages for twelve parts of the year
+  bodies/earth/climate/simulated/simulation.json  values of the simulated weather
   bodies/moon/body.json
   bodies/mars/body.json
   countries/ARG.json      one file per country
@@ -85,7 +86,7 @@ Built-in packs live in `packs/` and installed ones in `mods/`. The format is the
 - The folder name is the body ID.
 - `provinces`, `physicalLand`, `climate` and `marine` name files beside `body.json`.
 - `"simulatedWeather": true` replaces the `world_admin1` checks. Its values are in
-  `climate/simulation.json`. The starting weather is `climate/start.state`.
+  `climate/simulated/simulation.json`. The starting weather is `start.state` beside it.
 - Province IDs belong to their body and need only be unique within it. The loader
   gives the engine one number per province: home keeps its own, and each other
   body gets its own range of a million.
@@ -285,7 +286,7 @@ running Earth campaign, and everything else in it is unchanged.
 ## Moddable weather
 
 The layers of the simulated weather stay in C#. Everything that describes a planet
-comes from the pack, in `bodies/<body>/climate/`. No mods with code.
+comes from the pack, in `bodies/<body>/climate/simulated/`. No mods with code.
 
 1. **Values** (built): `simulation.json` with tilt, sunlight, CO2, currents, hurricanes and quakes.
    Merged field by field, so a weather mod is one small file.
@@ -293,7 +294,7 @@ comes from the pack, in `bodies/<body>/climate/`. No mods with code.
    CO2, also act on the simulated weather. Today it refuses them.
 3. **The planet itself:**
    - Built: terrain, lakes, mountain ranges, ice sheets, narrow straits, custom ground types, plate edges, volcanoes, quake zones
-     hurricane seas, lines where currents leave the coast, and starting weather are files in `climate/`.
+     hurricane seas, lines where currents leave the coast, and starting weather are files in `climate/simulated/`.
    - Built: gravity, length of day and orbit are in `simulation.json`, the radius and length of the year in `body.json`.
      Regional weather uses the length of the year too.
    - Not planned: planets that turn the other way, and other air pressure.

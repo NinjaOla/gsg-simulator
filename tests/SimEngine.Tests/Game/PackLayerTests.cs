@@ -61,42 +61,60 @@ public sealed class PackLayerTests : IDisposable
         Write("packs/earth/bodies/earth/body.json",
             """{"name":"Earth","radiusKm":6371,"provinces":"map.geojson","climate":"climate/cells.json","simulatedWeather":true}""");
         Write($"packs/earth/{climate}/cells.json", "{}");
+        Write($"packs/earth/{climate}/regional/normals.json", "{}");
         Assert.Contains("simulation.json", Assert.Throws<InvalidDataException>(() => Load()).Message);
-        Write($"packs/earth/{climate}/simulation.json", """
+        Write($"packs/earth/{climate}/simulated/simulation.json", """
             {"gravity":9.81,"dayHours":24,"eccentricity":0.0167,"perihelionDay":3,"axialTilt":23.44,"sunlightWm2":1361,"co2Ppm":420,"rotation":true,"oceanCurrents":true,
              "atlanticSinking":true,"hurricanes":true,"quakes":true,"quakeRate":1}
             """);
         Assert.Contains("terrain.bin.gz", Assert.Throws<InvalidDataException>(() => Load()).Message);
-        Write($"packs/earth/{climate}/terrain.bin.gz", "");
-        Write($"packs/earth/{climate}/geography.json", """{"lakes":{"Aral":{"depth":10},"Chad":{"depth":3}}}""");
-        Write($"packs/earth/{climate}/plates.csv", "low");
-        Write($"packs/earth/{climate}/start.state", "");
+        Write($"packs/earth/{climate}/simulated/terrain.bin.gz", "");
+        Write($"packs/earth/{climate}/simulated/geography.json", """{"lakes":{"Aral":{"depth":10},"Chad":{"depth":3}}}""");
+        Write($"packs/earth/{climate}/simulated/plates.csv", "low");
+        Write($"packs/earth/{climate}/simulated/start.state", "");
         AddOn("ice"); // one small file and no body.json
-        Write($"mods/ice/{climate}/simulation.json", """{"co2Ppm":180}""");
+        Write($"mods/ice/{climate}/simulated/simulation.json", """{"co2Ppm":180}""");
         AddOn("tilt");
-        Write($"mods/tilt/{climate}/simulation.json", """{"axialTilt":24.5}""");
+        Write($"mods/tilt/{climate}/simulated/simulation.json", """{"axialTilt":24.5}""");
         var normal = Load().SimulatedWeather!;
         Assert.Equal(normal.Settings with { Co2Ppm = 180, AxialTilt = 24.5 }, Load("ice", "tilt").SimulatedWeather!.Settings);
 
         AddOn("ground"); // lakes combine, tables and starting weather are replaced
-        Write($"mods/ground/{climate}/geography.json", """{"lakes":{"Aral":null,"Chad":{"depth":30}}}""");
-        Write($"mods/ground/{climate}/plates.csv", "high");
-        Write($"mods/ground/{climate}/start.state", "");
+        Write($"mods/ground/{climate}/simulated/geography.json", """{"lakes":{"Aral":null,"Chad":{"depth":30}}}""");
+        Write($"mods/ground/{climate}/simulated/plates.csv", "high");
+        Write($"mods/ground/{climate}/simulated/start.state", "");
         var ground = Load("ground").SimulatedWeather!;
         Assert.Equal("""{"lakes":{"Chad":{"depth":30}}}""", ground.Geography);
-        Assert.Contains(PathOf($"mods/ground/{climate}/plates.csv"), ground.Paths);
-        Assert.Contains(PathOf($"packs/earth/{climate}/terrain.bin.gz"), ground.Paths);
-        Assert.Equal(PathOf($"mods/ground/{climate}/start.state"), ground.Start);
-        Write($"mods/ground/{climate}/start/07.state", "");
+        Assert.Contains(PathOf($"mods/ground/{climate}/simulated/plates.csv"), ground.Paths);
+        Assert.Contains(PathOf($"packs/earth/{climate}/simulated/terrain.bin.gz"), ground.Paths);
+        Assert.Equal(PathOf($"mods/ground/{climate}/simulated/start.state"), ground.Start);
+        Write($"mods/ground/{climate}/simulated/start/07.state", "");
         Assert.Contains("no folders", Assert.Throws<InvalidDataException>(() => Load("ground")).Message);
 
-        Write($"mods/ice/{climate}/simulation.json", """{"co2Ppm":18}""");
+        // Averages stack, until a pack brings its own grid.
+        AddOn("warm");
+        Write($"mods/warm/{climate}/regional/normals.json", "{}");
+        Assert.Equal([PathOf($"packs/earth/{climate}/regional/normals.json"), PathOf($"mods/warm/{climate}/regional/normals.json")], Load("warm").NormalFiles);
+        AddOn("grid");
+        Write("mods/grid/bodies/earth/body.json", """{"climate":"climate/cells.json"}""");
+        Write($"mods/grid/{climate}/cells.json", "{}");
+        Assert.Empty(Load("warm", "grid").NormalFiles);
+        Assert.Equal([PathOf($"mods/warm/{climate}/regional/normals.json")], Load("grid", "warm").NormalFiles);
+
+        AddOn("lost");
+        Write($"mods/lost/{climate}/simulation.json", "{}");
+        Assert.Contains($"belongs in {PathOf($"mods/lost/{climate}/simulated")}", Assert.Throws<InvalidDataException>(() => Load("lost")).Message);
+        AddOn("other");
+        Write($"mods/other/{climate}/simulation/simulation.json", "{}");
+        Assert.Contains("Folders: regional, simulated", Assert.Throws<InvalidDataException>(() => Load("other")).Message);
+
+        Write($"mods/ice/{climate}/simulated/simulation.json", """{"co2Ppm":18}""");
         var error = Assert.Throws<InvalidDataException>(() => Load("ice")).Message;
-        Assert.Contains(PathOf($"mods/ice/{climate}/simulation.json"), error);
+        Assert.Contains(PathOf($"mods/ice/{climate}/simulated/simulation.json"), error);
         Assert.Contains("co2Ppm must be 100 to 5000", error);
-        Write($"mods/ice/{climate}/simulation.json", """{"co2":180}""");
+        Write($"mods/ice/{climate}/simulated/simulation.json", """{"co2":180}""");
         Assert.Throws<InvalidDataException>(() => Load("ice"));
-        File.Move(PathOf($"mods/ice/{climate}/simulation.json"), PathOf($"mods/ice/{climate}/simulations.json"));
+        File.Move(PathOf($"mods/ice/{climate}/simulated/simulation.json"), PathOf($"mods/ice/{climate}/simulated/simulations.json"));
         Assert.Contains("not part of a climate", Assert.Throws<InvalidDataException>(() => Load("ice")).Message);
     }
 

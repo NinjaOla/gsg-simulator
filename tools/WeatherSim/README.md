@@ -68,7 +68,7 @@ dotnet run -c Release --project src/WeatherSim.Web -p:GridScale=2
 
 Subcells stay about 50 km, so the map of land and mountains is the same on all three. Time steps, smoothing and small-scale mixing follow the cell size.
 
-Each grid needs its own saved world: `climate/start.state` of the game's Earth pack for the normal grid, `earth-x2.state` and `earth-x4.state` for the others. Those two are not included, so the viewer starts from still air on a finer grid. To make one, with `gpu` at the end to use the graphics card. Three years on an RTX 5070 Ti should take about 10 minutes with `GridScale=2` and 1.5 to 2 hours with `GridScale=4`; on the CPU a year with `GridScale=2` takes over an hour:
+Each grid needs its own saved world: `climate/simulated/start.state` of the game's Earth pack for the normal grid, `earth-x2.state` and `earth-x4.state` for the others. Those two are not included, so the viewer starts from still air on a finer grid. To make one, with `gpu` at the end to use the graphics card. Three years on an RTX 5070 Ti should take about 10 minutes with `GridScale=2` and 1.5 to 2 hours with `GridScale=4`; on the CPU a year with `GridScale=2` takes over an hour:
 
 ```
 dotnet run -c Release --project src/WeatherSim.Proofs -p:GridScale=2 -- spinup 3 gpu

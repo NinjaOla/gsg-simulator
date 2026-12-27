@@ -138,18 +138,20 @@ of the map with its starting population:
 
 ### Climate
 
-A body's climate is in the folder `climate/` beside `body.json`:
+A body's climate is in the folder `climate/` beside `body.json`. `regional/` is for the regional weather, `simulated/` for the
+simulated weather, and both use the grid:
 
 | File | Contents |
 | --- | --- |
-| `cells.json` | Weather grid with monthly averages, or a planet with its own physics. A mod replaces it whole, by naming it in `climate` in `body.json` |
-| `simulation.json` | Values of the [simulated weather](../../../docs/world-weather-model.md). A mod changes single fields |
-| `geography.json` | Lakes, mountain ranges, ice sheets, ground types, and land too narrow for the grid. A mod changes single ones by name; `null` removes one |
-| `terrain.bin.gz` | Heights and land. Replaced whole, like the tables and `start.state` |
-| `plates.csv`, `volcanoes.csv`, `quake-zones.csv` | Where the earth shakes and erupts. Optional |
-| `start.state` | The weather a game starts with |
+| `cells.json` | Weather grid, or a planet with its own physics. A mod replaces it whole, by naming it in `climate` in `body.json` |
+| `regional/normals.json` | Average temperature and rain for the weather grid. A mod changes single ones by ID |
+| `simulated/simulation.json` | Values of the [simulated weather](../../../docs/world-weather-model.md). A mod changes single fields |
+| `simulated/geography.json` | Lakes, mountain ranges, ice sheets, ground types, and land too narrow for the grid. A mod changes single ones by name; `null` removes one |
+| `simulated/terrain.bin.gz` | Heights and land. Replaced whole, like the tables and `start.state` |
+| `simulated/plates.csv`, `volcanoes.csv`, `quake-zones.csv` | Where the earth shakes and erupts. Optional |
+| `simulated/start.state` | The weather a game starts with |
 
-All but `cells.json` are for the simulated weather only. An ice age needs only a `pack.json` and this `bodies/earth/climate/simulation.json`:
+An ice age needs only a `pack.json` and this `bodies/earth/climate/simulated/simulation.json`:
 
 ```json
 { "co2Ppm": 180, "sunlightWm2": 1355 }
@@ -171,9 +173,20 @@ All but `cells.json` are for the simulated weather only. An ice age needs only a
 
 The size is `radiusKm` in `body.json`, from 3000 to 9000. A small planet takes longer to calculate.
 
+**Averages.** `normals.json` has twelve pairs for each ID: °C, and mm of rain and snow in a month. Cells of
+`cells.json` name the ID in `normal`; on Earth it is the cell's own `cellId`. A mod lists only the ones it changes,
+always with all twelve pairs:
+
+```json
+{ "100000": [[-20, 9], [-21, 5], [-21, 5], [-12, 6], [-2, 14], [2, 31], [4, 41], [2, 24], [-5, 18], [-12, 15], [-18, 9], [-19, 8]] }
+```
+
+An ID that no cell uses is an error. A pack that names its own `climate` starts without the averages below it.
+A small grid can also keep them inside `cells.json`, as `normals`.
+
 **Year and calendar.** Both kinds of weather describe a climate with averages of twelve parts of the year. On
 Earth these are the months. With another `yearDays` they are twelfths of that year, and its first day is
-1 January 2000. The dates of the game stay Earth's, so summer is then not always in July. In `cells.json`, rain
+1 January 2000. The dates of the game stay Earth's, so summer is then not always in July. In `normals.json`, rain
 is always the amount for one month of about 30 days, so a longer year does not make a place drier.
 A mod that only sets `yearDays` stretches the averages of the pack below over the new year.
 
@@ -185,7 +198,7 @@ from there, over months and years. After a change of terrain or lakes the old st
 no longer fits, and the game says so. Make new files with:
 
 ```sh
-dotnet run tools/StartWeather.cs -- earth --add ice-age --years 3 --out my-pack/bodies/earth/climate
+dotnet run tools/StartWeather.cs -- earth --add ice-age --years 3 --out my-pack/bodies/earth/climate/simulated
 ```
 
 It takes several minutes per simulated year. The Earth pack's file is also the one
@@ -277,7 +290,7 @@ Projects copy the packs into their build output (`Worlds/`) via `<Content Includ
 
 ## Earth climate
 
-[Earth's climate file](packs/earth/bodies/earth/climate/cells.json) uses 1981–2010
+[Earth's climate averages](packs/earth/bodies/earth/climate/regional/normals.json) are 1981–2010
 monthly means from the NCEP/NCAR Reanalysis 1. Data provided by the
 [NOAA Physical Sciences Laboratory, Boulder, Colorado, USA](https://psl.noaa.gov/):
 [2 m air temperature](https://psl.noaa.gov/thredds/fileServer/Datasets/ncep.reanalysis.derived/surface_gauss/air.2m.mon.ltm.1981-2010.nc)

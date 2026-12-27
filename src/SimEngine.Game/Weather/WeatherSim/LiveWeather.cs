@@ -108,7 +108,7 @@ public sealed class LiveWeather : IDisposable
             throw new InvalidDataException("The game needs WeatherSim built with GridScale 1.");
         var files = map.SimulatedWeather ?? throw new InvalidDataException("This world has no simulated weather.");
         if (files.Start is not { } file)
-            throw new InvalidDataException("This world has no climate/start.state, the weather to start from. Make it with tools/StartWeather.cs.");
+            throw new InvalidDataException("This world has no climate/simulated/start.state, the weather to start from. Make it with tools/StartWeather.cs.");
         var simulation = new Simulation(files.Options(unchecked((int)(seed ^ (seed >> 32))), Midnight(start)));
         try
         {

@@ -112,9 +112,9 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
     ImmutableArray<ClimateCell> Cells, ImmutableArray<EnvironmentLayer> Layers, ImmutableArray<InputBinding> Bindings)
 {
     [JsonConstructor]
-    internal EnvironmentProfile(int version, ImmutableArray<NormalSeries> normals, ImmutableArray<ClimateCell> cells,
-        ImmutableArray<EnvironmentLayer> layers, ImmutableArray<InputBinding> bindings, string worldId = "")
-        : this(version, worldId, normals, cells, layers, bindings)
+    internal EnvironmentProfile(int version, ImmutableArray<ClimateCell> cells, ImmutableArray<EnvironmentLayer> layers,
+        ImmutableArray<InputBinding> bindings, string worldId = "", ImmutableArray<NormalSeries> normals = default)
+        : this(version, worldId, normals.IsDefault ? [] : normals, cells, layers, bindings)
     {
     }
 
@@ -168,6 +168,49 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
                 throw new InvalidDataException($"{file}: material '{material.Id}' heatCapacityJm2K must be at least 2000000 for daily heat.");
         }
         return library;
+    }
+
+    /// <summary>Adds the averages of each <c>normals.json</c>. A later file replaces the ones it names.</summary>
+    internal EnvironmentProfile WithNormals(IReadOnlyList<string> files)
+    {
+        if (files.Count == 0) return this;
+        var used = Cells.Select(c => c.Normal).ToHashSet(StringComparer.Ordinal);
+        var normals = Normals.ToList();
+        var places = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var normal in normals) places.TryAdd(normal.Id, places.Count);
+        foreach (var file in files)
+            foreach (var normal in ReadNormals(file))
+            {
+                if (!used.Contains(normal.Id)) throw new InvalidDataException($"{file}: no cell of the weather grid uses '{normal.Id}'.");
+                if (places.TryAdd(normal.Id, normals.Count)) normals.Add(normal);
+                else normals[places[normal.Id]] = normal;
+            }
+        return this with { Normals = [.. normals] };
+    }
+
+    /// <summary>Reads <c>normals.json</c>: for each ID twelve pairs of degrees Celsius and millimetres a month.</summary>
+    internal static NormalSeries[] ReadNormals(string file)
+    {
+        Dictionary<string, decimal[][]?> read;
+        try
+        {
+            using var stream = File.OpenRead(file);
+            read = JsonSerializer.Deserialize<Dictionary<string, decimal[][]?>>(stream, Json) ?? [];
+        }
+        catch (JsonException e)
+        {
+            throw new InvalidDataException($"{file}: {e.Message}", e);
+        }
+        return [.. read.Select(n => new NormalSeries(n.Key, Months(n.Key, n.Value)))];
+
+        ImmutableArray<MonthlyNormal> Months(string id, decimal[][]? months)
+        {
+            if (months?.Length != 12 || months.Any(m => m is not [>= -100 and <= 60, >= 0 and <= 10_000]))
+                throw new InvalidDataException($"{file}: '{id}' must have 12 pairs of degrees Celsius (-100 to 60) and millimetres (0 to 10000).");
+            return [.. months.Select(m => new MonthlyNormal(Tenths(m[0]), Tenths(m[1])))];
+        }
+
+        static int Tenths(decimal value) => (int)Math.Round(value * 10, MidpointRounding.AwayFromZero);
     }
 
     /// <summary>Identifies the weather, whatever provinces are in it.</summary>

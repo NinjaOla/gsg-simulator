@@ -33,7 +33,7 @@ the `earth` pack. It is chosen in `CreateGameRequest.SimulatedWeather` and kept 
 
 - [LiveWeather](../src/SimEngine.Game/Weather/WeatherSim/LiveWeather.cs) owns the running
   simulation. `LiveWeatherSystem` advances it every hour. It starts from the shipped
-  world in the pack's `climate/start.state`, disturbed by the game's seed.
+  world in the pack's `climate/simulated/start.state`, disturbed by the game's seed.
 - [SimulatedWeatherEngine](../src/SimEngine.Game/Weather/WeatherSim/SimulatedWeatherEngine.cs) is an
   `IWeatherEngine` that turns each finished day into the usual `WeatherDay`, so
   hazards, provinces and events work as before.

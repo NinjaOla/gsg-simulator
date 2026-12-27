@@ -4,7 +4,7 @@ using WeatherSim.Geography;
 namespace SimEngine.Game.Weather;
 
 /// <summary>
-/// The contents of <c>bodies/&lt;id&gt;/climate/simulation.json</c>: the planet's values for the simulated weather.
+/// The contents of <c>bodies/&lt;id&gt;/climate/simulated/simulation.json</c>: the planet's values for the simulated weather.
 /// Packs change single fields. <see cref="SimOptions"/> explains what each one does.
 /// </summary>
 /// <param name="Gravity">m/s2.</param>

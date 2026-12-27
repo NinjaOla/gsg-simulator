@@ -8,7 +8,7 @@ namespace WeatherSim.Geography;
 
 /// <summary>
 /// The ground of a planet: heights and land, lakes, mountain ranges, ice sheets, plate edges and volcanoes. Never changes, so simulations share it.
-/// The game reads it from the folder climate/ of a pack. <see cref="Earth"/> is the same folder of the game's Earth, built into this library.
+/// The game reads it from the folder climate/simulated/ of a pack. <see cref="Earth"/> is the same folder of the game's Earth, built into this library.
 /// </summary>
 public sealed class PlanetData
 {
