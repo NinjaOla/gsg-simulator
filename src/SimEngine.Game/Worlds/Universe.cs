@@ -12,8 +12,8 @@ namespace SimEngine.Game.Worlds;
 public sealed record BodyLook(float[] Position, string Low, string High, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PolarCap = null, int Craters = 0, int Seed = 1);
 
 /// <summary>The contents of <c>bodies/&lt;id&gt;/body.json</c>. Once loaded, the file names are full paths.</summary>
-/// <param name="Gateway">The body's own province where lanes arrive. A body without a map has only province 1.</param>
-public sealed record BodySpec(string Name, int RadiusKm, uint Gateway = 1, BodyLook? Look = null)
+/// <param name="Gateway">The province where lanes arrive, or null for the lowest ID. A body without a map has only one.</param>
+public sealed record BodySpec(string Name, int RadiusKm, uint? Gateway = null, BodyLook? Look = null)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Provinces { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? PhysicalLand { get; init; }
@@ -50,7 +50,7 @@ public sealed class Universe
     {
         var (spec, bodies) = files;
         Bodies = [.. spec.Bodies.OrderBy(id => id != spec.Home).Select((id, i) =>
-            new CelestialBody(id, bodies[id].Name, new ProvinceId(checked((uint)i * ProvincesPerBody + bodies[id].Gateway)), bodies[id].RadiusKm, bodies[id].Look, id == spec.Home))];
+            new CelestialBody(id, bodies[id].Name, new ProvinceId(checked((uint)i * ProvincesPerBody + (bodies[id].Gateway ?? 1))), bodies[id].RadiusKm, bodies[id].Look, id == spec.Home))];
         try
         {
             Network = new MovementNetwork(MovementDomain.Space, spec.Lanes!.Values.Select(l =>
@@ -85,8 +85,8 @@ public sealed class Universe
                 throw new InvalidDataException($"{universeFile}: body '{id}' has no body.json.");
             if (string.IsNullOrWhiteSpace(body.Name) || body.RadiusKm <= 0)
                 throw new InvalidDataException($"{bodyFile(id)}: name and radiusKm are required.");
-            if (id == spec.Home ? body.Gateway is 0 or >= ProvincesPerBody : body.Gateway != 1)
-                throw new InvalidDataException($"{bodyFile(id)}: gateway must be a province of this body. Without a map that is always 1.");
+            if (id != spec.Home && body.Gateway != null)
+                throw new InvalidDataException($"{bodyFile(id)}: a body without a map has no gateway to choose.");
             if (body.Look is null ? id != spec.Home : !IsValid(body.Look))
                 throw new InvalidDataException(
                     $"{bodyFile(id)}: every body except home needs a look with a position of three numbers and #RRGGBB colours.");
@@ -121,11 +121,6 @@ public sealed class Universe
 
     internal WorldLoadResult AddSurfaces(WorldLoadResult home)
     {
-        if (home.Provinces.Any(p => !IsHome(p.ProvinceId)))
-            throw new InvalidDataException($"Province IDs on '{Home.Id}' must be below {ProvincesPerBody}.");
-        if (Bodies.Count > 1 && !home.Provinces.Any(p => p.ProvinceId == Home.Gateway))
-            throw new InvalidDataException($"The gateway of '{Home.Id}' is missing from the province map.");
-
         var provinces = home.Provinces.ToList();
         var graph = new AdjacencyGraph.Builder();
         foreach (var province in home.Provinces)

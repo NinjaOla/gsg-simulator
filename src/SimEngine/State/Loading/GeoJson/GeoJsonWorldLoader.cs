@@ -12,7 +12,7 @@ namespace SimEngine.State.Loading.GeoJson;
 /// Determinism contract:
 /// <list type="bullet">
 ///   <item>Province identity comes from the required <c>province_id</c>
-///     property on each feature.</item>
+///     property on each feature. The map has no population: that is for the caller to add.</item>
 ///   <item>Centroids are quantized to <see cref="int"/> microdegrees with
 ///     banker's rounding before they cross into game state.</item>
 ///   <item>Adjacency edges are derived from a snapped-segment hash and
@@ -23,7 +23,6 @@ namespace SimEngine.State.Loading.GeoJson;
 public sealed class GeoJsonWorldLoader : IWorldLoader
 {
     private const string ProvinceIdPropertyName = "province_id";
-    private const string PopulationPropertyName = "population";
 
     public WorldLoadResult Load(Stream source)
     {
@@ -44,10 +43,6 @@ public sealed class GeoJsonWorldLoader : IWorldLoader
                 feature.Attributes,
                 ProvinceIdPropertyName,
                 feature.FeatureIndex));
-            var initialPopulation = ReadRequiredInt64Property(
-                feature.Attributes,
-                PopulationPropertyName,
-                feature.FeatureIndex);
 
             if (!seenProvinceIds.Add(provinceId))
             {
@@ -55,7 +50,7 @@ public sealed class GeoJsonWorldLoader : IWorldLoader
                     $"GeoJSON contains duplicate {ProvinceIdPropertyName}={provinceId.Value}.");
             }
 
-            seeds.Add(new ProvinceSeed(provinceId, name, Terrain.Land, latE6, lonE6, initialPopulation));
+            seeds.Add(new ProvinceSeed(provinceId, name, Terrain.Land, latE6, lonE6, InitialPopulation: 0));
             adjacencyInput.Add((provinceId, feature.Geometry));
         }
 
@@ -80,25 +75,6 @@ public sealed class GeoJsonWorldLoader : IWorldLoader
             }
 
             return parsed;
-        }
-        catch (Exception ex) when (ex is FormatException or InvalidCastException or OverflowException)
-        {
-            throw new InvalidDataException(
-                $"GeoJSON feature at index {featureIndex} has invalid {propertyName} value '{value}'.",
-                ex);
-        }
-    }
-
-    private static long ReadRequiredInt64Property(
-        NetTopologySuite.Features.IAttributesTable attributes,
-        string propertyName,
-        int featureIndex)
-    {
-        var value = ReadRequiredProperty(attributes, propertyName, featureIndex);
-
-        try
-        {
-            return Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture);
         }
         catch (Exception ex) when (ex is FormatException or InvalidCastException or OverflowException)
         {

@@ -10,8 +10,7 @@
                                             "adm1_code":  "DEU-1572",
                                             "admin":  "Germany",
                                             "iso_3166_2":  "DE-NW",
-                                            "province_id":  1,
-                                            "population":  1000000
+                                            "province_id":  1
                                         },
                          "geometry":  {
                                           "type":  "Polygon",
@@ -5010,8 +5009,7 @@
                                             "adm1_code":  "DEU-1573",
                                             "admin":  "Germany",
                                             "iso_3166_2":  "DE-BW",
-                                            "province_id":  2,
-                                            "population":  1000000
+                                            "province_id":  2
                                         },
                          "geometry":  {
                                           "type":  "Polygon",
@@ -9778,8 +9776,7 @@
                                             "adm1_code":  "DEU-1574",
                                             "admin":  "Germany",
                                             "iso_3166_2":  "DE-HE",
-                                            "province_id":  3,
-                                            "population":  1000000
+                                            "province_id":  3
                                         },
                          "geometry":  {
                                           "type":  "Polygon",
@@ -15482,8 +15479,7 @@
                                             "adm1_code":  "DEU-1575",
                                             "admin":  "Germany",
                                             "iso_3166_2":  "DE-HB",
-                                            "province_id":  4,
-                                            "population":  1000000
+                                            "province_id":  4
                                         },
                          "geometry":  {
                                           "type":  "MultiPolygon",
@@ -16112,8 +16108,7 @@
                                             "adm1_code":  "DEU-1576",
                                             "admin":  "Germany",
                                             "iso_3166_2":  "DE-NI",
-                                            "province_id":  5,
-                                            "population":  1000000
+                                            "province_id":  5
                                         },
                          "geometry":  {
                                           "type":  "MultiPolygon",
@@ -22940,8 +22935,7 @@
                                             "adm1_code":  "DEU-1577",
                                             "admin":  "Germany",
                                             "iso_3166_2":  "DE-TH",
-                                            "province_id":  6,
-                                            "population":  1000000
+                                            "province_id":  6
                                         },
                          "geometry":  {
                                           "type":  "Polygon",
@@ -27440,8 +27434,7 @@
                                             "adm1_code":  "DEU-1578",
                                             "admin":  "Germany",
                                             "iso_3166_2":  "DE-HH",
-                                            "province_id":  7,
-                                            "population":  1000000
+                                            "province_id":  7
                                         },
                          "geometry":  {
                                           "type":  "Polygon",
@@ -28172,8 +28165,7 @@
                                             "adm1_code":  "DEU-1579",
                                             "admin":  "Germany",
                                             "iso_3166_2":  "DE-SH",
-                                            "province_id":  8,
-                                            "population":  1000000
+                                            "province_id":  8
                                         },
                          "geometry":  {
                                           "type":  "MultiPolygon",
@@ -31126,8 +31118,7 @@
                                             "adm1_code":  "DEU-1580",
                                             "admin":  "Germany",
                                             "iso_3166_2":  "DE-RP",
-                                            "province_id":  9,
-                                            "population":  1000000
+                                            "province_id":  9
                                         },
                          "geometry":  {
                                           "type":  "Polygon",
@@ -34086,8 +34077,7 @@
                                             "adm1_code":  "DEU-1581",
                                             "admin":  "Germany",
                                             "iso_3166_2":  "DE-SL",
-                                            "province_id":  10,
-                                            "population":  1000000
+                                            "province_id":  10
                                         },
                          "geometry":  {
                                           "type":  "Polygon",
@@ -34902,8 +34892,7 @@
                                             "adm1_code":  "DEU-1591",
                                             "admin":  "Germany",
                                             "iso_3166_2":  "DE-BY",
-                                            "province_id":  11,
-                                            "population":  1000000
+                                            "province_id":  11
                                         },
                          "geometry":  {
                                           "type":  "Polygon",
@@ -42490,8 +42479,7 @@
                                             "adm1_code":  "DEU-1599",
                                             "admin":  "Germany",
                                             "iso_3166_2":  "DE-BE",
-                                            "province_id":  12,
-                                            "population":  1000000
+                                            "province_id":  12
                                         },
                          "geometry":  {
                                           "type":  "Polygon",
@@ -43390,8 +43378,7 @@
                                             "adm1_code":  "DEU-1600",
                                             "admin":  "Germany",
                                             "iso_3166_2":  "DE-ST",
-                                            "province_id":  13,
-                                            "population":  1000000
+                                            "province_id":  13
                                         },
                          "geometry":  {
                                           "type":  "Polygon",
@@ -47114,8 +47101,7 @@
                                             "adm1_code":  "DEU-1601",
                                             "admin":  "Germany",
                                             "iso_3166_2":  "DE-SN",
-                                            "province_id":  14,
-                                            "population":  1000000
+                                            "province_id":  14
                                         },
                          "geometry":  {
                                           "type":  "Polygon",
@@ -49718,8 +49704,7 @@
                                             "adm1_code":  "DEU-3487",
                                             "admin":  "Germany",
                                             "iso_3166_2":  "DE-BB",
-                                            "province_id":  15,
-                                            "population":  1000000
+                                            "province_id":  15
                                         },
                          "geometry":  {
                                           "type":  "Polygon",
@@ -53512,8 +53497,7 @@
                                             "adm1_code":  "DEU-3488",
                                             "admin":  "Germany",
                                             "iso_3166_2":  "DE-MV",
-                                            "province_id":  16,
-                                            "population":  1000000
+                                            "province_id":  16
                                         },
                          "geometry":  {
                                           "type":  "MultiPolygon",

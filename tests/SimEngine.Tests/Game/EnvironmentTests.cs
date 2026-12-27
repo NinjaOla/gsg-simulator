@@ -468,12 +468,12 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
             var id = province.ProvinceId;
             Assert.Equal(universe.BodyOf(id) == "earth", map.ProvinceRegions.ContainsKey(id.Value));
         }
-        Assert.Equal("Tropical rainforest", map.ProvinceRegions[472]); // Amazonas
-        Assert.Equal("Ice cap", map.ProvinceRegions[148]); // Antarctica
-        Assert.True(map.ProvinceNormal(2981, 1).TemperatureC10 < 0); // Oslo
-        Assert.True(map.ProvinceNormal(2981, 7).TemperatureC10 > 100);
-        Assert.True(map.ProvinceNormal(168, 1).TemperatureC10 > map.ProvinceNormal(168, 7).TemperatureC10); // NSW
-        Assert.True(map.ProvinceNormal(472, 1).PrecipitationMm10 > 1_000);
+        Assert.Equal("Tropical rainforest", map.ProvinceRegions[592]); // Amazonas
+        Assert.Equal("Ice cap", map.ProvinceRegions[90002]); // Antarctica
+        Assert.True(map.ProvinceNormal(921, 1).TemperatureC10 < 0); // Oslo
+        Assert.True(map.ProvinceNormal(921, 7).TemperatureC10 > 100);
+        Assert.True(map.ProvinceNormal(2654, 1).TemperatureC10 > map.ProvinceNormal(2654, 7).TemperatureC10); // NSW
+        Assert.True(map.ProvinceNormal(592, 1).PrecipitationMm10 > 1_000);
 
         var definition = GameDefinition.CreateDefault(world.WorldId, GameContentDefaults.ContentVersion, world.ContentHash);
         var start = WorldCatalog.Find("earth")!.StartDate;
@@ -491,8 +491,8 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
         var resumed = Reload(engine, definition);
         engine.Step();
         resumed.Step();
-        Assert.Equal(view.Exposure(168), EnvironmentState.For(resumed.State).Exposure(168));
-        Assert.Equal(start.AddDays(1), view.Exposure(168).Date);
+        Assert.Equal(view.Exposure(2654), EnvironmentState.For(resumed.State).Exposure(2654));
+        Assert.Equal(start.AddDays(1), view.Exposure(2654).Date);
     }
 
     [Fact]

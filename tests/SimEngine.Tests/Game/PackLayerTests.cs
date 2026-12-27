@@ -19,6 +19,7 @@ public sealed class PackLayerTests : IDisposable
             """);
         Write("packs/earth/bodies/earth/body.json", """{"name":"Earth","radiusKm":6371,"gateway":1,"provinces":"map.geojson"}""");
         Write("packs/earth/bodies/earth/map.geojson", "{}");
+        Write("packs/earth/bodies/earth/provinces.json", """{"1":{"population":1},"2":{"population":2},"3":{"population":3},"4":{"population":4}}""");
         Write("packs/earth/bodies/moon/body.json", Body("Moon"));
         Write("packs/earth/countries/ARG.json", """{"name":"Argentina","capital":1}""");
         Write("packs/earth/countries/CHL.json", """{"name":"Chile","capital":3}""");
@@ -122,7 +123,51 @@ public sealed class PackLayerTests : IDisposable
         Assert.Equal(PathOf("mods/map/bodies/earth/map.geojson"), Load("map").Universe.Bodies["earth"].Provinces);
     }
 
+    [Fact]
+    public void ProvincesAreLayersToo()
+    {
+        AddOn("split");
+        // No body.json needed to change only this.
+        Write("mods/split/bodies/earth/provinces.json", """{"1":{"population":9},"2":null,"25":{"population":1}}""");
+        AddOn("late");
+        Write("mods/late/ownership.json", """{"2":"CHL"}"""); // made for the old map
+        var game = Load("split", "late");
+        Assert.Equal([1u, 3u, 4u, 25u], game.Provinces.Keys);
+        Assert.Equal(9, game.Provinces[1].Population);
+        Assert.Equal([1u, 3u], game.Owners.Keys);
+        Assert.Equal([2u], game.RemovedProvinces);
+        Assert.Contains("province 9", Assert.Throws<InvalidDataException>(() =>
+        {
+            Write("mods/late/ownership.json", """{"9":"CHL"}""");
+            Load("split", "late");
+        }).Message);
+    }
+
+    [Fact]
+    public void TwoPacksCannotAddTheSameProvinceId()
+    {
+        Write("mods/a/pack.json", """{"id":"a","version":"1.0","targets":["earth","b"]}"""); // targeting each other must not confuse the check
+        Write("mods/b/pack.json", """{"id":"b","version":"1.0","targets":["earth","a"]}""");
+        AddOn("c");
+        Write("mods/patch/pack.json", """{"id":"patch","version":"1.0","targets":["a"]}""");
+        Write("mods/a/bodies/earth/provinces.json", """{"50":{"population":1}}""");
+        Write("mods/c/bodies/earth/provinces.json", """{"50":{"population":2}}""");
+        Write("mods/patch/bodies/earth/provinces.json", """{"50":{"population":3},"1":{"population":4}}""");
+        var error = Assert.Throws<InvalidDataException>(() => Load("a", "c")).Message;
+        Assert.Contains("50 is already used by the pack 'a'", error);
+        Assert.Contains("mods/c", error);
+        var game = Load("a", "b", "patch"); // made for a, so this is a change
+        Assert.Equal((3, 4), (game.Provinces[50].Population, game.Provinces[1].Population));
+    }
+
     [Theory]
+    [InlineData("bodies/earth/provinces.json", """{"7":null}""", "7")]
+    [InlineData("bodies/earth/provinces.json", """{"1000000":{"population":1}}""", "1000000")]
+    [InlineData("bodies/earth/provinces.json", """{"north":{"population":1}}""", "north")]
+    [InlineData("bodies/earth/provinces.json", """{"7":{}}""", "population")]
+    [InlineData("bodies/earth/provinces.json", """{"1":{"population":-1}}""", "population")]
+    [InlineData("bodies/earth/provinces.json", """{"3":null}""", "capital")]
+    [InlineData("bodies/earth/provinces.json", """{"1":null}""", "gateway")]
     [InlineData("countries/ARG.json", """{"captial":2}""", "captial")]
     [InlineData("countries/ARG.json", """{"capital":"two"}""", "capital")]
     [InlineData("countries/ARG.json", """{"capital":3}""", "CHL")]

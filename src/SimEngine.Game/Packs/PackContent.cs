@@ -7,16 +7,23 @@ namespace SimEngine.Game.Packs;
 /// <summary>The contents of <c>countries/&lt;tag&gt;.json</c>.</summary>
 internal sealed record CountrySpec(string Name, uint Capital, long? TreasuryE2 = null);
 
+/// <summary>One entry of <c>bodies/&lt;id&gt;/provinces.json</c>, which lists every province of the map.</summary>
+internal sealed record ProvinceSpec(long Population);
+
 /// <summary>The contents of <c>rules.json</c>. Core sets all but the start date, which the playable pack sets.</summary>
 internal sealed record GameRules(DateOnly StartDate, int AnnualGrowthRateE6, int MonthlyProductionE2, long InitialTreasuryE2);
 
 /// <summary>
 /// The combined result of a stack of packs. Events, materials and labels have their own rules and are not here.
-/// Province numbers are not checked against the map.
+/// The map itself is only read and checked when a game loads.
 /// </summary>
 internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
-    SortedDictionary<string, CountrySpec> Countries, SortedDictionary<uint, string> Owners)
+    SortedDictionary<string, CountrySpec> Countries, SortedDictionary<uint, string> Owners,
+    SortedDictionary<uint, ProvinceSpec> Provinces)
 {
+    /// <summary>Provinces that a pack defined and a higher one took away. Lower packs may still mention them.</summary>
+    public required IReadOnlySet<uint> RemovedProvinces { get; init; }
+
     private static readonly string[] KnownFiles = ["pack.json", "universe.json", "rules.json", "ownership.json", "materials.json"];
     private static readonly string[] KnownFolders = ["bodies", "countries", "events", "localization"];
 
@@ -28,6 +35,9 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
         var countries = new SortedDictionary<string, LayeredRecord>(StringComparer.Ordinal);
         var knownTags = new HashSet<string>(StringComparer.Ordinal);
         var owners = new SortedDictionary<uint, (string Tag, string File)>();
+        var provinces = new SortedDictionary<string, SortedDictionary<uint, LayeredRecord>>(StringComparer.Ordinal); // by body
+        // The pack that added each province, and the last file to mention it.
+        var knownProvinces = new Dictionary<uint, (string Pack, string File)>();
         foreach (var pack in stack)
         {
             CheckNames(pack.Root);
@@ -40,6 +50,9 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
                 {
                     universe = new LayeredRecord();
                     bodies.Clear();
+                    provinces.Clear();
+                    knownProvinces.Clear();
+                    owners.Clear();
                     continue;
                 }
                 owners.Clear();
@@ -65,8 +78,11 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
             {
                 if (PackFiles.IsEmpty(folder)) continue;
                 var file = Path.Combine(folder, "body.json");
-                if (!File.Exists(file)) throw new InvalidDataException($"{folder}: body.json is missing.");
-                Merge(bodies, Path.GetFileName(folder), file);
+                var list = Path.Combine(folder, "provinces.json");
+                if (File.Exists(file)) Merge(bodies, Path.GetFileName(folder), file);
+                else if (!File.Exists(list) || !bodies.ContainsKey(Path.GetFileName(folder)))
+                    throw new InvalidDataException($"{folder}: body.json is missing.");
+                if (File.Exists(list)) MergeProvinces(Path.GetFileName(folder), list, pack.Id);
             }
             foreach (var file in PackFiles.Json(Path.Combine(pack.Root, "countries")))
             {
@@ -86,32 +102,100 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
             }
         }
 
-        var result = new PackContent(rules.Build(LayerJson.Default.GameRules), BuildUniverse(universe, bodies),
+        var files = BuildUniverse(universe, bodies);
+        var home = files.Universe.Home;
+        if (provinces.Keys.FirstOrDefault(id => id != home && files.Bodies.ContainsKey(id)) is { } unmapped)
+            throw new InvalidDataException($"{bodies[unmapped].FileOf(null)}: only the home body can have provinces.json so far.");
+        var listed = provinces.GetValueOrDefault(home) ?? [];
+        if (listed.Count == 0)
+            throw new InvalidDataException($"{bodies[home].FileOf("provinces")}: provinces.json beside it must list the provinces of the map.");
+        // An owner from a lower pack goes with its province. A misspelled one is an error.
+        var removed = knownProvinces.Keys.Where(id => !listed.ContainsKey(id)).ToHashSet();
+        foreach (var id in removed) owners.Remove(id);
+        files.Bodies[home] = files.Bodies[home] with { Gateway = files.Bodies[home].Gateway ?? listed.Keys.First() };
+
+        var result = new PackContent(rules.Build(LayerJson.Default.GameRules), files,
             new(countries.ToDictionary(c => c.Key, c => c.Value.Build(LayerJson.Default.CountrySpec)), StringComparer.Ordinal),
-            new(owners.ToDictionary(o => o.Key, o => o.Value.Tag)));
+            new(owners.ToDictionary(o => o.Key, o => o.Value.Tag)),
+            new(listed.ToDictionary(p => p.Key, p => p.Value.Build(LayerJson.Default.ProvinceSpec))))
+        {
+            RemovedProvinces = removed,
+        };
+        foreach (var (id, province) in result.Provinces)
+            if (province.Population < 0) throw Invalid(listed[id], "population", $"of {id} must not be negative.");
+        if (files.Bodies[home].Gateway is { } gateway && !listed.ContainsKey(gateway))
+            throw Invalid(bodies[home], "gateway", $"{gateway} {Missing(gateway)}");
         if (result.Rules.MonthlyProductionE2 < 0) throw Invalid(rules, "monthlyProductionE2", "must not be negative.");
         if (result.Rules.AnnualGrowthRateE6 < -1_000_000) throw Invalid(rules, "annualGrowthRateE6", "must be at least -1000000.");
         foreach (var (province, (tag, file)) in owners)
-            if (!countries.ContainsKey(tag))
+            if (!listed.ContainsKey(province))
+                throw new InvalidDataException($"{file}: unknown province {province}.");
+            else if (!countries.ContainsKey(tag))
                 throw new InvalidDataException($"{file}: province {province} belongs to unknown country '{tag}'.");
         foreach (var (tag, country) in result.Countries)
         {
             if (string.IsNullOrWhiteSpace(country.Name)) throw Invalid(countries[tag], "name", "must not be empty.");
+            if (!listed.ContainsKey(country.Capital)) throw Invalid(countries[tag], "capital", $"{country.Capital} {Missing(country.Capital)}");
             if (result.Owners.GetValueOrDefault(country.Capital) != tag)
                 throw Invalid(countries[tag], "capital", $"{country.Capital} is not owned by {tag}" +
                     (owners.TryGetValue(country.Capital, out var other) ? $", but by {other.Tag} in {other.File}." : "."));
         }
         return result;
 
+        string Missing(uint province) => knownProvinces.TryGetValue(province, out var known)
+            ? $"was removed by {known.File}." : "is not a province of the home body.";
+
+        void MergeProvinces(string body, string file, string pack)
+        {
+            if (!provinces.TryGetValue(body, out var records))
+                provinces.Add(body, records = new SortedDictionary<uint, LayeredRecord>());
+            foreach (var (key, value) in LayeredRecord.ReadObject(file))
+            {
+                var id = ProvinceId(key, file);
+                var isKnown = knownProvinces.TryGetValue(id, out var known);
+                switch (value)
+                {
+                    case null when isKnown:
+                        records.Remove(id);
+                        knownProvinces[id] = (known.Pack, file);
+                        break;
+                    case JsonObject fields:
+                        if (isKnown && !BuildsOn(pack, known.Pack))
+                            throw new InvalidDataException($"{file}: province ID {id} is already used by the pack '{known.Pack}'. " +
+                                $"Use another ID, or list '{known.Pack}' in requires or targets to change its province.");
+                        if (!records.TryGetValue(id, out var record)) records.Add(id, record = new LayeredRecord());
+                        record.Merge(fields, file);
+                        knownProvinces[id] = (isKnown ? known.Pack : pack, file);
+                        break;
+                    default:
+                        throw new InvalidDataException($"{file}: province {id} " + (value == null
+                            ? "is null, but no pack below has this province." : "needs an object such as { \"population\": 1000 }."));
+                }
+            }
+        }
+
+        // Changing a province on purpose is fine. Two packs that do not know of each other adding the same ID is not.
+        bool BuildsOn(string pack, string other)
+        {
+            var on = new HashSet<string>(StringComparer.Ordinal) { pack };
+            // Downwards only: two add-ons can target each other.
+            foreach (var layer in stack.Reverse().SkipWhile(p => p.Id != pack))
+                if (on.Contains(layer.Id)) on.UnionWith((layer.Manifest.Requires ?? []).Concat(layer.Manifest.Targets ?? []));
+            return on.Contains(other);
+        }
+
+        static uint ProvinceId(string key, string file) =>
+            uint.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var id) &&
+            id is > 0 and < Worlds.Universe.ProvincesPerBody && key == id.ToString(CultureInfo.InvariantCulture) ? id
+                : throw new InvalidDataException($"{file}: '{key}' is not a province ID from 1 to {Worlds.Universe.ProvincesPerBody - 1}.");
+
         void MergeOwners(string file)
         {
             foreach (var (key, value) in LayeredRecord.ReadObject(file))
             {
-                if (!uint.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var province) || province == 0 ||
-                    key != province.ToString(CultureInfo.InvariantCulture))
-                    throw new InvalidDataException($"{file}: '{key}' is not a province number.");
-                if (value == null) owners.Remove(province);
-                else if (value is JsonValue text && text.TryGetValue(out string? tag)) owners[province] = (tag, file);
+                var id = ProvinceId(key, file);
+                if (value == null) owners.Remove(id);
+                else if (value is JsonValue text && text.TryGetValue(out string? tag)) owners[id] = (tag, file);
                 else throw new InvalidDataException($"{file}: province {key} needs a country tag, or null for no owner.");
             }
         }

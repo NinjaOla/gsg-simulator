@@ -47,7 +47,8 @@ mods/realms/
   pack.json
   universe.json                bodies, and the travel lanes between them
   bodies/eldoria/body.json
-  bodies/eldoria/provinces.geojson
+  bodies/eldoria/provinces.geojson   shapes and names
+  bodies/eldoria/provinces.json      every province, with its population
   countries/KNG.json           one file per country; the name is its tag
   ownership.json               province → country
   rules.json                   only what differs from core
@@ -83,7 +84,7 @@ and clears `countries`.
 Repeat only what changes. This `countries/ARG.json` moves a capital and keeps the name:
 
 ```json
-{ "capital": 110 }
+{ "capital": 1309 }
 ```
 
 - `null` removes an optional field. Lists are replaced whole.
@@ -105,14 +106,36 @@ with a `body.json`, such as [Earth](packs/earth/bodies/earth/body.json) and
   `climate`, `marine` and `physicalWeather` so far. The first four name files beside `body.json`.
 - `physicalWeather` offers the [simulated weather](../../../docs/world-weather-model.md).
   Its starting data only fits Earth.
-- Province IDs belong to their body, so they only have to be unique within it.
-- `gateway` is the home province where lanes arrive. Leave it out on other bodies:
+- `gateway` is the home province where lanes arrive, or the one with the lowest ID if left out. Leave it out on other bodies:
   they have no map yet and get one empty province.
 - `look` is required on all but the home body and is only for display: `position` relative to
   home, `low` and `high` colours, and optionally `polarCap`, `craters` and `seed`.
   It is not in the content hash. Globe size follows `radiusKm`.
 - A lane to a body that is defined but not listed is left out.
 
+### Provinces
+
+Every file refers to a province by its **ID**, a whole number from 1 to 999999. In the map it is
+`province_id`. An ID belongs to its province for good: packs and saves depend on it.
+Earth uses Natural Earth's own numbers, so `ABW-5150` there is 5150 here. 40 provinces have none there
+and got 90001 to 90040.
+
+[provinces.json](packs/grid4/bodies/grid/provinces.json), beside `body.json`, lists every province
+of the map with its starting population:
+
+```json
+{ "1": { "population": 100000 }, "2": { "population": 200000 } }
+```
+
+- A mod can change one population without copying the map or `body.json`.
+- With a new map, add its new provinces here and set removed ones to `null`. Their owners and
+  climate go with them. A capital must be moved first.
+- The map and the list must have the same IDs. The error names those that differ.
+- Two packs that do not build on each other cannot add the same ID: the game does not load and
+  the error names both. To change another mod's province, list that mod in `requires` or `targets`.
+- A province that the climate file does not mention gets the weather of the nearest land.
+
+### Countries
 ### Countries
 
 [ownership.json](packs/grid4/ownership.json) gives provinces to countries:
@@ -137,8 +160,6 @@ sets. Use integers for fixed-point values.
 | `monthlyProductionE2` | Monthly production per province in hundredths; `100` means 1.00. |
 | `initialTreasuryE2` | Starting balance per country in hundredths; `50000` means 500.00. |
 
-Starting population is each GeoJSON feature's `population`.
-
 ### Saves and multiplayer
 
 Saves record the packs with their versions, and load only with the same ones. The content hash covers the combined rules, bodies,
@@ -146,7 +167,7 @@ countries and ownership, plus the bytes of the map, land, climate, material and 
 Reformatting one of those files changes the hash. Labels, looks and marine borders are not
 included. Clients and servers need matching packs. Loading a save does not start countries over.
 
-Saves from before packs replaced scenarios do not load.
+Saves from before `provinces.json` do not load.
 
 Projects copy the packs into their build output (`Worlds/`) via `<Content Include>` links.
 
@@ -210,9 +231,7 @@ Drives most loader unit tests: it has hand-computable centroids, four
 shared edges, and zero corner-only contacts. Edit by hand if you change
 the grid layout.
 
-Each feature also carries:
-- `province_id` (stable authored ProvinceId)
-- `population` (initial province population for game seeding)
+Its province IDs are 1 to 4.
 
 ## Germany test map
 
@@ -222,10 +241,6 @@ in the public-domain Natural Earth v5.x dataset. Used by
 `GeoJsonWorldLoaderIntegrationTests` to exercise the loader on real-world
 polygon data with non-watertight borders, MultiPolygon islands, and the
 typical coordinate density of admin_1 features.
-
-Each feature now includes:
-- `province_id` (stable authored ProvinceId)
-- `population` (initial province population)
 
 ## Marine regions (EEZ overlay)
 
@@ -267,12 +282,9 @@ in the public-domain Natural Earth v5.x dataset (216 provinces). Exercises
 the loader on cross-country borders so adjacency spans national boundaries,
 not just internal ones.
 
-Each feature carries the same `province_id` / `population` seeding
-properties as the other assets.
-
 `ownership.json` groups provinces by `adm0_a3`. The `capital` is a heuristic:
-absent a city-point join, it defaults to the country's lowest owned
-`province_id`. Adjust by hand if a specific capital province is required.
+absent a city-point join, it defaults to the country's first
+province by `adm1_code`. Adjust by hand if a specific capital province is required.
 
 ### Reproduction (Western Europe)
 
@@ -286,23 +298,22 @@ dotnet run --project tools/SimEngine.WorldGen -- europe-staging
 
 The tool downloads `ne_10m_admin_1_states_provinces.geojson` into the output
 directory when absent, filters to the country set, sorts features by
-`adm1_code`, and assigns `province_id` sequentially. IDs are reproducible
-for a fixed input, but adding or removing features can renumber provinces.
-Review ownership and capitals before using the generated files. Delete the downloaded upstream file
+`adm1_code` and takes the ID from the number in it. A new province without a number stops the tool:
+give it an unused one in `Program.cs`. Review ownership and capitals before using the generated files. Delete the downloaded upstream file
 afterwards; it is intentionally not committed. To change the country set,
 edit `curatedCountryNames` in `tools/SimEngine.WorldGen/Program.cs`.
 
 ### Reproduction (Earth)
 
 Generate the files in a staging directory, then review them before copying
-`provinces.geojson` to `packs/earth/bodies/earth/`, and `ownership.json` and `countries/` to `packs/earth/`:
+`provinces.geojson` and `provinces.json` to `packs/earth/bodies/earth/`, and `ownership.json` and `countries/` to `packs/earth/`:
 
 ```sh
 dotnet run --project tools/SimEngine.WorldGen -- --all world-staging
 ```
 
-The generator assigns a placeholder population and uses the lowest owned
-province ID as the capital. It does not generate the marine dataset.
+The generator assigns a placeholder population and uses the first
+province by `adm1_code` as the capital. It does not generate the marine dataset.
 
 ### Reproduction (Germany)
 
@@ -325,18 +336,15 @@ $out = foreach ($f in $fc.features) {
 }
 $out = @($out | Sort-Object { $_.properties.adm1_code })
 $i = 1
-foreach ($feature in $out) {
-  $feature.properties.province_id = $i
-  $feature.properties.population = 1000000
-  $i++
-}
+foreach ($feature in $out) { $feature.properties.province_id = $i++ }
 [ordered]@{ type='FeatureCollection'; features=$out } |
   ConvertTo-Json -Depth 100 -Compress |
-  Set-Content -LiteralPath germany_admin1.geojson -NoNewline
+  Set-Content -LiteralPath provinces.geojson -NoNewline
 ```
 
-To extract geometry only with GDAL (this does **not** assign the required
-`province_id` and `population` properties):
+Write `provinces.json` beside it by hand.
+
+To extract geometry only with GDAL (this does **not** assign the required `province_id`):
 
 ```bash
 ogr2ogr -f GeoJSON germany_geometry.geojson admin1.geojson -where "admin='Germany'"

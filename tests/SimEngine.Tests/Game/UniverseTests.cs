@@ -1,9 +1,11 @@
 using System.Text.Json.Nodes;
 using SimEngine.Game.Packs;
+using SimEngine.Game.Seeding;
 using SimEngine.Game.Weather;
 using SimEngine.Game.Worlds;
 using SimEngine.Ids;
 using SimEngine.State.Components;
+using SimEngine.State;
 using SimEngine.State.Loading;
 using SimEngine.WorldEditor;
 using Xunit;
@@ -26,7 +28,9 @@ public sealed class UniverseTests : IDisposable
         Write("packs/test/pack.json", """{"id":"test","version":"1.0","playable":true}""");
         Write("packs/test/countries/ONE.json", """{"name":"One","capital":1}""");
         Write("packs/test/ownership.json", """{"1":"ONE"}""");
-        Write("packs/test/bodies/earth/map.geojson", File.ReadAllText(WorldCatalog.Find("grid4")!.MapPath));
+        var map = WorldCatalog.Find("grid4")!.MapPath;
+        Write("packs/test/bodies/earth/map.geojson", File.ReadAllText(map));
+        Write("packs/test/bodies/earth/provinces.json", File.ReadAllText(Path.ChangeExtension(map, ".json")));
         Write("packs/test/universe.json", """
             {"home":"earth","bodies":["venus","earth"],
              "lanes":{"earth-venus":{"from":"earth","to":"venus","distanceKm":41000000,"zones":4}}}
@@ -49,6 +53,67 @@ public sealed class UniverseTests : IDisposable
         Assert.Equal(4, universe.Network.Start(universe.Gateway("venus"), universe.Gateway("earth"), 1).CurrentLink.Zones);
     }
 
+    [Fact]
+    public void AddingAProvinceMovesNothingElse()
+    {
+        const string body = "staged/bigger/bodies/earth/";
+        var old = WorldCatalog.Find("earth")!;
+        var map = File.ReadAllText(old.MapPath);
+        Write("staged/bigger/pack.json", """{"id":"bigger","version":"1.0","targets":["earth"]}""");
+        Write(body + "body.json", """{"provinces":"map.geojson"}""");
+        // In the South Atlantic, off Angola.
+        Write(body + "provinces.json", """{"500000":{"population":77}}""");
+        Write(body + "map.geojson", map[..map.LastIndexOf(']')] + """
+            ,{"type":"Feature","properties":{"province_id":500000,"name":"New"},"geometry":{"type":"Polygon","coordinates":[[[8,-12],[9,-12],[9,-11],[8,-12]]]}}]}
+            """);
+        var library = PackLibrary.Scan(Path.Combine(AppContext.BaseDirectory, "Worlds"), Path.Combine(_root.FullName, "staged", "bigger"));
+        var now = new WorldAssetInfo(library.Packs["earth"], library.Resolve("earth", "bigger"));
+        Assert.Equal(["1 province added", "new map"], PackChanges.Between(old, now));
+
+        var (before, after) = (WorldCatalog.LoadWorld(old), WorldCatalog.LoadWorld(now));
+        Assert.Equal(77, after.Provinces.Single(p => p.ProvinceId.Value == 500000).InitialPopulation);
+        var (oldClimate, climate) = (old.LoadEnvironment()!, now.LoadEnvironment()!);
+        var (oldState, state) = (Start(old, before, oldClimate), Start(now, after, climate));
+        foreach (var id in before.Provinces.Select(p => p.ProvinceId.Value).Where(id => oldClimate.Provinces.ContainsKey(id)))
+        {
+            Assert.Equal(oldClimate.Provinces[id].AsSpan(), climate.Provinces[id].AsSpan());
+            Assert.Equal(oldClimate.ProvinceRegions[id], climate.ProvinceRegions[id]);
+            Assert.Equal(oldState.GetOrCreateExtension<EnvironmentState>().Current.Exposure(id),
+                state.GetOrCreateExtension<EnvironmentState>().Current.Exposure(id));
+        }
+        Assert.Equal(4597, climate.Provinces.Count);
+        Assert.Equal(old.Countries.Select(c => (c.Tag, c.CapitalProvinceId, string.Join(' ', c.OwnedProvinceIds))),
+            now.Countries.Select(c => (c.Tag, c.CapitalProvinceId, string.Join(' ', c.OwnedProvinceIds))));
+        var weather = Assert.Single(climate.Provinces[500000]);
+        Assert.NotEqual(ThermalSurface.Ocean, climate.Cell(weather.CellId).Surface);
+        Assert.InRange(climate.Cell(weather.CellId).LongitudeE6, 5_000_000, 18_000_000);
+
+        static SimulationState Start(WorldAssetInfo asset, WorldLoadResult world, EnvironmentMap map)
+        {
+            var engine = new SimulationEngine(new SimulationEngineOptions { Seed = 5, InitialState = WorldLoaders.LoadIntoState(world), StartDate = new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero) },
+                [new EnvironmentSystem(map)]);
+            GameWorldSeeder.Seed(engine.State, world, asset);
+            for (var i = 0; i < 48; i++) engine.Step();
+            return engine.State;
+        }
+    }
+
+    [Theory]
+    [InlineData("""{"1":null}""", "map.geojson", ": 1.")]
+    [InlineData("""{"17":{"population":1}}""", "map.geojson", ": 17.")]
+    public void MapAndProvinceListMustAgree(string list, string file, string key)
+    {
+        Write("packs/test/countries/ONE.json", """{"name":"One","capital":2}""");
+        Write("packs/test/ownership.json", """{"2":"ONE"}""");
+        Write("packs/test/bodies/earth/body.json", """{"name":"Earth","gateway":2,"radiusKm":6371,"provinces":"map.geojson"}""");
+        Write("mods/list/pack.json", """{"id":"list","version":"1.0","targets":["test"]}""");
+        Write("mods/list/bodies/earth/provinces.json", list);
+        var asset = new GameCatalog(_root.FullName).Find("test", ["list"])!;
+        var error = Assert.Throws<InvalidDataException>(() => WorldCatalog.LoadWorld(asset)).Message;
+        Assert.Contains(file, error);
+        Assert.Contains(key, error);
+    }
+
     [Theory]
     [InlineData("""{"bodies":["earth"]}""", 4596)]
     [InlineData("""{"bodies":["earth","venus"]}""", 4597)]
@@ -63,7 +128,7 @@ public sealed class UniverseTests : IDisposable
         Assert.Equal(provinces, world.Provinces.Count);
         _ = Start(world);
         Assert.Throws<InvalidDataException>(() => // a province on Earth itself must still have a climate
-            Start(world with { Provinces = [.. world.Provinces, new ProvinceSeed(new ProvinceId(4597), "Forgotten", Terrain.Land, 0, 0, 0)] }));
+            Start(world with { Provinces = [.. world.Provinces, new ProvinceSeed(new ProvinceId(77777), "Forgotten", Terrain.Land, 0, 0, 0)] }));
 
         SimulationEngine Start(WorldLoadResult loaded) => new(new SimulationEngineOptions
         {

@@ -1,10 +1,11 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using SimEngine.Telemetry;
 
 // Offline content-pipeline tool. Generates the map and countries of a pack
-// (provinces.geojson, ownership.json and countries/) from public-domain Natural Earth
+// (provinces.geojson, provinces.json, ownership.json and countries/) from public-domain Natural Earth
 // admin-1 data. It streams the upstream file with System.Text.Json so the
 // ~100 MB 10m dataset parses quickly, unlike PowerShell's ConvertFrom-Json.
 //
@@ -61,7 +62,7 @@ var curatedCountryNames = new (string Code, string Name)[]
 var wanted = curatedCountryNames.Select(c => c.Code).ToHashSet(StringComparer.Ordinal);
 
 // Province properties preserved on each feature (superset of the loader's needs:
-// name -> name_en -> name_alt -> adm1_code fallback chain, plus province_id/population).
+// name -> name_en -> name_alt -> adm1_code fallback chain).
 string[] keep = ["name", "name_en", "name_alt", "adm1_code", "admin", "adm0_a3", "iso_3166_2"];
 
 var outputDir = positional.Count > 0 ? positional[0] : Directory.GetCurrentDirectory();
@@ -137,12 +138,61 @@ foreach (var feature in doc.RootElement.GetProperty("features").EnumerateArray()
     selected.Add(new SelectedFeature(code, adm1, kept, feature.GetProperty("geometry").Clone()));
 }
 
-// Deterministic ordering by adm1_code, then sequential province_id assignment so
-// ProvinceIds stay stable across upstream releases.
-selected.Sort((a, b) => string.CompareOrdinal(a.Adm1Code, b.Adm1Code));
-for (var i = 0; i < selected.Count; i++)
+// A province keeps its ID for good: packs and saves refer to it. It is the number in Natural Earth's
+// adm1_code, such as 5150 in ABW-5150. These have none there, so they got one here. Never change or reuse it.
+var numberless = new Dictionary<string, int>(StringComparer.Ordinal)
 {
-    selected[i].ProvinceId = i + 1;
+    ["AIA+99?"] = 90001,
+    ["ATA+00?"] = 90002,
+    ["ATA+99?"] = 90003,
+    ["ATC+00?"] = 90004,
+    ["AUS+00?"] = 90005,
+    ["BVT+00?"] = 90006,
+    ["CLP+00?"] = 90007,
+    ["COL+99?"] = 90008,
+    ["CSI+00?"] = 90009,
+    ["CYM+00?"] = 90010,
+    ["CYN+00?"] = 90011,
+    ["GAZ+00?"] = 90012,
+    ["GGY+00?"] = 90013,
+    ["GIB+00?"] = 90014,
+    ["GUM+00?"] = 90015,
+    ["HMD+00?"] = 90016,
+    ["IMN+00?"] = 90017,
+    ["IOT+00?"] = 90018,
+    ["JEY+00?"] = 90019,
+    ["KAB+00?"] = 90020,
+    ["KAS+00?"] = 90021,
+    ["KIR+00?"] = 90022,
+    ["KIR+99?"] = 90023,
+    ["MAC+00?"] = 90024,
+    ["MCO+00?"] = 90025,
+    ["MEX+99?"] = 90026,
+    ["NFK+00?"] = 90027,
+    ["PCN+00?"] = 90028,
+    ["PFA+00?"] = 90029,
+    ["PGA+00?"] = 90030,
+    ["RUS+99?"] = 90031,
+    ["SAH+00?"] = 90032,
+    ["SGS+00?"] = 90033,
+    ["SOL+00?"] = 90034,
+    ["TUV+00?"] = 90035,
+    ["USG+00?"] = 90036,
+    ["VAT+00?"] = 90037,
+    ["VEN+99?"] = 90038,
+    ["VGB+00?"] = 90039,
+    ["WEB+00?"] = 90040,
+};
+selected.Sort((a, b) => string.CompareOrdinal(a.Adm1Code, b.Adm1Code));
+foreach (var feature in selected)
+{
+    feature.ProvinceId = numberless.TryGetValue(feature.Adm1Code, out var own) ? own
+        : int.TryParse(feature.Adm1Code.AsSpan(feature.Adm1Code.IndexOf('-') + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number
+        : throw new InvalidDataException($"{feature.Adm1Code} has no number: add an unused one to the list above.");
+}
+if (selected.GroupBy(f => f.ProvinceId).FirstOrDefault(g => g.Count() > 1) is { } twice)
+{
+    throw new InvalidDataException($"ID {twice.Key} is used by {string.Join(" and ", twice.Select(f => f.Adm1Code))}.");
 }
 
 Console.WriteLine($"Selected {selected.Count} provinces across {countryOrder.Count} countries.");
@@ -171,7 +221,6 @@ await using (var writer = new Utf8JsonWriter(geoStream))
             value.WriteTo(writer);
         }
         writer.WriteNumber("province_id", feature.ProvinceId);
-        writer.WriteNumber("population", SeedPopulation);
         writer.WriteEndObject();
 
         writer.WritePropertyName("geometry");
@@ -202,16 +251,20 @@ foreach (var code in countryOrder)
     }
 
     // Heuristic: no city-point join, so the capital defaults to the
-    // country's lowest owned province_id. Documented in src/SimEngine.Game/data/README.md.
+    // country's first province by adm1_code. Documented in src/SimEngine.Game/data/README.md.
     await File.WriteAllTextAsync(Path.Combine(countriesDir, $"{code}.json"),
-        $$"""{ "name": {{JsonSerializer.Serialize(countryDisplayNames[code], readable)}}, "capital": {{owns.Min()}} }""" + "\n").ConfigureAwait(false);
+        $$"""{ "name": {{JsonSerializer.Serialize(countryDisplayNames[code], readable)}}, "capital": {{owns[0]}} }""" + "\n").ConfigureAwait(false);
 }
 
 var ownershipPath = Path.Combine(outputDir, "ownership.json");
 await File.WriteAllTextAsync(ownershipPath,
     "{\n" + string.Join(",\n", owners.Select(o => $"  \"{o.Key}\": \"{o.Value}\"")) + "\n}\n").ConfigureAwait(false);
 
-Console.WriteLine($"Wrote {geoJsonPath}, {ownershipPath} and {countriesDir}.");
+var provincesPath = Path.Combine(outputDir, "provinces.json");
+await File.WriteAllTextAsync(provincesPath, "{\n" + string.Join(",\n", selected.OrderBy(f => f.ProvinceId).Select(f =>
+    $"  \"{f.ProvinceId}\": {{ \"population\": {SeedPopulation} }}")) + "\n}\n").ConfigureAwait(false);
+
+Console.WriteLine($"Wrote {geoJsonPath}, {provincesPath}, {ownershipPath} and {countriesDir}.");
 return 0;
 
 internal sealed class SelectedFeature(

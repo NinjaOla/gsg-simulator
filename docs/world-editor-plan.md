@@ -244,7 +244,7 @@ rebuildable caches, not the source of truth.
 | --- | --- | --- |
 | Globe | Radius, grid layout, body identity | Physical areas, cell coordinates and neighbors; engine distance scale |
 | Land and ocean | Coastlines, islands, holes, named landmass groups | Land extent and water complement; ocean, mixed coast and inland cell coverage |
-| States/provinces | Shared borders, names, IDs, population | GeoJSON polygons or multipolygons with `province_id` and `population`; engine derives adjacency |
+| States/provinces | Shared borders, names, IDs, population | GeoJSON polygons or multipolygons with `province_id`, and `provinces.json` with population; engine derives adjacency |
 | Scenario | Countries, capitals, ownership, date | Scenario manifest and countries file; unowned land is valid |
 | Climate | Named classes, monthly normals, surface type, cell overrides | Normal series and per-cell `region`, `normal` and `surface` |
 | Weather zones | Prevailing wind, ridge blocking, monsoon influence, wet-day settings, stations | Per-cell upwind links, weather parameters and monitored cell IDs |

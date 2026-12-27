@@ -18,6 +18,7 @@ public sealed class ContentPackTests : IDisposable
         Write("packs/grid/universe.json", """{"home":"globe","bodies":["globe"]}""");
         Write("packs/grid/bodies/globe/body.json", """{"name":"Globe","radiusKm":6371,"provinces":"map.geojson"}""");
         Write("packs/grid/bodies/globe/map.geojson", "{}");
+        Write("packs/grid/bodies/globe/provinces.json", """{"1":{"population":5},"2":{"population":5}}""");
         Write("packs/grid/countries/ONE.json", """{"name":"One","capital":1}""");
         Write("packs/grid/ownership.json", """{"1":"ONE","2":"ONE"}""");
         Write("packs/a/pack.json", """{"id":"a","version":"1.0","requires":["grid"],"playable":true}""");

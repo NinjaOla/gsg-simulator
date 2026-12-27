@@ -76,20 +76,22 @@ public static class PackExporter
         Write(pack, "universe.json", Fields(("home", universe.Home), ("bodies", universe.Bodies), ("lanes", universe.Lanes)));
         foreach (var (id, body) in project.Universe?.Bodies ?? [])
             if (id != home) Write(Path.Combine(pack, "bodies", id), "body.json",
-                Fields(("name", body.Name), ("radiusKm", body.RadiusKm), ("gateway", body.Gateway), ("look", body.Look)));
+                Fields(("name", body.Name), ("radiusKm", body.RadiusKm), ("look", body.Look)));
 
         var folder = Path.Combine(pack, "bodies", home);
         if (project.Planetary && (project.PhysicalLand == null || project.States.Any(s => !project.PhysicalLand.Covers(s.Shape))))
             throw new InvalidDataException("Planetary states must lie inside physical land.");
         if (project.PhysicalLand is { } land)
             Write<NetTopologySuite.Geometries.Geometry>(folder, "land.geojson", land);
+        Write(folder, "provinces.json", new SortedDictionary<uint, object>(
+            project.States.ToDictionary(s => s.Id, s => (object)new { s.Population })));
         Write(folder, "provinces.geojson", new
         {
             type = "FeatureCollection",
             features = project.States.OrderBy(s => s.Id).Select(s => new
             {
                 type = "Feature",
-                properties = new { province_id = s.Id, s.Name, s.Population },
+                properties = new { province_id = s.Id, s.Name },
                 geometry = s.Shape,
             }),
         });

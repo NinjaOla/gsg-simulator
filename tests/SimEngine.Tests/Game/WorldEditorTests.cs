@@ -336,7 +336,9 @@ public sealed class WorldEditorTests : IDisposable
         Write("packs/first/pack.json", """{"id":"first","version":"1.0","playable":true}""");
         Write("packs/first/universe.json", """{"home":"globe","bodies":["globe"]}""");
         Write("packs/first/bodies/globe/body.json", """{"name":"Globe","radiusKm":6371,"provinces":"map.geojson"}""");
-        Write("packs/first/bodies/globe/map.geojson", File.ReadAllText(WorldCatalog.Find("grid4")!.MapPath));
+        var map = WorldCatalog.Find("grid4")!.MapPath;
+        Write("packs/first/bodies/globe/map.geojson", File.ReadAllText(map));
+        Write("packs/first/bodies/globe/provinces.json", File.ReadAllText(Path.ChangeExtension(map, ".json")));
         Write("packs/first/countries/ALP.json", """{"name":"Alpha","capital":1,"treasuryE2":5}""");
         Write("packs/first/countries/BET.json", """{"name":"Beta","capital":3}""");
         Write("packs/first/ownership.json", """{"1":"ALP","3":"BET"}""");
@@ -361,6 +363,15 @@ public sealed class WorldEditorTests : IDisposable
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, contents);
         }
+    }
+
+    [Fact]
+    public void TwoStatesWithTheSameIdAreCaught()
+    {
+        var path = Path.Combine(_temp.FullName, "twice.world.json");
+        var project = WorldProject.Create("twice", columns: 0).AddState("Second", 7);
+        (project with { States = [project.States[0], project.States[1] with { Id = 1 }] }).Save(path);
+        Assert.Contains("state ID 1 is used by Island and Second", Assert.Throws<InvalidDataException>(() => WorldProject.Load(path)).Message);
     }
 
     [Fact]

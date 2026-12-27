@@ -1,6 +1,6 @@
 # Pack structure plan
 
-**Status:** steps 1 to 4 are built. Steps 5 and 6 are planned. The [data guide](../src/SimEngine.Game/data/README.md) describes how it works today.
+**Status:** steps 1 to 5 are built. Step 6 is planned. The [data guide](../src/SimEngine.Game/data/README.md) describes how it works today.
 
 **A pack is a layer. A game is a stack of packs.** Scenarios and worlds
 disappear as separate concepts. A pack can add to, change or disable anything
@@ -40,6 +40,7 @@ packs/earth/
   universe.json           which bodies exist, and the travel lanes between them
   bodies/earth/body.json
   bodies/earth/provinces.geojson
+  bodies/earth/provinces.json    population of each province
   bodies/earth/climate.json
   bodies/moon/body.json
   bodies/mars/body.json
@@ -87,7 +88,7 @@ Built-in packs live in `packs/` and installed ones in `mods/`. The format is the
 - Province IDs belong to their body and need only be unique within it. The loader
   gives the engine one number per province: home keeps its own, and each other
   body gets its own range of a million.
-- `gateway` is the home province where lanes arrive. Bodies without a map leave it out.
+- `gateway` is the home province where lanes arrive, or the lowest ID if left out. Bodies without a map leave it out.
 - A body's climate covers only its own provinces.
 - `look` is presentation only. Clients without 3D ignore it. Globe size follows `radiusKm`.
 - A body without `provinces` gets one empty province, like the Moon today.
@@ -125,11 +126,11 @@ that no pack defines is an error.
 ### Countries and ownership
 
 ```json
-{ "name": "Argentina", "capital": 108 }
+{ "name": "Argentina", "capital": 1271 }
 ```
 
 ```json
-{ "108": "ARG", "109": "ARG" }
+{ "1271": "ARG", "1272": "ARG" }
 ```
 
 Ownership moves out of the country files. Giving a province to another country
@@ -237,15 +238,19 @@ before converting.
 **Done when** one server runs two Earth games at once, one with `quiet-summer`
 and one without, and both can be saved and loaded.
 
-### 5. Readable province keys
+### 5. Province IDs that never change
 
-Use a text key such as `ZWE-532` in ownership, capitals, climate and editor
-projects. Earth's map already has one in `adm1_code`: all 4,596 are present and
-unique. Keys look like `<body>:<key>` when a file refers to another body.
-
-The engine still uses numbers. The loader assigns them in sorted key order, so
-server and clients agree. Move population from the geometry to `provinces.json`,
-so that a mod can change it without copying a 30 MB map.
+- A province ID is a number that belongs to the province, not its place in a list. Text keys were
+  considered; numbers were chosen. Earth uses the numbers in Natural Earth's `adm1_code`
+  (`ABW-5150` is 5150), and 90001 to 90040 for the 40 without one.
+- The engine uses the same numbers, so saves can match old and new maps in step 6.
+- `provinces.json` beside `body.json` lists every province with its population, in layers like the
+  other files. So a mod can change it without copying a 30 MB map, and the game knows
+  all provinces without opening the map.
+- Two packs that do not build on each other cannot add the same ID. That is a load error naming both.
+  The editor refuses a project that uses an ID twice.
+- Removing a province also removes its owner and climate links. A province that the
+  climate does not mention gets the weather of the nearest land.
 
 **Done when** adding a province to the map leaves every other province with its
 owner, capital and climate.
@@ -262,7 +267,7 @@ Mod authors do not have to label anything.
 | Countries, ownership, rules | Allowed, but has no effect: they were copied into the save at the start. The menu says so |
 | Climate, ground materials, weather settings | Allowed. The weather starts again from the new climate on the saved date. Countries, money and people stay |
 | Bodies, lanes | Allowed. A body with units on it cannot be removed |
-| Map | Allowed. Provinces are matched by the keys of step 5, which is why that comes first |
+| Map | Allowed. Provinces are matched by the IDs of step 5, which is why that comes first |
 
 For a new map: a province that is in both keeps its owner and people. A new one starts
 unowned with the population from the pack. A removed one disappears. A country that

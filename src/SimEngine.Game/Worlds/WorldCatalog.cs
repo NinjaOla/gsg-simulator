@@ -40,6 +40,8 @@ public sealed record WorldAssetInfo
     public string WorldId { get; }
     public string DisplayName { get; }
     public Universe Universe { get; }
+    public long PopulationOf(uint province) => Content.Provinces.TryGetValue(province, out var found) ? found.Population
+        : throw new InvalidDataException($"{MapPath}: provinces.json does not list province {province}.");
     public UniverseFiles UniverseFiles => Content.Universe;
     public IReadOnlyList<CountryDefinition> Countries { get; }
     public DateOnly StartDate => Content.Rules.StartDate;
@@ -78,13 +80,13 @@ public sealed record WorldAssetInfo
     {
         ["bodies"] = Hash([], new
         {
-            Bodies = Universe.Bodies.Select(b => new { b.Id, b.Name, b.Gateway.Value, b.RadiusKm }),
+            Bodies = Universe.Bodies.Select(b => new { b.Id, b.Name, Content.Universe.Bodies[b.Id].Gateway, b.RadiusKm }),
             Content.Universe.Universe.Lanes,
         }),
         ["climate"] = Hash([.. new[] { EnvironmentPath }.OfType<string>(), .. MaterialFiles], SupportsPhysicalWeather),
         ["events"] = Hash(EventFiles),
         ["map"] = Hash([MapPath, .. new[] { PhysicalLandPath }.OfType<string>()]),
-        ["start"] = Hash([], new { Content.Rules, Content.Countries, Content.Owners }),
+        ["start"] = Hash([], new { Content.Rules, Content.Countries, Content.Owners, Content.Provinces }),
     };
     private SortedDictionary<string, string>? _parts;
 
@@ -103,7 +105,7 @@ public sealed record WorldAssetInfo
     public EnvironmentProfile? ReadEnvironment()
     {
         if (EnvironmentPath == null) return null;
-        var profile = EnvironmentProfile.Read(EnvironmentPath) with { WorldId = WorldId };
+        var profile = EnvironmentProfile.Read(EnvironmentPath).WithoutProvinces(Content.RemovedProvinces) with { WorldId = WorldId };
         if (profile.Version != 2 || MaterialFiles.Count == 0) return profile;
         var materials = profile.Materials.IsDefault ? [] : profile.Materials;
         foreach (var path in MaterialFiles)
@@ -117,7 +119,14 @@ public sealed record WorldAssetInfo
     public EnvironmentMap? LoadEnvironment()
     {
         if (ReadEnvironment() is not { } profile) return null;
-        var map = new EnvironmentMap(profile, EnvironmentPath!);
+        var known = profile.Cells.SelectMany(c => c.Provinces).Select(p => p.ProvinceId).Concat(profile.DisabledProvinces).ToHashSet();
+        if (known.FirstOrDefault(id => !Content.Provinces.ContainsKey(id)) is > 0 and var unknown)
+            throw new InvalidDataException($"{EnvironmentPath}: unknown province {unknown}.");
+        // A pack can add a province without rebuilding the climate: it gets the weather of the nearest land.
+        var added = known.Count == Content.Provinces.Count ? [] : WorldCatalog.LoadMap(this).Provinces
+            .Where(p => !known.Contains(p.ProvinceId.Value))
+            .ToDictionary(p => p.ProvinceId.Value, p => profile.NearestLand(p.CentroidLatE6, p.CentroidLonE6));
+        var map = new EnvironmentMap(profile, EnvironmentPath!, added);
         if (map.Planet is { } planet && planet.RadiusKm != RadiusKm)
             throw new InvalidDataException($"{EnvironmentPath}: planet radiusKm differs from the body's.");
         return map;
@@ -177,8 +186,39 @@ public static class WorldCatalog
     public static WorldLoadResult LoadWorld(WorldAssetInfo asset)
     {
         ArgumentNullException.ThrowIfNull(asset);
-        using var stream = File.OpenRead(asset.MapPath);
-        return asset.Universe.AddSurfaces(new GeoJsonWorldLoader().Load(stream)) with { RadiusKm = asset.RadiusKm };
+        return asset.Universe.AddSurfaces(LoadMap(asset)) with { RadiusKm = asset.RadiusKm };
+    }
+
+    /// <summary>The provinces of the home body, checked against <c>provinces.json</c>.</summary>
+    internal static WorldLoadResult LoadMap(WorldAssetInfo asset)
+    {
+        WorldLoadResult map;
+        using (var stream = File.OpenRead(asset.MapPath))
+        {
+            try
+            {
+                map = new GeoJsonWorldLoader().Load(stream);
+            }
+            catch (InvalidDataException ex)
+            {
+                throw new InvalidDataException($"{asset.MapPath}: {ex.Message}", ex);
+            }
+        }
+        var drawn = map.Provinces.Select(p => p.ProvinceId.Value).ToHashSet();
+        Require(drawn.Except(asset.Content.Provinces.Keys), "has provinces that provinces.json does not list");
+        Require(asset.Content.Provinces.Keys.Except(drawn), "lacks provinces that provinces.json lists");
+        return map with
+        {
+            Provinces = [.. map.Provinces.Select(p => p with { InitialPopulation = asset.Content.Provinces[p.ProvinceId.Value].Population })],
+        };
+
+        void Require(IEnumerable<uint> wrong, string problem)
+        {
+            var ids = wrong.Order().ToArray();
+            if (ids.Length > 0)
+                throw new InvalidDataException($"{asset.MapPath}: {problem}: {string.Join(", ", ids.Take(5))}" +
+                    (ids.Length > 5 ? $" and {ids.Length - 5} more." : "."));
+        }
     }
 
     /// <summary>
@@ -194,9 +234,7 @@ public static class WorldCatalog
         var asset = new WorldAssetInfo(library.Resolve(worldId)[^1], library.Resolve(worldId));
         var world = LoadWorld(asset);
         GameWorldSeeder.Seed(WorldLoaders.LoadIntoState(world), world, asset);
-        if (asset.LoadEnvironment() is { } map &&
-            !world.Provinces.Where(p => Universe.IsHome(p.ProvinceId)).Select(p => p.ProvinceId.Value).ToHashSet().SetEquals(map.Provinces.Keys.Concat(map.DisabledProvinces)))
-            throw new InvalidDataException($"{worldId}: missing or unknown province in environment grid.");
+        _ = asset.LoadEnvironment();
         return asset;
     }
 }

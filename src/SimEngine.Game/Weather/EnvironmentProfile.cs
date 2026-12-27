@@ -170,8 +170,30 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
         return library;
     }
 
+    /// <summary>Identifies the weather, whatever provinces are in it.</summary>
     internal string Fingerprint() => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
-        JsonSerializer.SerializeToUtf8Bytes(this, Json)));
+        JsonSerializer.SerializeToUtf8Bytes(this with
+        {
+            DisabledProvinces = [],
+            Cells = [.. Cells.Select(c => c with { Provinces = [new Intersection(0, c.Provinces.Sum(p => p.AreaM2))] })],
+        }, Json)));
+
+    /// <summary>The cell with land that is closest to a point.</summary>
+    internal uint NearestLand(int latitudeE6, int longitudeE6)
+    {
+        var (x, y, z) = Direction(latitudeE6, longitudeE6);
+        return Cells.Where(c => c.Surface != ThermalSurface.Ocean).DefaultIfEmpty(Cells[0]).MaxBy(c =>
+        {
+            var (cx, cy, cz) = Direction(c.LatitudeE6, c.LongitudeE6);
+            return x * cx + y * cy + z * cz;
+        })!.CellId;
+
+        static (double X, double Y, double Z) Direction(int latE6, int lonE6)
+        {
+            var (lat, lon) = (latE6 / 1e6 * Math.PI / 180, lonE6 / 1e6 * Math.PI / 180);
+            return (Math.Cos(lat) * Math.Cos(lon), Math.Cos(lat) * Math.Sin(lon), Math.Sin(lat));
+        }
+    }
 
     public static ImmutableArray<SurfaceMaterial> ReadMaterials(string path)
     {
@@ -208,6 +230,13 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
             return library;
         }
     }
+
+    /// <summary>Drops the links of provinces that a pack removed from the map.</summary>
+    internal EnvironmentProfile WithoutProvinces(IReadOnlySet<uint> removed) => removed.Count == 0 ? this : this with
+    {
+        DisabledProvinces = DisabledProvinces.RemoveAll(removed.Contains),
+        Cells = [.. Cells.Select(c => c with { Provinces = c.Provinces.RemoveAll(p => removed.Contains(p.ProvinceId)) })],
+    };
 
     public static EnvironmentProfile Read(string path)
     {
@@ -345,6 +374,12 @@ public sealed class EnvironmentMap
     internal FrozenDictionary<uint, (int Body, int Index)> Locations { get; }
 
     public EnvironmentMap(EnvironmentProfile profile, string file = "environment")
+        : this(profile, file, null)
+    {
+    }
+
+    /// <param name="added">Provinces that the profile does not mention, each with the cell whose weather it gets.</param>
+    internal EnvironmentMap(EnvironmentProfile profile, string file, IReadOnlyDictionary<uint, uint>? added)
     {
         ArgumentNullException.ThrowIfNull(profile);
         void Require(bool ok, string field)
@@ -451,6 +486,8 @@ public sealed class EnvironmentMap
                 links.Add(new(cell.CellId, p.AreaM2));
             }
         }
+        foreach (var (province, cell) in added ?? new Dictionary<uint, uint>())
+            provinces.Add(province, [new(cell, 1)]);
         Require(profile.Cells.GroupBy(c => c.BodyId).All(b => b.Sum(c => (decimal)c.AreaM2) <= long.MaxValue),
             "total body areaM2");
         Provinces = provinces.ToFrozenDictionary(p => p.Key, p => p.Value.ToImmutableArray());

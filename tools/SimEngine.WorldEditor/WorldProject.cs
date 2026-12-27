@@ -72,7 +72,7 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
         if (id.Equals(source, StringComparison.OrdinalIgnoreCase) || asset.PackVersions.Any(p =>
             p.Split('@')[0].Equals(id, StringComparison.OrdinalIgnoreCase)))
             throw new InvalidDataException($"Choose a new ID for the copy of {source}.");
-        var states = ReadStates(asset.MapPath);
+        var states = ReadStates(asset);
         var countries = asset.Countries.Select(c => new Nation(c.Tag, c.DisplayName, c.CapitalProvinceId.Value,
             [.. c.OwnedProvinceIds.Select(p => p.Value)], c.TreasuryE2)).ToImmutableArray();
         var profile = asset.ReadEnvironment() is not { } original ? null : original with
@@ -104,8 +104,9 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
             b => new BodySpec(b.Value.Name, b.Value.RadiusKm, b.Value.Gateway, b.Value.Look)), StringComparer.Ordinal),
     };
 
-    private static ImmutableArray<StateShape> ReadStates(string path)
+    private static ImmutableArray<StateShape> ReadStates(WorldAssetInfo asset)
     {
+        var path = asset.MapPath;
         using var stream = File.OpenRead(path);
         using var features = JsonDocument.Parse(stream);
         var reader = new GeoJsonReader();
@@ -117,7 +118,7 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
                 var key = props.GetProperty("province_id").GetUInt32();
                 var name = props.TryGetProperty("name", out var label) ? label.GetString() : null;
                 var shape = reader.Read<Geometry>(f.GetProperty("geometry").GetRawText());
-                return new StateShape(key, name ?? $"State {key}", props.GetProperty("population").GetInt64(), shape);
+                return new StateShape(key, name ?? $"State {key}", asset.PopulationOf(key), shape);
             }).OrderBy(s => s.Id).ToImmutableArray();
             if (states.IsEmpty) throw new InvalidDataException($"{path}: no states to copy.");
             return states;
@@ -214,9 +215,10 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
 
     private static WorldProject Validate(WorldProject project, string path)
     {
+        if (!project.States.IsDefault && project.States.Where(s => s != null).GroupBy(s => s.Id).FirstOrDefault(g => g.Count() > 1) is { } twice)
+            throw new InvalidDataException($"{path}: state ID {twice.Key} is used by {string.Join(" and ", twice.Select(s => s.Name))}.");
         if (project.Version != 1 || project.Scenarios.IsDefaultOrEmpty || project.States.IsDefaultOrEmpty ||
             project.States.Any(s => s == null || s.Id == 0 || s.Shape is not (null or Polygon or MultiPolygon)) ||
-            project.States.DistinctBy(s => s.Id).Count() != project.States.Length ||
             project.NextId <= project.States.Max(s => s.Id) || project.RadiusKm is < 1 or > 800_000 ||
             project.Scenarios.Any(s => s == null || string.IsNullOrWhiteSpace(s.Id) || s.Countries.IsDefaultOrEmpty ||
                 s.Countries.Any(n => n == null || n.Owns.IsDefault) ||
@@ -226,6 +228,8 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
             project.Layers.IsDefault || project.Layers.Any(s => s == null || s.Opacity is < 0 or > 100) ||
             project.Layers.DistinctBy(s => s.Layer).Count() != project.Layers.Length)
             throw new InvalidDataException($"{path}: invalid project version, states, scenario or radius.");
+        if (project.States.Max(s => s.Id) >= SimEngine.Game.Worlds.Universe.ProvincesPerBody)
+            throw new InvalidDataException($"{path}: state IDs must be below {SimEngine.Game.Worlds.Universe.ProvincesPerBody}.");
         foreach (var scenario in project.Scenarios)
         {
             if ((scenario.Environment?.Version == 2) != project.Planetary)

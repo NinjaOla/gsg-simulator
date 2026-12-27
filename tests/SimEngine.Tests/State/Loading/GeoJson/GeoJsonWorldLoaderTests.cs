@@ -30,19 +30,6 @@ public sealed class GeoJsonWorldLoaderTests
     }
 
     [Fact]
-    public void Load_Grid4_ReadsInitialPopulationFromGeoJsonProperties()
-    {
-        var loader = new GeoJsonWorldLoader();
-        using var stream = File.OpenRead(Grid4Path);
-        var result = loader.Load(stream);
-
-        Assert.Equal(100_000, result.Provinces[0].InitialPopulation);
-        Assert.Equal(200_000, result.Provinces[1].InitialPopulation);
-        Assert.Equal(300_000, result.Provinces[2].InitialPopulation);
-        Assert.Equal(400_000, result.Provinces[3].InitialPopulation);
-    }
-
-    [Fact]
     public void Load_Grid4_AllSeedsAreLandTerrain()
     {
         var loader = new GeoJsonWorldLoader();
@@ -128,7 +115,7 @@ public sealed class GeoJsonWorldLoaderTests
     {
         const string Json =
             "{\"type\":\"FeatureCollection\",\"features\":[" +
-            "{\"type\":\"Feature\",\"properties\":{\"name\":\"X\",\"population\":1000}," +
+            "{\"type\":\"Feature\",\"properties\":{\"name\":\"X\"}," +
             "\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[[0,0],[1,0],[1,1],[0,1],[0,0]]]}}]}";
 
         var loader = new GeoJsonWorldLoader();
@@ -142,9 +129,9 @@ public sealed class GeoJsonWorldLoaderTests
     {
         const string Json =
             "{\"type\":\"FeatureCollection\",\"features\":[" +
-            "{\"type\":\"Feature\",\"properties\":{\"name\":\"A\",\"province_id\":1,\"population\":1000}," +
+            "{\"type\":\"Feature\",\"properties\":{\"name\":\"A\",\"province_id\":1}," +
             "\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[[0,0],[1,0],[1,1],[0,1],[0,0]]]}}," +
-            "{\"type\":\"Feature\",\"properties\":{\"name\":\"B\",\"province_id\":1,\"population\":1000}," +
+            "{\"type\":\"Feature\",\"properties\":{\"name\":\"B\",\"province_id\":1}," +
             "\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[[1,0],[2,0],[2,1],[1,1],[1,0]]]}}]}";
 
         var loader = new GeoJsonWorldLoader();
