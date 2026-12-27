@@ -13,7 +13,7 @@ public class WeatherMapTests
     private static readonly Lazy<Simulation> World = new(() =>
     {
         var simulation = new Simulation(new SimOptions { Hurricanes = true, Quakes = true, Seed = 3 });
-        simulation.World.Load(WorldCatalog.Find("earth")!.SimulatedWeather!.Starts[7]);
+        simulation.World.Load(WorldCatalog.Find("earth")!.SimulatedWeather!.Start!);
         HurricaneLayer.Plant(simulation.World, 20, -60, 60, "Test");
         QuakeLayer.Strike(simulation.World, 38.3f, 142.4f, 9.1f);
         simulation.Run(2);

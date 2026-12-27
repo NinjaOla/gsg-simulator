@@ -43,6 +43,13 @@ public sealed class PlanetData
     public IReadOnlyList<IceSheet> IceSheets { get; }
     /// <summary>Ground that is not ordinary soil. Where areas overlap, the last type counts.</summary>
     public IReadOnlyList<GroundType> GroundTypes { get; }
+    /// <summary>The seas where hurricanes are looked for. On Earth the South Atlantic is left out: it is too cool and windy aloft.</summary>
+    public IReadOnlyList<Layers.HurricaneBasin> HurricaneSeas { get; }
+    /// <summary>
+    /// The cold sides of strong currents, from where they leave the coast: the Kuroshio and the Gulf Stream. Water does not cross these lines.
+    /// They run east, and north where they step to another row.
+    /// </summary>
+    public IReadOnlyList<(float Lat, float Lon)[]> CurrentFronts { get; }
     /// <summary>Points on land that is narrower than a cell but keeps two seas apart.</summary>
     public IReadOnlyList<(float Lat, float Lon)> LandBridges { get; }
     /// <summary>Lines from west to east that waves cannot cross, where land narrower than a subcell has holes in it.</summary>
@@ -53,7 +60,7 @@ public sealed class PlanetData
     public IReadOnlyList<Volcano> Volcanoes { get; }
 
     /// <param name="terrain">Gzip of height (int16), land (byte) and highest point (int16), each for all subcells from the south-west corner eastwards.</param>
-    /// <param name="geography">JSON with lakes, mountainRanges, iceSheets, groundTypes, landBridges and seaWalls, all optional.</param>
+    /// <param name="geography">JSON with lakes, mountainRanges, iceSheets, groundTypes, landBridges, seaWalls, hurricaneSeas and currentFronts, all optional.</param>
     /// <param name="zones">Like <paramref name="plates"/> and <paramref name="volcanoes"/> a table with a heading, or null for a planet without any.</param>
     /// <exception cref="InvalidDataException">Something in the files is wrong.</exception>
     public PlanetData(Stream terrain, string geography, TextReader? zones = null, TextReader? plates = null, TextReader? volcanoes = null)
@@ -87,6 +94,14 @@ public sealed class PlanetData
         LandBridges = [.. Each(file.LandBridges).SelectMany(b => Points(b.Key, b.Value, 1))];
         SeaWalls = [.. Each(file.SeaWalls).Select(w => OnGlobe(w.Value.Latitude, w.Value.West) && OnGlobe(w.Value.Latitude, w.Value.East) && w.Value.West < w.Value.East && w.Value.East < 180 ? w.Value
             : throw new InvalidDataException($"geography: the sea wall {w.Key} needs a latitude, and a west that is less than its east."))];
+
+        HurricaneSeas = [.. Each(file.HurricaneSeas).Select(s => s.Value is { South: >= -90, North: <= 90, West: >= -180 and <= 180, East: <= 540 } && s.Value.South < s.Value.North && s.Value.West < s.Value.East
+            ? new Layers.HurricaneBasin(s.Key, s.Value.South, s.Value.North, s.Value.West, s.Value.East)
+            : throw new InvalidDataException($"geography: the hurricane sea {s.Key} needs a south below its north, and a west below its east. East may be over 180 to cross the date line."))];
+        CurrentFronts = [.. Each(file.CurrentFronts).Select(f => Points(f.Key, f.Value, 2))];
+        foreach (var (name, front) in Each(file.CurrentFronts))
+            if (Enumerable.Range(1, front.Length - 1).Any(n => front[n][0] < front[n - 1][0] || Globe.Wrap(front[n][1] - front[n - 1][1]) <= 0))
+                throw new InvalidDataException($"geography: the current front {name} must run east, and never south.");
 
         Zones = [.. Rows(zones, "quake-zones", 10, r => new QuakeZone(r[0], r[1] == "yes", Number(r[2]), (float)Number(r[3]), Number(r[4]), (int)Number(r[5]),
             (float)Number(r[6]), (float)Number(r[7]), (float)Number(r[8]), (float)Number(r[9])))];
@@ -142,11 +157,14 @@ public sealed class PlanetData
         public OrderedDictionary<string, RangeFile>? MountainRanges { get; init; }
         public OrderedDictionary<string, IceFile>? IceSheets { get; init; }
         public OrderedDictionary<string, GroundFile>? GroundTypes { get; init; }
+        public OrderedDictionary<string, SeaFile>? HurricaneSeas { get; init; }
+        public OrderedDictionary<string, float[][]>? CurrentFronts { get; init; }
         public OrderedDictionary<string, float[][]>? LandBridges { get; init; }
         public OrderedDictionary<string, SeaWall>? SeaWalls { get; init; }
     }
     sealed record LakeFile(float Surface, float Depth, float[][] Shore);
     sealed record RangeFile(float HalfWidthKm, float MinElevation, float[][] Spine) { public float[][]? Ridge { get; init; } }
+    sealed record SeaFile(float South, float North, float West, float East);
     sealed record IceFile(float MinElevation, float[][] Shore);
     sealed record GroundFile
     {

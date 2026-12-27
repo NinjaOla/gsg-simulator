@@ -139,7 +139,7 @@ public sealed class QuakeLayer : ILayer
     static void Stir(World w, TsunamiCoast c)
     {
         int i = c.X / Sub, j = c.Y / Sub;
-        w.WindStir[F(i, j)] += Mixes * Layers.Tsunami.EnergyAtCoast(c.Height) * (Dy / Sub) / Area[j] / Physics.RhoWater;
+        w.WindStir[F(i, j)] += Mixes * Layers.Tsunami.EnergyAtCoast(c.Height, w.Gravity) * (Dy / Sub) / Area[j] / w.Size / Physics.RhoWater;
     }
 
     /// <summary>Marks every cell with a coast that still has a wave coming: the sea cell and the land behind it.</summary>
@@ -179,7 +179,7 @@ public sealed class QuakeLayer : ILayer
                 {
                     int f = F(i, j); float e = 0, n = 0;
                     for (int k = Top; k <= Bottom; k++) { e += w.WindEast(k, f) / 3; n += w.WindNorth(k, f) / 3; }
-                    float x = i - e * 3600 / MathF.Max(Dx[j], 0.1f * Dy), y = Math.Clamp(j - n * 3600 / Dy, 0, NY - 1.001f);
+                    float x = i - e * 3600 / (w.Size * MathF.Max(Dx[j], 0.1f * Dy)), y = Math.Clamp(j - n * 3600 / (w.Size * Dy), 0, NY - 1.001f);
                     int xi = (int)MathF.Floor(x), yi = (int)y; float a = x - xi, b = y - yi; int l = (xi % NX + NX) % NX, r = (l + 1) % NX;
                     _next[C(i, j)] = (w.Ash[C(l, yi)] * (1 - a) + w.Ash[C(r, yi)] * a) * (1 - b) + (w.Ash[C(l, yi + 1)] * (1 - a) + w.Ash[C(r, yi + 1)] * a) * b;
                 }
@@ -197,7 +197,7 @@ public sealed class QuakeLayer : ILayer
 
     static void Blow(World w, Eruption e)
     {
-        float reach = 120_000 * (e.Size - 1), sum = 0; int span = (int)(2 * reach / Dy) + 1, j0 = RowOf(e.Lat), i0 = ColOf(e.Lon);
+        float reach = 120_000 * (e.Size - 1) / w.Size, sum = 0; int span = (int)(2 * reach / Dy) + 1, j0 = RowOf(e.Lat), i0 = ColOf(e.Lon);
         for (int pass = 0; pass < 2; pass++)
             for (int j = Math.Max(0, j0 - span); j <= Math.Min(NY - 1, j0 + span); j++)
             {

@@ -27,6 +27,16 @@ public sealed class WindLayer : ICellLayer
     /// <summary>With 12 steps an hour, strong winds over the Antarctic ice could set off ripples that grew until the numbers blew up. 14 is enough to stop it; 16 leaves a margin.</summary>
     public const int StepsPerHour = 16 * Finer;
     internal const float Dt = 3600f / StepsPerHour;
+    /// <summary>
+    /// Steps in this hour. Wind needs half the time to cross a planet half as wide. In these equations that is the same as an hour of twice as many
+    /// steps on Earth's grid, with half the turning in each. So everything here is written, and tuned, for Earth's size.
+    /// </summary>
+    internal static int StepsIn(World w)
+    {
+        double each = StepsPerHour / (double)w.Size;
+        return (int)(Math.Floor((w.Clock.Hour + 1) * each) - Math.Floor(w.Clock.Hour * each));
+    }
+
     /// <summary>The brakes and the polar seep below were tuned with 5-minute steps. This keeps their strength per hour the same for any step.</summary>
     internal const float StepShare = Dt / 300f * Finer;
     const float Cp = Physics.Cp;
@@ -78,9 +88,9 @@ public sealed class WindLayer : ICellLayer
     {
         var w = run.World;
         w.Spin = Math.Clamp(w.Spin + (w.Options.Rotation ? 1 : -1) / 240f, 0, 1);
-        for (int j = 0; j <= NY; j++) _coriolis[j] = 2 * Physics.Omega * w.Spin * SinFace[j];
+        for (int j = 0; j <= NY; j++) _coriolis[j] = 2 * Physics.Omega * (w.Spin * w.Turn * w.Size) * SinFace[j];
 
-        run.Wrap(w.Mixing); run.Cells<Friction>(new Now { A = w.Spin });
+        run.Wrap(w.Mixing); run.Cells<Friction>(new Now { A = w.Spin * Physics.Saturate(1.5f * w.Turn) });
         if (!run.OnGpu) Rows.Parallel((j0, j1) =>
         {
             for (int k = 0; k < N; k++) for (int j = j0; j < j1; j++) { PolarFilter.Detail.Apply(w.U[k], Row(j), j); PolarFilter.Detail.Apply(w.V[k], Row(j), j); }
@@ -94,7 +104,7 @@ public sealed class WindLayer : ICellLayer
 
         run.Each<RowWarmth>(NY); run.Cells<StillAir>(); run.Wrap(w.Still);
         if (run.OnGpu) { WindOnGpu.Hour(run); return; }
-        for (int s = 0; s < StepsPerHour; s++) Step(w);
+        for (int s = StepsIn(w); s > 0; s--) Step(w);
         KeepAirMass(w);
     }
 
@@ -116,8 +126,8 @@ public sealed class WindLayer : ICellLayer
     {
         public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
         {
-            float z = w.GroundPhi[c] / Physics.Gravity;
-            w.Still[F(c % NX, c / NX)] = Physics.P0 * MathF.Exp(-Physics.Gravity * z / (Physics.Rd * (w.RowSums[0, c / NX] + 0.00325f * z)));
+            float z = w.GroundPhi[c] / w.Gravity;
+            w.Still[F(c % NX, c / NX)] = Physics.P0 * MathF.Exp(-w.Gravity * z / (Physics.Rd * (w.RowSums[0, c / NX] + 0.00325f * z)));
         }
     }
 
@@ -546,10 +556,10 @@ public sealed class WindLayer : ICellLayer
                 float crest = side == 0 ? w.WallEast[f] : w.WallNorth[f];
                 if (crest > 0)
                 {
-                    float ground = 0.5f * (w.Height[c] + w.Height[c2]);
+                    float ground = 0.5f * (w.Height[c] + w.Height[c2]), scale = 8000f * (Physics.Gravity / w.Gravity);
                     for (int k = N - 1; k >= 1; k--)
                     {
-                        float low = ground - 8000f * MathF.Log(w.Edge(k + 1)), high = ground - 8000f * MathF.Log(w.Edge(k));
+                        float low = ground - scale * MathF.Log(w.Edge(k + 1)), high = ground - scale * MathF.Log(w.Edge(k));
                         float blocked = Physics.Saturate((crest - low) / (high - low));
                         if (blocked <= 0) break;
                         // Fast air has the energy to climb a low ridge; at 10 m/s it clears about 1000 m. Slow air, or a wall like

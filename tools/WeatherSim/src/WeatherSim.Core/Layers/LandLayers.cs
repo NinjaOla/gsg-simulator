@@ -25,8 +25,8 @@ public sealed class TerrainLayer : ILayer
                 int c = C(i, j), f = F(i, j);
                 float rise = w.Terrain.Height[c] - before[c];
                 if (rise == 0) continue;
-                w.GroundPhi[c] = w.Terrain.Height[c] * Physics.Gravity;
-                w.Ps[f] *= MathF.Exp(-Physics.Gravity * rise / (Physics.Rd * w.ThetaToT(low, f)));  // less air above higher ground
+                w.GroundPhi[c] = w.Terrain.Height[c] * w.Gravity;
+                w.Ps[f] *= MathF.Exp(-w.Gravity * rise / (Physics.Rd * w.ThetaToT(low, f)));  // less air above higher ground
                 w.ExnerS[f] = MathF.Pow(w.Ps[f] / Physics.P0, Physics.Kappa);
             }
             FillHalo(w.Ps, j); FillHalo(w.ExnerS, j);
@@ -49,7 +49,7 @@ public sealed class VegetationLayer : ICellLayer
     public static void Grow(World w, float step) => Grow(new OnCpu(w), step);
     static void Grow(IRunner run, float step)
     {
-        if (run.World.Climate.DaysRecorded < 330) return;               // needs a year of rain to judge by
+        if (run.World.Climate.DaysRecorded < ClimateLayer.FullYear(run.World.Options)) return;               // needs a year of rain to judge by
         run.Cells<Greening>(new Now { A = step });
     }
 
@@ -61,7 +61,7 @@ public sealed class VegetationLayer : ICellLayer
             const int air = 3 * Climate.Months;
             float warmth = 0, summer = 0, rain = 0;
             for (int m = 0; m < 12; m++) { warmth += w.Months[air + m, c] / 12; summer = MathF.Max(summer, w.Months[air + m, c] - Physics.Freezing); rain += w.Months[m, c]; }
-            rain = rain / 12 * 365;                                                   // mm a year
+            rain = rain / 12 * 365;                                                   // mm in 365 days, also where the year is longer
             float goal = Physics.Saturate(rain / (20 * MathF.Max(0, warmth - Physics.Freezing) + 280));
             goal *= Physics.Saturate(summer / 10);                                    // tundra and high plateaus stay nearly bare: Koppen's 10 C tree line
             for (int t = w.TileStart(c); t < w.TileStart(c + 1); t++)

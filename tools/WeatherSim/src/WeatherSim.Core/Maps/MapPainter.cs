@@ -113,7 +113,7 @@ public sealed class MapPainter
     /// <summary>How dark it is here, 0 to 1, in the middle of the hour the frame shows.</summary>
     public static float Darkness(MapHeader head, float lat, float lon)
     {
-        const float Rad = MathF.PI / 180; float hour = head.Time.Hour + head.Time.Minute / 60f - 0.5f, h = (hour - 12) * 15 * Rad + lon * Rad, d = head.Declination * Rad;
+        const float Rad = MathF.PI / 180; float hour = (float)Layers.SunLayer.Clock(head.Time, head.DayHours) - 0.5f, h = (hour / head.DayHours - 0.5f) * 360 * Rad + lon * Rad, d = head.Declination * Rad;
         return Math.Clamp((0.06f - (MathF.Sin(lat * Rad) * MathF.Sin(d) + MathF.Cos(lat * Rad) * MathF.Cos(d) * MathF.Cos(h))) / 0.22f, 0, 1);
     }
 
@@ -205,7 +205,7 @@ public sealed class MapPainter
     {
         if (frame.Layer.Id == "hurricane")
         {
-            foreach (var b in HurricaneBasin.Earth)
+            foreach (var b in _planet.HurricaneSeas)
             {
                 Dashes(b.South, b.West, b.South, b.East); Dashes(b.North, b.West, b.North, b.East); Dashes(b.South, b.West, b.North, b.West); Dashes(b.South, b.East, b.North, b.East);
             }

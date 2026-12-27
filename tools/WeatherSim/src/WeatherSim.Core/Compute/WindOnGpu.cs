@@ -36,11 +36,12 @@ static class WindOnGpu
         var totals = g.FetchTotals(); g.CheckAir(totals);
         int bites = (int)Math.Clamp(totals[Total.Bites] * 1.5f + 2, 3, 60) | 1;             // odd: the first bite, then pairs that end on the first plane
 
-        for (int s = 0; s < WindLayer.StepsPerHour; s++)
+        int steps = WindLayer.StepsIn(w);
+        for (int s = 0; s < steps; s++)
         {
             g.Start<Fluxes>(all); g.Start<FilterFlux>(all);
             g.Start<VerticalMotion>(Cells);
-            g.Start<Turning>(all, new Now { A = w.Spin });
+            g.Start<Turning>(all, new Now { A = w.Spin * w.Turn * w.Size });
             g.Start<CountBites>(2 * BiteRows * N, new Now { I = BiteRows, J = bites });
             g.Start<FirstBite>(all);
             for (int b = 1; b < bites; b++) g.Start<NextBite>(bite, new Now { I = BiteRows, J = b, K = b % 2 });

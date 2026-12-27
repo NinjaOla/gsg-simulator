@@ -4,6 +4,7 @@ using SimEngine.State;
 using SimEngine.State.Components;
 using SimEngine.State.Loading;
 using SimEngine.State.Movement;
+using SimEngine.Game.Weather;
 
 namespace SimEngine.Game.Worlds;
 
@@ -12,8 +13,10 @@ namespace SimEngine.Game.Worlds;
 public sealed record BodyLook(float[] Position, string Low, string High, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PolarCap = null, int Craters = 0, int Seed = 1);
 
 /// <summary>The contents of <c>bodies/&lt;id&gt;/body.json</c>. Once loaded, the file names are full paths.</summary>
+/// <param name="YearDays">Length of the year in days of 24 hours. The calendar of the game stays Earth's.</param>
 /// <param name="Gateway">The province where lanes arrive, or null for the lowest ID. A body without a map has only one.</param>
-public sealed record BodySpec(string Name, int RadiusKm, uint? Gateway = null, BodyLook? Look = null)
+public sealed record BodySpec(string Name, int RadiusKm, uint? Gateway = null, BodyLook? Look = null,
+    int YearDays = WeatherSim.YearPart.Earth)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Provinces { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? PhysicalLand { get; init; }
@@ -96,8 +99,10 @@ public sealed class Universe
                     "only the home body can have a map, climate or weather so far."));
             if (body is { SimulatedWeather: true, Climate: null })
                 throw new InvalidDataException($"{bodyFile(id)}: simulatedWeather requires a climate.");
-            if (body.SimulatedWeather && body.RadiusKm != 6371)
-                throw new InvalidDataException($"{bodyFile(id)}: simulatedWeather only works with radiusKm 6371 so far.");
+            if (body.YearDays is < 30 or > 5000)
+                throw new InvalidDataException($"{bodyFile(id)}: yearDays must be 30 to 5000.");
+            if (body.SimulatedWeather && body.RadiusKm is < SimulatedWeatherSettings.MinRadiusKm or > SimulatedWeatherSettings.MaxRadiusKm)
+                throw new InvalidDataException($"{bodyFile(id)}: simulatedWeather needs a radiusKm of {SimulatedWeatherSettings.MinRadiusKm} to {SimulatedWeatherSettings.MaxRadiusKm}.");
             bodies.Add(id, body);
         }
 

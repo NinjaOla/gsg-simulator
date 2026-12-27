@@ -26,7 +26,8 @@ public static class Frames
         var header = JsonSerializer.SerializeToUtf8Bytes(new MapHeader
         {
             Nx = NX, Ny = NY, Sub = Sub, Time = w.Clock.Now, Layer = layer, Scale = Scale(layer), Flow = seaFlow ? "sea" : "air",
-            Declination = SunLayer.Declination(day, w.Options.AxialTilt) * 180 / MathF.PI,
+            DayHours = w.Options.DayHours,
+            Declination = SunLayer.Declination(day, w.Options) * 180 / MathF.PI,
             MeanTemperature = GlobalMean(c => w.AirT[c]) - 273.15f,
             MeanRain = GlobalMean(w.Precip) * 24,
             ClimateDays = w.Climate.DaysRecorded,
@@ -169,6 +170,8 @@ public sealed record PlaceReport
     public float[] MonthlyT { get; init; } = [];
     public float[] MonthlyWindE { get; init; } = [];
     public float[] MonthlyWindN { get; init; } = [];
+    /// <summary>The monthly values are for twelve parts of this year, see <see cref="YearPart"/>.</summary>
+    public int YearDays { get; init; } = YearPart.Earth;
     public PlaceTile[] Tiles { get; init; } = [];
 
     /// <summary>False while the world's first year is still being recorded.</summary>
@@ -189,10 +192,11 @@ public sealed record PlaceReport
             Pressure = ClimateLayer.SeaLevelPressure(w, c, f) / 100, WindE = w.WindEast(low, f), WindN = w.WindNorth(low, f),
             Rain = w.Rain[c], Snow = w.Snow[c], Cloud = w.Cloud[c], Sun = w.SunGround[c],
             Humidity = Math.Min(1, w.Q[low][f] / Physics.Qsat(w.ThetaToT(low, f), World.Mid[low] * w.Ps[f])),
-            DayLength = SunLayer.DayLength(LatDeg(j), w.Clock.DayOfYear, w.Options.AxialTilt),
+            DayLength = SunLayer.DayLength(LatDeg(j), w.Clock.DayOfYear, w.Options),
             CurrentE = w.SeaEast(f), CurrentN = w.SeaNorth(f),
             Monsoon = w.Climate.Monsoon[c], WindTurn = ClimateLayer.WindTurn(w.Climate, c),
             Range = Enumerable.Range(a, b - a).Select(t => w.Terrain.TileRange[t]).Where(r => r >= 0).Select(r => w.Terrain.Ranges[r].Name).FirstOrDefault(),
+            YearDays = w.Options.YearDays,
             Ground = Enumerable.Range(a, b - a).Where(t => w.Terrain.TileGround[t] != 0).GroupBy(t => w.Terrain.GroundOf(t).Name).MaxBy(g => g.Count())?.Key,
             Zone = w.Options.Planet.ZoneAt(LatDeg(j), LonDeg(i))?.Name, Tsunami = w.TsunamiHeight[c], TsunamiHours = w.TsunamiArrives[c] - w.Clock.Hour, Ash = w.Ash[c],
             MonthlyRain = [.. months.Select(m => w.Climate.Rain[m][c])], MonthlyT = [.. months.Select(m => w.Climate.AirT[m][c] - 273.15f)],

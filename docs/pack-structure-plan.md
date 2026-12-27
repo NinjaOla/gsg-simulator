@@ -85,7 +85,7 @@ Built-in packs live in `packs/` and installed ones in `mods/`. The format is the
 - The folder name is the body ID.
 - `provinces`, `physicalLand`, `climate` and `marine` name files beside `body.json`.
 - `"simulatedWeather": true` replaces the `world_admin1` checks. Its values are in
-  `climate/simulation.json`. The start files are in `climate/start`.
+  `climate/simulation.json`. The starting weather is `climate/start.state`.
 - Province IDs belong to their body and need only be unique within it. The loader
   gives the engine one number per province: home keeps its own, and each other
   body gets its own range of a million.
@@ -293,11 +293,13 @@ comes from the pack, in `bodies/<body>/climate/`. No mods with code.
    CO2, also act on the simulated weather. Today it refuses them.
 3. **The planet itself:**
    - Built: terrain, lakes, mountain ranges, ice sheets, narrow straits, custom ground types, plate edges, volcanoes, quake zones
-     and starting weather are files in `climate/`.
-   - Left: radius, gravity, length of day and orbit are still Earth's in the code.
+     hurricane seas, lines where currents leave the coast, and starting weather are files in `climate/`.
+   - Built: gravity, length of day and orbit are in `simulation.json`, the radius and length of the year in `body.json`.
+     Regional weather uses the length of the year too.
+   - Not planned: planets that turn the other way, and other air pressure.
 4. **Starting weather for modders**, either way:
    - Set start values in the editor: temperature, ice, snow and soil water. Quick, and the weather settles in the game.
-   - Built: simulate some years with [StartWeather.cs](../tools/StartWeather.cs) and save the result.
+   - Built: simulate some years with [StartWeather.cs](../tools/StartWeather.cs) and save the result as `start.state`. One file, whatever the date of the game.
 5. **Remove the engine in `Weather/Physics`** when Divide and the editor use the simulated weather.
    The editor then paints the ground types above instead of `materials.json`.
 

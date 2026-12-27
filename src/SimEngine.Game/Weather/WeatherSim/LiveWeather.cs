@@ -36,6 +36,7 @@ public sealed class LiveWeather : IDisposable
 
     private Simulation Running => _simulation ?? throw new InvalidOperationException("The weather simulation is not enabled.");
     internal ulong Seed { get; private set; }
+    internal float DayHours => Running.World.Options.DayHours;
     internal bool Enabled => _simulation != null;
 
     /// <summary>The state's simulated weather, or null when the game uses another model.</summary>
@@ -85,7 +86,7 @@ public sealed class LiveWeather : IDisposable
         return PlaceReport.For(Running.World, latitude, longitude).Encode();
     }
 
-    /// <summary>Starts from the shipped world of the nearest season, and simulates the day before the game begins.</summary>
+    /// <summary>Starts from the world in the pack, whatever its season, and simulates the day before the game begins.</summary>
     internal void Start(EnvironmentMap map, DateOnly start, ulong seed)
     {
         Create(map, start, seed);
@@ -106,10 +107,9 @@ public sealed class LiveWeather : IDisposable
         if (SphereGrid.Finer != 1)
             throw new InvalidDataException("The game needs WeatherSim built with GridScale 1.");
         var files = map.SimulatedWeather ?? throw new InvalidDataException("This world has no simulated weather.");
-        if (files.Starts.Count == 0)
-            throw new InvalidDataException("This world has no starting weather in climate/start. Make it with tools/StartWeather.cs.");
-        var simulation = new Simulation(files.Settings.Options(files.Planet, unchecked((int)(seed ^ (seed >> 32))), Midnight(start)));
-        var file = files.Starts[SimulatedWeatherFiles.NearestStart(start, files.Starts.Keys)];
+        if (files.Start is not { } file)
+            throw new InvalidDataException("This world has no climate/start.state, the weather to start from. Make it with tools/StartWeather.cs.");
+        var simulation = new Simulation(files.Options(unchecked((int)(seed ^ (seed >> 32))), Midnight(start)));
         try
         {
             simulation.World.Load(file);
@@ -264,10 +264,9 @@ public sealed class LiveWeather : IDisposable
     {
         var world = Running.World;
         var middle = world.Clock.Now.AddHours(-12);
-        // Monthly means belong to the middle of their month.
-        var days = DateTime.DaysInMonth(middle.Year, middle.Month);
-        var offset = (middle.Day - 0.5f) / days - 0.5f;
-        var month = middle.Month - 1;
+        // Means belong to the middle of their part of the year.
+        var (month, day, days) = YearPart.Of(DateOnly.FromDateTime(middle), world.Options.YearDays);
+        var offset = (day - 0.5f) / days - 0.5f;
         var other = (month + (offset < 0 ? 11 : 1)) % 12;
         var part = Math.Abs(offset);
         var hours = _today.Hours;

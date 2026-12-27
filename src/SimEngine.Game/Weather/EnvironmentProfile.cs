@@ -292,11 +292,13 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
 internal sealed record BodyMap(uint Id, ImmutableArray<ClimateCell> Cells, ImmutableArray<WeatherRegion> Regions,
     ImmutableArray<EnvironmentLayer> Layers, bool HasGulf, ImmutableArray<AirCrossing> Crossings,
     ImmutableArray<SurfaceMaterial> Materials, SurfaceMaterial? Ocean, PlanetSettings? Planet, int Columns,
-    ImmutableArray<uint> Stations);
+    ImmutableArray<uint> Stations, int YearDays);
 
 /// <summary>Validated, immutable topology shared by simulations and local static views.</summary>
 public sealed class EnvironmentMap
 {
+    /// <summary>The normals are for twelve parts of this year: see <see cref="WeatherSim.YearPart"/>.</summary>
+    public int YearDays { get; }
     public bool HasNormals { get; }
     public PlanetSettings? Planet { get; }
     /// <summary>The simulated weather, or null if the world does not offer it.</summary>
@@ -381,8 +383,9 @@ public sealed class EnvironmentMap
     }
 
     /// <param name="added">Provinces that the profile does not mention, each with the cell whose weather it gets.</param>
-    internal EnvironmentMap(EnvironmentProfile profile, string file, IReadOnlyDictionary<uint, uint>? added)
+    internal EnvironmentMap(EnvironmentProfile profile, string file, IReadOnlyDictionary<uint, uint>? added, int yearDays = WeatherSim.YearPart.Earth)
     {
+        YearDays = yearDays;
         ArgumentNullException.ThrowIfNull(profile);
         void Require(bool ok, string field)
         {
@@ -570,7 +573,7 @@ public sealed class EnvironmentMap
                 !planetary && (profile.GridColumns == null || cells.Any(c => c.LouisianaCoast)),
                 [.. profile.Crossings.Where(e => indices.ContainsKey(e.A))],
                 planetary ? [.. cells.Select(c => materials![c.Physical!.MaterialId])] : [],
-                planetary ? profile.Materials.Single(m => m.Ocean) : null, Planet, _columns, Stations);
+                planetary ? profile.Materials.Single(m => m.Ocean) : null, Planet, _columns, Stations, yearDays);
         })];
         Locations = Bodies.SelectMany((b, body) => b.Cells.Select((c, index) => (c.CellId, body, index)))
             .ToFrozenDictionary(x => x.CellId, x => (x.body, x.index));
@@ -585,7 +588,7 @@ public sealed class EnvironmentMap
 
     public string LabelKey(string sourceId) => Layers[sourceId].LabelKey;
 
-    /// <summary>Area-weighted normal, not a weather observation. January is month 1.</summary>
+    /// <summary>Area-weighted normal, not a weather observation. Month 1 is January, or the first twelfth of a year of another length.</summary>
     public MonthlyNormal ProvinceNormal(uint provinceId, int month)
     {
         if (!HasNormals) throw new InvalidOperationException("Reference normals unavailable.");

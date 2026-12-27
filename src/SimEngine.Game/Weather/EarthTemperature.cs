@@ -1,3 +1,5 @@
+using WeatherSim;
+
 namespace SimEngine.Game.Weather;
 
 public enum ThermalSurface { Ocean, Coast, Forest, Grassland, Desert }
@@ -7,6 +9,8 @@ public readonly record struct EarthTemperature
 {
     public DateOnly Date { get; }
     public int? UtcHour { get; }
+    /// <summary><see cref="EnvironmentMap.YearDays"/>.</summary>
+    public int YearDays { get; init; } = YearPart.Earth;
     internal PlanetSettings? Planet { get; }
     internal DateOnly Epoch { get; }
 
@@ -60,7 +64,8 @@ public readonly struct SolarBand
         _hour = time.UtcHour;
         var yearLength = DateTime.IsLeapYear(time.Date.Year) ? 366 : 365;
         var tilt = time.Planet?.Declination(time.Date, time.Epoch) ??
-            23.44 * Math.PI / 180 * Math.Sin(Math.Tau * (time.Date.DayOfYear - 81) / yearLength);
+            23.44 * Math.PI / 180 * Math.Sin(Math.Tau * (time.YearDays == YearPart.Earth ? (time.Date.DayOfYear - 81) / (double)yearLength :
+                (YearPart.Season(time.Date.ToDateTime(default), time.YearDays) - 80) / 365.25));
         _period = time.Planet?.DayHours ?? 24;
         _solarHour = time.Planet?.SolarHour(time.Date, time.Epoch, time.UtcHour.Value, 0) ?? time.UtcHour.Value;
         _intensity = (time.Planet?.SolarIrradiance ?? 1361) / 1361;

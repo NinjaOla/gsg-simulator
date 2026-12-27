@@ -3,7 +3,7 @@ using static WeatherSim.Grid.SphereGrid;
 
 namespace WeatherSim
 {
-    /// <summary>Twelve months of averages per cell, and where the model has found monsoons.</summary>
+    /// <summary>Averages per cell for the twelve parts of the year, see <see cref="YearPart"/>, and where the model has found monsoons.</summary>
     public sealed class Climate
     {
         public const int Months = 12;
@@ -44,13 +44,18 @@ namespace WeatherSim.Layers
             w.SumHours++;
             if (!w.Clock.Due(Cadence.Daily) || w.SumHours < 24) return;
 
-            int m = w.Clock.Now.AddHours(-12).Month - 1, day = w.Clock.Now.AddHours(-12).Day;
-            run.Cells<AddDay>(new Now { I = m, J = w.SumHours, A = 1f / day });     // running mean of the current month; replaces last year's value
+            var part = YearPart.Of(DateOnly.FromDateTime(w.Clock.Now.AddHours(-12)), w.Options.YearDays);
+            // Running mean of this part of the year; replaces last year's value. Parts of a few days are too short for that, so they keep some of the years before.
+            int day = part.Day, older = w.Climate.DaysRecorded < FullYear(w.Options) ? 0 : Math.Max(0, 28 - part.Days);
+            run.Cells<AddDay>(new Now { I = part.Index, J = w.SumHours, A = 1f / (day + older) });
             run.Clear(w.DaySums);
             w.SumHours = 0;
             w.Climate.DaysRecorded++;
-            if (day == 1 && w.Climate.DaysRecorded >= 330) { run.Reading(w.Climate.All); FindMonsoons(w.Climate); }
+            if (day == 1 && w.Climate.DaysRecorded >= FullYear(w.Options)) { run.Reading(w.Climate.All); FindMonsoons(w.Climate); }
         }
+
+        /// <summary>Days after which the record says something about the whole year.</summary>
+        internal static int FullYear(SimOptions planet) => planet.YearDays * 330 / 365;
 
         struct AddHour : ICell
         {
@@ -81,7 +86,7 @@ namespace WeatherSim.Layers
         {
             int k = World.LevelCount - 1;
             float z = w.Height[c], t = w.Theta[k, f] * w.ExnerK(k) * w.ExnerS[f] + 3f;
-            return w.Ps[f] * MathF.Exp(Physics.Gravity * z / (Physics.Rd * (t + 0.00325f * z)));
+            return w.Ps[f] * MathF.Exp(w.Gravity * z / (Physics.Rd * (t + 0.00325f * z)));
         }
 
         /// <summary>

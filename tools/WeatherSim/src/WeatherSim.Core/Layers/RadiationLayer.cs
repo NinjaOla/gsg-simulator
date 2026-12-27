@@ -42,7 +42,7 @@ public sealed class RadiationLayer : ICellLayer
             for (int k = 0; k < n; k++)
             {
                 t[k] = w.Theta[k, f] * w.ExnerK(k) * w.ExnerS[f];
-                float p = w.Mid(k) * ps, q = w.Q[k, f], mass = w.Thick(k) * ps / Physics.Gravity;
+                float p = w.Mid(k) * ps, q = w.Q[k, f], mass = w.Thick(k) * ps / w.Gravity;
                 float qs = Physics.Qsat(t[k], p), rh = q / qs;
                 // cloud: grows as the air nears saturation; thin where the air is too cold to hold much water
                 float critical = k == n - 1 ? 0.80f : w.Mid(k) < 0.25f ? 0.85f : 0.60f;
@@ -123,7 +123,7 @@ public sealed class RadiationLayer : ICellLayer
             w.SkyGlow[c] = sky; w.HeatOut[c] = outgoing;
 
             for (int k = 0; k < n; k++)
-                w.Theta[k, f] += heat[k] * 3600f * Physics.Gravity / (Physics.Cp * w.Thick(k) * ps) / (w.ExnerK(k) * w.ExnerS[f]);
+                w.Theta[k, f] += heat[k] * 3600f * w.Gravity / (Physics.Cp * w.Thick(k) * ps) / (w.ExnerK(k) * w.ExnerS[f]);
         }
     }
 }

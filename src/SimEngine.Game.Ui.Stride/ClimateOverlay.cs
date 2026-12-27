@@ -3,6 +3,7 @@ using SimEngine.Game.Weather;
 using Stride.Engine;
 using Stride.Graphics;
 using Stride.Rendering;
+using WeatherSim;
 
 namespace SimEngine.Game.Ui.Stride;
 
@@ -27,6 +28,7 @@ internal sealed class ClimateOverlay(GraphicsDevice device, ModelComponent earth
                 "\nClick land or ocean for cell weather. Reference normals unavailable.");
 
         var date = summary.Date;
+        var part = YearPart.Of(date, map.YearDays).Index;
         var i = map.WeatherCellIndex(location.Longitude, location.Latitude);
         var region = map.Region(map.WeatherCells[i]);
         if (map.Planetary)
@@ -70,8 +72,8 @@ internal sealed class ClimateOverlay(GraphicsDevice device, ModelComponent earth
                     text += $"\nState mean {mean.TemperatureC10 / 10m:F1} C   precipitation {mean.PrecipitationMm10 / 10m:F1} mm";
                 }
             }
-            text += map.HasNormals ? $"\n{date:MMM} normal: {region.Months[date.Month - 1].TemperatureC10 / 10m:F1} C   " +
-                $"{region.Months[date.Month - 1].PrecipitationMm10 / 10m:F1} mm" : "\nReference normals unavailable";
+            text += map.HasNormals ? $"\n{YearPart.Name(part, map.YearDays)} normal: {region.Months[part].TemperatureC10 / 10m:F1} C   " +
+                $"{region.Months[part].PrecipitationMm10 / 10m:F1} mm" : "\nReference normals unavailable";
             for (int j = 0; j < map.Crossings.Length; j++)
             {
                 var edge = map.Crossings[j];
@@ -84,11 +86,11 @@ internal sealed class ClimateOverlay(GraphicsDevice device, ModelComponent earth
             return text;
         }
         var label = picker.OnLand ? region.Name : map.Cell(map.WeatherCells[i]).ClimateAt(false, region.Months.AsSpan());
-        var normal = region.Months[date.Month - 1];
+        var normal = region.Months[part];
         if (picker.SelectedProvince is { } province && map.ProvinceRegions.ContainsKey(province.Id))
         {
             label = $"{province.Name}: {map.ProvinceRegions[province.Id]}";
-            normal = map.ProvinceNormal(province.Id, date.Month);
+            normal = map.ProvinceNormal(province.Id, part + 1);
         }
         var local = "";
         if (summary.Grid is { } grid)

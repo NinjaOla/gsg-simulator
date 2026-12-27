@@ -135,7 +135,7 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
         {
             RemovedProvinces = removed,
             SimulatedWeather = !files.Bodies[home].SimulatedWeather ? null :
-                climates.TryGetValue(home, out var weather) ? weather.Build() : throw Invalid(bodies[home], "simulatedWeather", "needs a folder climate."),
+                climates.TryGetValue(home, out var weather) ? weather.Build(files.Bodies[home]) : throw Invalid(bodies[home], "simulatedWeather", "needs a folder climate."),
         };
         foreach (var (id, province) in result.Provinces)
             if (province.Population < 0) throw Invalid(listed[id], "population", $"of {id} must not be negative.");

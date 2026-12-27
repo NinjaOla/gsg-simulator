@@ -11,6 +11,18 @@ public sealed record SimOptions
     public float AxialTilt { get; init; } = 23.44f;
     /// <summary>Sunlight above the air, averaged over the year, W/m2.</summary>
     public float Sunlight { get; init; } = Physics.SolarConstant;
+    /// <summary>Size of the planet. Fixed from the start, like gravity.</summary>
+    public float RadiusKm { get; init; } = Physics.EarthRadius / 1000;
+    /// <summary>m/s2.</summary>
+    public float Gravity { get; init; } = Physics.Gravity;
+    /// <summary>Hours from noon to noon. The calendar and the weather statistics keep days of 24 hours.</summary>
+    public float DayHours { get; init; } = 24;
+    /// <summary>Days of 24 hours from one spring to the next. <see cref="YearPart.Earth"/> follows Earth's calendar. Fixed from the start.</summary>
+    public int YearDays { get; init; } = YearPart.Earth;
+    /// <summary>How far the orbit is from a circle. 0 = the same sunlight all year.</summary>
+    public double Eccentricity { get; init; } = 0.0167;
+    /// <summary>Day of the year when the planet is closest to its sun, 0 to 365 however long the year is. The solstices stay where they are.</summary>
+    public double PerihelionDay { get; init; } = 3;
     /// <summary>CO2 in the air, parts per million. The model is tuned to today's <see cref="Layers.RadiationLayer.TodaysCo2"/>.</summary>
     public float Co2Ppm { get; init; } = Layers.RadiationLayer.TodaysCo2;
     public bool RemoveAllMountains { get; init; }

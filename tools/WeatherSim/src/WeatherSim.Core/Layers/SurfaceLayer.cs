@@ -28,7 +28,7 @@ public sealed class SurfaceLayer : ICellLayer
             float ps = w.Ps[f], exS = w.ExnerS[f];
             float air = w.Theta[n, f] * exS, q = w.Q[n, f];                             // lowest-level air brought down to the ground
             float u = 0.5f * (w.U[n, f] + w.U[n, w.West(f)]), v = 0.5f * (w.V[n, f] + w.V[n, f - Stride]);
-            float speed = MathF.Sqrt(u * u + v * v + 4f), rho = ps / (Physics.Rd * air);
+            float heavy = w.Gravity / Physics.Gravity, speed = MathF.Sqrt(u * u + v * v + 4f), rho = ps / (Physics.Rd * air);
             float sun = w.SunGround[c], sky = w.SkyGlow[c];
 
             float sumH = 0, sumE = 0, sumLatent = 0, sumAlbedo = 0, sumGlow = 0, sumT = 0, sumT2 = 0, sumStress = 0;
@@ -37,7 +37,7 @@ public sealed class SurfaceLayer : ICellLayer
             {
                 if (!w.TileIsLand(t)) { seaTiles++; continue; }
                 float dz = w.TileHeight[t] - w.Height[c];
-                float ta = air - 0.0065f * dz, p = ps * (1 - dz * 1.2e-4f), qa = MathF.Min(q, Physics.Qsat(ta, p));
+                float ta = air - 0.0065f * heavy * dz, p = ps * (1 - dz * (1.2e-4f * heavy)), qa = MathF.Min(q, Physics.Qsat(ta, p));
                 float ts = w.SkinT[t], snow = w.SnowPack[t], green = w.Greenness[t], bare = w.TileReflects[t], room = w.TileSoilRoom[t], skinHeat = SkinHeat * w.TileHeatStorage[t];
 
                 float cover = snow / (snow + 12f);
@@ -45,7 +45,7 @@ public sealed class SurfaceLayer : ICellLayer
                 float snowAlbedo = w.TileIsIceSheet(t) ? 0.81f - 0.12f * melting : Physics.Lerp(0.72f, 0.42f, green) - 0.12f * melting;
                 float albedo = Physics.Lerp(bare - (bare - Green) * green, snowAlbedo, cover);
                 float cd = 0.0035f + MathF.Min(0.008f, w.Roughness[c] * 1.2e-5f);
-                float ch = 0.0032f * Stability(ta - ts, speed);
+                float ch = 0.0032f * Stability(ta - ts, speed, w.Gravity);
 
                 float qs = Physics.Qsat(ts, p), dqs = Physics.DqsatDt(ts, qs);
                 float wet = snow > 1 ? 1 : MathF.Min(1, w.SoilWater[t] / (0.45f * room));
@@ -86,7 +86,7 @@ public sealed class SurfaceLayer : ICellLayer
                 float sea10 = 0.87f * speed, below = 0, seaFlux = 0, h = 0, e = 0, latentHeat = 0, albedo = 0, glow = 0, skin = 0;
                 if (open > 0)
                 {
-                    var (ch, wind10) = SeaExchange(speed); ch *= Stability(air - sst, speed); sea10 = wind10;
+                    var (ch, wind10) = SeaExchange(speed); ch *= Stability(air - sst, speed, w.Gravity); sea10 = wind10;
                     float g = rho * ch * speed, damp = NearSea(q, w.Q[n - 1, f], air, ps);
                     float al = 0.05f + 0.10f * MathF.Pow(1 - MathF.Min(1, w.SunNow[c] + 0.15f), 2);
                     float hh = g * Physics.Cp * (sst - air), ee = g * (0.98f * Physics.Qsat(sst, ps) - damp), gl = Sigma * sst * sst * sst * sst;
@@ -99,7 +99,7 @@ public sealed class SurfaceLayer : ICellLayer
                 {
                     float ti = w.IceT[c], thick = MathF.Max(w.Ice[c], 0.1f), k = 1 / (thick / 2.2f + 0.25f); // 0.25: a little snow on top
                     float al = ti > 271.5f ? 0.48f : 0.64f;
-                    float g = rho * 0.0013f * Stability(air - ti, speed) * speed, qs = Physics.Qsat(ti, ps), dqs = Physics.DqsatDt(ti, qs);
+                    float g = rho * 0.0013f * Stability(air - ti, speed, w.Gravity) * speed, qs = Physics.Qsat(ti, ps), dqs = Physics.DqsatDt(ti, qs);
                     float net = sun * (1 - al) + sky - Sigma * ti * ti * ti * ti - g * Physics.Cp * (ti - air) - g * Physics.Ls * (qs - q) - k * (ti - freezing);
                     float slope = 4 * Sigma * ti * ti * ti + g * Physics.Cp + g * Physics.Ls * dqs + k;
                     float heatCap = 2.0e5f, dT = net * Dt / (heatCap + slope * Dt), tn = ti + dT;
@@ -122,7 +122,7 @@ public sealed class SurfaceLayer : ICellLayer
                 sumStress += (0.0008f + 0.000065f * sea10) * (sea10 / speed) * (sea10 / speed) * seaTiles;
             }
 
-            float inv = 1f / (b - a), mass = w.Thick(n) * ps / Physics.Gravity;
+            float inv = 1f / (b - a), mass = w.Thick(n) * ps / w.Gravity;
             float drag = rho * sumStress * inv * speed;
             w.StressX[c] = drag * u; w.StressY[c] = drag * v;
             w.StressDayX[c] += w.StressX[c] / 24; w.StressDayY[c] += w.StressY[c] / 24;
@@ -162,9 +162,9 @@ public sealed class SurfaceLayer : ICellLayer
     const float Calm = 0.05f;
 
     /// <summary>Cold ground under warm air shuts turbulence down; hot ground stirs it up.</summary>
-    static float Stability(float airMinusGround, float speed)
+    static float Stability(float airMinusGround, float speed, float gravity)
     {
-        float ri = 9.81f * 60f * airMinusGround / (285f * speed * speed);
+        float ri = gravity * 60f * airMinusGround / (285f * speed * speed);
         return ri > 0 ? MathF.Max(Calm, 1 / ((1 + 5 * ri) * (1 + 5 * ri))) : MathF.Min(2.5f, MathF.Sqrt(1 - 12 * ri));
     }
 }

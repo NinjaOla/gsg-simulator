@@ -10,34 +10,44 @@ public sealed class SunLayer : ICellLayer
     public Cadence Every => Cadence.Hourly;
 
     /// <summary>Latitude where the sun is overhead, in radians.</summary>
-    public static float Declination(double dayOfYear, float tiltDegrees)
+    public static float Declination(double dayOfYear, SimOptions planet)
     {
-        // Earth moves faster when closer to the sun, so solve for its true position along the orbit.
-        const double e = 0.0167, perihelionDay = 3.0, solsticeAngle = 12.9 * Math.PI / 180;
-        double m = 2 * Math.PI * (dayOfYear - perihelionDay) / 365.25;
-        double trueAnomaly = m + 2 * e * Math.Sin(m) + 1.25 * e * e * Math.Sin(2 * m);
-        return -(float)Math.Asin(Math.Sin(tiltDegrees * Math.PI / 180) * Math.Cos(trueAnomaly + solsticeAngle));
+        // The December solstice is 12.9 degrees before the point closest to the sun on Earth's orbit. Another orbit keeps its date.
+        const double solstice = -9.667;
+        double angle = 12.9 * Math.PI / 180 + (Along(solstice, 0.0167, 3) - Along(solstice, planet.Eccentricity, planet.PerihelionDay));
+        return -(float)Math.Asin(Math.Sin(planet.AxialTilt * Math.PI / 180) * Math.Cos(Along(dayOfYear, planet.Eccentricity, planet.PerihelionDay) + angle));
     }
 
-    /// <summary>Sunlight strength relative to the yearly mean (+3.4% in early January, -3.3% in early July).</summary>
-    public static float DistanceFactor(double dayOfYear) => 1 + 0.0334f * (float)Math.Cos(2 * Math.PI * (dayOfYear - 3) / 365.25);
+    /// <summary>True position along the orbit, as an angle from the point closest to the sun, where a planet moves fastest.</summary>
+    static double Along(double dayOfYear, double e, double perihelionDay)
+    {
+        double m = 2 * Math.PI * (dayOfYear - perihelionDay) / 365.25;
+        return m + 2 * e * Math.Sin(m) + 1.25 * e * e * Math.Sin(2 * m);
+    }
+
+    /// <summary>Sunlight strength relative to the yearly mean (on Earth +3.4% in early January, -3.3% in early July).</summary>
+    public static float DistanceFactor(double dayOfYear, SimOptions planet) => 1 + (float)(2 * planet.Eccentricity) * (float)Math.Cos(2 * Math.PI * (dayOfYear - planet.PerihelionDay) / 365.25);
 
     /// <summary>Hours between sunrise and sunset. horizonDegrees = -0.833 matches almanacs (refraction and the sun's disc).</summary>
-    public static float DayLength(float latDeg, double dayOfYear, float tilt = 23.44f, float horizonDegrees = -0.833f)
+    public static float DayLength(float latDeg, double dayOfYear, SimOptions? planet = null, float horizonDegrees = -0.833f)
     {
-        float phi = latDeg * MathF.PI / 180, d = Declination(dayOfYear, tilt);
+        planet ??= new SimOptions();
+        float phi = latDeg * MathF.PI / 180, d = Declination(dayOfYear, planet), day = planet.DayHours;
         float cosH = (MathF.Sin(horizonDegrees * MathF.PI / 180) - MathF.Sin(phi) * MathF.Sin(d)) / (MathF.Cos(phi) * MathF.Cos(d));
-        return cosH <= -1 ? 24 : cosH >= 1 ? 0 : 24 / MathF.PI * MathF.Acos(cosH);
+        return cosH <= -1 ? day : cosH >= 1 ? 0 : day / MathF.PI * MathF.Acos(cosH);
     }
+
+    /// <summary>Hours since midnight at longitude 0, on a planet with days of this length.</summary>
+    public static double Clock(DateTime now, double dayHours) => (now - DateTime.UnixEpoch).TotalHours % dayHours;
 
     public void Update(World w) => Run(new OnCpu(w));
     public void Run(IRunner run)
     {
         var w = run.World; double day = w.Clock.DayOfYear;
-        run.Cells<Shine>(new Now { A = Declination(day, w.Options.AxialTilt), B = w.Options.Sunlight * DistanceFactor(day), C = (float)w.Clock.Now.TimeOfDay.TotalHours });
+        run.Cells<Shine>(new Now { A = Declination(day, w.Options), B = w.Options.Sunlight * DistanceFactor(day, w.Options), C = (float)Clock(w.Clock.Now, w.Options.DayHours), D = w.Options.DayHours });
     }
 
-    /// <summary>Now: A = declination, B = strength, C = time of day in UTC.</summary>
+    /// <summary>Now: A = declination, B = strength, C = time of day at longitude 0, D = hours in a day.</summary>
     struct Shine : ICell
     {
         public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
@@ -45,12 +55,12 @@ public sealed class SunLayer : ICellLayer
             int i = c % NX, j = c / NX;
             float a = MathF.Sin(w.Lat(j)) * MathF.Sin(now.A), b = MathF.Cos(w.Lat(j)) * MathF.Cos(now.A);
             float sunset = MathF.Acos(Physics.Clamp(-a / b, -1, 1));                // hour angle of sunset, 0..pi
-            float h0 = (now.C - 12) / 24 * 2 * MathF.PI + LonDeg(i) * MathF.PI / 180;
+            float h0 = (now.C - now.D / 2) / now.D * 2 * MathF.PI + LonDeg(i) * MathF.PI / 180;
             h0 -= 2 * MathF.PI * MathF.Floor((h0 + MathF.PI) / (2 * MathF.PI));
-            float h1 = h0 + MathF.PI / 12;
+            float step = 2 * MathF.PI / now.D, h1 = h0 + step;
             // Exact average over the hour, counting only the part when the sun is up.
             float cos = Daylight(h0, h1, sunset, a, b) + Daylight(h0 - 2 * MathF.PI, h1 - 2 * MathF.PI, sunset, a, b);
-            float mean = MathF.Max(0, cos / (MathF.PI / 12));
+            float mean = MathF.Max(0, cos / step);
             w.SunNow[c] = mean; w.SunTop[c] = mean * now.B;
         }
 

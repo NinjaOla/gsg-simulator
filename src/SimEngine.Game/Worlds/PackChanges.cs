@@ -35,9 +35,9 @@ internal static class PackChanges
         {
             if (old.SimulatedWeather?.Settings != weather.Settings) lines.Add("simulated weather changed");
             if (old.SimulatedWeather?.Geography != weather.Geography ||
-                old.SimulatedWeather?.Paths.Except(old.SimulatedWeather.Starts.Values).SequenceEqual(weather.Paths.Except(weather.Starts.Values)) != true)
+                old.SimulatedWeather?.Paths.Except([old.SimulatedWeather.Start]).SequenceEqual(weather.Paths.Except([weather.Start])) != true)
                 lines.Add("new terrain, ground, lakes or volcanoes");
-            if (old.SimulatedWeather?.Starts.Values.SequenceEqual(weather.Starts.Values) != true) lines.Add("new starting weather");
+            if (old.SimulatedWeather?.Start != weather.Start) lines.Add("new starting weather");
         }
         if (before.MarinePath != after.MarinePath) lines.Add("new sea borders");
         Count(after.MaterialFiles.Except(before.MaterialFiles).Sum(f => EnvironmentProfile.ReadMaterials(f).Length),

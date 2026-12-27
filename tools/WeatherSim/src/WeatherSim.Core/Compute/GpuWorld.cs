@@ -44,7 +44,7 @@ public readonly struct GpuWorld(ArrayView<float> all) : IWorld<GpuField>
     internal const int LatAt = Tables, DxAt = LatAt + Row0, DxFaceAt = DxAt + Row0, SinFaceAt = DxFaceAt + Row0, AreaAt = SinFaceAt + Row0, SeaTurnAt = AreaAt + Row0;
     internal const int LevelsAt = SeaTurnAt + 2 * Row0, SlabEdgeAt = LevelsAt + 4 * (N + 1), TotalsAt = SlabEdgeAt + Column.Slabs + 1, RowSumsAt = TotalsAt + Total.Count, BitesAt = RowSumsAt + 4 * NY;
     /// <summary>Weights of the polar filters: per row, the cell itself and then each distance up to half way around. Zero first = row not filtered.</summary>
-    internal const int WavesAt = BitesAt + N * NY, DetailAt = WavesAt + NY * (NX / 2 + 1), Length = DetailAt + NY * (NX / 2 + 1);
+    internal const int WavesAt = BitesAt + N * NY, DetailAt = WavesAt + NY * (NX / 2 + 1), PlanetAt = DetailAt + NY * (NX / 2 + 1), Length = PlanetAt + 2;
 
     GpuField Plane(int p) => new(_all, p * S, S);
     GpuField Tile(int at) => new(_all, at, TilePlane);
@@ -68,6 +68,7 @@ public readonly struct GpuWorld(ArrayView<float> all) : IWorld<GpuField>
     public bool IsLand(int c) => _all[IsLandAt * S + c] != 0; public bool IsLake(int c) => _all[IsLakeAt * S + c] != 0; public int TileStart(int c) => (int)_all[TileStartAt * S + c];
     public bool TileIsLand(int t) => _all[TileIsLandAt + t] != 0; public bool TileIsIceSheet(int t) => _all[TileIsIceSheetAt + t] != 0; public bool TileGrowsPlants(int t) => _all[TileGrowsPlantsAt + t] != 0;
     public GpuField TileReflects => Tile(TileReflectsAt); public GpuField TileSoilRoom => Tile(TileSoilRoomAt); public GpuField TileHeatStorage => Tile(TileHeatStorageAt);
+    public float Size => _all[PlanetAt]; public float Gravity => _all[PlanetAt + 1];
     public float Lat(int j) => _all[LatAt + j]; public float Dx(int j) => _all[DxAt + j]; public float DxFace(int j) => _all[DxFaceAt + j]; public float SinFace(int j) => _all[SinFaceAt + j];
     public float Area(int j) => _all[AreaAt + j]; public float SeaTurn(int j) => _all[SeaTurnAt + j]; public float SeaTurnFace(int j) => _all[SeaTurnAt + Row0 + j];
     public float Thick(int k) => _all[LevelsAt + k]; public float Mid(int k) => _all[LevelsAt + (N + 1) + k]; public float ExnerK(int k) => _all[LevelsAt + 2 * (N + 1) + k]; public float Edge(int k) => _all[LevelsAt + 3 * (N + 1) + k];
@@ -122,8 +123,9 @@ public readonly struct GpuWorld(ArrayView<float> all) : IWorld<GpuField>
         for (int k = 0; k < w.Coasts.Length; k++) yield return (w.Coasts[k], (CoastsAt + k) * S);
         yield return (w.SeaTurn[0], SeaTurnAt); yield return (w.SeaTurn[1], SeaTurnAt + Row0);
     }
-    internal static IEnumerable<(float[] Array, int At)> Constants()
+    internal static IEnumerable<(float[] Array, int At)> Constants(World w)
     {
+        yield return ([w.Size, w.Gravity], PlanetAt);
         yield return (SphereGrid.Lat, LatAt); yield return (SphereGrid.Dx, DxAt); yield return (SphereGrid.DxFace, DxFaceAt); yield return (SphereGrid.SinFace, SinFaceAt); yield return (SphereGrid.Area, AreaAt);
         yield return (World.Thick, LevelsAt); yield return (World.Mid, LevelsAt + (N + 1)); yield return (World.ExnerK, LevelsAt + 2 * (N + 1)); yield return (World.Edge, LevelsAt + 3 * (N + 1));
         yield return (Layers.WarmSeaLayer.Edge, SlabEdgeAt); yield return (Enumerable.Repeat(1f, N * NY).ToArray(), BitesAt);

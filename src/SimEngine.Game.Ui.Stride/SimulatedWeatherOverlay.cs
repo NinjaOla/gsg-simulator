@@ -13,6 +13,7 @@ using Stride.UI.Controls;
 using Stride.UI.Panels;
 using WeatherSim.Geography;
 using WeatherSim.Maps;
+using WeatherSim;
 
 namespace SimEngine.Game.Ui.Stride;
 
@@ -420,8 +421,8 @@ internal sealed class SimulatedWeatherOverlay : IDisposable
         if (place.Tiles.Length == 16) AddTiles(place);
         _place.Children.Add(Text(place.Year(), 13, Muted));
         if (!place.HasYear) return;
-        AddChart("Rain by month, mm/day", place.MonthlyRain, 0, Math.Max(2, place.MonthlyRain.Max()), new Color(58, 122, 189), bars: true);
-        AddChart("Temperature by month, C", place.MonthlyT, place.MonthlyT.Min() - 1, Math.Max(place.MonthlyT.Min() + 4, place.MonthlyT.Max()), new Color(226, 120, 90), bars: false);
+        AddChart(place.YearDays, "Rain by month, mm/day", place.MonthlyRain, 0, Math.Max(2, place.MonthlyRain.Max()), new Color(58, 122, 189), bars: true);
+        AddChart(place.YearDays, "Temperature by month, C", place.MonthlyT, place.MonthlyT.Min() - 1, Math.Max(place.MonthlyT.Min() + 4, place.MonthlyT.Max()), new Color(226, 120, 90), bars: false);
     }
 
     /// <summary>Air temperature of the sixteen 50 km subcells, north up; land has a light frame.</summary>
@@ -448,7 +449,7 @@ internal sealed class SimulatedWeatherOverlay : IDisposable
         }
     }
 
-    private void AddChart(string title, float[] values, float low, float high, Color color, bool bars)
+    private void AddChart(int yearDays, string title, float[] values, float low, float high, Color color, bool bars)
     {
         const int height = 40;
         const int step = 21;
@@ -463,7 +464,7 @@ internal sealed class SimulatedWeatherOverlay : IDisposable
                 HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom,
                 Margin = new Thickness(month * step + (bars ? 0 : 5), 0, 0, 13 + (bars ? 0 : top)),
             });
-            var letter = Text("JFMAMJJASOND"[month].ToString(), 11, Muted);
+            var letter = Text(yearDays == YearPart.Earth ? "JFMAMJJASOND"[month].ToString() : (month + 1).ToString(CultureInfo.InvariantCulture), 11, Muted);
             letter.HorizontalAlignment = HorizontalAlignment.Left;
             letter.VerticalAlignment = VerticalAlignment.Bottom;
             letter.Margin = new Thickness(month * step + 4, 0, 0, 0);

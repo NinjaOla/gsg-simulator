@@ -58,6 +58,9 @@ public interface IWorld<F> where F : struct, IField
     F RowSums { get; } F Totals { get; }
 
     // tables
+    /// <summary>Radius compared with Earth's: the lengths below are Earth's, see <see cref="World.Size"/>.</summary>
+    float Size { get; }
+    float Gravity { get; }
     float Lat(int j); float Dx(int j); float DxFace(int j); float SinFace(int j); float Area(int j);
     /// <summary>Coriolis strength in the sea, at row centres and at north faces.</summary>
     float SeaTurn(int j); float SeaTurnFace(int j);
@@ -187,6 +190,7 @@ public readonly struct HostWorld(World w) : IWorld<HostField>
     public HostField Months => new(w.Climate.All); public HostField DaySums => new(w.DaySums); public HostField Pushes => new(w.Pushes); public HostField Still => new(w.Still); public HostField Diary => new(w.Diary);
     public HostField Work => new(w.Work); public HostField Coasts => new(w.Coasts); public HostField RowSums => new(w.RowSums); public HostField Totals => new(w.Totals);
 
+    public float Size => w.Size; public float Gravity => w.Gravity;
     public float Lat(int j) => SphereGrid.Lat[j]; public float Dx(int j) => SphereGrid.Dx[j]; public float DxFace(int j) => SphereGrid.DxFace[j];
     public float SinFace(int j) => SphereGrid.SinFace[j]; public float Area(int j) => SphereGrid.Area[j];
     public float SeaTurn(int j) => w.SeaTurn[0][j]; public float SeaTurnFace(int j) => w.SeaTurn[1][j];

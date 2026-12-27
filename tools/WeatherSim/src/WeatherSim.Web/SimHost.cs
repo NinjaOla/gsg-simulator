@@ -147,7 +147,7 @@ public sealed class SimHost : BackgroundService
         rotation = w.Options.Rotation, seasons = w.Options.AxialTilt > 0, currents = w.Options.OceanCurrents, sinking = w.Options.AtlanticSinking, leaveCoast = w.Options.CurrentsLeaveCoast,
         hourly = w.Options.EverythingHourly, hurricanes = w.Options.Hurricanes, quakes = w.Options.Quakes, quakeRate = w.Options.QuakeRate,
         gpu = _sim.OnGpu, gpuFound = Gpu.Available, gpuNote = _sim.GpuNote != "" ? _sim.GpuNote : Gpu.Summary,
-        basins = Layers.HurricaneBasin.Earth.Select(b => new { b.Name, b.South, b.North, b.West, b.East }),
+        basins = Geography.PlanetData.Earth.HurricaneSeas.Select(b => new { b.Name, b.South, b.North, b.West, b.East }),
         playing = _playing, hoursPerSecond = _hoursPerSecond,
     });
 

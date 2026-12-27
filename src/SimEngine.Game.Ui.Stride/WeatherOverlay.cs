@@ -160,7 +160,7 @@ internal sealed class WeatherOverlay : IDisposable
         var surface = _layer == MapMode.SurfaceTemperature;
         var time = new EarthTemperature(sessionTime ?? _preview,
             IsTemperature && !surface ? tickDuration : TimeSpan.FromDays(1), _map?.Planet,
-            summary?.Grid?.Thermal?.Epoch ?? default);
+            summary?.Grid?.Thermal?.Epoch ?? default) { YearDays = _map?.YearDays ?? WeatherSim.YearPart.Earth };
         if (_shown == time && _shownDate == summary?.Date)
             return;
 
@@ -306,9 +306,9 @@ internal sealed class WeatherOverlay : IDisposable
     {
         var date = time.Date;
         var temperature = IsTemperature;
-        var rainfall = new EarthRainfall(_shownDate ?? date, hurricaneDay);
+        var rainfall = new EarthRainfall(_shownDate ?? date, hurricaneDay, time.YearDays);
         var palette = temperature ? Temperature : Precipitation;
-        var summer = MathF.Sin(MathF.Tau * (date.DayOfYear - 80) / 365.25f);
+        var summer = MathF.Sin(MathF.Tau * ((float)WeatherSim.YearPart.Season(date.ToDateTime(default), time.YearDays) - 79) / 365.25f);
         var phase = date.DayNumber % 360 * MathF.Tau / 360;
         for (var y = 0; y < Height; y++)
         {

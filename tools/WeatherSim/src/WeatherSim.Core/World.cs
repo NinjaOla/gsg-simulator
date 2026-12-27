@@ -100,6 +100,11 @@ public sealed class World
     internal readonly float[] Still = new float[FieldSize];
     internal readonly float[][] Diary = Planes(Layers.DiaryLayer.Pages, Cells);
     internal int SumHours, WindSteps;
+    /// <summary>Radius compared with Earth's. The distances and areas in <see cref="SphereGrid"/> are Earth's: multiply them by this, or its square.</summary>
+    public readonly float Size;
+    public readonly float Gravity;
+    /// <summary>How fast the planet turns, compared with Earth.</summary>
+    public float Turn => 24 / Options.DayHours;
     internal double DryAir;
     /// <summary>Scratch space, free for any layer while it runs.</summary>
     internal readonly float[][] Work = Planes(18, FieldSize), RowSums = Planes(4, NY);
@@ -123,8 +128,9 @@ public sealed class World
     public World(SimOptions options)
     {
         Options = options;
+        Size = options.RadiusKm / (Physics.EarthRadius / 1000); Gravity = options.Gravity;
         Spin = options.Rotation ? 1 : 0;
-        Clock = new SimClock(options.Start);
+        Clock = new SimClock(options.Start, options.YearDays);
         Terrain = new Terrain(options);
         int n = Terrain.TileCount;
         SkinT = new float[n]; SoilT = new float[n]; SoilWater = new float[n]; SnowPack = new float[n];
@@ -158,9 +164,9 @@ public sealed class World
             {
                 int c = C(i, j), f = F(i, j);
                 float z = Terrain.Height[c];
-                GroundPhi[c] = z * Physics.Gravity;
+                GroundPhi[c] = z * Gravity;
                 // Pressure in balance with the temperature profile below, so the air starts at rest over mountains too.
-                Ps[f] = 101000f * MathF.Pow(1 - 0.19f * Physics.Gravity * z / (Physics.Rd * seaLevelT), 1 / 0.19f);
+                Ps[f] = 101000f * MathF.Pow(MathF.Max(0.1f, 1 - 0.19f * Gravity * z / (Physics.Rd * seaLevelT)), 1 / 0.19f);
                 ExnerS[f] = MathF.Pow(Ps[f] / Physics.P0, Physics.Kappa);
                 for (int k = 0; k < Levels; k++)
                 {
@@ -179,7 +185,7 @@ public sealed class World
                 AirT[c] = SurfaceT[c] = seaLevelT;
                 for (int t = Terrain.TileStart[c]; t < Terrain.TileStart[c + 1]; t++)
                 {
-                    float tt = seaLevelT - 0.0065f * Terrain.TileHeight[t];
+                    float tt = seaLevelT - 0.0065f * (Gravity / Physics.Gravity) * Terrain.TileHeight[t];
                     SkinT[t] = SoilT[t] = TileAirT[t] = tt;
                     SoilWater[t] = 120f; Greenness[t] = 0.7f;
                     SnowPack[t] = Terrain.TileIsIceSheet[t] ? 10000f : tt < 262 ? 50f : 0f;
@@ -193,6 +199,19 @@ public sealed class World
         Layers.WarmSeaLayer.Start(this);
         FillHalo(Ps); FillHalo(ExnerS); FillHalo(SeaT); FillHalo(DeepT); FillHalo(SeaDepth);
         for (int k = 0; k < Levels; k++) { FillHalo(Theta[k]); FillHalo(Q[k]); }
+    }
+
+    /// <summary>Under other gravity there is more or less air above high ground. Without this the air would rush up or down every mountain.</summary>
+    void FitAir(float was)
+    {
+        for (int c = 0; c < Cells; c++)
+        {
+            int f = F(c % NX, c / NX); float z = Terrain.Height[c];
+            Ps[f] *= MathF.Exp((was - Gravity) * z / (Physics.Rd * (ThetaToT(Levels - 1, f) + 0.00325f * z)));
+            float before = ExnerS[f]; ExnerS[f] = MathF.Pow(Ps[f] / Physics.P0, Physics.Kappa);
+            for (int k = 0; k < Levels; k++) Theta[k][f] *= before / ExnerS[f];           // the same temperature as before
+        }
+        FillHalo(Ps); FillHalo(ExnerS); foreach (var t in Theta) FillHalo(t);
     }
 
     /// <summary>Takes away plants and water that the ground cannot hold: a saved world may come from before a pack changed the ground.</summary>
@@ -238,7 +257,7 @@ public sealed class World
     public void Save(string path)
     {
         using var w = new BinaryWriter(new System.IO.Compression.BrotliStream(File.Create(path), System.IO.Compression.CompressionLevel.Optimal));
-        w.Write(0x57534D32); w.Write(Clock.Now.Ticks); w.Write(Terrain.TileCount); w.Write(Levels); w.Write(Climate.DaysRecorded);
+        w.Write(0x57534D33); w.Write(Clock.Now.Ticks); w.Write(Terrain.TileCount); w.Write(Levels); w.Write(Climate.DaysRecorded); w.Write(Gravity);
         foreach (var a in SavedArrays().Concat(SeaArrays()))
         {
             float lo = a.Min(), hi = a.Max(), scale = hi > lo ? (hi - lo) / 65535f : 1;
@@ -257,23 +276,25 @@ public sealed class World
     {
         using var r = new BinaryReader(new System.IO.Compression.BrotliStream(File.OpenRead(path), System.IO.Compression.CompressionMode.Decompress));
         int version = r.ReadInt32() - 0x57534D30;
-        if (version is not (1 or 2)) throw new InvalidDataException($"{path} is not a WeatherSim state file.");
+        if (version is not (1 or 2 or 3)) throw new InvalidDataException($"{path} is not a WeatherSim state file.");
         var now = new DateTime(r.ReadInt64(), DateTimeKind.Utc);
         if (r.ReadInt32() != Terrain.TileCount || r.ReadInt32() != Levels)
             throw new InvalidDataException($"{path} was saved with a different grid or terrain.");
         Climate.DaysRecorded = r.ReadInt32();
-        foreach (var a in version == 2 ? SavedArrays().Concat(SeaArrays()) : SavedArrays())
+        float gravity = version == 3 ? r.ReadSingle() : Physics.Gravity;
+        foreach (var a in version >= 2 ? SavedArrays().Concat(SeaArrays()) : SavedArrays())
         {
             float lo = r.ReadSingle(), scale = r.ReadSingle();
             var hiBytes = r.ReadBytes(a.Length); var loBytes = r.ReadBytes(a.Length); ushort prev = 0;
             for (int i = 0; i < a.Length; i++) { prev = (ushort)(prev + (hiBytes[i] << 8 | loBytes[i])); a[i] = lo + prev * scale; }
         }
+        if (gravity != Gravity) FitAir(gravity);
         SettleGround();
         if (version == 1) Layers.WarmSeaLayer.Start(this);
         Loads++; Clock.Now = now; Hurricanes.Clear(); Array.Clear(HurricaneCentre);
         Quakes.Clear(); Eruptions.Clear(); Tsunamis.Clear(); AshInAir = false;
         Array.Clear(TsunamiHeight); Array.Clear(TsunamiArrives); Array.Clear(Ash);
         // Otherwise the map of monsoons stays empty until the first of a month
-        Array.Clear(Climate.Monsoon); if (Climate.DaysRecorded >= 330) Layers.ClimateLayer.FindMonsoons(Climate);
+        Array.Clear(Climate.Monsoon); if (Climate.DaysRecorded >= Layers.ClimateLayer.FullYear(Options)) Layers.ClimateLayer.FindMonsoons(Climate);
     }
 }

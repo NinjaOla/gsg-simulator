@@ -456,7 +456,7 @@ void UpdateSession(TextBlock text, SessionSetup options)
             readings = climate.Readings(summary);
         if (!map.Planetary)
         {
-            var time = new EarthTemperature(state.CurrentDate, state.TickDuration);
+            var time = new EarthTemperature(state.CurrentDate, state.TickDuration) { YearDays = map.YearDays };
             foreach (var s in summary.Stations)
             {
                 var station = map.Region(s.CellId);

@@ -50,8 +50,10 @@ public sealed class Terrain
 
     readonly float[] _fullHeight, _fullRidge;
 
+    readonly float _radiusKm;
     public Terrain(SimOptions options)
     {
+        _radiusKm = options.RadiusKm;
         var planet = options.Planet;
         Ranges = [.. planet.Ranges.Select(r => r with { })];
         foreach (var r in Ranges)
@@ -244,7 +246,7 @@ public sealed class Terrain
         float H(int x, int y) => TileRidge[TileAt((x + SX) % SX, Math.Clamp(y, 0, SY - 1))];
         for (int j = 0; j < NY; j++)
         {
-            float dx = Dx[j] / Sub, dy = Dy / Sub;
+            float size = _radiusKm / (Physics.EarthRadius / 1000), dx = Dx[j] * size / Sub, dy = Dy * size / Sub;
             for (int i = 0; i < NX; i++)
             {
                 int c = C(i, j), start = TileStart[c];

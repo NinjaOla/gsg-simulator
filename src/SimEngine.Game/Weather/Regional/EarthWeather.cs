@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using WeatherSim;
 
 namespace SimEngine.Game.Weather;
 
@@ -6,13 +7,14 @@ namespace SimEngine.Game.Weather;
 public sealed class EarthWeather : WeatherEngine
 {
     private readonly bool _hasGulf;
+    private readonly int _yearDays;
     private int _upstreamC100;
     private int _monsoonPulse;
     private bool _nearLouisiana;
     public int NorthAtlanticC100 { get; private set; }
 
-    public EarthWeather(ImmutableArray<WeatherRegion> regions, DateOnly start, ulong seed, bool hasGulf = true)
-        : base(regions, start, seed, planetary: false) => _hasGulf = hasGulf;
+    public EarthWeather(ImmutableArray<WeatherRegion> regions, DateOnly start, ulong seed, bool hasGulf = true,
+        int yearDays = YearPart.Earth) : base(regions, start, seed, planetary: false) => (_hasGulf, _yearDays) = (hasGulf, yearDays);
 
     internal override WeatherSnapshot Capture(BodyMap body) => base.Capture(body) with
     {
@@ -33,11 +35,12 @@ public sealed class EarthWeather : WeatherEngine
 
     private protected override void CalculateDay(DateOnly date, WeatherFactors global, ReadOnlySpan<WeatherFactors> local, long riskE6)
     {
-        var month = date.Month - 1;
-        var days = DateTime.DaysInMonth(date.Year, date.Month);
-        var offset = 2 * date.Day - days - 1;
+        var (month, day, days) = YearPart.Of(date, _yearDays);
+        var offset = 2 * day - days - 1;
+        // Rain and hurricanes are given per month. With another year they stay as frequent, and are not spread thin or squeezed together.
+        var monthDays = _yearDays == YearPart.Earth ? days : 30;
         var adjacent = (month + (offset < 0 ? 11 : 1)) % 12;
-        UpdateRegionalPatterns(month, days, riskE6);
+        UpdateRegionalPatterns(month, monthDays, riskE6);
 
         for (var i = 0; i < _regions.Length; i++)
         {
@@ -56,7 +59,7 @@ public sealed class EarthWeather : WeatherEngine
             var temperature = seasonal + anomaly + maritime;
             if (factors.ShiftMC != 0)
                 temperature = WeatherFactors.Round(temperature * 100 + factors.ShiftMC, 100);
-            var precipitation = Precipitation(region, month, days, prior.Wet, in factors, seasonal, maritime, out _observations[i]);
+            var precipitation = Precipitation(region, month, monthDays, prior.Wet, in factors, seasonal, maritime, out _observations[i]);
             var exposed = IsExposed(region, GulfHurricaneDay, _nearLouisiana);
             if (exposed)
             {

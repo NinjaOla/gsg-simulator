@@ -40,7 +40,7 @@ internal sealed class BodyState
             if (simulation.PhysicsFirst) Physics = PhysicsWeatherEngine.Create(body, start, bodySeed, detailedHeat);
             if (simulation.ClimateBaseline)
             {
-                Weather = new EarthWeather(body.Regions, start, bodySeed, body.HasGulf);
+                Weather = new EarthWeather(body.Regions, start, bodySeed, body.HasGulf, body.YearDays);
                 Comparison = Physics;
             }
             else Weather = Physics ?? throw new InvalidDataException("A weather engine is required.");

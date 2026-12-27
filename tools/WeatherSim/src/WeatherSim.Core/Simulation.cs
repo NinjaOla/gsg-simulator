@@ -27,12 +27,12 @@ public interface ILayer
     IEnumerable<float[]>? Writes(World world) => null;
 }
 
-public sealed class SimClock(DateTime start)
+public sealed class SimClock(DateTime start, int yearDays)
 {
     public DateTime Now { get; internal set; } = start;
     public long Hour => (long)(Now - DateTime.UnixEpoch).TotalHours;
-    public double DayOfYear => (Now - new DateTime(Now.Year, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalDays;
-    public int Month => Now.Month - 1;
+    /// <summary><see cref="YearPart.Season"/>: 0 to 366 on every planet.</summary>
+    public double DayOfYear => YearPart.Season(Now, yearDays);
     public bool Due(Cadence c) => Hour % (int)c == 0;
 }
 

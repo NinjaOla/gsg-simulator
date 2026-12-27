@@ -104,6 +104,8 @@ with a `body.json`, such as [Earth](packs/earth/bodies/earth/body.json) and
   `{ "addBodies": ["venus"] }` adds one to whatever is there.
 - `home` is the body with the province map. Only it can have `provinces`, `physicalLand`,
   `climate`, `marine` and `simulatedWeather` so far. The first four name files beside `body.json`.
+- `yearDays` is the length of the year in days of 24 hours, 30 to 5000. Without it the year follows Earth's calendar.
+  See [Climate](#climate).
 - `simulatedWeather` offers the simulated weather. See [Climate](#climate).
 - `gateway` is the home province where lanes arrive, or the one with the lowest ID if left out. Leave it out on other bodies:
   they have no map yet and get one empty province.
@@ -143,9 +145,9 @@ A body's climate is in the folder `climate/` beside `body.json`:
 | `cells.json` | Weather grid with monthly averages, or a planet with its own physics. A mod replaces it whole, by naming it in `climate` in `body.json` |
 | `simulation.json` | Values of the [simulated weather](../../../docs/world-weather-model.md). A mod changes single fields |
 | `geography.json` | Lakes, mountain ranges, ice sheets, ground types, and land too narrow for the grid. A mod changes single ones by name; `null` removes one |
-| `terrain.bin.gz` | Heights and land. Replaced whole, like the three tables |
+| `terrain.bin.gz` | Heights and land. Replaced whole, like the tables and `start.state` |
 | `plates.csv`, `volcanoes.csv`, `quake-zones.csv` | Where the earth shakes and erupts. Optional |
-| `start/01.state` to `12.state` | Starting weather for the first day of a month. A game uses the nearest. A mod replaces all of them together |
+| `start.state` | The weather a game starts with |
 
 All but `cells.json` are for the simulated weather only. An ice age needs only a `pack.json` and this `bodies/earth/climate/simulation.json`:
 
@@ -155,23 +157,38 @@ All but `cells.json` are for the simulated weather only. An ice age needs only a
 
 | Field | Earth | Allowed |
 | --- | --- | --- |
+| `gravity`, m/s² | 9.81 | 6 to 14 |
+| `dayHours`, from noon to noon | 24 | 12 to 240, and at most a third of the year |
+| `eccentricity` of the orbit. 0 = a circle | 0.0167 | 0 to 0.1 |
+| `perihelionDay`, day of the year closest to the sun, on a scale of 365 | 3 | 0 to 365 |
 | `axialTilt`, degrees. 0 = no seasons | 23.44 | 0 to 45 |
 | `sunlightWm2`, above the air | 1361 | 1225 to 1500 |
 | `co2Ppm` | 420 | 100 to 5000 |
 | `rotation`, `oceanCurrents` | `true` | |
-| `atlanticSinking`, which drives the northern Gulf Stream | `true` | |
+| `atlanticSinking`, which drives the northern Gulf Stream. `false` for other maps | `true` | |
 | `hurricanes`, `quakes` (with volcanoes) | `true` | |
 | `quakeRate`, 1 = as in nature | 1 | 0 to 100 |
+
+The size is `radiusKm` in `body.json`, from 3000 to 9000. A small planet takes longer to calculate.
+
+**Year and calendar.** Both kinds of weather describe a climate with averages of twelve parts of the year. On
+Earth these are the months. With another `yearDays` they are twelfths of that year, and its first day is
+1 January 2000. The dates of the game stay Earth's, so summer is then not always in July. In `cells.json`, rain
+is always the amount for one month of about 30 days, so a longer year does not make a place drier.
+A mod that only sets `yearDays` stretches the averages of the pack below over the new year.
+
+**Starting weather.** There is one `start.state`, made for 1 January. A game that starts in July begins with
+January's snow, sea and temperatures. The air adapts within weeks; sea and snow take months.
 
 Without its own starting weather, a mod starts from the weather of the pack below and changes
 from there, over months and years. After a change of terrain or lakes the old starting weather
 no longer fits, and the game says so. Make new files with:
 
 ```sh
-dotnet run tools/StartWeather.cs -- earth --add ice-age --years 3 --out my-pack/bodies/earth/climate/start
+dotnet run tools/StartWeather.cs -- earth --add ice-age --years 3 --out my-pack/bodies/earth/climate
 ```
 
-It takes several minutes per simulated year. The Earth pack's file for January is also the one
+It takes several minutes per simulated year. The Earth pack's file is also the one
 that [WeatherSim's own viewer](../../../tools/WeatherSim/README.md) uses.
 
 `geography.json` lists points as `[latitude, longitude]`:
@@ -185,6 +202,8 @@ that [WeatherSim's own viewer](../../../tools/WeatherSim/README.md) uses.
   terrain, and can add a sharper `ridge`: `[latitude, longitude, height]`.
 - An ice sheet covers land above `minElevation` inside its `shore`.
 - A [ground type](#ground-types) says what the ground is made of.
+- `hurricaneSeas` are boxes where hurricanes can start: `south`, `north`, `west`, `east`. Without any there are none.
+- `currentFronts` are lines, running east, where a warm current leaves its coast. Take Earth's out with `null` on another map.
 - `landBridges` and `seaWalls` keep seas apart where land is narrower than the grid, as in Panama.
 
 #### Ground types
@@ -219,7 +238,6 @@ put other ground anywhere:
 `terrain.bin.gz` is a gzip of three grids of 768 × 376 squares, from 180° W at the south pole, row by row
 northwards: height in metres (int16), land from 0 to 255 (byte) and highest point (int16).
 
-The body must have `radiusKm` 6371 and a day of 24 hours: other sizes are not possible yet.
 
 ### Countries
 ### Countries

@@ -53,7 +53,7 @@ public sealed class WeatherCommand : ICommand
             for (var month = 1; month <= 12; month++)
             {
                 var normal = map.ProvinceNormal(id.Value, month);
-                var name = System.Globalization.DateTimeFormatInfo.CurrentInfo.GetAbbreviatedMonthName(month);
+                var name = map.YearDays == WeatherSim.YearPart.Earth ? System.Globalization.DateTimeFormatInfo.CurrentInfo.GetAbbreviatedMonthName(month) : WeatherSim.YearPart.Name(month - 1, map.YearDays);
                 AnsiConsole.WriteLine($"{name}  {normal.TemperatureC10 / 10m,6:F1}  {normal.PrecipitationMm10 / 10m,7:F1}");
             }
             return;
@@ -65,7 +65,7 @@ public sealed class WeatherCommand : ICommand
             return;
         }
         var time = new EarthTemperature(session.State.CurrentDate, session.State.TickDuration, map.Planet,
-            summary.Grid?.Thermal?.Epoch ?? default);
+            summary.Grid?.Thermal?.Epoch ?? default) { YearDays = map.YearDays };
         foreach (var s in summary.Stations)
         {
             if (args.Length == 1 && cellId != s.CellId) continue;

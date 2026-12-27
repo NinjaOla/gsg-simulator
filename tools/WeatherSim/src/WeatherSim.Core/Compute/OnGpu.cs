@@ -38,7 +38,7 @@ public sealed class OnGpu : IRunner, IDisposable
             _view = new GpuWorld(_memory.View);
             _open = [.. GpuWorld.Open(world)]; _openTiles = [.. GpuWorld.OpenTiles(world)]; _private = [.. GpuWorld.Private(world)]; _monthly = [.. GpuWorld.Monthly(world)];
             foreach (var (a, at) in _open.Concat(_openTiles).Concat(_private).Concat(_monthly).Concat(GpuWorld.Sea(world))) _places[a] = at;
-            foreach (var (a, at) in GpuWorld.Constants()) Send(a, at);
+            foreach (var (a, at) in GpuWorld.Constants(World)) Send(a, at);
             foreach (var (a, at) in GpuWorld.Sea(world)) Send(a, at);
         }
     }

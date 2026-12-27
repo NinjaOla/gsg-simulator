@@ -75,7 +75,7 @@ public sealed class SimulatedWeatherTests
         (double Sun, double ToSpace) Noon(SimulatedWeatherSettings settings)
         {
             var world = new World(settings.Options(files.Planet, 1, Start.UtcDateTime));
-            world.Load(files.Starts[7]);
+            world.Load(files.Start!);
             world.SetDate(Start.UtcDateTime);
             new SunLayer().Update(world);
             new RadiationLayer().Update(world);
@@ -122,7 +122,7 @@ public sealed class SimulatedWeatherTests
         simulation.RunDays(3);
         Assert.InRange(SphereGrid.GlobalMean(c => simulation.World.AirT[c]) - 273.15f, 0, 30);
         Assert.True(simulation.World.Rain.Sum() + simulation.World.Snow.Sum() > 0);
-        Assert.Throws<InvalidDataException>(() => simulation.World.Load(Earth.SimulatedWeather!.Starts[7]));
+        Assert.Throws<InvalidDataException>(() => simulation.World.Load(Earth.SimulatedWeather!.Start!));
 
         Assert.Contains("fewer than 768 x 376", Assert.Throws<InvalidDataException>(() => new PlanetData(Zip(new byte[10]), "{}")).Message);
         Assert.Contains("Pond", Assert.Throws<InvalidDataException>(() =>
@@ -196,7 +196,7 @@ public sealed class SimulatedWeatherTests
             var files = Earth.SimulatedWeather!;
             // The shipped starting weather still fits.
             var simulation = new Simulation(files.Settings.Options(Planet(geography), 1, Start.UtcDateTime));
-            simulation.World.Load(files.Starts[7]);
+            simulation.World.Load(files.Start!);
             simulation.World.SetDate(Start.UtcDateTime);
             simulation.RunDays(days);
             return simulation;
@@ -204,7 +204,7 @@ public sealed class SimulatedWeatherTests
 
         static PlanetData Planet(string ground)
         {
-            var folder = Path.GetDirectoryName(Path.GetDirectoryName(Earth.SimulatedWeather!.Starts[7]))!;
+            var folder = Path.GetDirectoryName(Earth.SimulatedWeather!.Start)!;
             var geography = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(folder, "geography.json")))!.AsObject();
             foreach (var (name, value) in System.Text.Json.Nodes.JsonNode.Parse(ground)!.AsObject()) geography[name] = value!.DeepClone();
             using var terrain = File.OpenRead(Path.Combine(folder, "terrain.bin.gz"));
@@ -223,7 +223,14 @@ public sealed class SimulatedWeatherTests
             File.WriteAllText(Path.Combine(root, "mods", "rock", "pack.json"), """{"id":"rock","version":"1.0","targets":["earth"]}""");
             File.WriteAllText(Path.Combine(climate, "geography.json"),
                 """{"groundTypes":{"Rock":{"soilWaterMm":20,"areas":[[[-8,14],[-8,28],[5,28],[5,14]]]}}}""");
+            var small = Directory.CreateDirectory(Path.Combine(root, "mods", "small", "bodies", "earth", "climate")).FullName;
+            File.WriteAllText(Path.Combine(root, "mods", "small", "pack.json"), """{"id":"small","version":"1.0","targets":["earth"]}""");
+            File.WriteAllText(Path.Combine(root, "mods", "small", "bodies", "earth", "body.json"), """{"radiusKm":5000,"yearDays":500}""");
+            File.WriteAllText(Path.Combine(small, "simulation.json"), """{"gravity":8,"dayHours":30}""");
             var catalog = new GameCatalog(root);
+            var planet = catalog.Find("earth", ["small"])!.LoadEnvironment()!.SimulatedWeather!.Options(1, Start.UtcDateTime);
+            Assert.Equal((5000f, 8f, 30f, 500, 23.44f), (planet.RadiusKm, planet.Gravity, planet.DayHours, planet.YearDays, planet.AxialTilt));
+            Assert.Equal(500, catalog.Find("earth", ["small"])!.LoadEnvironment()!.YearDays);
             var game = catalog.Find("earth", ["rock"])!;
             Assert.NotEqual(WorldCatalog.ComputeContentHash(catalog.Find("earth")!), WorldCatalog.ComputeContentHash(game));
 
@@ -247,6 +254,94 @@ public sealed class SimulatedWeatherTests
             foreach (var file in Directory.EnumerateFiles(from)) File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
             foreach (var folder in Directory.EnumerateDirectories(from)) CopyPacks(folder, Path.Combine(to, Path.GetFileName(folder)));
         }
+    }
+
+    [Fact]
+    public void SizeGravityDayAndOrbitComeFromThePack()
+    {
+        var files = Earth.SimulatedWeather!;
+        var noon = new DateTime(2024, 7, 1, 12, 0, 0, DateTimeKind.Utc);
+        var greenwich = SphereGrid.CellAt(10, 0);
+        var earth = Run(new(), 1);
+
+        // Days of 30 hours: the sun is highest 15 hours after midnight, and midnight comes 30 hours after the last one.
+        var slow = new Simulation(files.Options(1, noon) with { DayHours = 30 });
+        var sun = new List<float>();
+        slow.World.SetDate(DateTime.UnixEpoch);
+        for (var hour = 0; hour < 60; hour++) { slow.Layers[0].Update(slow.World); sun.Add(slow.World.SunNow[greenwich]); slow.World.SetDate(slow.World.Clock.Now.AddHours(1)); }
+        Assert.InRange(sun.IndexOf(sun.Max()) % 30, 14, 15);
+        Assert.All(Enumerable.Range(0, 30), hour => Assert.Equal(sun[hour], sun[hour + 30], 0.01f));
+        Assert.Equal(15, SunLayer.DayLength(0, 80, slow.World.Options, 0), 0.01f);
+
+        // The orbit moves the strongest sunlight and not the seasons.
+        var oval = new SimOptions { Eccentricity = 0.1, PerihelionDay = 200 };
+        Assert.True(SunLayer.DistanceFactor(200, oval) > 1.19f && SunLayer.DistanceFactor(17, oval) < 0.81f);
+        var longest = Enumerable.Range(0, 365).MinBy(day => SunLayer.Declination(day, oval));
+        Assert.InRange(longest, 353, 358);
+
+        // Half the way round, twice the steps of wind. Under other gravity the start keeps the temperature and fits the pressure.
+        var small = Run(new() { RadiusKm = 3185.5f }, 1);
+        Assert.Equal(2 * Steps(earth), Steps(small));
+        var tibet = SphereGrid.F(SphereGrid.ColOf(88), SphereGrid.RowOf(33));
+        var light = Run(new() { Gravity = 6 }, 0);
+        var start = Run(new(), 0);
+        Assert.True(light.World.Ps[tibet] > start.World.Ps[tibet] + 10_000);
+        Assert.Equal(start.World.ThetaToT(7, tibet), light.World.ThetaToT(7, tibet), 0.01f);
+
+        // The graphics card runs the same planet.
+        var odd = Run(new() { RadiusKm = 4500, Gravity = 8, DayHours = 30 }, 1);
+        Assert.True(GpuCheck.Try(odd, "test", 1, out var note) is { Gap.Small: true }, note);
+
+        Assert.Equal("gravity", (files.Settings with { Gravity = 1 }).Invalid()?.Field);
+        Assert.Equal("dayHours", (files.Settings with { DayHours = 500 }).Invalid()?.Field);
+
+        static int Steps(Simulation simulation) => (int)typeof(World).GetField("WindSteps", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(simulation.World)!;
+
+        Simulation Run(SimOptions planet, int days)
+        {
+            var simulation = new Simulation(planet with { Seed = 1, Start = noon.Date });
+            simulation.World.Load(files.Start!);
+            simulation.World.SetDate(noon.Date);
+            if (days > 0) simulation.RunDays(days);
+            return simulation;
+        }
+    }
+
+    [Fact]
+    public void AYearOfAnyLengthHasTwelveParts()
+    {
+        Assert.Equal(new YearPart(1, 29, 29), YearPart.Of(new(2024, 2, 29), YearPart.Earth));
+        foreach (var year in new[] { 30, 365 + 1, 500, 5000 })
+        {
+            var days = Enumerable.Range(0, year).Select(d => YearPart.Of(new DateOnly(2000, 1, 1).AddDays(d), year)).ToArray();
+            Assert.Equal(new(0, 1, days[0].Days), days[0]);
+            Assert.All(days.GroupBy(p => p.Index), part => Assert.Equal(Enumerable.Range(1, part.First().Days), part.Select(p => p.Day)));
+            Assert.Equal(12, days.Select(p => p.Index).Distinct().Count());
+            Assert.Equal(days[^1], YearPart.Of(new(1999, 12, 31), year));
+        }
+
+        // The sun: a year of 500 days from one summer to the next.
+        double Tilt(int day) => SunLayer.Declination(YearPart.Season(new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddDays(day), 500), new SimOptions());
+        Assert.InRange(Enumerable.Range(0, 500).MaxBy(Tilt), 230, 242);
+        Assert.Equal(Tilt(100), Tilt(600), 1e-6);
+
+        // Regional weather: the seasons stretch, a day's rain does not.
+        var short_ = Regional(YearPart.Earth, 365 * 8);
+        var long_ = Regional(730, 730 * 4);
+        Assert.InRange(long_.Average(d => d.RainMm10 + d.SnowfallMm10) / short_.Average(d => d.RainMm10 + d.SnowfallMm10), 0.9, 1.1);
+        Assert.Equal(Mean(short_, 180, 30, 365), Mean(long_, 360, 60, 730), 12.0);
+        Assert.Equal(Mean(short_, 0, 30, 365), Mean(long_, 0, 60, 730), 12.0);
+        Assert.True(Math.Abs(Mean(long_, 360, 60, 730) - Mean(long_, 0, 60, 730)) > 80);
+
+        static WeatherDay[] Regional(int yearDays, int days)
+        {
+            var region = EarthExamples.Regions[0];
+            var weather = new EarthWeather([region], new(2000, 1, 1), 5, hasGulf: false, yearDays);
+            return [.. Enumerable.Range(0, days).Select(_ => weather.Step()[0])];
+        }
+
+        static double Mean(WeatherDay[] days, int from, int count, int year) =>
+            days.Where((_, i) => i % year >= from && i % year < from + count).Average(d => d.TemperatureC10);
     }
 
     [Fact]
@@ -414,17 +509,6 @@ public sealed class SimulatedWeatherTests
         Assert.Equal(Readings(reference.State), Readings(engine.State));
         Assert.Equal(LiveWeather.For(reference.State)!.Map("temperature"), live.Map("temperature"));
     }
-
-    [Theory]
-    [InlineData(1, 1, 1)]
-    [InlineData(2, 15, 1)]
-    [InlineData(2, 16, 4)]
-    [InlineData(6, 1, 7)]
-    [InlineData(9, 20, 10)]
-    [InlineData(11, 15, 10)]
-    [InlineData(12, 31, 1)]
-    public void StartsFromTheNearestSeason(int month, int day, int season) =>
-        Assert.Equal(season, SimulatedWeatherFiles.NearestStart(new(2024, month, day), [1, 4, 7, 10]));
 
     private sealed class BrokenCard : ILayer
     {

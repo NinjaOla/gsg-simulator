@@ -82,5 +82,17 @@
   },
   "seaWalls": {
     "Panama": { "latitude": 8.9, "west": -82.3, "east": -77.4 }
+  },
+  "hurricaneSeas": {
+    "North Atlantic": { "south": 8, "north": 32, "west": -97, "east": -18 },
+    "East Pacific": { "south": 7, "north": 25, "west": -140, "east": -84 },
+    "West Pacific": { "south": 5, "north": 30, "west": 103, "east": 180 },
+    "North Indian": { "south": 5, "north": 25, "west": 50, "east": 100 },
+    "South Indian": { "south": -25, "north": -5, "west": 35, "east": 135 },
+    "South Pacific": { "south": -25, "north": -5, "west": 135, "east": 210 }
+  },
+  "currentFronts": {
+    "Kuroshio": [[35.5, 140], [35.5, 150], [37.5, 160], [39.5, 170], [41.5, -180], [43.5, -165]],
+    "Gulf Stream": [[35.5, -77], [37.5, -72], [39.5, -64], [41.5, -52], [43.5, -45], [47.5, -43]]
   }
 }

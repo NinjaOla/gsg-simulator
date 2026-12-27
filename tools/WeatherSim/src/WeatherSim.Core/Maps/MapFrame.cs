@@ -24,6 +24,8 @@ public sealed record MapHeader
     public float Scale { get; init; } = 1;
     /// <summary>"air" in cm/s or "sea" in mm/s.</summary>
     public string Flow { get; init; } = "air";
+    /// <summary>Hours from noon to noon.</summary>
+    public float DayHours { get; init; } = 24;
     /// <summary>Latitude where the sun is overhead, degrees.</summary>
     public float Declination { get; init; }
     public float MeanTemperature { get; init; }

@@ -89,7 +89,7 @@ public sealed class RainLayer : ICellLayer
         float ps = w.Ps[f];
         for (int k = 0; k < World.LevelCount; k++)
         {
-            ex[k] = w.ExnerK(k) * w.ExnerS[f]; p[k] = w.Mid(k) * ps; mass[k] = w.Thick(k) * ps / Physics.Gravity;
+            ex[k] = w.ExnerK(k) * w.ExnerS[f]; p[k] = w.Mid(k) * ps; mass[k] = w.Thick(k) * ps / w.Gravity;
             q[k] = w.Q[k, f];
         }
     }
@@ -166,7 +166,7 @@ public sealed class RainLayer : ICellLayer
         {
             if (inCloud)
             {
-                float share = 1 - MathF.Exp(-StormMixing * (phi[k] - phi[k + 1]) / (Physics.Gravity * 1000));
+                float share = 1 - MathF.Exp(-StormMixing * (phi[k] - phi[k + 1]) / (w.Gravity * 1000));
                 dry += share * (Physics.Cp * t[k] + phi[k] - dry); parcelQ += share * (q[k] - parcelQ);
                 moist = dry + Physics.Lv * parcelQ;
             }

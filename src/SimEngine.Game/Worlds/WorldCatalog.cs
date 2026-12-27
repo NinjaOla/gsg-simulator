@@ -83,7 +83,7 @@ public sealed record WorldAssetInfo
     {
         ["bodies"] = Hash([], new
         {
-            Bodies = Universe.Bodies.Select(b => new { b.Id, b.Name, Content.Universe.Bodies[b.Id].Gateway, b.RadiusKm }),
+            Bodies = Universe.Bodies.Select(b => new { b.Id, b.Name, Content.Universe.Bodies[b.Id].Gateway, b.RadiusKm, Content.Universe.Bodies[b.Id].YearDays }),
             Content.Universe.Universe.Lanes,
         }),
         ["climate"] = Hash([.. new[] { EnvironmentPath }.OfType<string>(), .. MaterialFiles, .. SimulatedWeather?.Paths ?? []],
@@ -130,7 +130,7 @@ public sealed record WorldAssetInfo
         var added = known.Count == Content.Provinces.Count ? [] : WorldCatalog.LoadMap(this).Provinces
             .Where(p => !known.Contains(p.ProvinceId.Value))
             .ToDictionary(p => p.ProvinceId.Value, p => profile.NearestLand(p.CentroidLatE6, p.CentroidLonE6));
-        var map = new EnvironmentMap(profile, EnvironmentPath!, added) { SimulatedWeather = Content.SimulatedWeather };
+        var map = new EnvironmentMap(profile, EnvironmentPath!, added, Content.Universe.Bodies[Universe.Home.Id].YearDays) { SimulatedWeather = Content.SimulatedWeather };
         if (map.Planet is { } planet && planet.RadiusKm != RadiusKm)
             throw new InvalidDataException($"{EnvironmentPath}: planet radiusKm differs from the body's.");
         return map;

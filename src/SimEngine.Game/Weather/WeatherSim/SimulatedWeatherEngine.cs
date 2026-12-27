@@ -28,12 +28,14 @@ internal sealed class SimulatedWeatherEngine(BodyMap body, DateOnly start, LiveW
     public ReadOnlySpan<WeatherDay> Step(WeatherFactors global, ReadOnlySpan<WeatherFactors> local, long riskE6)
     {
         var day = live.DayEnding(NextDate);
+        var weight = live.DayHours <= 36 ? 1 : 24 / live.DayHours;
         for (var i = 0; i < _today.Length; i++)
         {
             var region = body.Regions[i];
             var (temperature, normal, rain, snow, pack, soil, soilRoom, evaporation, hurricane) = day[i];
             var prior = _today[i];
-            var anomaly = Tenths(temperature - normal);
+            // Where the sun stays up for days, a long night is not a cold spell: compare over a whole day of the planet.
+            var anomaly = prior.AnomalyC10 + (int)MathF.Round((Tenths(temperature - normal) - prior.AnomalyC10) * weight);
             _observations[i] = new(Tenths(normal), 0, 0, 0, 0);
             if (region.Surface == ThermalSurface.Ocean)
             {

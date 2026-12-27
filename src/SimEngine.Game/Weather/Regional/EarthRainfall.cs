@@ -1,9 +1,11 @@
+using WeatherSim;
+
 namespace SimEngine.Game.Weather;
 
 /// <summary>Illustrative daily precipitation between stations. Never feeds the water balance.</summary>
-public readonly struct EarthRainfall(DateOnly date, int gulfHurricaneDay)
+public readonly struct EarthRainfall(DateOnly date, int gulfHurricaneDay, int yearDays = YearPart.Earth)
 {
-    private readonly float _season = MathF.Tau * (date.DayOfYear - 105) / 365.25f;
+    private readonly float _season = MathF.Tau * ((float)YearPart.Season(date.ToDateTime(default), yearDays) - 104) / 365.25f;
     private readonly float _wave = MathF.Tau * (date.DayNumber % 97) / 97;
     private readonly float _front = MathF.Tau * (date.DayNumber % 149) / 149;
 

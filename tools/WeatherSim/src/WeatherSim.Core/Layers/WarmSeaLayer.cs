@@ -138,7 +138,7 @@ public sealed class WarmSeaLayer : ICellLayer
         }
 
         // Work left over after the wind has pushed the day's warmth down through the layer
-        float swell = (0.6f + 0.095f * Physics.Clamp(t - Physics.Freezing, 0, 32)) * 1e-4f * Physics.Gravity;             // buoyancy per degree
+        float swell = (0.6f + 0.095f * Physics.Clamp(t - Physics.Freezing, 0, 32)) * 1e-4f * w.Gravity;             // buoyancy per degree
         float wind = Stirring * w.WindStir[f] / day, gain = swell * w.SeaGain[f] / HeatPerMetre / day;
         float spare = wind * MathF.Exp(-h / Fade) - 0.5f * h * (gain > 0 ? gain : Digging * gain);
         if (spare < 0)

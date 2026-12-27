@@ -198,8 +198,8 @@ public static class QuickProofs
         }
         float Daily(float lat, double day)      // daily mean sunlight at the top of the air
         {
-            float d = SunLayer.Declination(day, 23.44f), p = lat * MathF.PI / 180, h = MathF.Acos(Math.Clamp(-MathF.Tan(p) * MathF.Tan(d), -1, 1));
-            return Physics.SolarConstant * SunLayer.DistanceFactor(day) / MathF.PI * (h * MathF.Sin(p) * MathF.Sin(d) + MathF.Cos(p) * MathF.Cos(d) * MathF.Sin(h));
+            float d = SunLayer.Declination(day, new SimOptions()), p = lat * MathF.PI / 180, h = MathF.Acos(Math.Clamp(-MathF.Tan(p) * MathF.Tan(d), -1, 1));
+            return Physics.SolarConstant * SunLayer.DistanceFactor(day, new SimOptions()) / MathF.PI * (h * MathF.Sin(p) * MathF.Sin(d) + MathF.Cos(p) * MathF.Cos(d) * MathF.Sin(h));
         }
         r.Check("Oslo gets far more sun in June than in December", Daily(59.91f, june) > 15 * Daily(59.91f, december), $"{Daily(59.91f, june):F0} against {Daily(59.91f, december):F0} W/m2, averaged over the day");
         r.Check("At the equinox the equator gets the most sun", Daily(0, march) > Daily(30, march) && Daily(30, march) > Daily(60, march), $"{Daily(0, march):F0}, {Daily(30, march):F0} and {Daily(60, march):F0} W/m2 at 0, 30 and 60 degrees");

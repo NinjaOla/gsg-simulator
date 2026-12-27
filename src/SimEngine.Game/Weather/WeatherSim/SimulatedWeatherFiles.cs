@@ -1,3 +1,4 @@
+using WeatherSim;
 using WeatherSim.Geography;
 
 namespace SimEngine.Game.Weather;
@@ -12,30 +13,35 @@ public sealed class SimulatedWeatherFiles
     /// <summary>The merged <c>geography.json</c>.</summary>
     internal string Geography { get; }
 
-    /// <summary>Saved weather for the first day of a month, 1 to 12. Empty until somebody has made it.</summary>
-    public IReadOnlyDictionary<int, string> Starts { get; }
+    /// <summary>The weather a game begins with, whatever its date. Null until somebody has made it.</summary>
+    public string? Start => _files.GetValueOrDefault(StartFile);
     private readonly IReadOnlyDictionary<string, string> _files;
 
     /// <summary>All files that affect the weather, in a fixed order.</summary>
-    internal IReadOnlyList<string> Paths => [.. _files.Values, .. Starts.Values];
+    internal IReadOnlyList<string> Paths => [.. _files.Values];
 
     /// <param name="files">Full paths by the names in <see cref="Names"/>.</param>
-    internal SimulatedWeatherFiles(SimulatedWeatherSettings settings, string geography, SortedDictionary<string, string> files,
-        SortedDictionary<int, string> starts)
+    internal SimulatedWeatherFiles(SimulatedWeatherSettings settings, string geography, SortedDictionary<string, string> files)
     {
-        (Settings, Geography, _files, Starts) = (settings, geography, files, starts);
+        (Settings, Geography, _files) = (settings, geography, files);
         _planet = new(Read);
     }
 
-    internal const string TerrainFile = "terrain.bin.gz";
+    internal const string TerrainFile = "terrain.bin.gz", StartFile = "start.state";
     private const string Zones = "quake-zones.csv", Plates = "plates.csv", Volcanoes = "volcanoes.csv";
 
     /// <summary>Files that a higher pack replaces whole.</summary>
-    internal static readonly string[] Names = [TerrainFile, Zones, Plates, Volcanoes];
+    internal static readonly string[] Names = [TerrainFile, Zones, Plates, Volcanoes, StartFile];
 
     /// <summary>The ground of the planet, for simulating it and for drawing its maps.</summary>
     /// <exception cref="InvalidDataException">One of the files has a mistake.</exception>
     public PlanetData Planet => _planet.Value;
+
+    /// <summary>From the body, which has other uses for it too.</summary>
+    internal double RadiusKm { get; init; } = 6371;
+    internal int YearDays { get; init; } = YearPart.Earth;
+
+    public SimOptions Options(int seed, DateTime start) => Settings.Options(Planet, seed, start, RadiusKm, YearDays);
 
     private PlanetData Read()
     {
@@ -53,12 +59,5 @@ public sealed class SimulatedWeatherFiles
         }
 
         StreamReader? Open(string name) => _files.TryGetValue(name, out var path) ? new StreamReader(path) : null;
-    }
-
-    /// <summary>The month whose first day is closest to the date.</summary>
-    internal static int NearestStart(DateOnly date, IEnumerable<int> months)
-    {
-        var now = date.Month - 1 + (date.Day > 15 ? 1 : 0);
-        return months.MinBy(m => Math.Abs((now - (m - 1) + 18) % 12 - 6));
     }
 }

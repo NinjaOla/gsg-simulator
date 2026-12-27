@@ -2,7 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="../WeatherSim.Core/WeatherSim.Core.csproj" />
     <Content Include="data/*.state" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="../../../../src/SimEngine.Game/data/packs/earth/bodies/earth/climate/start/01.state" Link="data/earth.state" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../../../src/SimEngine.Game/data/packs/earth/bodies/earth/climate/start.state" Link="data/earth.state" CopyToOutputDirectory="PreserveNewest" />
     <Content Update="wwwroot/**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

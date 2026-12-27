@@ -5,12 +5,6 @@ namespace WeatherSim.Layers;
 /// <summary>A sea area where hurricanes are looked for, in degrees. East may be beyond 180 to cross the date line.</summary>
 public sealed record HurricaneBasin(string Name, float South, float North, float West, float East)
 {
-    /// <summary>The seas where nature makes them. The South Atlantic is left out: it is too cool and windy aloft.</summary>
-    public static readonly HurricaneBasin[] Earth =
-    [
-        new("North Atlantic", 8, 32, -97, -18), new("East Pacific", 7, 25, -140, -84), new("West Pacific", 5, 30, 103, 180),
-        new("North Indian", 5, 25, 50, 100), new("South Indian", -25, -5, 35, 135), new("South Pacific", -25, -5, 135, 210),
-    ];
     public bool Contains(float lat, float lon) => lat >= South && lat <= North && (lon >= West && lon <= East || lon + 360 <= East);
 }
 
@@ -19,6 +13,8 @@ public sealed class Hurricane
 {
     public required string Name { get; init; }
     public required string Basin { get; init; }
+    /// <summary><see cref="World.Size"/>.</summary>
+    internal float Size { get; init; } = 1;
     public float Lat { get; internal set; }
     public float Lon { get; internal set; }
     /// <summary>Strongest sustained wind near the eye, m/s, and the strongest so far.</summary>
@@ -54,7 +50,7 @@ public sealed class Hurricane
     public (float East, float North) Offset(float lat, float lon)
     {
         float d = ((lon - Lon) % 360 + 540) % 360 - 180;
-        return (d * HurricaneLayer.Degree * MathF.Cos(0.5f * (lat + Lat) * MathF.PI / 180), (lat - Lat) * HurricaneLayer.Degree);
+        return (d * HurricaneLayer.Degree * Size * MathF.Cos(0.5f * (lat + Lat) * MathF.PI / 180), (lat - Lat) * HurricaneLayer.Degree * Size);
     }
 }
 
@@ -63,7 +59,7 @@ public sealed class Hurricane
 /// form, flags the cell with the eye, and follows it: the simulated winds carry it, the simulated sea feeds it, and it spins up the air of the cells
 /// around it. Rain, waves of evaporation and the cold wake in the sea then follow from that wind by themselves.
 ///
-/// Where and when is not scripted beyond the six sea areas in <see cref="HurricaneBasin"/>. Birth needs a warm sea, damp air halfway up, wind that is
+/// Where and when is not scripted beyond the sea areas in <see cref="Geography.PlanetData.HurricaneSeas"/>. Birth needs a warm sea, damp air halfway up, wind that is
 /// much the same at all heights, and air that already turns (Gray 1968). Which of the suitable cells gets the storm is drawn by lot.
 /// </summary>
 public sealed class HurricaneLayer : ILayer
@@ -95,7 +91,7 @@ public sealed class HurricaneLayer : ILayer
     /// <summary>Starts a storm by hand, for experiments.</summary>
     public static Hurricane Plant(World w, float lat, float lon, float wind, string name = "Planted")
     {
-        var s = new Hurricane { Name = name, Basin = HurricaneBasin.Earth.FirstOrDefault(b => b.Contains(lat, lon))?.Name ?? "", Lat = lat, Lon = lon, Wind = wind, Peak = wind };
+        var s = new Hurricane { Name = name, Basin = w.Options.Planet.HurricaneSeas.FirstOrDefault(b => b.Contains(lat, lon))?.Name ?? "", Lat = lat, Lon = lon, Wind = wind, Peak = wind, Size = w.Size };
         s.Track.Add((lat, lon, wind)); w.Hurricanes.Add(s);
         return s;
     }
@@ -114,8 +110,8 @@ public sealed class HurricaneLayer : ILayer
             for (int i = 0; i < NX; i++)
             {
                 float lon = LonDeg(i);
-                if (HurricaneBasin.Earth.FirstOrDefault(b => b.Contains(lat, lon)) is not { } basin) continue;
-                sum += Chance(w, i, j) * BirthRate * Area[j];
+                if (w.Options.Planet.HurricaneSeas.FirstOrDefault(b => b.Contains(lat, lon)) is not { } basin) continue;
+                sum += Chance(w, i, j) * BirthRate * Area[j] * (w.Size * w.Size);
                 if (lot >= sum) continue;
                 float a = lat + ((float)dice.NextDouble() - 0.5f) * 180 / NY, o = lon + ((float)dice.NextDouble() - 0.5f) * 360 / NX;
                 if (w.Hurricanes.TrueForAll(s => { var (x, y) = s.Offset(a, o); return x * x + y * y > Apart * Apart; }))
@@ -134,7 +130,7 @@ public sealed class HurricaneLayer : ILayer
         if (warm == 0) return 0;
         float calm = Physics.Saturate((15f - Apartness(w, f)) / 10f), damp = Physics.Saturate((Moist(w, f) - 0.4f) / 0.3f);
         if (calm * damp == 0) return 0;
-        float turn = (w.WindNorth(Low, F(i + 1, j)) - w.WindNorth(Low, F(i - 1, j))) / (2 * Dx[j]) - (w.WindEast(Low, f + Stride) - w.WindEast(Low, f - Stride)) / (2 * Dy);
+        float turn = 1 / w.Size * ((w.WindNorth(Low, F(i + 1, j)) - w.WindNorth(Low, F(i - 1, j))) / (2 * Dx[j]) - (w.WindEast(Low, f + Stride) - w.WindEast(Low, f - Stride)) / (2 * Dy));
         return warm * calm * damp * Physics.Saturate(turn * MathF.Sign(LatDeg(j)) / 3e-5f);
     }
 
@@ -163,8 +159,8 @@ public sealed class HurricaneLayer : ILayer
         // Storms also push themselves west and toward the pole, because the Coriolis effect grows with latitude (beta drift).
         float drift = w.Options.Rotation ? 1.4f : 0;
         s.MoveEast = (float)(e / area) - drift; s.MoveNorth = (float)(n / area) + drift * MathF.Sign(s.Lat);
-        s.Lat += s.MoveNorth * 3600 / Degree;
-        s.Lon = ((s.Lon + s.MoveEast * 3600 / (Degree * MathF.Cos(s.Lat * MathF.PI / 180)) + 180) % 360 + 360) % 360 - 180;
+        s.Lat += s.MoveNorth * 3600 / (Degree * w.Size);
+        s.Lon = ((s.Lon + s.MoveEast * 3600 / (Degree * w.Size * MathF.Cos(s.Lat * MathF.PI / 180)) + 180) % 360 + 360) % 360 - 180;
 
         int cell = CellAt(s.Lat, s.Lon), here = F(ColOf(s.Lon), RowOf(s.Lat));
         int tile = w.Terrain.TileAt(Math.Clamp((int)((s.Lon + 180) / 360 * NX * Sub), 0, NX * Sub - 1), Math.Clamp((int)((s.Lat + 90) / 180 * NY * Sub), 0, NY * Sub - 1));
@@ -190,7 +186,7 @@ public sealed class HurricaneLayer : ILayer
     /// </summary>
     static void SpinUp(World w, Hurricane s)
     {
-        float calm = MathF.Max(Hurricane.EyeWall, 0.8f * Dy), spin = MathF.Sign(s.Lat) * w.Spin;
+        float calm = MathF.Max(Hurricane.EyeWall, 0.8f * Dy * w.Size), spin = MathF.Sign(s.Lat) * w.Spin;
         float carryE = s.MoveEast, carryN = s.MoveNorth;
         foreach (var (i, j, _) in Near(s))
         {
@@ -213,17 +209,17 @@ public sealed class HurricaneLayer : ILayer
                 }
             }
         }
-        int j0 = Math.Max(0, RowOf(s.Lat - 10)), j1 = Math.Min(NY - 1, RowOf(s.Lat + 10));
+        int j0 = Math.Max(0, RowOf(s.Lat - 10 / w.Size)), j1 = Math.Min(NY - 1, RowOf(s.Lat + 10 / w.Size));
         for (int k = 0; k < World.Levels; k++) for (int j = j0; j <= j1; j++) { FillHalo(w.U[k], j); FillHalo(w.V[k], j); FillHalo(w.Theta[k], j); }
     }
 
     /// <summary>Cells with their centre within reach of the eye, and the distance in m.</summary>
     static IEnumerable<(int I, int J, float Distance)> Near(Hurricane s)
     {
-        float reach = Hurricane.Reach + Dy; int j0 = RowOf(s.Lat - reach / Degree), j1 = RowOf(s.Lat + reach / Degree), mid = ColOf(s.Lon);
+        float reach = Hurricane.Reach + Dy * s.Size, wide = reach / s.Size; int j0 = RowOf(s.Lat - wide / Degree), j1 = RowOf(s.Lat + wide / Degree), mid = ColOf(s.Lon);
         for (int j = j0; j <= j1; j++)
         {
-            int half = Math.Min(NX / 2 - 1, (int)(reach / Dx[j]) + 1);
+            int half = Math.Min(NX / 2 - 1, (int)(wide / Dx[j]) + 1);
             for (int d = -half; d <= half; d++)
             {
                 int i = (mid + d + NX) % NX; var (x, y) = s.Offset(LatDeg(j), LonDeg(i)); float r = MathF.Sqrt(x * x + y * y);

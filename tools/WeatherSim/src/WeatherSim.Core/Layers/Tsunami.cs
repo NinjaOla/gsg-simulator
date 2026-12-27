@@ -38,7 +38,7 @@ public sealed class Tsunami
     static int YOf(float lat) => Math.Clamp((int)((lat + 90) / 180 * SY), 0, SY - 1);
 
     /// <summary>Speed of the water itself as the wave passes in the open, m/s. Centimetres a second, back and forth, so it moves no water anywhere.</summary>
-    public float WaterSpeed(Terrain t, int s) => AtSea[s] * MathF.Sqrt(Physics.Gravity / MathF.Max(30, t.SubDepth[s]));
+    public float WaterSpeed(World w, int s) => AtSea[s] * MathF.Sqrt(w.Gravity / MathF.Max(30, w.Terrain.SubDepth[s]));
 
     /// <param name="lift">How much of the slip lifts water: 1 where plates collide, little where they slide past each other.</param>
     /// <returns>Null if no coast gets a wave worth a warning.</returns>
@@ -51,7 +51,7 @@ public sealed class Tsunami
 
         // The fault: the plate edges around the quake, over the length a quake of this size breaks (Strasser 2010)
         float length = 1000 * MathF.Pow(10, 0.585f * q.Size - 2.477f);
-        var edges = w.Options.Planet.Edges.Where(e => e.Collides && Globe.Distance(q.Lat, q.Lon, e.Lat1, e.Lon1) < 0.5f * length).ToList();
+        var edges = w.Options.Planet.Edges.Where(e => e.Collides && w.Size * Globe.Distance(q.Lat, q.Lon, e.Lat1, e.Lon1) < 0.5f * length).ToList();
         List<(float Lat, float Lon)> fault = [(q.Lat, q.Lon), .. edges.Select(e => (e.Lat1, e.Lon1))];
         // A long fault sends its waves out sideways. Trenches curve, so ask up to ten pieces of it which way they face.
         var faces = edges.Where((_, n) => n % (edges.Count / 10 + 1) == 0).Select(e => (e.Lat1, e.Lon1, Globe.Bearing(e.Lat1, e.Lon1, e.Lat2, e.Lon2))).ToArray();
@@ -70,7 +70,7 @@ public sealed class Tsunami
             if (done[s]) continue;
             done[s] = true;
             int x = s % SX, y = s / SX; float lat = LatOf(y), lon = LonOf(x);
-            float height = Height(q, strength, lat, lon, path[s] + 0.25f * length, length, faces);
+            float height = Height(q, strength, lat, lon, path[s] + 0.25f * length, length, faces, w.Size);
             if (height < 0.5f * Warn) continue;                                       // too low to matter from here on
             t.AtSea[s] = height / PilesUp * MathF.Pow(4000f / MathF.Max(30, depth[s]), 0.25f);
             if (height >= Warn && AtLand(depth, x, y)) { coasts.Add(new(x, y, lat, lon, height, hours)); t.LastHour = hours; }
@@ -80,8 +80,8 @@ public sealed class Tsunami
                 if (yy < 0 || yy >= SY) continue;
                 int to = yy * SX + (x + dx + SX) % SX;
                 if (done[to] || depth[to] == 0 || !Clear(depth, x, y, dx, dy)) continue;
-                float metres = Globe.Distance(lat, lon, LatOf(yy), lon + dx * 360f / SX), sea = MathF.Max(30, 0.5f * (depth[s] + depth[to]));
-                float then = hours + metres / MathF.Sqrt(Physics.Gravity * sea) / 3600;
+                float metres = w.Size * Globe.Distance(lat, lon, LatOf(yy), lon + dx * 360f / SX), sea = MathF.Max(30, 0.5f * (depth[s] + depth[to]));
+                float then = hours + metres / MathF.Sqrt(w.Gravity * sea) / 3600;
                 if (then < t.Hours[to]) { t.Hours[to] = then; path[to] = path[s] + metres; queue.Enqueue(to, then); }
             }
         }
@@ -89,11 +89,11 @@ public sealed class Tsunami
         return coasts.Count == 0 ? null : t;
     }
 
-    static float Height(Quake q, float strength, float lat, float lon, float metres, float length, (float Lat, float Lon, float Along)[] faces)
+    static float Height(Quake q, float strength, float lat, float lon, float metres, float length, (float Lat, float Lon, float Along)[] faces, float size)
     {
-        float straight = Globe.Distance(q.Lat, q.Lon, lat, lon);
+        float straight = size * Globe.Distance(q.Lat, q.Lon, lat, lon);
         // On a globe waves spread out up to a quarter of the way round, then draw together again. Ridges and islands scatter them, so only partly.
-        float round = metres / Physics.EarthRadius, spread = Physics.EarthRadius * (round < 0.5f * MathF.PI ? MathF.Sin(round) : MathF.Max(0.65f, MathF.Sin(MathF.Min(MathF.PI, round))));
+        float round = metres / (size * Physics.EarthRadius), spread = size * Physics.EarthRadius * (round < 0.5f * MathF.PI ? MathF.Sin(round) : MathF.Max(0.65f, MathF.Sin(MathF.Min(MathF.PI, round))));
         // Abe: average height at the coast; the highest places get about twice that. Close to the quake there is a limit.
         float h = MathF.Min(2 * MathF.Pow(10, strength - MathF.Log10(MathF.Max(20, spread / 1000)) - 5.55f), 1.5f * MathF.Pow(10, 0.5f * strength - 3.3f));
         h *= MathF.Exp(-MathF.Max(0, metres - 10_000_000) / 20_000_000);
@@ -135,5 +135,5 @@ public sealed class Tsunami
     /// Energy the breaking waves leave in the sea of a 1 m wide strip of this coast, J. What arrives is half density x gravity x height^2 x speed,
     /// for about an hour of big waves.
     /// </summary>
-    public static float EnergyAtCoast(float height) => 0.5f * Physics.RhoWater * Physics.Gravity * MathF.Pow(height / PilesUp, 2) * MathF.Sqrt(Physics.Gravity * 4000) * 3600;
+    public static float EnergyAtCoast(float height, float gravity = Physics.Gravity) => 0.5f * Physics.RhoWater * gravity * MathF.Pow(height / PilesUp, 2) * MathF.Sqrt(gravity * 4000) * 3600;
 }

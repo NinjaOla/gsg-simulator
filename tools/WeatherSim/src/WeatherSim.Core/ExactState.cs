@@ -100,7 +100,7 @@ static class ExactState
             w.Hurricanes.Clear(); w.Eruptions.Clear(); w.Quakes.Clear(); w.Tsunamis.Clear();
             for (int n = from.ReadInt32(); n > 0; n--)
             {
-                var s = new Hurricane { Name = from.ReadString(), Basin = from.ReadString(), Hours = from.ReadInt32(), OverLand = from.ReadBoolean(),
+                var s = new Hurricane { Size = w.Size, Name = from.ReadString(), Basin = from.ReadString(), Hours = from.ReadInt32(), OverLand = from.ReadBoolean(),
                     Lat = from.ReadSingle(), Lon = from.ReadSingle(), Wind = from.ReadSingle(), Peak = from.ReadSingle(), MoveEast = from.ReadSingle(),
                     MoveNorth = from.ReadSingle(), Shear = from.ReadSingle(), Sea = from.ReadSingle(), Humidity = from.ReadSingle() };
                 for (int k = from.ReadInt32(); k > 0; k--) s.Track.Add((from.ReadSingle(), from.ReadSingle(), from.ReadSingle()));
