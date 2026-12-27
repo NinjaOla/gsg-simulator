@@ -7,18 +7,18 @@ namespace WeatherSim.Layers;
 /// The deep half of the Atlantic circulation, without simulating the deep sea. Cold, salty water leaves the upper ocean
 /// in the far north, as if it had sunk, and the same amount returns, just as cold, in the far south.
 ///
-/// It only takes water out and puts water back. It never says where the currents go: water flows in to fill the gap,
+/// The planet says where this happens, see <see cref="SinkingSea"/>. It only takes water out and puts water back. It never says where the currents go: water flows in to fill the gap,
 /// and rotation and the coastlines decide the route. Water and heat are conserved.
 /// </summary>
 public sealed class AtlanticSinking
 {
-    /// <summary>Observed strength, million m3/s, reached at the typical north-south temperature contrast below.</summary>
-    const float Observed = 17f, TypicalContrast = 13f;
     /// <summary>Sinking stops where the warm layer gets this thin (m), so it cannot dig a hole and starve itself.</summary>
     const float MinDepth = 250f;
 
     readonly World _world;
+    readonly SinkingSea _sea;
     readonly float[] _sinks, _returns;                          // m2 of sea taking part, per cell
+    readonly float[] _warm;
     readonly double _returnArea;
     float _wanted;
 
@@ -27,27 +27,33 @@ public sealed class AtlanticSinking
     /// <summary>Temperature of the water that sinks, K.</summary>
     public float ColdWater => _world.Totals[Total.ColdWater];
 
-    public AtlanticSinking(World w)
+    /// <summary>Null if the planet has no such sea, or its land leaves no water in one of the areas.</summary>
+    public static AtlanticSinking? For(World w)
     {
-        _world = w; _sinks = w.Coasts[Coast.Sinks]; _returns = w.Coasts[Coast.Returns];
+        if (!w.Options.AtlanticSinking || !w.Options.OceanCurrents || w.Options.AllOcean || w.Options.Planet.Sinking is not { } sea) return null;
+        var sinking = new AtlanticSinking(w, sea);
+        return sinking._returnArea > 0 && sinking._sinks.Any(a => a > 0) && sinking._warm.Any(a => a > 0) ? sinking : null;
+    }
+
+    AtlanticSinking(World w, SinkingSea sea)
+    {
+        _world = w; _sea = sea; _warm = w.Coasts[Coast.WarmSea]; _sinks = w.Coasts[Coast.Sinks]; _returns = w.Coasts[Coast.Returns];
         for (int j = 0; j < NY; j++)
             for (int i = 0; i < NX; i++)
             {
                 if (w.Terrain.IsLand[C(i, j)]) continue;
                 int f = F(i, j); float lat = LatDeg(j), lon = LonDeg(i);
-                bool salty = Salty(lat, lon); w.Coasts[Coast.Salty][f] = salty ? 1 : 0;
-                if (salty && lat is > 56 and < 76) _sinks[f] = Area[j];
-                if (lat is > -60 and < -45 && lon is > -65 and < 20) { _returns[f] = Area[j]; _returnArea += Area[j]; }
+                w.Coasts[Coast.Salty][f] = SinkingSea.In(sea.Salty, lat, lon) ? 1 : 0; _warm[f] = SinkingSea.In(sea.WarmSea, lat, lon) ? 1 : 0;
+                if (SinkingSea.In(sea.Sinks, lat, lon)) _sinks[f] = Area[j];
+                if (SinkingSea.In(sea.Returns, lat, lon)) { _returns[f] = Area[j]; _returnArea += Area[j]; }
             }
     }
-
-    public static bool Salty(float lat, float lon) => lat is > 50 and < 79 && lon > -60 && lon < (lat > 66 ? 45 : 12);
 
     /// <summary>The colder the north is compared with the subtropics, the heavier its water and the more of it sinks.</summary>
     public void Update(IRunner run)
     {
         var w = run.World;
-        if (run.OnGpu) { run.Each<SumWater>(NY); run.Each<Want>(1); return; }
+        if (run.OnGpu) { run.Each<SumWater>(NY); run.Each<Want>(1, new Now { A = _sea.Strength, B = _sea.Contrast }); return; }
         double cold = 0, coldArea = 0, warm = 0, warmArea = 0;
         for (int j = 0; j < NY; j++)
             for (int i = 0; i < NX; i++)
@@ -58,10 +64,10 @@ public sealed class AtlanticSinking
                     double weight = Area[j] * (Math.Max(0, w.SeaDepth[f] - MinDepth) + 1);      // the same water that Step takes
                     cold += w.DeepT[f] * weight; coldArea += weight;
                 }
-                if (LatDeg(j) is > 15 and < 35 && LonDeg(i) is > -70 and < -25 && !w.Terrain.IsLand[C(i, j)]) { warm += w.DeepT[f] * Area[j]; warmArea += Area[j]; }
+                if (_warm[f] > 0) { warm += w.DeepT[f] * Area[j]; warmArea += Area[j]; }
             }
         w.Totals[Total.ColdWater] = (float)(cold / coldArea);
-        _wanted = Observed * Math.Clamp((float)(warm / warmArea - ColdWater) / TypicalContrast, 0, 1.5f);
+        _wanted = _sea.Strength * Math.Clamp((float)(warm / warmArea - ColdWater) / _sea.Contrast, 0, 1.5f);
     }
 
     public void Step(IRunner run, float dt)
@@ -87,17 +93,18 @@ public sealed class AtlanticSinking
     {
         public void At<W, A>(W w, Now now, int j) where W : struct, IWorld<A> where A : struct, IField
         {
-            float cold = 0, coldArea = 0, warm = 0, warmArea = 0, area = w.Area(j), lat = w.Lat(j) * 180 / MathF.PI;
+            float cold = 0, coldArea = 0, warm = 0, warmArea = 0, area = w.Area(j);
             for (int i = 0; i < NX; i++)
             {
                 int f = F(i, j);
                 if (w.Coasts[Coast.Sinks, f] > 0) { float weight = MathF.Max(0, w.SeaDepth[f] - MinDepth) + 1; cold += w.DeepT[f] * weight; coldArea += weight; }
-                if (lat > 15 && lat < 35 && LonDeg(i) > -70 && LonDeg(i) < -25 && !w.IsLand(C(i, j))) { warm += w.DeepT[f]; warmArea += 1; }
+                if (w.Coasts[Coast.WarmSea, f] > 0) { warm += w.DeepT[f]; warmArea += 1; }
             }
             w.RowSums[0, j] = cold * area; w.RowSums[1, j] = coldArea * area; w.RowSums[2, j] = warm * area; w.RowSums[3, j] = warmArea * area;
         }
     }
 
+    /// <summary>Now: A = usual strength, B = usual contrast.</summary>
     struct Want : ICell
     {
         public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
@@ -105,7 +112,7 @@ public sealed class AtlanticSinking
             float cold = 0, coldArea = 0, warm = 0, warmArea = 0;
             for (int j = 0; j < NY; j++) { cold += w.RowSums[0, j]; coldArea += w.RowSums[1, j]; warm += w.RowSums[2, j]; warmArea += w.RowSums[3, j]; }
             w.Totals[Total.ColdWater] = cold / coldArea;
-            w.Totals[Total.Wanted] = Observed * Physics.Clamp((warm / warmArea - cold / coldArea) / TypicalContrast, 0, 1.5f);
+            w.Totals[Total.Wanted] = now.A * Physics.Clamp((warm / warmArea - cold / coldArea) / now.B, 0, 1.5f);
         }
     }
 
@@ -142,3 +149,20 @@ public sealed class AtlanticSinking
         }
     }
 }
+
+/// <summary>Where salty water sinks into the deep sea, and where it comes back up.</summary>
+/// <param name="Strength">Usual flow, million m3/s, at the usual contrast.</param>
+/// <param name="Contrast">How much warmer the warm sea usually is than the water that sinks, C. With less, less sinks.</param>
+/// <param name="Sinks">Where the water leaves.</param>
+/// <param name="Returns">Where as much comes back.</param>
+/// <param name="WarmSea">The warm water that <paramref name="Contrast"/> is about.</param>
+/// <param name="Salty">Polar sea without the light, fresh lid that other polar seas have. Winter stirs it deep.</param>
+public sealed record SinkingSea(float Strength, float Contrast, SeaBox[] Sinks, SeaBox[] Returns, SeaBox[] WarmSea, SeaBox[] Salty)
+{
+    public static bool In(SeaBox[] boxes, float lat, float lon) => boxes.Any(b => lat > b.South && lat < b.North && lon > b.West && lon < b.East);
+    internal bool IsValid => Strength is > 0 and <= 200 && Contrast is > 0 and <= 60 && new[] { Sinks, Returns, WarmSea, Salty }.All(boxes => boxes.All(b =>
+        b is { South: >= -90, North: <= 90, West: >= -180, East: <= 180 } && b.South < b.North && b.West < b.East));
+}
+
+/// <summary>Cannot cross the date line: use two.</summary>
+public sealed record SeaBox(float South, float North, float West, float East);

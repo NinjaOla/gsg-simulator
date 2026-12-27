@@ -43,6 +43,7 @@ packs/earth/
   bodies/earth/provinces.json    population of each province
   bodies/earth/climate/cells.json                 weather grid, for both kinds of weather
   bodies/earth/climate/regional/normals.json      averages for twelve parts of the year
+  bodies/earth/climate/regional/layers.json       hurricanes, monsoons, ice ages: where, when, what force
   bodies/earth/climate/regional/climateZones.json  kinds of climate: temperature, rain, colour
   bodies/earth/climate/simulated/simulation.json  values of the simulated weather
   bodies/moon/body.json
@@ -291,11 +292,12 @@ comes from the pack, in `bodies/<body>/climate/simulated/`. No mods with code.
 
 1. **Values** (built): `simulation.json` with tilt, sunlight, CO2, currents, hurricanes and quakes.
    Merged field by field, so a weather mod is one small file.
-2. **Effects:** the `layers` that `cells.json` already has for the other models, such as soot or rising
-   CO2, also act on the simulated weather. Today it refuses them.
+2. **Layers:**
+   - Built for regional weather: `regional/layers.json` with hurricanes, monsoons, ice ages, CO2 and deposits such as ash. No longer in C#.
+   - Waiting: CO2, ash and ice ages also act on the simulated weather. Its own monsoons and storms stay as they are.
 3. **The planet itself:**
-   - Built: terrain, lakes, mountain ranges, ice sheets, narrow straits, custom ground types, plate edges, volcanoes, quake zones
-     hurricane seas, lines where currents leave the coast, and starting weather are files in `climate/simulated/`.
+   - Built: terrain, lakes, mountain ranges, ice sheets, narrow straits, custom ground types, plate edges, volcanoes, quake zones,
+     hurricane seas, lines where currents leave the coast, the sea where water sinks, and starting weather are files in `climate/simulated/`.
    - Built: gravity, length of day and orbit are in `simulation.json`, the radius and length of the year in `body.json`.
      Regional weather uses the length of the year too.
    - Not planned: planets that turn the other way, and other air pressure.

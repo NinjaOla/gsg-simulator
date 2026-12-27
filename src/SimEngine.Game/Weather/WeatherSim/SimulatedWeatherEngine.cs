@@ -17,15 +17,14 @@ internal sealed class SimulatedWeatherEngine(BodyMap body, DateOnly start, LiveW
     private bool _settled;
 
     public DateOnly NextDate { get; private set; } = start;
-    public int GulfHurricaneDay => 0;
     public ReadOnlySpan<WeatherDay> Today => _today;
     public ReadOnlySpan<WeatherObservation> Observations => _observations;
 
-    public ReadOnlySpan<WeatherDay> Step() => Step(default, [], 0);
+    public ReadOnlySpan<WeatherDay> Step() => Step(default, []);
     public ReadOnlySpan<WeatherDay> Step(Climate climate) => Step();
 
-    /// <summary>The climate factors come from layers, which <see cref="LiveWeather"/> refuses at the start.</summary>
-    public ReadOnlySpan<WeatherDay> Step(WeatherFactors global, ReadOnlySpan<WeatherFactors> local, long riskE6)
+    /// <summary>The climate factors come from layers, which are for regional weather only.</summary>
+    public ReadOnlySpan<WeatherDay> Step(WeatherFactors global, ReadOnlySpan<WeatherFactors> local)
     {
         var day = live.DayEnding(NextDate);
         var weight = live.DayHours <= 36 ? 1 : 24 / live.DayHours;
@@ -36,7 +35,7 @@ internal sealed class SimulatedWeatherEngine(BodyMap body, DateOnly start, LiveW
             var prior = _today[i];
             // Where the sun stays up for days, a long night is not a cold spell: compare over a whole day of the planet.
             var anomaly = prior.AnomalyC10 + (int)MathF.Round((Tenths(temperature - normal) - prior.AnomalyC10) * weight);
-            _observations[i] = new(Tenths(normal), 0, 0, 0, 0);
+            _observations[i] = new(Tenths(normal), 0, 0, 0);
             if (region.Surface == ThermalSurface.Ocean)
             {
                 _today[i] = new(Tenths(temperature), anomaly, Tenths(rain), Tenths(snow), 0, 0, 0, Tenths(evaporation), 0, 0, hurricane);
@@ -63,7 +62,7 @@ internal sealed class SimulatedWeatherEngine(BodyMap body, DateOnly start, LiveW
 
     private static int Tenths(float value) => (int)MathF.Round(value * 10);
 
-    public WeatherSnapshot Capture(BodyMap map) => new(map.Id, 0, 0, 0, 0, false, default, default, default,
+    public WeatherSnapshot Capture(BodyMap map) => new(map.Id, default,
         [.. map.Cells.Select((cell, i) => new CellSnapshot(cell.CellId, _today[i], _observations[i]))]);
 
     public void Restore(BodyMap map, WeatherSnapshot saved, DateOnly date)

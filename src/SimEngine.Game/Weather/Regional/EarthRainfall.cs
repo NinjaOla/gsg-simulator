@@ -3,7 +3,7 @@ using WeatherSim;
 namespace SimEngine.Game.Weather;
 
 /// <summary>Illustrative daily precipitation between stations. Never feeds the water balance.</summary>
-public readonly struct EarthRainfall(DateOnly date, int gulfHurricaneDay, int yearDays = YearPart.Earth)
+public readonly struct EarthRainfall(DateOnly date, int yearDays = YearPart.Earth)
 {
     private readonly float _season = MathF.Tau * ((float)YearPart.Season(date.ToDateTime(default), yearDays) - 104) / 365.25f;
     private readonly float _wave = MathF.Tau * (date.DayNumber % 97) / 97;
@@ -36,15 +36,6 @@ public readonly struct EarthRainfall(DateOnly date, int gulfHurricaneDay, int ye
             + Math.Max(0, fronts + 0.35f * cells - 0.55f) * 22 * temperate;
         if (surface == ThermalSurface.Desert)
             rain *= 0.12f;
-
-        if (gulfHurricaneDay > 0)
-        {
-            var x = (longitude - 268) * 0.9f;
-            var y = latitude - 26;
-            var radius = MathF.Sqrt(x * x + y * y);
-            var spiral = MathF.Cos(2 * MathF.Atan2(y, x) + 2 * radius - gulfHurricaneDay);
-            rain += 48 * Falloff(radius - 1, 1) + (17 + 15 * spiral) * Falloff(radius, 6);
-        }
         return rain;
     }
 }

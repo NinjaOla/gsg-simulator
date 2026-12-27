@@ -297,10 +297,11 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
     [Fact]
     public void ShippedEarthUsesOnlySeededMonthlyNormals()
     {
-        var map = WorldCatalog.Find("earth")!.LoadEnvironment()!;
+        // Without its layers, which have tests of their own.
+        var map = new EnvironmentMap(WorldCatalog.Find("earth")!.ReadEnvironment()! with { Layers = [], Bindings = [] });
         var model = new EnvironmentModel(map, Start, 42);
         var body = Assert.Single(map.Bodies);
-        var reference = new EarthWeather(body.Regions, Start, 42, body.HasGulf);
+        var reference = new EarthWeather(body.Regions, Start, 42);
         var through = new DateOnly(2024, 2, 29);
         while (reference.NextDate <= through) reference.Step();
         model.AdvanceTo(through);
@@ -692,23 +693,22 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
         var profile = WorldCatalog.Find("climate")!.LoadEnvironment()!;
         var field = new DecayingField
         {
-            Id = "storm",
-            LabelKey = "risk",
-            BodyId = 0,
-            Version = 1,
-            Cadence = "daily",
-            CapacityUnitsPerCell = 1,
-            Initial = [new(10, 1)],
-            DecayE6 = 10000,
-            BasinAggregation = "coastalAreaMean",
-            AtCapacity = new(StormRiskE6: 1_000_000_000),
+            Id = "risk", LabelKey = "risk", BodyId = 0, Version = 1, Cadence = "daily", CapacityUnitsPerCell = 1,
+            Initial = [new(10, 1)], DecayE6 = 10000, AtCapacity = new(StormRiskE6: 1_000_000_000),
+        };
+        var storm = new TimedForce
+        {
+            Id = "storm", LabelKey = "storm", BodyId = 0, Version = 1, Cadence = "daily", CellIds = [10], Force = new(StormRainMm10: 300),
+            ChancePerMonthE6 = [.. Enumerable.Repeat(33_000, 12)], ShortestStorm = 1, LongestStorm = 3, StormRadius = 0.001,
         };
         var map = new EnvironmentMap(new EnvironmentProfile(1, "test", [new("valley", profile.Region(10).Months)],
-            [.. profile.Cells.Values], [field], []));
+            [.. profile.Cells.Values], [field, storm], []));
         var start = new DateOnly(2024, 6, 1);
         var model = new EnvironmentModel(map, start, 7);
         var saved = EnvironmentSnapshot.Capture(model);
-        Assert.Equal(1, Assert.Single(saved.Bodies).Episode);
+        Assert.Equal(1, saved.Layers.Single(l => l.Id == "storm").Timing!.StormDay);
+        Assert.True(model.Weather(10).HurricaneExposure);
+        Assert.False(model.Weather(20).HurricaneExposure);
         var restored = new EnvironmentModel(map, start, 0, saved);
         for (var i = 1; i <= 100; i++)
         {
@@ -716,8 +716,8 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
             restored.AdvanceTo(start.AddDays(i));
             Assert.Equal(model.Weather(10), restored.Weather(10));
         }
-        Assert.Equal(0, restored.Inspect(10).Sources.Single().Input);
-        saved.Bodies[0] = saved.Bodies[0] with { Gulf = default };
+        Assert.Equal(0, restored.Inspect(10).Sources.Single(s => s.Id == "risk").Input);
+        saved.Bodies[0] = saved.Bodies[0] with { Local = default };
         Assert.Throws<InvalidDataException>(() => new EnvironmentModel(map, start, 0, saved));
     }
 

@@ -34,6 +34,7 @@ internal static class PackChanges
         Count(now.NormalFiles.Except(old.NormalFiles).SelectMany(f => EnvironmentProfile.ReadNormals(f).Select(n => n.Id)).Distinct().Count(),
             "climate average", "climate averages", "changed");
         Records("climate zone", "climate zones", Json(old.ClimateZones, z => JsonSerializer.Serialize(z)), Json(now.ClimateZones, z => JsonSerializer.Serialize(z)));
+        Records("weather layer", "weather layers", Json(old.WeatherLayers, l => JsonSerializer.Serialize(l)), Json(now.WeatherLayers, l => JsonSerializer.Serialize(l)));
         if (now.SimulatedWeather is { } weather)
         {
             if (old.SimulatedWeather?.Settings != weather.Settings) lines.Add("simulated weather changed");

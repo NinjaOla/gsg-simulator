@@ -83,8 +83,8 @@ public sealed class OceanLayer : ICellLayer
         _for = w.Options;
         bool[] openE = new bool[FieldSize], openN = new bool[FieldSize], wet = new bool[FieldSize], mixE = new bool[FieldSize], mixN = new bool[FieldSize];
         float[] fc = w.SeaTurn[0], fv = w.SeaTurn[1], sillE = w.Coasts[Coast.SillE], sillN = w.Coasts[Coast.SillN];
-        Array.Clear(w.Coasts[Coast.Salty]); Array.Clear(w.Coasts[Coast.Sinks]); Array.Clear(w.Coasts[Coast.Returns]);
-        _sinking = w.Options.AtlanticSinking && w.Options.OceanCurrents && !w.Options.AllOcean ? new AtlanticSinking(w) : null;
+        Array.Clear(w.Coasts[Coast.Salty]); Array.Clear(w.Coasts[Coast.Sinks]); Array.Clear(w.Coasts[Coast.Returns]); Array.Clear(w.Coasts[Coast.WarmSea]);
+        _sinking = AtlanticSinking.For(w);
         for (int j = 0; j < NY; j++)
         {
             float f0 = w.Options.OceanBetaEffect ? 2 * Physics.Omega * w.Turn * MathF.Sin(Lat[j]) : 1e-4f * MathF.Tanh(LatDeg(j) / 3f);

@@ -102,7 +102,7 @@ public sealed class LiveWeather : IDisposable
     {
         if (map.WeatherCells.IsEmpty || map.Bodies.Length != 1)
             throw new InvalidDataException("The weather simulation needs a climate with one global grid.");
-        if (map.Layers.Count != 0)
+        if (map.Layers.Values.Any(l => !l.RegionalOnly))
             throw new InvalidDataException("The weather simulation cannot be combined with climate layers from mods.");
         if (SphereGrid.Finer != 1)
             throw new InvalidDataException("The game needs WeatherSim built with GridScale 1.");

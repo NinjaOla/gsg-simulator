@@ -45,7 +45,7 @@ public sealed class WorldEditorTests : IDisposable
         {
             Normals = [ClimateGrid.Preset("zero", 0, 0)],
             Cells = [.. profile.Cells.Select(c => c with { Normal = "zero", Monsoon = true,
-                LouisianaCoast = true, AtlanticExposurePercent = 100, Upwind = c.Neighbors[0].CellId })],
+                Upwind = c.Neighbors[0].CellId })],
         });
         Assert.Equal(new MonthlyNormal(0, 0), reference.ProvinceNormal(2, 1));
         var original = new EnvironmentModel(map, scenario.StartDate, 42);

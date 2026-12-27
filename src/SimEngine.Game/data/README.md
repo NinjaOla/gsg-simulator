@@ -168,7 +168,7 @@ An ice age needs only a `pack.json` and this `bodies/earth/climate/simulated/sim
 | `sunlightWm2`, above the air | 1361 | 1225 to 1500 |
 | `co2Ppm` | 420 | 100 to 5000 |
 | `rotation`, `oceanCurrents` | `true` | |
-| `atlanticSinking`, which drives the northern Gulf Stream. `false` for other maps | `true` | |
+| `atlanticSinking`, which drives the northern Gulf Stream. Switches `sinkingSea` in `geography.json` | `true` | |
 | `hurricanes`, `quakes` (with volcanoes) | `true` | |
 | `quakeRate`, 1 = as in nature | 1 | 0 to 100 |
 
@@ -215,6 +215,44 @@ A cell gets its averages in this order:
 
 They do not change the simulated weather, where deserts come from its geography.
 
+**Weather layers.** `regional/layers.json` lists what pushes the weather away from its averages: hurricanes, monsoons, ice ages, CO2, ash.
+Each layer says where, when and with what force. Forces that overlap add up.
+
+```json
+{
+  "Typhoons": {
+    "areas": [[[8, 120], [8, 150], [30, 150], [30, 120]]],
+    "when": { "chancePerMonth": [0, 0, 0, 0, 0.1, 0.3, 0.8, 1, 0.9, 0.6, 0.3, 0.1], "days": [2, 5], "radiusKm": 500 },
+    "force": { "stormRainMm": 60 }
+  },
+  "Ice age": { "when": { "cycleYears": 400, "curve": [0, -1, 0] }, "force": { "temperatureC": 6 } },
+  "Asian monsoon": { "force": { "rainChance": 0.4 } },
+  "Gulf hurricanes": null
+}
+```
+
+This adds two layers, makes Earth's Asian monsoon twice as strong and removes its hurricanes.
+
+- **Where:** one or more `areas`, outlines like those of climate zones, for land and sea. Without them the layer is global.
+  `fadeKm` lets the force fade away outside the outlines.
+- **When:** always, or one of these:
+
+| `when` | Strength |
+| --- | --- |
+| `months` | 0 to 1 for each of the twelve parts of the year |
+| `cycleYears`, `curve`, optional `startYear` | Repeats. The curve has values from -1 to 1, evenly spread, and ends as it began |
+| `swingDays` | Drifts at random between -1 and 1, and takes about this long to change. Keeps the averages |
+| `chancePerMonth`, `days`, `radiusKm` | One storm at a time, somewhere in the areas: twelve chances, the shortest and longest time, and the size |
+| `co2` | A gas in the air: `normalTonnes`, `startTonnes`, optional `uptakePerMonth`, `responseMonths`, `from`. The temperature is for each doubling |
+| `deposit` | Something on the ground: the `full` amount for a cell, `fadePerDay`, optional `spreadPerDay`, `from` |
+
+- **Force:** `temperatureC` in degrees, `stormRainMm` as the least rain a day in a storm, and shares of the usual weather, where 0.2 is a fifth more:
+  `rainChance` (wet days; a dry season stays dry), `rainAmount` (on a wet day), `evaporation`, `variation` (from day to day) and
+  `stormChance` (storms of other layers there).
+- `from` names the part of the game that sends CO2 or ash. Nothing sends any yet.
+
+The simulated weather makes its own monsoons and storms, and does not use these layers.
+
 **Year and calendar.** Both kinds of weather describe a climate with averages of twelve parts of the year. On
 Earth these are the months. With another `yearDays` they are twelfths of that year, and its first day is
 1 January 2000. The dates of the game stay Earth's, so summer is then not always in July. In `normals.json`, rain
@@ -248,6 +286,9 @@ that [WeatherSim's own viewer](../../../tools/WeatherSim/README.md) uses.
 - A [ground type](#ground-types) says what the ground is made of.
 - `hurricaneSeas` are boxes where hurricanes can start: `south`, `north`, `west`, `east`. Without any there are none.
 - `currentFronts` are lines, running east, where a warm current leaves its coast. Take Earth's out with `null` on another map.
+- `sinkingSea` is where cold, salty water sinks into the deep sea and pulls warm water after it: the `strength` in million m³/s, the `contrast`
+  in degrees that gives it, and boxes for where water `sinks`, where it `returns`, the `warmSea` it is compared with, and where the sea is
+  `salty` enough to stir deep in winter. `null` takes it out.
 - `landBridges` and `seaWalls` keep seas apart where land is narrower than the grid, as in Panama.
 
 #### Ground types
@@ -356,8 +397,8 @@ There is no additional greenhouse or glacial shift in this pack.
 - The predefined climate map clips land colours to the coast. Water within
   mixed cells uses the ocean temperature bands above, not a separate set of
   normals. Painting still applies to the entire weather cell.
-- Coast, surface response, monsoon influence, prevailing wind and Louisiana
-  hurricane exposure are approximations. The grid is coarse, especially on
+- Coast, surface response, monsoon influence, prevailing wind and the areas
+  of the weather layers are approximations. The grid is coarse, especially on
   mountains and small islands. Named stations represent the nearby grid cell,
   not individual instrument records. Only five station results are broadcast.
 

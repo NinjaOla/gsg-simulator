@@ -16,9 +16,8 @@ The [test profiles](../tests/Fixtures/packs) include the small grids, monthly no
 province intersections, monitored stations, registered rules and producer
 bindings. In v1 `bodyId` selects a weather buffer and an optional `region`
 restricts a layer. `weightE6` defaults to full strength. A field may change
-basin risk only with `basinAggregation: "coastalAreaMean"`. The existing Gulf
-model is the one supported basin per body; exposure requires an explicit
-coastal flag. `knots[].x` is years for the periodic rule and absolute tonnes
+basin risk; a storm layer averages it over its cells.
+`knots[].x` is years for the periodic rule and absolute tonnes
 for the stock; `mc` is the signed millidegree response.
 
 The sandboxes start with a doubled stock or an existing deposit. They do not

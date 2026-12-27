@@ -401,7 +401,7 @@ internal sealed partial class PhysicsWeatherEngine : WeatherEngine
         return (int)Math.Clamp(Math.Round(80 * pressure * Math.Pow(2, temperature / 100d)), 1, 2000);
     }
 
-    private protected override void CalculateDay(DateOnly date, WeatherFactors global, ReadOnlySpan<WeatherFactors> local, long riskE6)
+    private protected override void CalculateDay(DateOnly date, WeatherFactors global, ReadOnlySpan<WeatherFactors> local)
     {
         var vapour = _vapour;
         var next = _nextVapour;
@@ -489,7 +489,7 @@ internal sealed partial class PhysicsWeatherEngine : WeatherEngine
             }
             _next[i] = day;
             _observations[i] = new(region.Months.IsEmpty ? null : region.Months[date.Month - 1].TemperatureC10,
-                0, chance, adjusted, roll);
+                chance, adjusted, roll);
         }
         Heat?.Circulate();
         (_vapour, _nextVapour) = (next, vapour);

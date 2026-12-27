@@ -73,7 +73,7 @@ public interface IWorld<F> where F : struct, IField
 /// <summary>Planes of <see cref="IWorld{F}.Coasts"/>, 1 or 0 unless noted.</summary>
 public static class Coast
 {
-    public const int OpenE = 0, OpenN = 1, RootE = 2, RootN = 3, MixE = 4, MixN = 5, Wet = 6, SillE = 7 /* m */, SillN = 8 /* m */, Salty = 9, Sinks = 10 /* m2 */, Returns = 11 /* m2 */, Count = 12;
+    public const int OpenE = 0, OpenN = 1, RootE = 2, RootN = 3, MixE = 4, MixN = 5, Wet = 6, SillE = 7 /* m */, SillN = 8 /* m */, Salty = 9, Sinks = 10 /* m2 */, Returns = 11 /* m2 */, WarmSea = 12, StirsDeep = 13, Count = 14;
 }
 
 /// <summary>Places in <see cref="IWorld{F}.Totals"/>.</summary>

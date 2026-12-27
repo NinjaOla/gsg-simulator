@@ -82,11 +82,18 @@ public sealed class WarmSeaLayer : ICellLayer
         w.DeepT[f] += (SlabHeat<W, A>(w, f) - slabs - below * (Deepest - Top)) / Below;
     }
 
+    SimOptions? _for;
     public void Update(World w) => Run(new OnCpu(w));
     public void Run(IRunner run)
     {
         var w = run.World;
-        run.Cells<StirSea>(new Now { A = w.SlowHours * 3600f, I = w.Options.AtlanticSinking ? 1 : 0 });
+        if (!ReferenceEquals(_for, w.Options))
+        {
+            _for = w.Options; float[] deep = w.Coasts[Coast.StirsDeep]; var salty = w.Options.AtlanticSinking ? w.Options.Planet.Sinking?.Salty ?? [] : [];
+            for (int j = 0; j < NY; j++) for (int i = 0; i < NX; i++) deep[F(i, j)] = SinkingSea.In(salty, LatDeg(j), LonDeg(i)) ? 1 : 0;
+            run.Changed(w.Coasts);
+        }
+        run.Cells<StirSea>(new Now { A = w.SlowHours * 3600f });
         run.Clear(w.SunBelow);
         // Depth follows the balance of a whole day: digging is quick and shrinking slow, so judging each night on its own would ratchet the layer
         // ever deeper. Run hourly, gain and stirring therefore fade out as running sums over about a day instead of starting again from zero.
@@ -100,7 +107,7 @@ public sealed class WarmSeaLayer : ICellLayer
         public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField { int f = F(c % NX, c / NX); w.SeaGain[f] *= now.A; w.WindStir[f] *= now.A; }
     }
 
-    /// <summary>Now: A = seconds since the last run, I = 1 if the salty North Atlantic can stir deep.</summary>
+    /// <summary>Now: A = seconds since the last run.</summary>
     struct StirSea : ICell
     {
         public void At<W, A>(W w, Now now, int c) where W : struct, IWorld<A> where A : struct, IField
@@ -108,8 +115,8 @@ public sealed class WarmSeaLayer : ICellLayer
             int i = c % NX, j = c / NX;
             if (w.LandFraction[c] >= 0.97f) return;
             float latDeg = w.Lat(j) * 180 / MathF.PI, lat = MathF.Abs(latDeg);
-            // Rain, rivers and melting ice put a light, fresh lid on the polar seas. Only the salty North Atlantic stirs deep there.
-            float deepest = lat < 58 || (now.I == 1 && AtlanticSinking.Salty(latDeg, LonDeg(i))) ? Deepest : Physics.Lerp(Deepest, 45, Physics.Saturate((lat - 58) / 8));
+            // Rain, rivers and melting ice put a light, fresh lid on the polar seas. Only salty seas, on Earth the North Atlantic, stir deep there.
+            float deepest = lat < 58 || w.Coasts[Coast.StirsDeep, F(i, j)] != 0 ? Deepest : Physics.Lerp(Deepest, 45, Physics.Saturate((lat - 58) / 8));
             float floor = w.SeaFloor[c];
             Stir<W, A>(w, F(i, j), MathF.Min(deepest, MathF.Max(Shallowest + 3, floor)), floor < Deepest, now.A);
         }

@@ -101,7 +101,6 @@ def equal_area(points):
 def intersections(latitudes, longitudes, planetary=False):
     features = json.loads((WORLD / "provinces.geojson").read_bytes())["features"]
     ids, parts = [], []
-    louisiana = next(f["properties"]["province_id"] for f in features if f["properties"]["iso_3166_2"] == "US-LA")
     for feature in features:
         province = feature["properties"]["province_id"]
         geometry = geo.transform(shape(feature["geometry"]), equal_area)
@@ -137,7 +136,7 @@ def intersections(latitudes, longitudes, planetary=False):
             links = [{"provinceId": key, "areaM2": int(value * scale)} for key, value in sorted(areas.items())
                      if value * scale >= 1]
             mapped.update(p["provinceId"] for p in links)
-            yield row, col, area, links, latitudes[row] < 31 and louisiana in areas, land_area
+            yield row, col, area, links, land_area
     if len(mapped) != len(features):
         raise ValueError(f"Missing provinces: {set(ids) - mapped}")
 
@@ -209,7 +208,7 @@ def build(directory, planetary_output=None, overrides=None):
     stations = {cell_id(int(np.argmin(abs(lat - y))), int(np.argmin(abs(lon - x)))): name
                 for name, (x, y) in STATIONS.items()}
     normals, cells = [], {}
-    for row, col, area, links, gulf_coast, land_area in intersections(lat, lon, planetary):
+    for row, col, area, links, land_area in intersections(lat, lon, planetary):
         key = cell_id(row, col)
         t = (air[:, row, col] - 273.15).tolist()
         p = (rate[:, row, col] * 86400 * MONTH_DAYS).tolist()
@@ -244,8 +243,6 @@ def build(directory, planetary_output=None, overrides=None):
             cell["physical"] = dict(landFractionE6=fraction, materialId="land" if fraction else "ocean")
         elif monsoon:
             cell["monsoon"] = True
-        if not planetary and gulf_coast:
-            cell["louisianaCoast"] = True
         cells[key] = cell
     for key, cell in cells.items():
         row, col = divmod(key - 100_000, 1000)

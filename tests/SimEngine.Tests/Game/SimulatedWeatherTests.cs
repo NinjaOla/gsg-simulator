@@ -356,7 +356,7 @@ public sealed class SimulatedWeatherTests
         static WeatherDay[] Regional(int yearDays, int days)
         {
             var region = EarthExamples.Regions[0];
-            var weather = new EarthWeather([region], new(2000, 1, 1), 5, hasGulf: false, yearDays);
+            var weather = new EarthWeather([region], new(2000, 1, 1), 5, yearDays);
             return [.. Enumerable.Range(0, days).Select(_ => weather.Step()[0])];
         }
 

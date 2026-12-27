@@ -27,6 +27,7 @@ internal sealed record InstalledPack(string Root, PackManifest Manifest)
 [JsonSerializable(typeof(GameRules))]
 [JsonSerializable(typeof(SimulatedWeatherSettings))]
 [JsonSerializable(typeof(OrderedDictionary<string, ClimateZone>))]
+[JsonSerializable(typeof(OrderedDictionary<string, WeatherLayer>))]
 [JsonSerializable(typeof(string[]))]
 internal sealed partial class LayerJson : JsonSerializerContext;
 

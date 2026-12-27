@@ -16,7 +16,7 @@ public readonly record struct Deposit(uint CellId, long Units);
 public sealed record ClimateCell(uint CellId, uint BodyId, string Region, long AreaM2, string? Normal,
     int LatitudeE6, int LongitudeE6, ThermalSurface Surface, ImmutableArray<Intersection> Provinces,
     ImmutableArray<Link> Neighbors, uint? Upwind = null, int RidgeBlockPercent = 0,
-    int AtlanticExposurePercent = 0, bool Monsoon = false, bool LouisianaCoast = false, int NewWetDayMm10 = 0,
+    bool Monsoon = false, int NewWetDayMm10 = 0,
     string? StationName = null)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -45,6 +45,7 @@ public sealed record InputBinding(string ProducerId, string InputKind, string Sc
 [JsonDerivedType(typeof(PeriodicCurve), "periodicCurve")]
 [JsonDerivedType(typeof(LaggedStock), "laggedStock")]
 [JsonDerivedType(typeof(DecayingField), "decayingField")]
+[JsonDerivedType(typeof(TimedForce), "timedForce")]
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
 public abstract record EnvironmentLayer
 {
@@ -57,6 +58,8 @@ public abstract record EnvironmentLayer
     public ImmutableArray<uint>? CellIds { get; init; }
     public int WeightE6 { get; init; } = Climate.One;
     public bool Hidden { get; init; }
+    /// <summary>From <c>climate/regional/layers.json</c>. The simulated weather leaves it out.</summary>
+    internal bool RegionalOnly { get; init; }
 
     internal bool Includes(ClimateCell cell) => BodyId == cell.BodyId && (Region == null || Region == cell.Region)
         && (CellIds is not { } mask || mask.BinarySearch(cell.CellId) >= 0);
@@ -89,7 +92,6 @@ public sealed record DecayingField : EnvironmentLayer
     public required int DecayE6 { get; init; }
     public int SpreadE6 { get; init; }
     public required Climate AtCapacity { get; init; }
-    public string? BasinAggregation { get; init; }
     public ImmutableArray<Deposit> Initial { get; init; } = [];
 }
 
@@ -261,6 +263,18 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
         };
     }
 
+    /// <summary>Adds the layers of <c>layers.json</c>. They change the ones with the same name in this profile.</summary>
+    internal EnvironmentProfile WithLayers(OrderedDictionary<string, WeatherLayer> layers, int radiusKm, string path)
+    {
+        if (layers.Count == 0) return this;
+        if (Version != 1) throw new InvalidDataException($"{path}: climate/regional/layers.json is for regional weather, and this weather grid is for the physical model.");
+        return this with
+        {
+            Layers = [.. Layers.Where(l => !layers.ContainsKey(l.Id)), .. layers.Select(l => l.Value.Place(l.Key, Cells, radiusKm, path))],
+            Bindings = [.. Bindings.Where(b => !layers.ContainsKey(b.LayerId)), .. layers.SelectMany(l => l.Value.Inputs(l.Key))],
+        };
+    }
+
     /// <summary>Reads <c>normals.json</c>: for each ID twelve pairs of degrees Celsius and millimetres a month.</summary>
     internal static NormalSeries[] ReadNormals(string file)
     {
@@ -404,7 +418,7 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
 }
 
 internal sealed record BodyMap(uint Id, ImmutableArray<ClimateCell> Cells, ImmutableArray<WeatherRegion> Regions,
-    ImmutableArray<EnvironmentLayer> Layers, bool HasGulf, ImmutableArray<AirCrossing> Crossings,
+    ImmutableArray<EnvironmentLayer> Layers, ImmutableArray<AirCrossing> Crossings,
     ImmutableArray<SurfaceMaterial> Materials, SurfaceMaterial? Ocean, PlanetSettings? Planet, int Columns,
     ImmutableArray<uint> Stations, int YearDays);
 
@@ -590,8 +604,8 @@ public sealed class EnvironmentMap
             }
             Require(cell.LatitudeE6 is >= -90_000_000 and <= 90_000_000 && cell.LongitudeE6 is >= -180_000_000 and <= 180_000_000 &&
                 Enum.IsDefined(cell.Surface), $"{id} latitudeE6/longitudeE6/surface");
-            Require(cell.NewWetDayMm10 is >= 0 and <= 100_000 && cell.RidgeBlockPercent is >= 0 and <= 100 &&
-                cell.AtlanticExposurePercent is >= 0 and <= 100, $"{id} newWetDayMm10/ridgeBlockPercent/atlanticExposurePercent");
+            Require(cell.NewWetDayMm10 is >= 0 and <= 100_000 && cell.RidgeBlockPercent is >= 0 and <= 100,
+                $"{id} newWetDayMm10/ridgeBlockPercent");
             Require(!cell.Neighbors.IsDefault && (cell.Upwind is not { } upwind || Linked(upwind)) && cell.Neighbors.All(n => Linked(n.CellId) && n.Weight > 0)
                 && cell.Neighbors.DistinctBy(n => n.CellId).Count() == cell.Neighbors.Length, $"{id} upwind/neighbors");
             Require(!cell.Provinces.IsDefault && (planetary || !cell.Provinces.IsEmpty || cell.Surface == ThermalSurface.Ocean) &&
@@ -654,11 +668,11 @@ public sealed class EnvironmentMap
                     f.EffectsAtCapacity?.Validate($"{file}: {id} effectsAtCapacity");
                     Require(f.Cadence == "daily" && f.CapacityUnitsPerCell > 0 && f.DecayE6 is >= 0 and <= Climate.One &&
                         f.SpreadE6 is >= 0 and <= Climate.One, $"{id} cadence/capacityUnitsPerCell/decayE6/spreadE6");
-                    Require(f.BasinAggregation is null or "coastalAreaMean" && (f.AtCapacity.StormRiskE6 == 0 ||
-                        (!planetary && f.BasinAggregation != null && Cells.Values.Any(c => f.Includes(c) && c.LouisianaCoast))),
-                        $"{id} stormRiskE6/basinAggregation");
                     Require(!f.Initial.IsDefault && f.Initial.All(d => d.Units > 0 && Cells.TryGetValue(d.CellId, out var cell) && f.Includes(cell))
                         && f.Initial.DistinctBy(d => d.CellId).Count() == f.Initial.Length, $"{id} initial");
+                    break;
+                case TimedForce t:
+                    Require(!planetary && t.IsValid(), $"{id} strengths or timing");
                     break;
                 default:
                     throw new InvalidDataException($"{file}: {id} unknown kind.");
@@ -682,11 +696,10 @@ public sealed class EnvironmentMap
                 ? new WeatherRegion(c.StationName ?? c.Region, c.Normal == null ? [] : normals[c.Normal],
                     LongitudeE6: c.LongitudeE6, LatitudeE6: c.LatitudeE6, Surface: c.Surface)
                 : new WeatherRegion(c.StationName ?? c.Region, normals[c.Normal!],
-                c.Upwind is { } u ? indices[u] : -1, c.RidgeBlockPercent, c.AtlanticExposurePercent, c.Monsoon,
-                c.LouisianaCoast, c.LongitudeE6, c.LatitudeE6, c.Surface, c.NewWetDayMm10)).ToImmutableArray();
+                c.Upwind is { } u ? indices[u] : -1, c.RidgeBlockPercent, c.Monsoon,
+                c.LongitudeE6, c.LatitudeE6, c.Surface, c.NewWetDayMm10)).ToImmutableArray();
             return new BodyMap(group.Key, cells, regions,
                 [.. layers.Values.Where(l => l.BodyId == group.Key).OrderBy(l => l.Id, StringComparer.Ordinal)],
-                !planetary && (profile.GridColumns == null || cells.Any(c => c.LouisianaCoast)),
                 [.. profile.Crossings.Where(e => indices.ContainsKey(e.A))],
                 planetary ? [.. cells.Select(c => materials![c.Physical!.MaterialId])] : [],
                 planetary ? profile.Materials.Single(m => m.Ocean) : null, Planet, _columns, Stations, yearDays);

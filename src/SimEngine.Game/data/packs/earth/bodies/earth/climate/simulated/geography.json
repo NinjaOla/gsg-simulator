@@ -94,5 +94,12 @@
   "currentFronts": {
     "Kuroshio": [[35.5, 140], [35.5, 150], [37.5, 160], [39.5, 170], [41.5, -180], [43.5, -165]],
     "Gulf Stream": [[35.5, -77], [37.5, -72], [39.5, -64], [41.5, -52], [43.5, -45], [47.5, -43]]
+  },
+  "sinkingSea": {
+    "strength": 17, "contrast": 13,
+    "sinks": [{ "south": 56, "north": 66, "west": -60, "east": 12 }, { "south": 66, "north": 76, "west": -60, "east": 45 }],
+    "returns": [{ "south": -60, "north": -45, "west": -65, "east": 20 }],
+    "warmSea": [{ "south": 15, "north": 35, "west": -70, "east": -25 }],
+    "salty": [{ "south": 50, "north": 66, "west": -60, "east": 12 }, { "south": 66, "north": 79, "west": -60, "east": 45 }]
   }
 }

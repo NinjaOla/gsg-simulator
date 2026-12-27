@@ -12,15 +12,10 @@ while (weather.NextDate.Year == start.Year)
 {
     var date = weather.NextDate;
     var today = weather.Step();
-    if (weather.GulfHurricaneDay > 0)
-    {
-        Console.WriteLine($"{date:yyyy-MM-dd} Gulf of Mexico: hurricane day {weather.GulfHurricaneDay}");
-    }
-
     for (var i = 0; i < profiles.Length; i++)
     {
         var day = today[i];
-        var events = (day.HurricaneExposure ? " coastal warning" : "") + (day.Drought ? " drought" : "") +
+        var events = (day.Drought ? " drought" : "") +
             (day.Snowstorm ? " snowstorm" : "") + (day.FloodRisk ? " flood risk" : "") +
             (day.Heatwave ? " heatwave" : "") + (day.ColdSnap ? " cold snap" : "");
         if (date.Day == 1 || events.Length > 0)

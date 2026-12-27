@@ -30,8 +30,8 @@ public sealed record SimOptions
     /// <summary>Wind-driven ocean currents. Off = the sea only stores heat in place.</summary>
     public bool OceanCurrents { get; init; } = true;
     /// <summary>
-    /// An assumption, not an outcome: the North Atlantic is salty enough for its cold water to sink. Salt is not simulated,
-    /// so <see cref="Layers.AtlanticSinking"/> is told where this happens. What it does to the Gulf Stream and to Norway is an outcome.
+    /// An assumption, not an outcome: a sea, on Earth the North Atlantic, is salty enough for its cold water to sink. Salt is not simulated,
+    /// so <see cref="PlanetData.Sinking"/> tells <see cref="Layers.AtlanticSinking"/> where this happens. What it does to the Gulf Stream and to Norway is an outcome.
     /// </summary>
     public bool AtlanticSinking { get; init; } = true;
     /// <summary>

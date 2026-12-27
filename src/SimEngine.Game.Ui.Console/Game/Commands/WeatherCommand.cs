@@ -97,17 +97,19 @@ public sealed class WeatherCommand : ICommand
             }
             foreach (var source in s.Sources)
             {
-                var label = session.State.Labels.Format(map.LabelKey(source.SourceId));
+                // A layer from layers.json is named after itself.
+                var key = map.LabelKey(source.SourceId);
+                var label = key == source.SourceId ? key : session.State.Labels.Format(key);
                 if (source.Heat is { } d)
                     AnsiConsole.WriteLine($"  {label}: albedo {d.AlbedoDelta:F3}, capacity {d.CapacityDelta:P1}, sunlight {d.TransmissionDelta:P1}, " +
                         $"evaporation {d.EvaporationDelta:P1}, external surface/air {d.SurfaceWm2:F2}/{d.AirWm2:F2} W/m2.");
                 AnsiConsole.WriteLine($"  {label} since {source.Effective:yyyy-MM-dd}: {source.Input} {source.Unit}, " +
-                    $"{source.ShiftMC} mC, {source.ChancePointsE6 / 10000m} wet points, intensity {source.IntensityE6 / 10000m}%, " +
+                    $"{source.ShiftMC} mC, {source.ChancePointsE6 / 10000m} wet points, rain spells {source.RainSpellE6 / 10000m}%, intensity {source.IntensityE6 / 10000m}%, " +
                     $"noise {source.VariabilityE6 / 10000m}%, evaporation {source.EvaporationE6 / 10000m}%, " +
                     $"storm risk {source.StormRiskE6 / 10000m}%{(source.Saturated ? " (saturated)" : "")}");
             }
             var reference = s.ReferenceDepartureC10 is { } departure ? $"{(s.TemperatureC10 - departure) / 10m} C" : "unavailable";
-            AnsiConsole.WriteLine($"  Normal {reference}, maritime {s.MaritimeC10 / 10m} C, " +
+            AnsiConsole.WriteLine($"  Normal {reference}, " +
                 $"applied shift {s.AppliedShiftMC} mC, anomaly {s.AnomalyC10 / 10m} C -> {s.TemperatureC10 / 10m} C.");
             AnsiConsole.WriteLine($"  Wet odds {s.BaseChanceE6 / 10000m}% -> {s.WetChanceE6 / 10000m}% (draw {s.RollE6 / 10000m}%). " +
                 $"Intensity x{s.IntensityE6 / 1000000m}, noise x{s.VariabilityE6 / 1000000m}, evaporation x{s.EvaporationE6 / 1000000m}.");

@@ -230,7 +230,6 @@ public sealed record EditChanges(ImmutableArray<EditLayer> Authored, ImmutableAr
                             layers.Add(new(LayerKind.Effect, id, rule.Id));
                 if (c.StationName != d.StationName) layers.Add(new(LayerKind.Stations, id));
                 if (c.Upwind != d.Upwind || c.Monsoon != d.Monsoon || c.RidgeBlockPercent != d.RidgeBlockPercent ||
-                    c.AtlanticExposurePercent != d.AtlanticExposurePercent || c.LouisianaCoast != d.LouisianaCoast ||
                     c.NewWetDayMm10 != d.NewWetDayMm10 || c.Neighbors != d.Neighbors)
                     layers.Add(new(LayerKind.Weather, id));
             }

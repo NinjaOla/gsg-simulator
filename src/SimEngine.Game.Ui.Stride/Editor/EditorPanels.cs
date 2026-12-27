@@ -699,7 +699,7 @@ internal sealed partial class WorldEditorScene
             Button(p, $"{(_erase ? "Erase" : "Paint")} {subject}", () => { _erase = !_erase; _refresh = true; });
             if (effect.CellIds != null)
                 Button(p, "Clear mask", () => Change(Profile with { Layers = Profile.Layers.SetItem(_layer,
-                    effect with { CellIds = null }) }));
+                    effect is TimedForce timed ? timed with { CellIds = null, StrengthsE6 = null } : effect with { CellIds = null }) }));
             Label(p, "A mask limits this layer to painted cells. Deposits seed a spreading field.");
         }
         void Add(EnvironmentLayer rule)

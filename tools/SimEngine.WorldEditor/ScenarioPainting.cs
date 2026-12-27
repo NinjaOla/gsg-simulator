@@ -153,6 +153,7 @@ public sealed partial record WorldProject
             }
             if (ids.Count == 0) throw new InvalidDataException("Use Clear mask to return to the full scope.");
             rule = rule with { CellIds = [.. ids.Order()] };
+            if (rule is TimedForce timed) rule = timed with { StrengthsE6 = null };
         }
         else
         {

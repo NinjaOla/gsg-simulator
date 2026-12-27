@@ -179,6 +179,11 @@ not physical constants. Monthly means cannot tell us daily extremes, wet-spell
 lengths or which day a monsoon will arrive. The generated sequence is not a
 reconstruction of the actual year.
 
+> **Changed since:** the monsoon spells, North Atlantic swings and hurricanes below are now
+> [weather layers](../src/SimEngine.Game/data/README.md#climate) in Earth's `climate/regional/layers.json`, not C#. The derivations still explain
+> their numbers. A hurricane now has a centre and a radius of 400 km instead of covering the whole Gulf, lasts one to three days with equal chance, and
+> reaches Louisiana when it is near.
+
 ## A daily update
 
 Use the calendar date, yesterday's state and seeded random draws. Update the

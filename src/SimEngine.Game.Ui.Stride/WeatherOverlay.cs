@@ -32,7 +32,6 @@ internal sealed class WeatherOverlay : IDisposable
     private readonly Vector3[] _stations;
     private readonly ClimateOverlay? _climate;
     private readonly EnvironmentMap? _map;
-    private static readonly Vector3 Gulf = GeoProjection.ToUnitSphere(-92, 26);
 
     private readonly GraphicsDevice _device;
     private readonly ModelComponent _earth;
@@ -189,7 +188,7 @@ internal sealed class WeatherOverlay : IDisposable
                 coverage = $"{count:N0} simulated land and ocean cells";
             }
             _details.Text = $"{coverage}\n{summary.Date:yyyy-MM-dd}  {interval}" +
-                (!comparison && summary.GulfHurricaneDay > 0 ? "\nGulf of Mexico: hurricane" : "");
+                (comparison ? "" : string.Concat(summary.Storms.Select(s => $"\n{s.Layer}: day {s.Day}")));
             foreach (var s in summary.Stations)
             {
                 var i = _map.Stations.IndexOf(s.CellId);
@@ -213,7 +212,7 @@ internal sealed class WeatherOverlay : IDisposable
         {
             Attributes = { Emissive = new MaterialEmissiveMapFeature { EmissiveMap = new ComputeTextureColor(_texture) } },
         });
-        Paint(_pixels, time, IsPhysics ? 0 : summary?.GulfHurricaneDay ?? _sample?.GulfHurricaneDay ?? 0, selectedGrid != null);
+        Paint(_pixels, time, selectedGrid != null, IsPhysics ? [] : summary?.Storms ?? []);
         if (_layer == MapMode.PhysicsWeather && _map != null && selectedGrid?.Thermal?.Atmosphere is { } air)
         {
             if (air.EastMs10.Length != _cellValues.Length || air.NorthMs10.Length != _cellValues.Length)
@@ -235,8 +234,7 @@ internal sealed class WeatherOverlay : IDisposable
         while (_sample.NextDate <= date)
             _sample.Step().CopyTo(_days);
 
-        _details.Text = $"Illustrative  /  {date:yyyy-MM-dd}  {interval}" +
-            (_sample.GulfHurricaneDay > 0 ? "\nGulf of Mexico: hurricane" : "");
+        _details.Text = $"Illustrative  /  {date:yyyy-MM-dd}  {interval}";
         for (var i = 0; i < _days.Length; i++)
         {
             var day = _days[i];
@@ -302,11 +300,12 @@ internal sealed class WeatherOverlay : IDisposable
         }
     }
 
-    private void Paint(Color[] pixels, EarthTemperature time, int hurricaneDay, bool useGrid)
+    private void Paint(Color[] pixels, EarthTemperature time, bool useGrid, StormReading[] storms)
     {
+        var eyes = storms.Select(s => GeoProjection.ToUnitSphere(s.LongitudeE6 / 1e6f, s.LatitudeE6 / 1e6f)).ToArray();
         var date = time.Date;
         var temperature = IsTemperature;
-        var rainfall = new EarthRainfall(_shownDate ?? date, hurricaneDay, time.YearDays);
+        var rainfall = new EarthRainfall(_shownDate ?? date, time.YearDays);
         var palette = temperature ? Temperature : Precipitation;
         var summer = MathF.Sin(MathF.Tau * ((float)WeatherSim.YearPart.Season(date.ToDateTime(default), time.YearDays) - 79) / 365.25f);
         var phase = date.DayNumber % 360 * MathF.Tau / 360;
@@ -350,8 +349,8 @@ internal sealed class WeatherOverlay : IDisposable
                 color = Color.Lerp(color, _backdrop[index].Tint, 0.24f);
                 if (time.UtcHour.HasValue && solar.SunlightE3 < 150)
                     color = Color.Lerp(color, new Color(10, 16, 40), (150 - solar.SunlightE3) / 500f);
-                if (hurricaneDay > 0 && Vector3.DistanceSquared(p, Gulf) is > 0.002f and < 0.004f)
-                    color = new Color(255, 41, 129);
+                foreach (var eye in eyes)
+                    if (Vector3.DistanceSquared(p, eye) is > 0.002f and < 0.004f) color = new Color(255, 41, 129);
                 pixels[index] = color;
             }
         }

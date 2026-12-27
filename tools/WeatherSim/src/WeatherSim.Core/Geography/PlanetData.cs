@@ -50,6 +50,8 @@ public sealed class PlanetData
     /// They run east, and north where they step to another row.
     /// </summary>
     public IReadOnlyList<(float Lat, float Lon)[]> CurrentFronts { get; }
+    /// <summary>Where cold, salty water sinks into the deep sea, or null.</summary>
+    public Layers.SinkingSea? Sinking { get; }
     /// <summary>Points on land that is narrower than a cell but keeps two seas apart.</summary>
     public IReadOnlyList<(float Lat, float Lon)> LandBridges { get; }
     /// <summary>Lines from west to east that waves cannot cross, where land narrower than a subcell has holes in it.</summary>
@@ -60,7 +62,7 @@ public sealed class PlanetData
     public IReadOnlyList<Volcano> Volcanoes { get; }
 
     /// <param name="terrain">Gzip of height (int16), land (byte) and highest point (int16), each for all subcells from the south-west corner eastwards.</param>
-    /// <param name="geography">JSON with lakes, mountainRanges, iceSheets, groundTypes, landBridges, seaWalls, hurricaneSeas and currentFronts, all optional.</param>
+    /// <param name="geography">JSON with lakes, mountainRanges, iceSheets, groundTypes, landBridges, seaWalls, hurricaneSeas, currentFronts and sinkingSea, all optional.</param>
     /// <param name="zones">Like <paramref name="plates"/> and <paramref name="volcanoes"/> a table with a heading, or null for a planet without any.</param>
     /// <exception cref="InvalidDataException">Something in the files is wrong.</exception>
     public PlanetData(Stream terrain, string geography, TextReader? zones = null, TextReader? plates = null, TextReader? volcanoes = null)
@@ -98,6 +100,8 @@ public sealed class PlanetData
         HurricaneSeas = [.. Each(file.HurricaneSeas).Select(s => s.Value is { South: >= -90, North: <= 90, West: >= -180 and <= 180, East: <= 540 } && s.Value.South < s.Value.North && s.Value.West < s.Value.East
             ? new Layers.HurricaneBasin(s.Key, s.Value.South, s.Value.North, s.Value.West, s.Value.East)
             : throw new InvalidDataException($"geography: the hurricane sea {s.Key} needs a south below its north, and a west below its east. East may be over 180 to cross the date line."))];
+        Sinking = file.SinkingSea;
+        if (Sinking is { IsValid: false }) throw new InvalidDataException("geography: sinkingSea needs a strength from 0 to 200, a contrast from 0 to 60, and areas with a south below their north and a west below their east.");
         CurrentFronts = [.. Each(file.CurrentFronts).Select(f => Points(f.Key, f.Value, 2))];
         foreach (var (name, front) in Each(file.CurrentFronts))
             if (Enumerable.Range(1, front.Length - 1).Any(n => front[n][0] < front[n - 1][0] || Globe.Wrap(front[n][1] - front[n - 1][1]) <= 0))
@@ -159,6 +163,7 @@ public sealed class PlanetData
         public OrderedDictionary<string, GroundFile>? GroundTypes { get; init; }
         public OrderedDictionary<string, SeaFile>? HurricaneSeas { get; init; }
         public OrderedDictionary<string, float[][]>? CurrentFronts { get; init; }
+        public Layers.SinkingSea? SinkingSea { get; init; }
         public OrderedDictionary<string, float[][]>? LandBridges { get; init; }
         public OrderedDictionary<string, SeaWall>? SeaWalls { get; init; }
     }

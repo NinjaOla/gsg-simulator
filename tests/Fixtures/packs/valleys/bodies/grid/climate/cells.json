@@ -13,7 +13,7 @@
   ],
   "cells": [
     { "cellId": 10, "bodyId": 0, "region": "west", "normal": "valley", "areaM2": 1000,
-      "latitudeE6": 1500000, "longitudeE6": 500000, "surface": "coast", "atlanticExposurePercent": 80,
+      "latitudeE6": 1500000, "longitudeE6": 500000, "surface": "coast",
       "provinces": [{"provinceId":1,"areaM2":1000}], "neighbors": [{"cellId":20,"weight":1},{"cellId":30,"weight":1}] },
     { "cellId": 20, "bodyId": 0, "region": "east", "normal": "valley", "areaM2": 1000,
       "latitudeE6": 1500000, "longitudeE6": 1500000, "surface": "forest", "upwind": 10,

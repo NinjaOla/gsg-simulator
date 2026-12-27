@@ -35,7 +35,7 @@ public readonly struct GpuWorld(ArrayView<float> all) : IWorld<GpuField>
     // fixed unless mountains or options are switched
     internal const int HeightAt = 208, RoughnessAt = 209, SeaFloorAt = 210, LandFractionAt = 211, WallEastAt = 212, WallNorthAt = 213, IsLandAt = 214, IsLakeAt = 215, TileStartAt = 216, CoastsAt = 217;
     /// <summary>Scratch space. The wind steps need most of it.</summary>
-    internal const int WorkAt = 229, WorkPlanes = 176, Planes = WorkAt + WorkPlanes;
+    internal const int WorkAt = CoastsAt + Coast.Count, WorkPlanes = 176, Planes = WorkAt + WorkPlanes;
 
     // --- places after the planes ---
     /// <summary>Room for one number per subcell.</summary>

@@ -23,10 +23,7 @@ internal sealed class BodyState
     internal PlanetaryHeat? Heat => Physics?.Heat;
     internal LayerState[] Layers { get; }
     private readonly WeatherFactors[] _local;
-    private readonly Dictionary<string, Climate> _regions = new(StringComparer.Ordinal);
-    private readonly Dictionary<int, Climate> _fields = [];
-    private readonly long _coastalArea;
-    internal int GulfHurricaneDay => _coastalArea > 0 ? Weather.GulfHurricaneDay : 0;
+    private readonly Climate[] _sums;
 
     internal BodyState(BodyMap body, DateOnly start, ulong seed, SimulationSettings simulation, bool detailedHeat = false,
         LiveWeather? live = null)
@@ -40,70 +37,63 @@ internal sealed class BodyState
             if (simulation.PhysicsFirst) Physics = PhysicsWeatherEngine.Create(body, start, bodySeed, detailedHeat);
             if (simulation.ClimateBaseline)
             {
-                Weather = new EarthWeather(body.Regions, start, bodySeed, body.HasGulf, body.YearDays);
+                Weather = new EarthWeather(body.Regions, start, bodySeed, body.YearDays);
                 Comparison = Physics;
             }
             else Weather = Physics ?? throw new InvalidDataException("A weather engine is required.");
         }
-        Layers = [.. body.Layers.Select(rule => new LayerState(rule, body, start))];
-        _local = Layers.Any(l => l.Rule.Region != null || l.Rule.CellIds != null || l.Rule is DecayingField)
-            ? new WeatherFactors[body.Cells.Length] : [];
-        _coastalArea = body.Materials.IsEmpty ? body.Cells.Where(c => c.LouisianaCoast).Sum(c => c.AreaM2) : 0;
+        // The simulated weather makes its own monsoons and storms.
+        Layers = live != null ? [] : [.. body.Layers.Select(rule => new LayerState(rule, body, start, bodySeed))];
+        var isLocal = Layers.Any(l => l.Cells != null || l.Rule is DecayingField or TimedForce { HasStorms: true });
+        _local = isLocal ? new WeatherFactors[body.Cells.Length] : [];
+        _sums = isLocal ? new Climate[body.Cells.Length] : [];
     }
 
     internal void Step(EnvironmentMap map, IEventBus? events)
     {
+        var date = Weather.NextDate;
         var global = default(Climate);
-        Heat?.Begin(Weather.NextDate);
-        _regions.Clear();
-        _fields.Clear();
-        long basinRisk = 0;
+        Heat?.Begin(date);
+        Array.Clear(_sums);
         foreach (var layer in Layers)
         {
             if (layer.Rule is DecayingField field)
             {
-                Int128 coastal = 0;
                 foreach (var (id, m) in layer.Field)
                 {
                     var index = map.Locations[id].Index;
-                    var value = LayerState.Strength(field, m.Units);
                     if (field.EffectsAtCapacity != null)
                         Heat!.Add(index, LayerState.ThermalStrength(field, m.Units));
-                    _fields[index] = _fields.GetValueOrDefault(index) + value;
-                    if (_coastalArea > 0 && Body.Cells[index].LouisianaCoast)
-                        coastal += (Int128)value.StormRiskE6 * Body.Cells[index].AreaM2;
+                    _sums[index] += LayerState.Strength(field, m.Units);
                 }
-                if (coastal != 0) basinRisk = checked(basinRisk + Climate.Round(coastal, _coastalArea));
+                continue;
             }
-            else if (layer.Rule.CellIds is { } mask)
-            {
-                foreach (var id in mask)
-                {
-                    var index = map.Locations[id].Index;
-                    _fields[index] = _fields.GetValueOrDefault(index) + layer.Held;
-                }
-            }
-            else if (layer.Rule.Region is { } region)
-                _regions[region] = _regions.GetValueOrDefault(region) + layer.Held;
+            if (layer.Rule is TimedForce { HasStorms: false }) layer.Settle(date);
+            if (layer.Rule is TimedForce { HasStorms: true } || layer.Held == default) continue;
+            if (layer.Cells == null) global += layer.Held;
             else
-                global += layer.Held;
+                foreach (var (index, strength) in layer.Cells)
+                    _sums[index] += strength == Climate.One ? layer.Held : layer.Held.Scale(strength, Climate.One);
         }
-        var useLocal = _regions.Count != 0 || _fields.Count != 0;
-        if (useLocal)
+        // Storms come last: the other layers can make them more or less likely.
+        foreach (var layer in Layers)
         {
-            for (var i = 0; i < _local.Length; i++)
+            if (layer.Rule is not TimedForce { HasStorms: true }) continue;
+            Int128 risk = 0;
+            long area = 0;
+            foreach (var (index, _) in layer.Cells ?? [])
             {
-                var sum = global;
-                if (_regions.Count != 0) sum += _regions.GetValueOrDefault(Body.Cells[i].Region);
-                if (_fields.Count != 0) sum += _fields.GetValueOrDefault(i);
-                _local[i] = sum.Resolve();
+                risk += (Int128)_sums[index].StormRiskE6 * Body.Cells[index].AreaM2;
+                area += Body.Cells[index].AreaM2;
             }
+            layer.SettleStorm(date, checked(global.StormRiskE6 + (area == 0 ? 0 : Climate.Round(risk, area))));
+            foreach (var index in layer.Storm) _sums[index] += layer.Held;
         }
+        for (var i = 0; i < _local.Length; i++) _local[i] = (global + _sums[i]).Resolve();
         var prior = Weather.Today;
-        var date = Weather.NextDate;
         var factors = global.Resolve();
-        var today = Weather.Step(factors, useLocal ? _local : [], checked(global.StormRiskE6 + basinRisk));
-        if (Comparison != null) Comparison.Step(factors, useLocal ? _local : [], 0);
+        var today = Weather.Step(factors, _local);
+        if (Comparison != null) Comparison.Step(factors, _local);
         if (events == null) return;
         for (var i = 0; i < today.Length; i++)
         {
@@ -114,11 +104,14 @@ internal sealed class BodyState
     }
 }
 
+/// <param name="Layer">The layer that makes such storms, such as Gulf hurricanes.</param>
+public readonly record struct ActiveStorm(string Layer, int Day, int LatitudeE6, int LongitudeE6);
+
 public interface IEnvironmentView
 {
     bool HasComparison => false;
     WeatherDay ComparisonWeather(uint cellId) => throw new InvalidOperationException("Comparison not enabled.");
-    int GulfHurricaneDay => 0;
+    IEnumerable<ActiveStorm> Storms => [];
     ImmutableArray<uint> WeatherCells => [];
     DateOnly? ThermalEpoch => null;
     ThermalReading? Heat(uint cellId) => null;
@@ -161,7 +154,8 @@ public sealed class EnvironmentModel : IEnvironmentView
         var (body, index) = Map.Locations[cellId];
         return Bodies[body].Heat?.Read(index);
     }
-    public int GulfHurricaneDay => Bodies.Max(body => body.GulfHurricaneDay);
+    public IEnumerable<ActiveStorm> Storms => Layers.Values.Where(l => l.StormDay > 0).OrderBy(l => l.Rule.Id, StringComparer.Ordinal)
+        .Select(l => new ActiveStorm(l.Rule.Id, l.StormDay, Map.Cells[l.StormCell].LatitudeE6, Map.Cells[l.StormCell].LongitudeE6));
 
     public EnvironmentModel(EnvironmentMap map, DateOnly start, ulong seed) : this(map, start, seed, null) { }
 
@@ -192,7 +186,8 @@ public sealed class EnvironmentModel : IEnvironmentView
         Bodies = [.. map.Bodies.Select(body => new BodyState(body, start, seed, map.Simulation, detailedHeat, live))];
         if (map.Planet != null) Bodies[0].Physics!.Configure(map, map.Bodies[0]);
         Layers = Bodies.SelectMany(b => b.Layers).ToDictionary(l => l.Rule.Id, StringComparer.Ordinal);
-        foreach (var b in map.Bindings.Values) Queues.TryAdd(b.ProducerId, new());
+        if (live == null)
+            foreach (var b in map.Bindings.Values) Queues.TryAdd(b.ProducerId, new());
         _drainOrder = [.. Queues.Values];
         if (saved == null)
         {
@@ -246,14 +241,20 @@ public sealed class EnvironmentModel : IEnvironmentView
         foreach (var l in state.Layers)
         {
             var rule = l.Rule;
-            if (!rule.Includes(state.Body.Cells[index])) continue;
+            var strength = l.StrengthAt(index);
+            if (strength == 0) continue;
             var input = l.Phase;
-            var value = l.Held;
+            var value = l.Held.Scale(strength, Climate.One);
             var unit = "years";
             if (rule is LaggedStock)
             {
                 input = l.Carbon.ClosingTonnes;
                 unit = "tCO2";
+            }
+            if (rule is TimedForce)
+            {
+                input = Climate.Round((Int128)strength * l.StrengthE6, Climate.One * 10_000L);
+                unit = "%";
             }
             if (rule is DecayingField field)
             {
@@ -297,6 +298,7 @@ public sealed class EnvironmentModel : IEnvironmentView
     internal void Receive(EnvironmentalInput line)
     {
         var binding = Map.Validate(line);
+        if (Live != null) return; // nothing acts on the simulated weather yet
         if (line.InputKind == "co2.removedTonnes")
         {
             var rule = Map.Layers[binding.LayerId];
