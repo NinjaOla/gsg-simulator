@@ -70,3 +70,17 @@ Norway ends at Kilpisjärvi, Kivilompolo, Karigasniemi, Utsjoki and Näätämö.
 Generalised province edges can put Finnish transport on the other side of
 the Torne near Tornio and Pello. The network is undirected; parallel
 carriageways are distinct, and closing one does not close both.
+
+Rail uses the connected `railway=rail` network as a proxy for operational
+lines. Exclude service tracks, tourism, test, disused and private/no-access
+ways; do not infer track counts, electrification or timetabled services.
+Tornio meets the Swedish side at `[24.150732,65.827853]`. Helsinki–Vuosaari
+is within 1.1 km of both modes. Not all terminals interchange: Kokkola
+port and the airports at Tampere, Kokkola, Oulu, Kajaani, Ivalo, Kuusamo
+and Mariehamn are beyond 3 km of the selected endpoints.
+
+Graph checks with the adjacent country layers found a single connected
+Finnish network per mode and four shared road nodes and one shared rail
+node with Sweden. Removing `fi-roads-30067649-0` leaves a roughly 143 km
+road detour via another crossing. These are endpoint graph checks, not
+engine, rendering or live supply tests.
