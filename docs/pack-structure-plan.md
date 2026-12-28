@@ -40,7 +40,6 @@ packs/earth/
   universe.json           which bodies exist, and the travel lanes between them
   bodies/earth/body.json
   bodies/earth/provinces.geojson
-  bodies/earth/provinces.json    population of each province
   bodies/earth/climate/cells.json                 weather grid, for both kinds of weather
   bodies/earth/climate/regional/normals.json      averages for twelve parts of the year
   bodies/earth/climate/regional/layers.json       hurricanes, monsoons, ice ages: where, when, what force
@@ -247,9 +246,8 @@ and one without, and both can be saved and loaded.
   considered; numbers were chosen. Earth uses the numbers in Natural Earth's `adm1_code`
   (`ABW-5150` is 5150), and 90001 to 90040 for the 40 without one.
 - The engine uses the same numbers, so saves can match old and new maps in step 6.
-- `provinces.json` beside `body.json` lists every province with its population, in layers like the
-  other files. So a mod can change it without copying a 30 MB map, and the game knows
-  all provinces without opening the map.
+- Read province IDs from the map's GeoJSON features during discovery. Build geometry
+  and adjacency only at load time. New games start with zero province population.
 - Two packs that do not build on each other cannot add the same ID. That is a load error naming both.
   The editor refuses a project that uses an ID twice.
 - Removing a province also removes its owner and climate links. A province that the
@@ -274,7 +272,7 @@ Mod authors do not have to label anything.
 | Map | Allowed. Provinces are matched by the IDs of step 5, which is why that comes first |
 
 For a new map: a province that is in both keeps its owner and people. A new one starts
-unowned with the population from the pack. A removed one disappears. A country that
+unowned with zero population. A removed one disappears. A country that
 loses its capital gets another of its provinces, and one without provinces is removed. The menu
 counts all of this before the player continues.
 

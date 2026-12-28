@@ -1,0 +1,31 @@
+{
+  "Gulf hurricanes": {
+    "areas": [[[21, -98], [21, -84], [33, -84], [33, -98]]],
+    "when": { "chancePerMonth": [0, 0, 0, 0, 0, 0.033, 0.233, 0.233, 0.333, 0.2, 0.033, 0], "days": [1, 3], "radiusKm": 400 },
+    "force": { "stormRainMm": 30 }
+  },
+  "Asian monsoon": {
+    "areas": [[[5, 68], [5, 130], [22, 130], [31, 110], [31, 74], [22, 68]]],
+    "fadeKm": 300,
+    "when": { "swingDays": 5 },
+    "force": { "rainChance": 0.2 }
+  },
+  "African monsoon": {
+    "areas": [[[4, -17], [4, 38], [15, 38], [15, -17]]],
+    "fadeKm": 300,
+    "when": { "swingDays": 5 },
+    "force": { "rainChance": 0.2 }
+  },
+  "Australian monsoon": {
+    "areas": [[[-20, 112], [-20, 152], [-5, 152], [-5, 112]]],
+    "fadeKm": 300,
+    "when": { "swingDays": 5 },
+    "force": { "rainChance": 0.2 }
+  },
+  "North Atlantic swings": {
+    "areas": [[[45, -30], [45, 0], [55, 5], [70, 15], [70, -30]]],
+    "fadeKm": 1000,
+    "when": { "swingDays": 60 },
+    "force": { "temperatureC": 1.2 }
+  }
+}

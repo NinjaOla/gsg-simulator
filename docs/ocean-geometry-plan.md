@@ -4,6 +4,11 @@
 GeoJSON over it. A fjord must still be there with borders hidden, and a lake
 must still block a land route with weather switched off.
 
+The [Earth Next pack](../src/SimEngine.Game/data/README.md#earth-next) is
+the staging world for this rollout. It starts with Norway only and an
+independent copy of Earth's global climate. Extend it region by region;
+do not use missing administration to infer a coastline.
+
 This replaces the earlier proposal to make water out of sea provinces in
 `world_admin1_ocean`. We can add navigation regions later, but neither a
 coastline nor a lake needs a province ID, an owner or a weather cell of its own.
@@ -70,7 +75,7 @@ The separate [Norway pilot](../src/SimEngine.Game/data/README.md#norway-map-pilo
 uses Kartverket N250 for all 15 mainland counties. Inspect **Altafjord,
 Porsangerfjord and Iešjávri** first. The old Altafjord probe (23.25, 70.05)
 is on land in N250; the revised probe is in water on both maps.
-Keep the shipped Earth pack unchanged. Use the existing [Finnmark comparison](gameplay/map-and-territory.md#where-the-map-comes-from)
+Keep the shipped Earth geography unchanged. Use the existing [Finnmark comparison](gameplay/map-and-territory.md#where-the-map-comes-from)
 as a starting point, not proof that the new shoreline is accurate.
 
 - Compare the current outline with more detailed coastline and inland-water
@@ -105,7 +110,8 @@ unassigned land where the scenario permits it.
 Build a spatial index for surface and province lookups. Use the same fixed
 coordinate precision and boundary tie-breaks in editor, client and engine.
 Validate holes, islands, shared edges and the date-line seam. Preserve IDs,
-population, capitals and ownership. A province with no dry land left needs
+capitals and ownership. New games start provinces at zero population.
+A province with no dry land left needs
 review, not silent deletion. Keep an on-land anchor for labels or routes
 when a geometric centroid falls in water.
 

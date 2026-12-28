@@ -47,7 +47,6 @@ public sealed class WorldEditorTests : IDisposable
         Write("packs/first/bodies/globe/body.json", """{"name":"Globe","radiusKm":6371,"provinces":"map.geojson"}""");
         var map = WorldCatalog.Find("grid4")!.MapPath;
         Write("packs/first/bodies/globe/map.geojson", File.ReadAllText(map));
-        Write("packs/first/bodies/globe/provinces.json", File.ReadAllText(Path.ChangeExtension(map, ".json")));
         Write("packs/first/countries/ALP.json", """{"name":"Alpha","capital":1,"treasuryE2":5}""");
         Write("packs/first/countries/BET.json", """{"name":"Beta","capital":3}""");
         Write("packs/first/ownership.json", """{"1":"ALP","3":"BET"}""");
@@ -78,7 +77,7 @@ public sealed class WorldEditorTests : IDisposable
     public void TwoStatesWithTheSameIdAreCaught()
     {
         var path = Path.Combine(_temp.FullName, "twice.world.json");
-        var project = WorldProject.Create("twice", columns: 0).AddState("Second", 7);
+        var project = WorldProject.Create("twice", columns: 0).AddState("Second");
         (project with { States = [project.States[0], project.States[1] with { Id = 1 }] }).Save(path);
         Assert.Contains("state ID 1 is used by Island and Second", Assert.Throws<InvalidDataException>(() => WorldProject.Load(path)).Message);
     }
@@ -251,7 +250,7 @@ public sealed class WorldEditorTests : IDisposable
         var project = WorldProject.Create("isles", 3000, 36)
             .Paint(ClimateGrid.Brush(0, 0, 15), 1)
             .Paint(ClimateGrid.Brush(-6, 0, 2), null)
-            .AddState("East", 125)
+            .AddState("East")
             .Paint(ClimateGrid.Brush(11, 0, 8), 2, landOnly: true);
         Assert.Equal(1, ((NetTopologySuite.Geometries.Polygon)project.States[0].Shape!).NumInteriorRings);
         var folder = PackExporter.Export(project, _temp.FullName);
@@ -294,7 +293,7 @@ public sealed class WorldEditorTests : IDisposable
     {
         var project = WorldProject.Create("seam", columns: 24)
             .Paint(ClimateGrid.Brush(180, 0, 4), 1)
-            .AddState("North", 1)
+            .AddState("North")
             .Paint(ClimateGrid.Brush(0, 90, 3), 2);
         var pack = PackExporter.Export(project, _temp.FullName);
         var asset = WorldCatalog.ValidateStagedPack(pack, project.Id);
@@ -553,7 +552,7 @@ public sealed class WorldEditorTests : IDisposable
     public void IncrementalCellsMatchCleanBuildAfterRemovalUndoAndReopen()
     {
         var project = WorldProject.Create("island", columns: 36).Paint(ClimateGrid.Brush(180, -25, 12), 1)
-            .AddState("Far", 10).Paint(ClimateGrid.Brush(130, -25, 8), 2);
+            .AddState("Far").Paint(ClimateGrid.Brush(130, -25, 8), 2);
         var cache = new GridCache();
         var edits = new WorldEdits(project);
         void Compare(WorldProject p)

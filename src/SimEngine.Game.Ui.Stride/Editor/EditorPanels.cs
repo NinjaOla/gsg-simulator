@@ -441,15 +441,11 @@ internal sealed partial class WorldEditorScene
         var state = _world.States[_state];
         StateDropdown(p);
         var name = Field(p, "State name", state.Name);
-        var population = Field(p, "Population", state.Population.ToString(CultureInfo.InvariantCulture));
         Button(p, "Apply state", () =>
-        {
-            var residents = long.Parse(population.Text, NumberStyles.None, CultureInfo.InvariantCulture);
-            Edit(_world with { States = _world.States.SetItem(_state, state with { Name = name.Text, Population = residents }) });
-        });
+            Edit(_world with { States = _world.States.SetItem(_state, state with { Name = name.Text }) }));
         Button(p, "Add state", () =>
         {
-            Edit(_world.AddState($"State {_world.NextId}", 0));
+            Edit(_world.AddState($"State {_world.NextId}"));
             _state = _world.States.Length - 1;
         });
         if (state.Shape == null && _world.States.Length > 1)

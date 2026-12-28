@@ -1,0 +1,8 @@
+{
+  "name": "Earth", "radiusKm": 6371, "gateway": 921,
+  "climate": "climate/cells.json", "simulatedWeather": true,
+  "physicalLand": "land.geojson", "provinces": "provinces.geojson",
+  "rivers": "rivers/", "roads": "roads/", "cities": "cities/",
+  "railways": "railways/", "ports": "ports/", "airports": "airports/",
+  "impassable": "impassable/", "groundUnits": true
+}

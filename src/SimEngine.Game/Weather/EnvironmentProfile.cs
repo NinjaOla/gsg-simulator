@@ -514,7 +514,8 @@ public sealed class EnvironmentMap
                 $"{id} newWetDayMm10/ridgeBlockPercent");
             Require(!cell.Neighbors.IsDefault && (cell.Upwind is not { } upwind || Linked(upwind)) && cell.Neighbors.All(n => Linked(n.CellId) && n.Weight > 0)
                 && cell.Neighbors.DistinctBy(n => n.CellId).Count() == cell.Neighbors.Length, $"{id} upwind/neighbors");
-            Require(!cell.Provinces.IsDefault && (!HasNormals || !cell.Provinces.IsEmpty || cell.Surface == ThermalSurface.Ocean) &&
+            // A global climate grid can extend beyond the playable map.
+            Require(!cell.Provinces.IsDefault &&
                 cell.Provinces.All(p => p.ProvinceId > 0 && p.AreaM2 > 0) &&
                 cell.Provinces.Sum(p => (decimal)p.AreaM2) <= cell.AreaM2 &&
                 cell.Provinces.DistinctBy(p => p.ProvinceId).Count() == cell.Provinces.Length, $"{id} provinces/areaM2");

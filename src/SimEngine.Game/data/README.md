@@ -11,7 +11,8 @@ The [marine overlay](#marine-regions-eez-overlay) is a separate dataset.
 | Pack | Provinces | Countries |
 | --- | ---: | ---: |
 | [World](packs/earth/pack.json) (`earth`) | 4,596 | 251 |
-| [Norway map pilot](packs/norway/pack.json) (`norway`) | 15 | 1 |
+| [Earth Next](packs/earth-next/pack.json) (`earth-next`) | 15 | 1 |
+| [Norway map pilot](packs/norway/pack.json) (`norway`) | 15 | 2 |
 | [Grid 4](packs/grid4/pack.json) (`grid4`) | 4 | 2 |
 | [Divide](mods/divide/pack.json) (`divide`), made with the world editor | 1 | 1 |
 
@@ -49,7 +50,6 @@ mods/realms/
   universe.json                bodies, and the travel lanes between them
   bodies/eldoria/body.json
   bodies/eldoria/provinces.geojson   shapes and names
-  bodies/eldoria/provinces.json      every province, with its population
   countries/KNG.json           one file per country; the name is its tag
   ownership.json               province → country
   rules.json                   only what differs from core
@@ -213,17 +213,11 @@ Every file refers to a province by its **ID**, a whole number from 1 to 999999. 
 Earth uses Natural Earth's own numbers, so `ABW-5150` there is 5150 here. 40 provinces have none there
 and got 90001 to 90040.
 
-[provinces.json](packs/grid4/bodies/grid/provinces.json), beside `body.json`, lists every province
-of the map with its starting population:
+The GeoJSON named by `body.json` is the province list. New games start every
+province at zero population. Settlement figures are map information only.
 
-```json
-{ "1": { "population": 100000 }, "2": { "population": 200000 } }
-```
-
-- A mod can change one population without copying the map or `body.json`.
-- With a new map, add its new provinces here and set removed ones to `null`. Their owners and
-  climate go with them. A capital must be moved first.
-- The map and the list must have the same IDs. The error names those that differ.
+- To replace a map, supply the full geometry. Omitted provinces lose their
+  ownership and weather links. Move affected capitals and gateways first.
 - Two packs that do not build on each other cannot add the same ID: the game does not load and
   the error names both. To change another mod's province, list that mod in `requires` or `targets`.
 - A province that the climate file does not mention gets the weather of the nearest land.
@@ -450,8 +444,6 @@ countries and ownership, plus the bytes of the map, land, climate, material and 
 Reformatting one of those files changes the hash. Labels, looks and marine borders are not
 included. Clients and servers need matching packs. Loading a save does not start countries over.
 
-Saves from before `provinces.json` do not load.
-
 Projects copy the packs into their build output (`Worlds/`) via `<Content Include>` links.
 
 ## Earth climate
@@ -521,12 +513,34 @@ in the public-domain Natural Earth v5.x dataset. Used by
 polygon data with non-watertight borders, MultiPolygon islands, and the
 typical coordinate density of admin_1 features.
 
+## Earth Next
+
+`earth-next` is playable with core alone. Only mainland Norway and its coastal
+islands are mapped so far. Oslo is the capital and gateway; Norway owns all
+15 counties. Land, barriers, transport and settlements are local copies of
+the [Norway pilot](#norway-map-pilot), not dependencies.
+
+Both regional and simulated weather use a local copy of Earth's global grid,
+normals, terrain and `start.state`. Only the province links in `cells.json`
+changed. Unmapped regions still have weather. Keep Earth's IDs for matching
+counties; for merged counties the links sum the predecessors' areas per cell:
+
+| County | ID | Previous Earth IDs |
+| --- | ---: | --- |
+| Innlandet | 90041 | 919, 920 |
+| Agder | 90042 | 912, 916 |
+| Vestland | 90043 | 913, 915 |
+| Trøndelag | 90044 | 911, 925 |
+
+When adding countries, restore or review their links without rebuilding the grid.
+The edge of the current extract is not a surveyed coast.
+
 ## Norway map pilot
 
 Choose **Norway (map pilot)** to inspect mainland Norway and coastal islands
 on an otherwise empty Earth-sized globe. Oslo is the capital. County numbers
-are local to this pack, not the IDs from `earth`. Province populations remain
-placeholders. The pilot has no weather or unit routing. Water is cut out
+are local to this pack, not the IDs from `earth`. The pilot has ground units
+and a separate Finnmark faction, but no weather. Water is cut out
 of both land and counties. Press **J** for roads and **C** for settlement
 markers and footprints. Hover for details or click to select. Point markers
 take priority over the urban area underneath.
@@ -764,13 +778,13 @@ edit `curatedCountryNames` in `tools/SimEngine.WorldGen/Program.cs`.
 ### Reproduction (Earth)
 
 Generate the files in a staging directory, then review them before copying
-`provinces.geojson` and `provinces.json` to `packs/earth/bodies/earth/`, and `ownership.json` and `countries/` to `packs/earth/`:
+`provinces.geojson` to `packs/earth/bodies/earth/`, and `ownership.json` and `countries/` to `packs/earth/`:
 
 ```sh
 dotnet run --project tools/SimEngine.WorldGen -- --all world-staging
 ```
 
-The generator assigns a placeholder population and uses the first
+The generator uses the first
 province by `adm1_code` as the capital. It does not generate the marine dataset.
 
 ### Reproduction (Germany)
@@ -799,8 +813,6 @@ foreach ($feature in $out) { $feature.properties.province_id = $i++ }
   ConvertTo-Json -Depth 100 -Compress |
   Set-Content -LiteralPath provinces.geojson -NoNewline
 ```
-
-Write `provinces.json` beside it by hand.
 
 To extract geometry only with GDAL (this does **not** assign the required `province_id`):
 

@@ -1,0 +1,21 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"no-air-enbo","properties":{"name":"Bodø lufthavn","role":"dual"},"geometry":{"type":"Point","coordinates":[14.367219,67.268605]}},
+{"type":"Feature","id":"no-air-enva","properties":{"name":"Trondheim lufthavn, Værnes","role":"dual"},"geometry":{"type":"Point","coordinates":[10.921436,63.457535]}},
+{"type":"Feature","id":"no-air-enan","properties":{"name":"Andøya lufthavn, Andenes","role":"military"},"geometry":{"type":"Point","coordinates":[16.1362,69.297042]}},
+{"type":"Feature","id":"no-air-enev","properties":{"name":"Harstad/Narvik lufthavn, Evenes","role":"dual"},"geometry":{"type":"Point","coordinates":[16.678661,68.493807]}},
+{"type":"Feature","id":"no-air-entc","properties":{"name":"Tromsø lufthavn","role":"international"},"geometry":{"type":"Point","coordinates":[18.918225,69.682325]}},
+{"type":"Feature","id":"no-air-enkj","properties":{"name":"Kjeller flyplass","role":"military"},"geometry":{"type":"Point","coordinates":[11.037864,59.9699]}},
+{"type":"Feature","id":"no-air-enol","properties":{"name":"Ørland lufthavn","role":"military"},"geometry":{"type":"Point","coordinates":[9.607601,63.69607]}},
+{"type":"Feature","id":"no-air-enbr","properties":{"name":"Bergen lufthavn, Flesland","role":"international"},"geometry":{"type":"Point","coordinates":[5.219603,60.292023]}},
+{"type":"Feature","id":"no-air-engm","properties":{"name":"Oslo lufthavn, Gardermoen","role":"dual"},"geometry":{"type":"Point","coordinates":[11.086804,60.202534]}},
+{"type":"Feature","id":"no-air-rena","properties":{"name":"Rena flyplass, Landsørkje","role":"military"},"geometry":{"type":"Point","coordinates":[11.374998,61.18606]}},
+{"type":"Feature","id":"no-air-enzv","properties":{"name":"Stavanger lufthavn, Sola","role":"dual"},"geometry":{"type":"Point","coordinates":[5.637806,58.879011]}},
+{"type":"Feature","id":"no-air-ento","properties":{"name":"Sandefjord lufthavn, Torp","role":"international"},"geometry":{"type":"Point","coordinates":[10.258671,59.184863]}},
+{"type":"Feature","id":"no-air-endu","properties":{"name":"Bardufoss lufthavn","role":"military"},"geometry":{"type":"Point","coordinates":[18.535832,69.058047]}},
+{"type":"Feature","id":"no-air-encn","properties":{"name":"Kristiansand lufthavn, Kjevik","role":"international"},"geometry":{"type":"Point","coordinates":[8.083825,58.201292]}},
+{"type":"Feature","id":"no-air-enml","properties":{"name":"Molde lufthavn, Årø","role":"international"},"geometry":{"type":"Point","coordinates":[7.27451,62.748602]}},
+{"type":"Feature","id":"no-air-enal","properties":{"name":"Ålesund lufthavn, Vigra","role":"international"},"geometry":{"type":"Point","coordinates":[6.11706,62.561075]}},
+{"type":"Feature","id":"no-air-enna","properties":{"name":"Lakselv lufthavn, Banak","role":"military"},"geometry":{"type":"Point","coordinates":[24.97382,70.069319]}},
+{"type":"Feature","id":"no-air-enhd","properties":{"name":"Haugesund lufthavn, Karmøy","role":"international"},"geometry":{"type":"Point","coordinates":[5.207725,59.34573]}},
+{"type":"Feature","id":"no-air-enkb","properties":{"name":"Kristiansund lufthavn, Kvernberget","role":"international"},"geometry":{"type":"Point","coordinates":[7.820428,63.110958]}}
+]}

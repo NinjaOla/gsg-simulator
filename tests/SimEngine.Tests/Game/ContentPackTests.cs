@@ -17,8 +17,7 @@ public sealed class ContentPackTests : IDisposable
         Write("packs/grid/pack.json", """{"id":"grid","version":"1.0"}""");
         Write("packs/grid/universe.json", """{"home":"globe","bodies":["globe"]}""");
         Write("packs/grid/bodies/globe/body.json", """{"name":"Globe","radiusKm":6371,"provinces":"map.geojson"}""");
-        Write("packs/grid/bodies/globe/map.geojson", "{}");
-        Write("packs/grid/bodies/globe/provinces.json", """{"1":{"population":5},"2":{"population":5}}""");
+        Write("packs/grid/bodies/globe/map.geojson", File.ReadAllText(WorldCatalog.Find("grid4")!.MapPath));
         Write("packs/grid/countries/ONE.json", """{"name":"One","capital":1}""");
         Write("packs/grid/ownership.json", """{"1":"ONE","2":"ONE"}""");
         Write("packs/a/pack.json", """{"id":"a","version":"1.0","requires":["grid"],"playable":true}""");
@@ -97,7 +96,7 @@ public sealed class ContentPackTests : IDisposable
         Assert.Equal(("port", "Harbour", 4200L, 13.2, 68.5),
             (marker.Id, marker.Name, marker.Population, marker.Longitude, marker.Latitude));
         Assert.Equal((9, "#AABBCC", 5f), (marker.Style.Size, marker.Style.Color, marker.Style.MinZoom));
-        Assert.Equal(5, world.PopulationOf(1));
+        Assert.All(WorldCatalog.LoadWorld(world).Provinces, p => Assert.Equal(0, p.InitialPopulation));
     }
 
     [Fact]
@@ -236,7 +235,7 @@ public sealed class ContentPackTests : IDisposable
         Write("mods/world/bodies/moon/body.json",
             """{"name":"Moon","radiusKm":1737,"look":{"position":[36,0,0],"low":"#444444","high":"#FFFFFF"}}""");
         Write("mods/world/bodies/globe/body.json", """{"provinces":"map.geojson"}""");
-        Write("mods/world/bodies/globe/map.geojson", "{}");
+        Write("mods/world/bodies/globe/map.geojson", File.ReadAllText(WorldCatalog.Find("grid4")!.MapPath));
         Write("mods/world/localization/en/ui.json", "{}");
         Assert.Equal(["1 body added", "1 lane added", "new map", "texts changed"], Catalog.ChangesBy("a", [], "world"));
     }

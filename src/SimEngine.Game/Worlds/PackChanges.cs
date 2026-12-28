@@ -16,8 +16,9 @@ internal static class PackChanges
         Records("event", "events", Events(before), Events(after), gone: "disabled");
         Records("country", "countries", Json(old.Countries, c => JsonSerializer.Serialize(c, LayerJson.Default.CountrySpec)),
             Json(now.Countries, c => JsonSerializer.Serialize(c, LayerJson.Default.CountrySpec)));
-        Records("province", "provinces", Text(old.Provinces), Text(now.Provinces));
-        var moved = old.Provinces.Keys.Intersect(now.Provinces.Keys).Count(p => old.Owners.GetValueOrDefault(p) != now.Owners.GetValueOrDefault(p));
+        Count(now.Provinces.Except(old.Provinces).Count(), "province", "provinces", "added");
+        Count(old.Provinces.Except(now.Provinces).Count(), "province", "provinces", "removed");
+        var moved = old.Provinces.Intersect(now.Provinces).Count(p => old.Owners.GetValueOrDefault(p) != now.Owners.GetValueOrDefault(p));
         Count(moved, "province", "provinces", "with another owner");
         var rules = new[]
         {
@@ -78,9 +79,6 @@ internal static class PackChanges
     private static Dictionary<string, string> Events(WorldAssetInfo asset) =>
         Json(EventCatalog.Resolve(asset.EventFiles).ToDictionary(e => e.Key, e => e.Value.Spec),
             spec => JsonSerializer.Serialize(spec, EventJson.Default.EventSpec));
-
-    private static Dictionary<string, string> Text(SortedDictionary<uint, ProvinceSpec> provinces) =>
-        provinces.ToDictionary(p => $"{p.Key}", p => p.Value.ToString());
 
     private static Dictionary<string, string> Json<T>(IEnumerable<KeyValuePair<string, T>> records, Func<T, string> text) =>
         records.ToDictionary(r => r.Key, r => text(r.Value), StringComparer.Ordinal);

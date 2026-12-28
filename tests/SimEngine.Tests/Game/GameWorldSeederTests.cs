@@ -14,7 +14,7 @@ public sealed class GameWorldSeederTests
     private static readonly WorldAssetInfo Grid4 = WorldCatalog.Find("grid4")!;
 
     [Fact]
-    public void Seed_UsesRulesWithoutReplacingAuthoredPopulation()
+    public void Seed_UsesGrowthRulesWithZeroStartingPopulation()
     {
         var world = WorldCatalog.LoadWorld(Grid4);
         var state = WorldLoaders.LoadIntoState(world);
@@ -22,7 +22,7 @@ public sealed class GameWorldSeederTests
             new GameRules(new DateOnly(1900, 1, 1), 1250, 375, 50000));
 
         var province = new ProvinceId(1).AsEntity();
-        Assert.Equal(new PopulationComponent(100_000, 1250), state.Entities.GetRef<PopulationComponent>(province));
+        Assert.Equal(new PopulationComponent(0, 1250), state.Entities.GetRef<PopulationComponent>(province));
         Assert.Equal(375, state.Entities.GetRef<EconomyComponent>(province).ProductionE2);
         Assert.All(state.Entities.Query<CountryComponent>(), country =>
             Assert.Equal(country.Component.Tag == "BET" ? 7 : 50000, state.Entities.GetRef<TreasuryComponent>(country.Id).FundsE2));
@@ -40,10 +40,10 @@ public sealed class GameWorldSeederTests
         Assert.True(state.Entities.TryGet<PopulationComponent>(new ProvinceId(2).AsEntity(), out var p2));
         Assert.True(state.Entities.TryGet<PopulationComponent>(new ProvinceId(3).AsEntity(), out var p3));
         Assert.True(state.Entities.TryGet<PopulationComponent>(new ProvinceId(4).AsEntity(), out var p4));
-        Assert.Equal(100_000, p1.Population);
-        Assert.Equal(200_000, p2.Population);
-        Assert.Equal(300_000, p3.Population);
-        Assert.Equal(400_000, p4.Population);
+        Assert.Equal(0, p1.Population);
+        Assert.Equal(0, p2.Population);
+        Assert.Equal(0, p3.Population);
+        Assert.Equal(0, p4.Population);
 
         var countries = state.Entities.Query<CountryComponent>().ToArray();
         Assert.Equal(2, countries.Length);

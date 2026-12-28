@@ -22,7 +22,7 @@ internal sealed record InstalledPack(string Root, PackManifest Manifest)
 [JsonSerializable(typeof(PackManifest))]
 [JsonSerializable(typeof(UniverseSpec))]
 [JsonSerializable(typeof(BodySpec))]
-[JsonSerializable(typeof(ProvinceSpec))]
+[JsonSerializable(typeof(ProvinceIndex))]
 [JsonSerializable(typeof(CountrySpec))]
 [JsonSerializable(typeof(GameRules))]
 [JsonSerializable(typeof(OrderedDictionary<string, RoadType>))]

@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using SimEngine.Game;
 using SimEngine.Game.Packs;
 using SimEngine.Game.Seeding;
 using SimEngine.Game.Weather;
@@ -30,7 +31,6 @@ public sealed class UniverseTests : IDisposable
         Write("packs/test/ownership.json", """{"1":"ONE"}""");
         var map = WorldCatalog.Find("grid4")!.MapPath;
         Write("packs/test/bodies/earth/map.geojson", File.ReadAllText(map));
-        Write("packs/test/bodies/earth/provinces.json", File.ReadAllText(Path.ChangeExtension(map, ".json")));
         Write("packs/test/universe.json", """
             {"home":"earth","bodies":["venus","earth"],
              "lanes":{"earth-venus":{"from":"earth","to":"venus","distanceKm":41000000,"zones":4}}}
@@ -62,7 +62,6 @@ public sealed class UniverseTests : IDisposable
         Write("staged/bigger/pack.json", """{"id":"bigger","version":"1.0","targets":["earth"]}""");
         Write(body + "body.json", """{"provinces":"map.geojson"}""");
         // In the South Atlantic, off Angola.
-        Write(body + "provinces.json", """{"500000":{"population":77}}""");
         Write(body + "map.geojson", map[..map.LastIndexOf(']')] + """
             ,{"type":"Feature","properties":{"province_id":500000,"name":"New"},"geometry":{"type":"Polygon","coordinates":[[[8,-12],[9,-12],[9,-11],[8,-12]]]}}]}
             """);
@@ -71,7 +70,7 @@ public sealed class UniverseTests : IDisposable
         Assert.Equal(["1 province added", "new map"], PackChanges.Between(old, now));
 
         var (before, after) = (WorldCatalog.LoadWorld(old), WorldCatalog.LoadWorld(now));
-        Assert.Equal(77, after.Provinces.Single(p => p.ProvinceId.Value == 500000).InitialPopulation);
+        Assert.Equal(0, after.Provinces.Single(p => p.ProvinceId.Value == 500000).InitialPopulation);
         var (oldClimate, climate) = (old.LoadEnvironment()!, now.LoadEnvironment()!);
         var (oldState, state) = (Start(old, before, oldClimate), Start(now, after, climate));
         foreach (var id in before.Provinces.Select(p => p.ProvinceId.Value).Where(id => oldClimate.Provinces.ContainsKey(id)))
@@ -98,20 +97,41 @@ public sealed class UniverseTests : IDisposable
         }
     }
 
-    [Theory]
-    [InlineData("""{"1":null}""", "map.geojson", ": 1.")]
-    [InlineData("""{"17":{"population":1}}""", "map.geojson", ": 17.")]
-    public void MapAndProvinceListMustAgree(string list, string file, string key)
+    [Fact]
+    public void LegacyProvinceListCannotChangeGeometryOrSeedPopulation()
     {
-        Write("packs/test/countries/ONE.json", """{"name":"One","capital":2}""");
-        Write("packs/test/ownership.json", """{"2":"ONE"}""");
-        Write("packs/test/bodies/earth/body.json", """{"name":"Earth","gateway":2,"radiusKm":6371,"provinces":"map.geojson"}""");
-        Write("mods/list/pack.json", """{"id":"list","version":"1.0","targets":["test"]}""");
-        Write("mods/list/bodies/earth/provinces.json", list);
-        var asset = new GameCatalog(_root.FullName).Find("test", ["list"])!;
-        var error = Assert.Throws<InvalidDataException>(() => WorldCatalog.LoadWorld(asset)).Message;
-        Assert.Contains(file, error);
-        Assert.Contains(key, error);
+        Write("packs/test/bodies/earth/provinces.json", """{"1":{"population":77},"2":null,"17":{}}""");
+        var world = WorldCatalog.LoadWorld(Asset);
+        Assert.Equal([1u, 2u, 3u, 4u], world.Provinces.Select(p => p.ProvinceId.Value).Where(id => id < Universe.ProvincesPerBody));
+        Assert.All(world.Provinces, p => Assert.Equal(0, p.InitialPopulation));
+    }
+
+    [Fact]
+    public void EarthNextHasNorwegianLandAndItsOwnGlobalWeather()
+    {
+        var next = WorldCatalog.Find("earth-next")!;
+        Assert.DoesNotContain(next.PackVersions, p => p.StartsWith("earth@", StringComparison.Ordinal));
+        var world = WorldCatalog.LoadWorld(next);
+        Assert.Equal(15, world.Provinces.Count);
+        Assert.Equal("NOR", Assert.Single(next.Countries).Tag);
+        Assert.NotNull(next.LoadGround());
+        var climate = next.LoadEnvironment()!;
+        Assert.Equal(world.Provinces.Select(p => p.ProvinceId.Value).Order(), climate.Provinces.Keys.Order());
+        var earth = WorldCatalog.Find("earth")!;
+        Assert.Equal(earth.ReadEnvironment()!.Cells.Length, climate.Cells.Count);
+        Assert.Contains("earth-next", next.SimulatedWeather!.Start);
+        Assert.Equal(File.ReadAllBytes(earth.SimulatedWeather!.Start!), File.ReadAllBytes(next.SimulatedWeather.Start!));
+        var definition = GameDefinition.CreateDefault(next.WorldId, "test",
+            WorldCatalog.ComputeContentHash(next), next.FeaturesFor(simulatedWeather: true));
+        var state = WorldLoaders.LoadIntoState(world);
+        GameWorldSeeder.Seed(state, world, next);
+        var engine = new SimulationEngine(new SimulationEngineOptions
+        {
+            InitialState = state, Seed = 42, StartDate = new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero),
+            DefaultTickDelta = GameDefinition.DefaultTickDelta,
+        }, definition.Systems);
+        engine.Step();
+        Assert.NotNull(LiveWeather.For(engine.State));
     }
 
     [Theory]

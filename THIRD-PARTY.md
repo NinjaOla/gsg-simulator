@@ -22,6 +22,13 @@ Put these lines in the credits screen of anything we release that uses the data.
 
 ## Data
 
+[Earth Next](src/SimEngine.Game/data/packs/earth-next/bodies/earth/) uses local
+copies made 28 December 2026 from Norway 1.6.0 (Kartverket N250, SSB and SSR)
+and Earth 2.0.0 (Natural Earth province IDs and the entire `climate/` tree,
+not marine claims). County IDs and climate links were remapped, combining
+areas for merged counties. The source, licence, credit and **Check** entries
+below apply equally to these copies.
+
 | What | Where in the repository | Source | Licence | We must |
 | --- | --- | --- | --- | --- |
 | Country and state borders, and the province IDs taken from its `adm1_code` | `src/SimEngine.Game/data/packs/earth/`, `tests/Fixtures/` | [Natural Earth](https://www.naturalearthdata.com/) | Public domain | Nothing |

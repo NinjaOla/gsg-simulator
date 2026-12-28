@@ -5,7 +5,7 @@ using System.Text.Json;
 using SimEngine.Telemetry;
 
 // Offline content-pipeline tool. Generates the map and countries of a pack
-// (provinces.geojson, provinces.json, ownership.json and countries/) from public-domain Natural Earth
+// (provinces.geojson, ownership.json and countries/) from public-domain Natural Earth
 // admin-1 data. It streams the upstream file with System.Text.Json so the
 // ~100 MB 10m dataset parses quickly, unlike PowerShell's ConvertFrom-Json.
 //
@@ -22,7 +22,6 @@ using SimEngine.Telemetry;
 
 const string UpstreamUrl =
     "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_1_states_provinces.geojson";
-const long SeedPopulation = 1_000_000;
 
 using var telemetry = TelemetryHost.Start();
 using var activitySource = new ActivitySource("SimEngine.WorldGen");
@@ -260,11 +259,7 @@ var ownershipPath = Path.Combine(outputDir, "ownership.json");
 await File.WriteAllTextAsync(ownershipPath,
     "{\n" + string.Join(",\n", owners.Select(o => $"  \"{o.Key}\": \"{o.Value}\"")) + "\n}\n").ConfigureAwait(false);
 
-var provincesPath = Path.Combine(outputDir, "provinces.json");
-await File.WriteAllTextAsync(provincesPath, "{\n" + string.Join(",\n", selected.OrderBy(f => f.ProvinceId).Select(f =>
-    $"  \"{f.ProvinceId}\": {{ \"population\": {SeedPopulation} }}")) + "\n}\n").ConfigureAwait(false);
-
-Console.WriteLine($"Wrote {geoJsonPath}, {provincesPath}, {ownershipPath} and {countriesDir}.");
+Console.WriteLine($"Wrote {geoJsonPath}, {ownershipPath} and {countriesDir}.");
 return 0;
 
 internal sealed class SelectedFeature(

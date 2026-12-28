@@ -42,8 +42,6 @@ public sealed record WorldAssetInfo
     public string WorldId { get; }
     public string DisplayName { get; }
     public Universe Universe { get; }
-    public long PopulationOf(uint province) => Content.Provinces.TryGetValue(province, out var found) ? found.Population
-        : throw new InvalidDataException($"{MapPath}: provinces.json does not list province {province}.");
     public UniverseFiles UniverseFiles => Content.Universe;
     public IReadOnlyList<CountryDefinition> Countries { get; }
     public DateOnly StartDate => Content.Rules.StartDate;
@@ -182,7 +180,7 @@ public sealed record WorldAssetInfo
                     .Select(s => new { s.Key, s.Value.Destructible, s.Value.RequiresTransport }),
                 Units = UnitTypes.OrderBy(t => t.Key, StringComparer.Ordinal),
             } : null),
-        ["start"] = Hash([], new { Content.Rules, Content.Countries, Content.Owners, Content.Provinces }),
+        ["start"] = Hash([], new { Content.Rules, Content.Countries, Content.Owners }),
     };
     private SortedDictionary<string, string>? _parts;
 
@@ -219,7 +217,7 @@ public sealed record WorldAssetInfo
     {
         if (ReadEnvironment() is not { } profile) return null;
         var known = profile.Cells.SelectMany(c => c.Provinces).Select(p => p.ProvinceId).Concat(profile.DisabledProvinces).ToHashSet();
-        if (known.FirstOrDefault(id => !Content.Provinces.ContainsKey(id)) is > 0 and var unknown)
+        if (known.FirstOrDefault(id => !Content.Provinces.Contains(id)) is > 0 and var unknown)
             throw new InvalidDataException($"{EnvironmentPath}: unknown province {unknown}.");
         // A pack can add a province without rebuilding the climate: it gets the weather of the nearest land.
         var added = known.Count == Content.Provinces.Count ? [] : WorldCatalog.LoadMap(this).Provinces
@@ -286,35 +284,17 @@ public static class WorldCatalog
         return asset.Universe.AddSurfaces(LoadMap(asset)) with { RadiusKm = asset.RadiusKm };
     }
 
-    /// <summary>The provinces of the home body, checked against <c>provinces.json</c>.</summary>
+    /// <summary>The provinces of the home body.</summary>
     internal static WorldLoadResult LoadMap(WorldAssetInfo asset)
     {
-        WorldLoadResult map;
-        using (var stream = File.OpenRead(asset.MapPath))
+        using var stream = File.OpenRead(asset.MapPath);
+        try
         {
-            try
-            {
-                map = new GeoJsonWorldLoader().Load(stream);
-            }
-            catch (InvalidDataException ex)
-            {
-                throw new InvalidDataException($"{asset.MapPath}: {ex.Message}", ex);
-            }
+            return new GeoJsonWorldLoader().Load(stream);
         }
-        var drawn = map.Provinces.Select(p => p.ProvinceId.Value).ToHashSet();
-        Require(drawn.Except(asset.Content.Provinces.Keys), "has provinces that provinces.json does not list");
-        Require(asset.Content.Provinces.Keys.Except(drawn), "lacks provinces that provinces.json lists");
-        return map with
+        catch (InvalidDataException ex)
         {
-            Provinces = [.. map.Provinces.Select(p => p with { InitialPopulation = asset.Content.Provinces[p.ProvinceId.Value].Population })],
-        };
-
-        void Require(IEnumerable<uint> wrong, string problem)
-        {
-            var ids = wrong.Order().ToArray();
-            if (ids.Length > 0)
-                throw new InvalidDataException($"{asset.MapPath}: {problem}: {string.Join(", ", ids.Take(5))}" +
-                    (ids.Length > 5 ? $" and {ids.Length - 5} more." : "."));
+            throw new InvalidDataException($"{asset.MapPath}: {ex.Message}", ex);
         }
     }
 

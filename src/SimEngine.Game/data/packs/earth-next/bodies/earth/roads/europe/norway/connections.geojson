@@ -1,0 +1,13 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"no-f588-0001","properties":{"route":"F588","structure":"tunnel"},"geometry":{"type":"LineString","coordinates":[[5.319749,60.385918],[5.323574,60.389435]]}},
+{"type":"Feature","id":"no-f3300-0001","properties":{"route":"F3300","structure":"normal"},"geometry":{"type":"LineString","coordinates":[[9.561687,59.191486],[9.564009,59.188806],[9.561934,59.183445],[9.570281,59.179916]]}},
+{"type":"Feature","id":"no-f2706-0001","properties":{"route":"F2706","structure":"normal"},"geometry":{"type":"LineString","coordinates":[[10.216231,59.728863],[10.219915,59.728724]]}},
+{"type":"Feature","id":"no-f319-0001","properties":{"route":"F319","structure":"normal"},"geometry":{"type":"LineString","coordinates":[[10.217376,59.731624],[10.225997,59.728088]]}},
+{"type":"Feature","id":"no-k-0001","properties":{"route":"K","structure":"normal"},"geometry":{"type":"LineString","coordinates":[[10.219915,59.728724],[10.225997,59.728088]]}},
+{"type":"Feature","id":"no-k-0002","properties":{"route":"K","structure":"normal"},"geometry":{"type":"LineString","coordinates":[[10.485329,59.408402],[10.488971,59.412189]]}},
+{"type":"Feature","id":"no-f168-0001","properties":{"route":"F168","structure":"normal"},"geometry":{"type":"LineString","coordinates":[[10.420714,59.938123],[10.428185,59.93697],[10.437744,59.931972]]}},
+{"type":"Feature","id":"no-k-0003","properties":{"route":"K","structure":"normal"},"geometry":{"type":"LineString","coordinates":[[10.433456,59.936404],[10.437036,59.935989],[10.437744,59.931972]]}},
+{"type":"Feature","id":"no-f118-0001","properties":{"route":"F118","structure":"normal"},"geometry":{"type":"LineString","coordinates":[[10.751693,59.385905],[10.747083,59.383577],[10.768428,59.373967],[10.80052,59.368226],[10.843752,59.35575]]}},
+{"type":"Feature","id":"no-f6692-0001","properties":{"route":"F6692","structure":"normal"},"geometry":{"type":"LineString","coordinates":[[10.405224,63.434881],[10.407138,63.438126]]}},
+{"type":"Feature","id":"no-k-0004","properties":{"route":"K","structure":"normal"},"geometry":{"type":"LineString","coordinates":[[11.099691,59.258174],[11.102459,59.26037]]}}
+]}

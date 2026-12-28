@@ -192,7 +192,7 @@ advancing time and reloading a save. Repeat it as each new overlay arrives.
    in km. Show islands, lakes and unassigned land immediately.
 3. **Draw states.** Turn a landmass into a province, cut it into smaller
    provinces, merge them or assign islands to an existing province. Name
-   each one and set its starting population. In a scenario, paint country
+   each one. In a scenario, paint country
    ownership by province, choose capitals and set the start date.
 4. **Paint climate and weather.** Toggle the cell grid. Paint a climate
    preset, adjust its 12 monthly temperature and precipitation values, then
@@ -224,7 +224,7 @@ rebuildable caches, not the source of truth.
 | --- | --- | --- |
 | Globe | Radius, grid layout, body identity | Physical areas, cell coordinates and neighbors; engine distance scale |
 | Land and ocean | Coastlines, islands, holes, named landmass groups | Land extent and water complement; ocean, mixed coast and inland cell coverage |
-| States/provinces | Shared borders, names, IDs, population | GeoJSON polygons or multipolygons with `province_id`, and `provinces.json` with population; engine derives adjacency |
+| States/provinces | Shared borders, names, IDs | GeoJSON polygons or multipolygons with `province_id`; engine derives adjacency |
 | Scenario | Countries, capitals, ownership, date | Scenario manifest and countries file; unowned land is valid |
 | Climate | Named classes, monthly normals, surface type, cell overrides | Normal series and per-cell `region`, `normal` and `surface` |
 | Weather zones | Prevailing wind, ridge blocking, monsoon influence, wet-day settings, stations | Per-cell upwind links, weather parameters and monitored cell IDs |
@@ -238,7 +238,7 @@ profile the physical mask may extend beyond province coverage; every gameplay
 province still needs coverage or explicit exclusion. Removing land clips the affected
 provinces. Show a preview before deleting
 a province or invalidating a capital. On split or merge, require an explicit
-ID survivor, population allocation and repair of affected scenarios.
+ID survivor and repair of affected scenarios.
 Treat a state as today's admin-1 province; a higher-level state grouping
 can come later without changing the province IDs.
 
@@ -274,7 +274,7 @@ multiple independent storm basins need model support, not just new labels.
 
 | Starting point | Use in the editor |
 | --- | --- |
-| [Grid 4](../src/SimEngine.Game/data/packs/grid4/) | First import/export fixture. Preserve the four province IDs, shared edges, population and scenario ownership, including unowned land. |
+| [Grid 4](../src/SimEngine.Game/data/packs/grid4/) | First import/export fixture. Preserve the four province IDs, shared edges and scenario ownership, including unowned land. |
 | [Climate and Valleys fixtures](../tests/Fixtures/packs/) | Small worked examples for normals, stations, carbon, glaciation and local spreading effects. Keep these as fixtures, not new shipped scenarios. |
 | [Modern World](../src/SimEngine.Game/data/README.md#earth-climate) | Fork 4,596 provinces and the 192 by 94 Gaussian grid, including ocean cells, monthly normals, stations and existing IDs. Preserve the original grid spacing, data credits and source precision. |
 | [WorldGen](../tools/SimEngine.WorldGen/Program.cs) and [world_climate.py](../tools/world_climate.py) | Keep as offline Earth importers. Use the checked-in outputs without downloads. Reuse the equal-area intersection, date-line, classification and wind rules as reference cases for the general compiler. |
@@ -313,10 +313,8 @@ mods/winter/                       the same files as settlement
 ```
 
 A scenario with the same ID as the project goes into the map pack itself, so a project
-with one scenario gives one pack. All exported packs must be installed together. Population is
-currently on the shared map, not in the country files. Warn when changing
-it affects multiple scenarios. Enable scenario-specific population only
-after adding an explicit seeding override.
+with one scenario gives one pack. All exported packs must be installed together.
+The editor does not export population. New provinces start at zero.
 
 Four runtime contracts matter when extending the editor:
 
@@ -464,7 +462,7 @@ data and rendering separately; optimizing just one still leaves a slow editor.
 
 | Edit | Recompute | Keep |
 | --- | --- | --- |
-| Rename, population or ownership | Inspector, labels or affected political colors | Geometry, adjacency and climate intersections |
+| Rename or ownership | Inspector, labels or affected political colors | Geometry, adjacency and climate intersections |
 | Inland border | Changed segments, affected adjacency and cell/province overlaps | Coastline, climate normals and weather inputs |
 | Coast, island or lake | Local land coverage, surface classification, overlaps and affected map tiles | Unaffected cells and authored climate values |
 | Climate, wind, station or effect | Changed inputs, dependent masks and overlay tiles | Province geometry and intersection areas |

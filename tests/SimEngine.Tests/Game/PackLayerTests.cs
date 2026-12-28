@@ -18,8 +18,7 @@ public sealed class PackLayerTests : IDisposable
             {"home":"earth","bodies":["earth","moon"],"lanes":{"earth-moon":{"from":"earth","to":"moon","distanceKm":384400,"zones":3}}}
             """);
         Write("packs/earth/bodies/earth/body.json", """{"name":"Earth","radiusKm":6371,"gateway":1,"provinces":"map.geojson"}""");
-        Write("packs/earth/bodies/earth/map.geojson", "{}");
-        Write("packs/earth/bodies/earth/provinces.json", """{"1":{"population":1},"2":{"population":2},"3":{"population":3},"4":{"population":4}}""");
+        Write("packs/earth/bodies/earth/map.geojson", Map(1, 2, 3, 4));
         Write("packs/earth/bodies/moon/body.json", Body("Moon"));
         Write("packs/earth/countries/ARG.json", """{"name":"Argentina","capital":1}""");
         Write("packs/earth/countries/CHL.json", """{"name":"Chile","capital":3}""");
@@ -227,21 +226,30 @@ public sealed class PackLayerTests : IDisposable
     {
         AddOn("map");
         Write("mods/map/bodies/earth/body.json", """{"provinces":"map.geojson"}""");
-        Write("mods/map/bodies/earth/map.geojson", "{}");
+        Write("mods/map/bodies/earth/map.geojson", Map(1, 2, 3, 4));
         Assert.Equal(PathOf("mods/map/bodies/earth/map.geojson"), Load("map").Universe.Bodies["earth"].Provinces);
     }
 
+    private static string Map(params uint[] ids) => System.Text.Json.JsonSerializer.Serialize(new
+    {
+        features = ids.Select(id => new { properties = new { province_id = id } }),
+    });
+
+    private void ReplaceMap(string mod, params uint[] ids)
+    {
+        Write($"mods/{mod}/bodies/earth/body.json", """{"provinces":"map.geojson"}""");
+        Write($"mods/{mod}/bodies/earth/map.geojson", Map(ids));
+    }
+
     [Fact]
-    public void ProvincesAreLayersToo()
+    public void ReplacementGeometryRemovesOldProvincesAndTheirOwners()
     {
         AddOn("split");
-        // No body.json needed to change only this.
-        Write("mods/split/bodies/earth/provinces.json", """{"1":{"population":9},"2":null,"25":{"population":1}}""");
+        ReplaceMap("split", 1, 3, 4, 25);
         AddOn("late");
         Write("mods/late/ownership.json", """{"2":"CHL"}"""); // made for the old map
         var game = Load("split", "late");
-        Assert.Equal([1u, 3u, 4u, 25u], game.Provinces.Keys);
-        Assert.Equal(9, game.Provinces[1].Population);
+        Assert.Equal([1u, 3u, 4u, 25u], game.Provinces);
         Assert.Equal([1u, 3u], game.Owners.Keys);
         Assert.Equal([2u], game.RemovedProvinces);
         Assert.Contains("province 9", Assert.Throws<InvalidDataException>(() =>
@@ -258,24 +266,30 @@ public sealed class PackLayerTests : IDisposable
         Write("mods/b/pack.json", """{"id":"b","version":"1.0","targets":["earth","a"]}""");
         AddOn("c");
         Write("mods/patch/pack.json", """{"id":"patch","version":"1.0","targets":["a"]}""");
-        Write("mods/a/bodies/earth/provinces.json", """{"50":{"population":1}}""");
-        Write("mods/c/bodies/earth/provinces.json", """{"50":{"population":2}}""");
-        Write("mods/patch/bodies/earth/provinces.json", """{"50":{"population":3},"1":{"population":4}}""");
+        ReplaceMap("a", 1, 2, 3, 4, 50);
+        ReplaceMap("c", 1, 2, 3, 4, 50);
+        ReplaceMap("patch", 1, 2, 3, 4, 50, 51);
         var error = Assert.Throws<InvalidDataException>(() => Load("a", "c")).Message;
         Assert.Contains("50 is already used by the pack 'a'", error);
         Assert.Contains("mods/c", error);
         var game = Load("a", "b", "patch"); // made for a, so this is a change
-        Assert.Equal((3, 4), (game.Provinces[50].Population, game.Provinces[1].Population));
+        Assert.Equal([1u, 2u, 3u, 4u, 50u, 51u], game.Provinces);
     }
 
     [Theory]
-    [InlineData("bodies/earth/provinces.json", """{"7":null}""", "7")]
-    [InlineData("bodies/earth/provinces.json", """{"1000000":{"population":1}}""", "1000000")]
-    [InlineData("bodies/earth/provinces.json", """{"north":{"population":1}}""", "north")]
-    [InlineData("bodies/earth/provinces.json", """{"7":{}}""", "population")]
-    [InlineData("bodies/earth/provinces.json", """{"1":{"population":-1}}""", "population")]
-    [InlineData("bodies/earth/provinces.json", """{"3":null}""", "capital")]
-    [InlineData("bodies/earth/provinces.json", """{"1":null}""", "gateway")]
+    [InlineData(0, "province_id")]
+    [InlineData(1000000, "1000000")]
+    [InlineData(1, "duplicate")]
+    [InlineData(4, "capital")]
+    public void InvalidReplacementMapIsRejected(uint id, string expected)
+    {
+        AddOn("oops");
+        ReplaceMap("oops", 1, 2, id);
+        Assert.Contains(expected, Assert.Throws<InvalidDataException>(() => Load("oops")).Message);
+    }
+
+    [Theory]
+    [InlineData("bodies/earth/body.json", """{"gateway":17}""", "gateway")]
     [InlineData("countries/ARG.json", """{"captial":2}""", "captial")]
     [InlineData("countries/ARG.json", """{"capital":"two"}""", "capital")]
     [InlineData("countries/ARG.json", """{"capital":3}""", "CHL")]

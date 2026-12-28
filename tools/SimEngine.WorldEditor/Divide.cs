@@ -31,7 +31,7 @@ public static class Divide
             },
         }) with
         {
-            States = [project.States[0] with { Name = "Crosslands", Population = 1_200_000 }],
+            States = [project.States[0] with { Name = "Crosslands" }],
             // Both poles are open sea and freeze over. With as much CO2 as on Earth today, the ice keeps cooling the planet for decades.
             Planet = project.Planet! with { Weather = project.Planet.Weather with { Co2Ppm = 1000 }, Mountains = [project.Planet.Mountains[0] with { Name = "The Divide" }] },
         };

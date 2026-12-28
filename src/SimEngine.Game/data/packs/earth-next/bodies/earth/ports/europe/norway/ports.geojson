@@ -1,0 +1,21 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"no-port-oslo","properties":{"name":"Oslo","role":"industrial"},"geometry":{"type":"Point","coordinates":[10.77,59.88]}},
+{"type":"Feature","id":"no-port-drammen","properties":{"name":"Drammen","role":"industrial"},"geometry":{"type":"Point","coordinates":[10.23,59.73]}},
+{"type":"Feature","id":"no-port-borg","properties":{"name":"Borg","role":"industrial"},"geometry":{"type":"Point","coordinates":[10.97889,59.18128]}},
+{"type":"Feature","id":"no-port-larvik","properties":{"name":"Larvik","role":"industrial"},"geometry":{"type":"Point","coordinates":[10.05153,59.04136]}},
+{"type":"Feature","id":"no-port-grenland","properties":{"name":"Grenland","role":"industrial"},"geometry":{"type":"Point","coordinates":[9.68,59.06]}},
+{"type":"Feature","id":"no-port-kristiansand","properties":{"name":"Kristiansand","role":"industrial"},"geometry":{"type":"Point","coordinates":[7.97658,58.14206]}},
+{"type":"Feature","id":"no-port-risavika","properties":{"name":"Risavika","role":"industrial"},"geometry":{"type":"Point","coordinates":[5.59288,58.93278]}},
+{"type":"Feature","id":"no-port-karmsund","properties":{"name":"Karmsund","role":"industrial"},"geometry":{"type":"Point","coordinates":[5.29537,59.34731]}},
+{"type":"Feature","id":"no-port-bergen","properties":{"name":"Bergen","role":"industrial"},"geometry":{"type":"Point","coordinates":[5.31156,60.39165]}},
+{"type":"Feature","id":"no-port-mongstad","properties":{"name":"Mongstad","role":"industrial"},"geometry":{"type":"Point","coordinates":[5.04,60.81]}},
+{"type":"Feature","id":"no-port-aalesund","properties":{"name":"Ålesund","role":"industrial"},"geometry":{"type":"Point","coordinates":[6.21,62.47]}},
+{"type":"Feature","id":"no-port-trondheim","properties":{"name":"Trondheim","role":"industrial"},"geometry":{"type":"Point","coordinates":[10.43,63.44]}},
+{"type":"Feature","id":"no-port-mo","properties":{"name":"Mo i Rana","role":"industrial"},"geometry":{"type":"Point","coordinates":[14.13,66.3]}},
+{"type":"Feature","id":"no-port-narvik","properties":{"name":"Narvik","role":"industrial"},"geometry":{"type":"Point","coordinates":[17.41,68.43]}},
+{"type":"Feature","id":"no-port-tromso","properties":{"name":"Tromsø","role":"industrial"},"geometry":{"type":"Point","coordinates":[19.06,69.68]}},
+{"type":"Feature","id":"no-port-hammerfest","properties":{"name":"Hammerfest","role":"industrial"},"geometry":{"type":"Point","coordinates":[23.64436,70.68266]}},
+{"type":"Feature","id":"no-port-kirkenes","properties":{"name":"Kirkenes","role":"industrial"},"geometry":{"type":"Point","coordinates":[30.02427,69.73553]}},
+{"type":"Feature","id":"no-port-haakonsvern","properties":{"name":"Haakonsvern","role":"military"},"geometry":{"type":"Point","coordinates":[5.2,60.35]}},
+{"type":"Feature","id":"no-port-ramsund","properties":{"name":"Ramsund","role":"military"},"geometry":{"type":"Point","coordinates":[16.5,68.5]}}
+]}

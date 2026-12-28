@@ -10,7 +10,7 @@ using SimEngine.State;
 
 namespace SimEngine.WorldEditor;
 
-public sealed record StateShape(uint Id, string Name, long Population, Geometry? Shape)
+public sealed record StateShape(uint Id, string Name, Geometry? Shape)
 {
     /// <summary>Not used any more. Older project files still name it.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -73,12 +73,12 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
     };
 
     public static WorldProject Create(string id, int radiusKm = SimulationState.DefaultRadiusKm, int columns = 72) =>
-        new(1, id, radiusKm, 2, [new(1, "Island", 100_000, null)],
+        new(1, id, radiusKm, 2, [new(1, "Island", null)],
             [new(id, id, new DateOnly(2000, 1, 1), [new("ALP", "Alpha", 1, [1])],
                 columns == 0 ? null : ClimateGrid.Create(id, columns))]) { RebuildGrid = true };
 
     public static WorldProject CreatePlanetary(string id, int radiusKm = SimulationState.DefaultRadiusKm, int columns = 24) =>
-        new(1, id, radiusKm, 2, [new(1, "Island", 100_000, null)],
+        new(1, id, radiusKm, 2, [new(1, "Island", null)],
             [new(id, id, new DateOnly(2023, 12, 31), [new("ALP", "Alpha", 1, [1])],
                 ClimateGrid.Create(id, columns, planetary: true))]) { RebuildGrid = true, Planet = new() };
 
@@ -141,7 +141,7 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
                 var key = props.GetProperty("province_id").GetUInt32();
                 var name = props.TryGetProperty("name", out var label) ? label.GetString() : null;
                 var shape = reader.Read<Geometry>(f.GetProperty("geometry").GetRawText());
-                return new StateShape(key, name ?? $"State {key}", asset.PopulationOf(key), shape);
+                return new StateShape(key, name ?? $"State {key}", shape);
             }).OrderBy(s => s.Id).ToImmutableArray();
             if (states.IsEmpty) throw new InvalidDataException($"{path}: no states to copy.");
             return states;
@@ -301,10 +301,10 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
         return document.Deserialize<T>(Json) ?? throw new InvalidDataException($"Empty file: {path}");
     }
 
-    public WorldProject AddState(string name, long population) => this with
+    public WorldProject AddState(string name) => this with
     {
         NextId = checked(NextId + 1),
-        States = States.Add(new(NextId, name, population, null)),
+        States = States.Add(new(NextId, name, null)),
     };
 
     public WorldProject SetScenario(int index, Scenario scenario) =>

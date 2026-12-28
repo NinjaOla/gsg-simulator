@@ -21,8 +21,8 @@ public static class PackExporter
         if (project.Scenarios.DistinctBy(s => s.Id, StringComparer.OrdinalIgnoreCase).Count() != project.Scenarios.Length)
             throw new InvalidDataException("Duplicate scenario ID.");
         foreach (var state in project.States)
-            if (state.Shape == null || state.Shape.IsEmpty || state.Population < 0 || string.IsNullOrWhiteSpace(state.Name))
-                throw new InvalidDataException($"State {state.Id}: paint land, enter a name and a nonnegative population or remove this state.");
+            if (state.Shape == null || state.Shape.IsEmpty || string.IsNullOrWhiteSpace(state.Name))
+                throw new InvalidDataException($"State {state.Id}: paint land and enter a name or remove this state.");
 
         var packs = project.Scenarios.Select(s => s.Id).Prepend(project.Id).Distinct(StringComparer.Ordinal).ToArray();
         if (packs.Distinct(StringComparer.OrdinalIgnoreCase).Count() != packs.Length)
@@ -80,8 +80,6 @@ public static class PackExporter
             throw new InvalidDataException("Planetary states must lie inside physical land.");
         if (project.PhysicalLand is { } land)
             Write<NetTopologySuite.Geometries.Geometry>(folder, "land.geojson", land);
-        Write(folder, "provinces.json", new SortedDictionary<uint, object>(
-            project.States.ToDictionary(s => s.Id, s => (object)new { s.Population })));
         Write(folder, "provinces.geojson", new
         {
             type = "FeatureCollection",
