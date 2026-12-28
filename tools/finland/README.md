@@ -40,3 +40,33 @@ hand-placed gameplay approximations, not a survey of docks, runways or
 current services. Move offshore seeds to the closest land inset by 80 m
 in EPSG:3067. The simplified coast pushes Kemi and Tornio several kilometres
 inland. Do this before network generation to preserve hub connections.
+
+## National transport
+
+```sh
+python tools/finland/transport.py "$W" "$earth/provinces.geojson"
+python tools/finland/borders.py
+```
+
+Both networks use the dated OSM input above and are separate ODbL
+databases. Generate together to check 3 km interchange opportunities.
+Only shared way nodes create junctions. Retain the main connected component;
+the extract extends past the frontier, so exclude the first foreign ways
+at handoffs and Swedish 99 and its feeders. Keep motorway and trunk,
+numbered primary below 100 and the archipelago road 180 with car ferries.
+Use shortest paths over secondary/other primary roads and ramps to join
+detached corridors and local junctions up to 1.5 km apart. Motorways are
+highway; other links default to paved. Keep mapped bridges and tunnels.
+Omit other ferries and isolated networks, including Åland roads.
+
+Use ETRS-TM35FIN and preserve junctions, route and structure changes,
+province transitions, nearest cross-mode access within 3 km and endpoints
+within 3.05 km of hubs. OSM editing breaks are not gameplay junctions.
+Verify connectivity and unchanged total length before simplifying normal
+links at 100 m and structures at 35 m. Export six decimal places.
+Four road ends match Sweden (two E4 carriageways, 98 and E45/959).
+Five original alignment stubs (5–25 m) separately join the existing
+Norway ends at Kilpisjärvi, Kivilompolo, Karigasniemi, Utsjoki and Näätämö.
+Generalised province edges can put Finnish transport on the other side of
+the Torne near Tornio and Pello. The network is undirected; parallel
+carriageways are distinct, and closing one does not close both.
