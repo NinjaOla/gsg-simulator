@@ -229,8 +229,8 @@ public sealed record EditChanges(ImmutableArray<EditLayer> Authored, ImmutableAr
 
         void Overview(PlanetSpec? x, PlanetSpec? y, string scenario)
         {
-            if (x?.Mountains != y?.Mountains) layers.Add(new(LayerKind.Weather, scenario));
-            if (x == null || y == null || (x with { Mountains = y.Mountains }) != y) layers.Add(new(LayerKind.Climate, scenario));
+            if (x?.Mountains != y?.Mountains || x?.Features != y?.Features || x?.Sinking != y?.Sinking) layers.Add(new(LayerKind.Weather, scenario));
+            if (x == null || y == null || (x with { Mountains = y.Mountains, Features = y.Features, Sinking = y.Sinking }) != y) layers.Add(new(LayerKind.Climate, scenario));
             cells.UnionWith((x?.Cells ?? []).Except(y?.Cells ?? []).Concat((y?.Cells ?? []).Except(x?.Cells ?? [])).Select(c => c.CellId));
         }
     }

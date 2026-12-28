@@ -39,6 +39,7 @@ internal sealed partial class WorldEditorScene
         {
             _mapZoom = Math.Clamp(_mapZoom * MathF.Pow(1.4f, input.MouseWheelDelta), 1, 128);
             if (Pick(input.MousePosition) is { } next) _mapCenter += new Vector2(hit.Lon - next.Lon, hit.Lat - next.Lat);
+            if (LineWidth != _atlas.LineWidth) _dirty = true;
         }
         else if (input.IsMouseButtonDown(MouseButton.Right))
             _mapCenter += input.MouseDelta * new Vector2(-1280, 720) * (360 / 740f / _mapZoom);

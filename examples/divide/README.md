@@ -40,24 +40,40 @@ Start the Stride client with `--editor examples/divide/divide.world.json`, or ma
 | Tool | What it does on a planet |
 | --- | --- |
 | **Land** | Land, with or without a state |
-| **Climate** | Heights, ground types, and **Planet settings**: length of year and day, gravity, tilt, sunlight, CO2 |
-| **Weather** | Mountains: set height and width, click a line along the crest, then **Apply**. Also renames and removes them |
+| **Planet** | Everything the simulated weather runs on. Choose a part at the top right |
 | **Preview** | Makes starting weather, then shows temperature, rain, snow and wind of the coming days |
 
-Heights, ground, mountains and planet values are the same in all scenarios of a project. **Effects** only works on
-regional weather, so not here.
+| Part of the planet | How |
+| --- | --- |
+| Settings, orbit, sea and quakes | Type values: year, day, gravity, tilt, sunlight, CO2, orbit. Switch currents, hurricanes and quakes on or off |
+| Heights, ground | Paint with the brush or a polygon |
+| Mountains, named ridges, current fronts, plate edges | Click a line |
+| Ground outlines, lakes, ice sheets | Click an outline. Ice sheets also have buttons for a cap on a pole |
+| Hurricane seas, sinking sea, land bridges, quake zones | Click two corners |
+| Sea walls, volcanoes | Click two ends, or one place |
+
+After the clicks, press **Apply**. Then the name and values are on the right. **Edit shape** changes it later: drag a point,
+click a line to add a point, press Delete to remove one. Shift-click the map to choose the nearest one.
+
+All of this is the same in all scenarios of a project.
+
+**A copy of Earth.** Open a scenario of Earth and use **Create editable copy**. The copy has the ground, lakes, plates and
+both kinds of weather of the original. **Climate**, **Weather** and **Effects** then change the regional weather, **Planet**
+the simulated one. After a change of land, heights or lakes the starting weather no longer fits. Without a new one,
+**Export** writes regional weather only, and says so.
 
 **Starting weather.** A game needs weather to begin with, and making it means simulating some years. That takes about a
 minute per year on a graphics card and five without. The result is saved beside the project as
-`<project>.<fingerprint>.start.state`. The fingerprint is that of the terrain, so after a change of land, heights, ground or
+`<project>.<fingerprint>.start.state`. The fingerprint is that of the terrain, so after a change of land, heights, ground, lakes or
 mountains the file no longer fits and you make a new one. Old files stay until you delete them. After a change of only the planet's values the
 file still fits, and the weather adapts during the game.
 
 Watch the temperature in the progress line. If it still falls or rises from one year to the next, the climate has not settled: make more years, or
 change the planet's CO2 or sunlight.
 
-Export needs starting weather. An installed planet cannot be opened as a copy, because the pack only has the finished
-terrain. Open its `.world.json` instead. Projects made for the older physical weather cannot be opened.
+Export needs starting weather on a planet without averages. In a copy of an installed planet, the original heights are one
+finished map: paint over them, or open the original `.world.json` to change how they were made. Projects made for the older
+physical weather cannot be opened.
 
 ## Commands
 

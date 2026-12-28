@@ -6,7 +6,7 @@ namespace SimEngine.WorldEditor;
 
 public static class PackExporter
 {
-    /// <param name="startingWeather">What <see cref="StartingWeatherFile.Find"/> returns. A planet with simulated weather needs one.</param>
+    /// <param name="startingWeather">What <see cref="StartingWeatherFile.Find"/> returns. A planet without averages needs one. Without it, one with averages is exported with those only.</param>
     public static string Export(WorldProject project, string output, string? installedRoot = null, string? startingWeather = null)
     {
         ArgumentNullException.ThrowIfNull(project);
@@ -41,7 +41,7 @@ public static class PackExporter
             foreach (var scenario in project.Scenarios)
             {
                 var asset = WorldCatalog.ValidateStagedPack(Path.Combine(staging, project.Id), scenario.Id, installedRoot);
-                if (project.Planetary && scenario == project.Scenarios[0] && !StartingWeather.Fits(asset.SimulatedWeather!, asset.SimulatedWeather!.Start!))
+                if (startingWeather != null && project.Simulated && scenario == project.Scenarios[0] && !StartingWeather.Fits(asset.SimulatedWeather!, asset.SimulatedWeather!.Start!))
                     throw new InvalidDataException("The starting weather does not fit the terrain. Make it again in Preview.");
             }
             foreach (var id in packs) Directory.Move(Path.Combine(staging, id), Path.Combine(output, id));
@@ -92,14 +92,15 @@ public static class PackExporter
             }),
         });
         var climate = own != null && WriteClimate(project, own, folder);
-        if (project.Planetary) PlanetFiles.Write(project, Path.Combine(folder, "climate", "simulated"), startingWeather);
+        var simulated = project.Simulated && startingWeather != null;
+        if (simulated) PlanetFiles.Write(project, Path.Combine(folder, "climate", "simulated"), startingWeather);
         var gateway = project.Universe?.Bodies[home].Gateway;
         Write(folder, "body.json", Fields(("name", project.Universe?.Bodies[home].Name ?? project.Id), ("radiusKm", project.RadiusKm),
             // Lanes must arrive at a state that still exists.
             ("gateway", project.States.Any(s => s.Id == gateway) ? gateway : project.States.Min(s => s.Id)),
             ("look", project.Universe?.Bodies[home].Look), ("provinces", "provinces.geojson"),
             ("physicalLand", project.PhysicalLand == null ? null : "land.geojson"), ("climate", climate ? "climate/cells.json" : null),
-            ("yearDays", project.Planet?.YearDays), ("simulatedWeather", project.Planetary ? true : null)));
+            ("yearDays", project.Planet?.YearDays), ("simulatedWeather", simulated ? true : null)));
         if (own != null) WriteStart(own, pack);
     }
 
@@ -132,6 +133,16 @@ public static class PackExporter
     private static bool WriteClimate(WorldProject project, Scenario scenario, string folder)
     {
         if (ClimateGrid.Resolve(project, scenario) is not { } profile) return false;
+        if (project.Simulated && !project.Planetary)
+        {
+            // Averages in files of their own tell the game that this planet has both kinds of weather.
+            var used = profile.Cells.Select(c => c.Normal).ToHashSet();
+            var regional = Path.Combine(folder, "climate", "regional");
+            Write(regional, "normals.json", profile.Normals.Where(n => used.Contains(n.Id))
+                .ToDictionary(n => n.Id, n => n.Months.Select(m => new[] { m.TemperatureC10 / 10m, m.PrecipitationMm10 / 10m })));
+            if (profile.ClimateZones is { Count: > 0 } zones) Write(regional, "climateZones.json", zones);
+            profile = profile with { Normals = [], ClimateZones = null };
+        }
         Write(Path.Combine(folder, "climate"), "cells.json", profile);
         return true;
     }

@@ -327,7 +327,6 @@ northwards: height in metres (int16), land from 0 to 255 (byte) and highest poin
 
 
 ### Countries
-### Countries
 
 [ownership.json](packs/grid4/ownership.json) gives provinces to countries:
 

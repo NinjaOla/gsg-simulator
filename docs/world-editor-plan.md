@@ -154,7 +154,7 @@ provinces or a new weather simulator.
 
 Built, but with the [simulated weather](world-weather-model.md) instead of the profile planned here.
 The [Divide guide](../examples/divide/README.md) describes how to make a planet: paint land, heights and ground,
-draw mountains, set the planet's values, and make starting weather in **Preview**.
+draw mountains, lakes, ice, plates and the rest, set the planet's values, and make starting weather in **Preview**.
 The rest of this section is the older plan.
 
 The [planetary climate milestones](planetary-climate-plan.md#6-implementation-order-and-release-gates)

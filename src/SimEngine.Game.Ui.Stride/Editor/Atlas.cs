@@ -7,7 +7,10 @@ using Stride.Graphics;
 
 namespace SimEngine.Game.Ui.Stride;
 
-internal enum PaintTool { World, Land, Ocean, States, Vertices, Countries, Climate, Weather, Effects, Reports, Preview }
+internal enum PaintTool { World, Land, Ocean, States, Vertices, Countries, Climate, Weather, Effects, Planet, Reports, Preview }
+
+/// <summary>Something to draw over the map. With <paramref name="Straight"/> it keeps to its longitudes, and otherwise takes the short way around the globe.</summary>
+internal sealed record MapShape(IReadOnlyList<Coordinate> Points, bool Closed, bool Straight, bool Dots, Color Color);
 
 internal sealed class Atlas : IDisposable
 {
@@ -31,6 +34,8 @@ internal sealed class Atlas : IDisposable
     private Color[] _colors = [], _tints = [], _oceanTints = [];
     private (PaintTool Tool, int State, bool Flat, float Land, float Borders, float Overlay) _view;
     public int RedrawnTiles { get; private set; }
+    /// <summary>Pixels on each side of a line. The whole map on screen shows only one in four, so a thin line would disappear.</summary>
+    public int LineWidth { get; set; } = 1;
     private static readonly Color Water = new(20, 57, 93);
     private static readonly Color[] Palette =
     [
@@ -103,7 +108,7 @@ internal sealed class Atlas : IDisposable
     public bool IsLand(double lon, double lat) => _mask?[Pixel(lon, lat)] == true;
 
     public void Redraw(WorldProject project, Scenario scenario, PaintTool tool, int selected,
-        int layer, EnvironmentModel? preview, bool flat, EditChanges? edit, bool precipitationView = false)
+        int layer, EnvironmentModel? preview, bool flat, EditChanges? edit, bool precipitationView, IEnumerable<MapShape> shapes)
     {
         var initial = _lastStates.IsDefault;
         Geography(project.States, edit);
@@ -141,6 +146,7 @@ internal sealed class Atlas : IDisposable
             PaintTool.Weather => Opacity(new(LayerKind.Weather, scenario.Id)),
             PaintTool.Reports => Opacity(new(LayerKind.Stations, scenario.Id)),
             PaintTool.Effects => Opacity(new(LayerKind.Effect, scenario.Id, profile?.Layers.ElementAtOrDefault(layer)?.Id)),
+            PaintTool.Planet => Opacity(new(LayerKind.Climate, scenario.Id)),
             PaintTool.Preview when preview != null => 1f,
             _ => 0f,
         };
@@ -170,7 +176,7 @@ internal sealed class Atlas : IDisposable
         }
         if (overlay > 0 && profile?.GridColumns != null)
         {
-            if (tool == PaintTool.Climate && project.Planet == null)
+            if (tool == PaintTool.Climate)
             {
                 var normals = profile.Normals.ToDictionary(n => n.Id, n => n.Months);
                 oceanTints = [.. profile.Cells.Select(c => GlobeSurface.ClimateTint(c.ClimateAt(false, normals[c.Normal!].AsSpan()), profile.ClimateZones))];
@@ -180,9 +186,10 @@ internal sealed class Atlas : IDisposable
             var deposits = effect is DecayingField f
                 ? f.Initial.Select(d => d.CellId).ToHashSet() : [];
             var mask = effect?.CellIds?.ToHashSet();
+            var painted = tool == PaintTool.Planet ? project.Planet!.Cells.ToDictionary(c => c.CellId) : [];
             tints = [.. profile.Cells.Select(c => tool switch
             {
-                PaintTool.Climate or PaintTool.Weather when project.Planet is { } planet => PlanetTint(planet, c),
+                PaintTool.Planet => PlanetTint(project.Planet!, c, painted.GetValueOrDefault(c.CellId), profile.GridColumns.Value),
                 PaintTool.Climate => GlobeSurface.ClimateTint(c.Region, profile.ClimateZones),
                 PaintTool.Weather => c.Monsoon ? new Color(73, 197, 188) : c.RidgeBlockPercent > 0 ?
                     new Color(195, 141, 104) : c.Upwind > c.CellId ? new Color(123, 116, 202) : new Color(82, 139, 186),
@@ -242,18 +249,15 @@ internal sealed class Atlas : IDisposable
                 if (preview.Wind(cell.CellId) is { } wind)
                     WindOverlay.Draw(Width, Height, cell, (int)MathF.Round(wind.East * 10), (int)MathF.Round(wind.North * 10), pixel => Mark(pixel, flat));
         }
-        if (tool is PaintTool.Weather or PaintTool.Climate && overlay > 0)
-            foreach (var range in project.Planet?.Mountains ?? [])
-                for (var i = 1; i < range.Line.Length; i++)
-                    Line(new(range.Line[i - 1].Longitude, range.Line[i - 1].Latitude), new(range.Line[i].Longitude, range.Line[i].Latitude), flat);
+        foreach (var shape in shapes) Draw(shape, flat);
     }
 
-    private static Color PlanetTint(PlanetSpec planet, ClimateCell cell)
+    private static Color PlanetTint(PlanetSpec planet, ClimateCell cell, SurfaceOverride? painted, int columns)
     {
         if (cell.Surface == ThermalSurface.Ocean) return new(25, 77, 133);
-        var ground = planet.Cells.FirstOrDefault(c => c.CellId == cell.CellId)?.Ground;
+        var ground = painted?.Ground;
         var low = ground == null ? new Color(78, 170, 105) : GlobeSurface.ClimateTint(ground, null);
-        return Color.Lerp(low, new(230, 174, 110), Math.Min(1, PlanetFiles.HeightOf(planet, cell) / 2000f) * (ground == null ? 1 : 0.5f));
+        return Color.Lerp(low, new(230, 174, 110), Math.Min(1, PlanetFiles.HeightOf(planet, cell, painted, columns) / 2000f) * (ground == null ? 1 : 0.5f));
     }
 
     private static Color Rain(WeatherDay day) => Color.Lerp(new(36, 44, 70), new(48, 208, 248),
@@ -267,31 +271,40 @@ internal sealed class Atlas : IDisposable
         for (var i = start; i < start + count; i++) Mark(i, flat);
     });
 
-    private void Mark(int i, bool flat)
+    private void Mark(int i, bool flat, Color? color = null)
     {
-        _pixels[DisplayIndex(i, flat)] = Color.Gold;
+        _pixels[DisplayIndex(i, flat)] = color ?? Color.Gold;
         _temporary.Add(TileAt(i));
         _upload.Add(TileAt(i));
     }
 
-    public void Outline(IReadOnlyList<Coordinate> points, bool flat, bool close = true)
+    public void Outline(IReadOnlyList<Coordinate> points, bool flat) => Draw(new(points, true, false, true, Color.Gold), flat);
+
+    public void Draw(MapShape shape, bool flat)
     {
-        for (var i = 0; i < points.Count; i++)
+        for (var i = 0; i < shape.Points.Count; i++)
         {
-            var a = points[i];
-            var b = !close && i == points.Count - 1 ? a : points[(i + 1) % points.Count];
-            Line(a, b, flat);
-            Highlight(ClimateGrid.Brush(Math.IEEERemainder(a.X, 360), a.Y, 0.7), flat);
+            var a = shape.Points[i];
+            if (shape.Dots) Rasterize(ClimateGrid.Brush(Math.IEEERemainder(a.X, 360), a.Y, 0.7), (start, count) =>
+            {
+                for (var p = start; p < start + count; p++) Mark(p, flat, shape.Color);
+            });
+            if (shape.Closed || i + 1 < shape.Points.Count) Line(a, shape.Points[(i + 1) % shape.Points.Count], flat, shape);
         }
     }
 
-    private void Line(Coordinate a, Coordinate b, bool flat)
+    private void Line(Coordinate a, Coordinate b, bool flat, MapShape shape)
     {
-        var dx = Math.IEEERemainder(b.X - a.X, 360);
+        var dx = shape.Straight ? b.X - a.X : Math.IEEERemainder(b.X - a.X, 360);
         var dy = b.Y - a.Y;
         var steps = 1 + (int)(Math.Max(Math.Abs(dx), Math.Abs(dy)) * Width / 360);
         for (var j = 0; j < steps; j++)
-            Mark(Pixel(a.X + dx * j / steps, a.Y + dy * j / steps), flat);
+        {
+            var at = Pixel(a.X + dx * j / steps, a.Y + dy * j / steps);
+            for (var y = Math.Max(0, at / Width - LineWidth); y <= Math.Min(Height - 1, at / Width + LineWidth); y++)
+            for (var x = -LineWidth; x <= LineWidth; x++)
+                Mark(y * Width + (at % Width + x + Width) % Width, flat, shape.Color);
+        }
     }
 
     public void Upload(CommandList commands)

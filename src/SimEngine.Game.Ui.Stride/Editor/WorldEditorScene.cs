@@ -56,11 +56,9 @@ internal sealed partial class WorldEditorScene : IDisposable
     private PaintTool _tool;
     private EnvironmentModel? _preview;
     private EnvironmentProfile? _compiled;
-    private bool RangeTool => _world.Planetary && _tool == PaintTool.Weather;
     private bool _unassigned;
     private int _elevation = 1000, _ground;
-    private enum SurfaceBrush { Elevation, Ground, Reset }
-    private SurfaceBrush _surfaceBrush;
+    private bool _resetGround;
     private bool _precipitationView;
     private Scenario Current => _world.Scenarios[_scenario];
     private EnvironmentProfile Profile => Current.Environment ?? throw new InvalidDataException("Create a grid first.");
@@ -151,8 +149,8 @@ internal sealed partial class WorldEditorScene : IDisposable
     private void SetWorld(bool rebuild = false)
     {
         CancelGesture();
-        _planetPanel = PlanetPanel.None;
-        if (rebuild) _ground = _range = 0;
+        if (!Tools().Contains(_tool)) _tool = PaintTool.World;
+        if (rebuild) _ground = _item = 0;
         if (rebuild) _index = null;
         else _index?.Refresh(_world, _edits.LastChange);
         _state = Math.Min(_state, _world.States.Length - 1);
@@ -163,12 +161,12 @@ internal sealed partial class WorldEditorScene : IDisposable
         if (rebuild || _requested?.Id != Current.Id || _requested.StartDate != Current.StartDate ||
             !ReferenceEquals(_requested.Environment, Current.Environment) ||
             _edits.LastChange is { RadiusChanged: true } or { Geometry.IsEmpty: false } ||
-            _world.Planetary && (_builtPlanet != _world.Planet ||
-                _edits.LastChange?.Authored.Contains(new(LayerKind.Land)) == true))
+            _world.Simulated && _edits.LastChange?.Authored.Contains(new(LayerKind.Land)) == true ||
+            _builtPlanet != _world.Planet && (_world.Planetary || _options != null && PreviewIsSimulated))
         {
             _preview = null;
             // Simulating takes long, and other land needs other starting weather.
-            if (Current.Environment == null || _world.Planetary) _options = null;
+            if (Current.Environment == null || PreviewIsSimulated) _options = null;
             ScheduleBuild(rebuild);
         }
         _dirty = _refresh = true;
@@ -200,6 +198,9 @@ internal sealed partial class WorldEditorScene : IDisposable
         _last = null;
         _selection = null;
         _drag = null;
+        _point = -1;
+        _movePoint = false;
+        _redrawn = null;
         _inspect.Text = "";
         _dirty = true;
     }
@@ -249,7 +250,7 @@ internal sealed partial class WorldEditorScene : IDisposable
                         _refresh = true;
                     }
                     _compiled = result.Profile;
-                    _dirty |= _preview != null || _world.Planetary;
+                    _dirty |= _preview != null || _world.Simulated;
                     var elapsed = Stopwatch.GetElapsedTime(_buildStart).TotalMilliseconds;
                     _progress.Text = $"{(_preview == null ? "Ready" : $"Preview {_preview.LastSettledDate:yyyy-MM-dd}")}" +
                         $" / cells: {result.RebuiltCells:N0} / tiles: {_buildTiles ?? 0} / {elapsed:N0} ms";
@@ -300,17 +301,19 @@ internal sealed partial class WorldEditorScene : IDisposable
         var upload = _dirty;
         if (_dirty)
         {
-            var display = _world.Planetary && _compiled != null ? Current with { Environment = _compiled } : Current;
+            var display = _world.Simulated && _compiled != null ? Current with { Environment = _compiled } : Current;
+            _atlas.LineWidth = LineWidth;
             _atlas.Redraw(_world, display, _tool, _state, _layer, _preview, _flat, _edits.LastChange,
-                _precipitationView);
+                _precipitationView, PlanetShapes());
             UpdateBorders(scene);
             _buildTiles ??= _atlas.RedrawnTiles;
-            _atlas.Outline(_vertices, _flat, !RangeTool);
-            if (RangeTool && _vertices.Count >= 2) _message.Text = "Apply to raise the mountains, Esc to cancel.";
+            if (Drawing) DrawVertices();
+            else _atlas.Outline(_vertices, _flat);
             _dirty = false;
         }
         if (_flat) NavigateMap();
         var hit = Pick(input.MousePosition);
+        MovePoint(hit);
         if (hit is { } location)
         {
             var (lon, lat) = location;
@@ -323,11 +326,11 @@ internal sealed partial class WorldEditorScene : IDisposable
             if (cell >= 0)
             {
                 var c = (_compiled ?? Profile).Cells[cell];
-                if (_world.Planet is { } planet)
+                if (_world.Planet is { } planet && (_world.Planetary || _tool == PaintTool.Planet))
                 {
                     var edit = planet.Cells.FirstOrDefault(o => o.CellId == c.CellId);
                     _inspect.Text += $"   #{c.CellId}   {c.Region}";
-                    if (c.Surface != ThermalSurface.Ocean) _inspect.Text += $"   {PlanetFiles.HeightOf(planet, c)} m   {edit?.Ground ?? "Soil"}";
+                    if (c.Surface != ThermalSurface.Ocean) _inspect.Text += $"   {PlanetFiles.HeightOf(planet, c, edit, Profile.GridColumns ?? 360)} m   {edit?.Ground ?? "Soil"}";
                     else if (edit != null) _inspect.Text += "   painted for land, not used at sea";
                 }
                 else if (_tool == PaintTool.Climate)
@@ -337,19 +340,21 @@ internal sealed partial class WorldEditorScene : IDisposable
                 {
                     var report = _preview.Inspect(c.CellId);
                     var day = report.Day;
-                    _inspect.Text += $"\n{(_world.Planetary ? "Simulated" : "Regional")} {report.Date:yyyy-MM-dd}   {day.TemperatureC10 / 10m:F1} C";
-                    _inspect.Text += _world.Planetary
+                    var wind = _preview.Wind(c.CellId);
+                    _inspect.Text += $"\n{(wind != null ? "Simulated" : "Regional")} {report.Date:yyyy-MM-dd}   {day.TemperatureC10 / 10m:F1} C";
+                    _inspect.Text += wind != null
                         ? $"   {(day.RainMm10 + day.SnowfallMm10) / 10m:F1} mm precip   soil {day.SoilMm10 / 10m:F1} mm"
                         : $"   {day.RainMm10 / 10m:F1} mm rain   {day.SnowfallMm10 / 10m:F1} mm snow   effects {report.Applied.ShiftMC / 1000m:F2} C";
-                    if (_preview.Wind(c.CellId) is { } wind)
-                        _inspect.Text += $"   snow on the ground {day.SnowpackMm10 / 10m:F1} mm   wind east/north {wind.East:F1}/{wind.North:F1} m/s";
+                    if (wind is { } air)
+                        _inspect.Text += $"   snow on the ground {day.SnowpackMm10 / 10m:F1} mm   wind east/north {air.East:F1}/{air.North:F1} m/s";
                 }
             }
             if (input.IsMouseButtonPressed(MouseButton.Left))
             {
-                if (_tool != PaintTool.Vertices && !_polygon) _pin = new(lon, lat);
+                if (_tool != PaintTool.Vertices && !_polygon && !Drawing) _pin = new(lon, lat);
                 foreach (var field in _fields) field.IsSelectionActive = false;
-                if (input.IsKeyDown(Keys.LeftShift))
+                if (Drawing) Perform(() => ClickShape(new(lon, lat), input.IsKeyDown(Keys.LeftShift)));
+                else if (input.IsKeyDown(Keys.LeftShift))
                 {
                     if (state >= 0) _state = state;
                     if (cell >= 0)
@@ -377,12 +382,12 @@ internal sealed partial class WorldEditorScene : IDisposable
                     });
                 }
                 else if (_tool is PaintTool.Land or PaintTool.Ocean or PaintTool.States ||
-                    (cell >= 0 && _tool is PaintTool.Climate or PaintTool.Weather or PaintTool.Effects))
+                    cell >= 0 && (_tool is PaintTool.Climate or PaintTool.Weather or PaintTool.Effects || PaintsCells))
                 {
                     Perform(() =>
                     {
                         CheckPaint();
-                        if (_polygon || RangeTool)
+                        if (_polygon)
                         {
                             _vertices.Add(new(lon, lat));
                             _dirty = true;
@@ -485,7 +490,7 @@ internal sealed partial class WorldEditorScene : IDisposable
         {
             var layer = _tool switch
             {
-                PaintTool.Climate => new EditLayer(LayerKind.Climate, Current.Id),
+                PaintTool.Climate or PaintTool.Planet => new EditLayer(LayerKind.Climate, Current.Id),
                 PaintTool.Weather => new EditLayer(LayerKind.Weather, Current.Id),
                 _ => new EditLayer(LayerKind.Effect, Current.Id, Profile.Layers.ElementAtOrDefault(_layer)?.Id
                     ?? throw new InvalidDataException("Add a layer first.")),
@@ -507,9 +512,8 @@ internal sealed partial class WorldEditorScene : IDisposable
         }
         Edit(_tool switch
         {
-            PaintTool.Climate when _world.Planetary => _world.PaintSurface(_cells,
-                _surfaceBrush == SurfaceBrush.Ground ? _world.Planet!.Grounds[_ground].Name : null,
-                _surfaceBrush == SurfaceBrush.Elevation ? _elevation : null),
+            PaintTool.Planet => _world.PaintSurface(_cells,
+                _part == GroundPart && !_resetGround ? GroundName() : null, _part == HeightPart && !_resetGround ? _elevation : null),
             PaintTool.Climate => _world.PaintClimate(_scenario, _cells, _normal),
             PaintTool.Weather => _world.PaintWeather(_scenario, _cells, (WindInput)_wind),
             PaintTool.Effects => _world.PaintEffect(_scenario, _cells, _layer, _mask, _erase),

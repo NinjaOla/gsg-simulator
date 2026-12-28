@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\SimEngine.Game\SimEngine.Game.csproj" />
+    <InternalsVisibleTo Include="SimEngine.Tests" />
   </ItemGroup>
 
   <PropertyGroup>

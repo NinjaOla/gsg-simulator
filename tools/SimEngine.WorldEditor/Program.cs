@@ -35,7 +35,10 @@ switch (args)
     case ["export", var file, var output, .. var root] when root.Length <= 1:
     {
         var project = WorldProject.Load(file);
-        Console.WriteLine(PackExporter.Export(project, output, root.FirstOrDefault(), StartingWeatherFile.Find(project, file)));
+        var start = StartingWeatherFile.Find(project, file);
+        Console.WriteLine(PackExporter.Export(project, output, root.FirstOrDefault(), start));
+        if (start == null && project.Simulated)
+            Console.WriteLine("With regional weather only. For simulated weather too, run start-weather first.");
         break;
     }
     default:

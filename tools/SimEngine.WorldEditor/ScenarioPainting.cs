@@ -45,25 +45,13 @@ public sealed partial record WorldProject
         return Checked(planet with { Cells = [.. edits.Values.OrderBy(o => o.CellId)] });
     }
 
-    public WorldProject DrawRange(IReadOnlyList<Coordinate> path, int crestM, int halfWidthKm)
+    public WorldProject DrawRange(IReadOnlyList<Coordinate> path, int crestM, double halfWidthKm)
     {
         ArgumentNullException.ThrowIfNull(path);
         var planet = EditablePlanet(LayerKind.Weather, "draw mountains");
         var number = 1;
         while (planet.Mountains.Any(m => m.Name == $"Range {number}")) number++;
         return Checked(planet with { Mountains = planet.Mountains.Add(new($"Range {number}", crestM, halfWidthKm, [.. path.Select(p => new MapPoint(p.X, p.Y))])) });
-    }
-
-    public WorldProject RenameRange(string from, string to)
-    {
-        var planet = EditablePlanet(LayerKind.Weather, "rename mountains");
-        return Checked(planet with { Mountains = [.. planet.Mountains.Select(m => m.Name == from ? m with { Name = to } : m)] });
-    }
-
-    public WorldProject RemoveRange(string name)
-    {
-        var planet = EditablePlanet(LayerKind.Weather, "remove mountains");
-        return Checked(planet with { Mountains = planet.Mountains.RemoveAll(m => m.Name == name) });
     }
 
     private PlanetSpec EditablePlanet(LayerKind kind, string reason)
@@ -91,7 +79,7 @@ public sealed partial record WorldProject
     {
         ArgumentNullException.ThrowIfNull(indices);
         var profile = EditableProfile(scenario, LayerKind.Climate);
-        if (Planetary) throw new InvalidDataException("Paint ground and heights on a planet. Its climate follows from them.");
+        if (Planetary) throw new InvalidDataException("This planet has no averages. Paint ground and heights with Planet.");
         var preset = profile.Normals[normal].Id;
         var region = profile.Cells.FirstOrDefault(sample => sample.Normal == preset)?.Region ?? preset;
         var cells = profile.Cells.ToBuilder();
@@ -111,7 +99,7 @@ public sealed partial record WorldProject
     {
         ArgumentNullException.ThrowIfNull(indices);
         var profile = EditableProfile(scenario, LayerKind.Weather);
-        if (Planetary) throw new InvalidDataException("Draw mountains on a planet. Its winds follow from them.");
+        if (Planetary) throw new InvalidDataException("This planet has no averages. Draw mountains with Planet: its winds follow from them.");
         var columns = profile.GridColumns!.Value;
         var cells = profile.Cells.ToBuilder();
         foreach (var i in indices)

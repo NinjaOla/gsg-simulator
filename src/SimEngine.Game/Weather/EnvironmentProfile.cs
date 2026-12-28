@@ -56,8 +56,9 @@ public abstract record EnvironmentLayer
     public ImmutableArray<uint>? CellIds { get; init; }
     public int WeightE6 { get; init; } = Climate.One;
     public bool Hidden { get; init; }
-    /// <summary>From <c>climate/regional/layers.json</c>. The simulated weather leaves it out.</summary>
-    internal bool RegionalOnly { get; init; }
+    /// <summary>For the regional weather, as all of <c>climate/regional/layers.json</c>. The simulated weather leaves it out.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool RegionalOnly { get; init; }
 
     internal bool Includes(ClimateCell cell) => BodyId == cell.BodyId && (Region == null || Region == cell.Region)
         && (CellIds is not { } mask || mask.BinarySearch(cell.CellId) >= 0);

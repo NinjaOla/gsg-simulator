@@ -52,10 +52,15 @@ public sealed class SimulatedWeatherFiles
     public SimOptions Options(int seed, DateTime start) => Settings.Options(Planet, seed, start, RadiusKm, YearDays);
 
     /// <summary>Tells one ground from another. The starting weather only fits the terrain it was made on.</summary>
-    public string TerrainFingerprint()
+    public string TerrainFingerprint() => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Terrain()));
+
+    /// <summary>Height, land and highest point of all squares, as <see cref="PlanetData"/> reads them.</summary>
+    public byte[] Terrain()
     {
         using var packed = new System.IO.Compression.GZipStream(File.OpenRead(_files[TerrainFile]), System.IO.Compression.CompressionMode.Decompress);
-        return Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(packed));
+        using var plain = new MemoryStream();
+        packed.CopyTo(plain);
+        return plain.ToArray();
     }
 
     private PlanetData ReadPlanet()

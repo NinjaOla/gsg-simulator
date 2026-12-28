@@ -4,13 +4,14 @@ namespace SimEngine.WorldEditor;
 
 public sealed record PreviewOptions(ulong Seed, int Days, bool Effects)
 {
-    /// <summary>Only for planets: the weather to begin with. <see cref="StartingWeatherFile.Find"/></summary>
+    /// <summary>Simulates the weather, from this file. <see cref="StartingWeatherFile.Find"/></summary>
     public string? StartingWeather { get; init; }
 
-    /// <summary>Only for planets: first makes new starting weather with this many years, and saves it as <see cref="SaveStartingWeather"/>.</summary>
+    /// <summary>First makes new starting weather with this many years, and saves it as <see cref="SaveStartingWeather"/>.</summary>
     public int StartingYears { get; init; }
     public string? SaveStartingWeather { get; init; }
     public bool UseGpu { get; init; }
+    internal bool Simulated => StartingWeather != null || StartingYears > 0;
 }
 public sealed record PreviewResult(long Revision, EnvironmentModel? Model, int RebuiltCells, EnvironmentProfile? Profile)
 {
@@ -80,7 +81,7 @@ public sealed class PreviewBuilder : IDisposable
         var profile = cache.Resolve(project, scenario, edit, token);
         _grid = new(revision, null, cache.RebuiltCells, profile);
         EnvironmentModel? model = null;
-        if (profile != null && options != null && project.Planetary)
+        if (profile != null && options != null && project.Simulated && (project.Planetary || options.Simulated))
             return Planet(cache.RebuiltCells, profile, request, options, token);
         if (profile != null && options != null)
         {
