@@ -68,6 +68,7 @@ GlobeLand? barriers = null;
 GlobeLines? rivers = null;
 GlobeLines? roads = null;
 GlobeLines? railways = null;
+GlobeLines? frontier = null;
 bool transportVisible = true;
 SettlementOverlay? settlements = null;
 var settlementMarkers = new Canvas();
@@ -97,6 +98,7 @@ finally
     rivers?.Dispose();
     roads?.Dispose();
     railways?.Dispose();
+    frontier?.Dispose();
     settlements?.Dispose();
     foreach (var globe in globes)
         globe.Texture.Dispose();
@@ -285,6 +287,8 @@ void Update(Scene _, GameTime gameTime)
             roads = null;
             railways?.Dispose();
             railways = null;
+            frontier?.Dispose();
+            frontier = null;
             transportVisible = true;
             settlements?.Dispose();
             settlements = null;
@@ -385,6 +389,7 @@ void Update(Scene _, GameTime gameTime)
         rivers?.Update(game.GraphicsContext.CommandList, orbit);
         roads?.Update(game.GraphicsContext.CommandList, orbit);
         railways?.Update(game.GraphicsContext.CommandList, orbit);
+        frontier?.Update(game.GraphicsContext.CommandList, orbit);
     }
 }
 
@@ -402,6 +407,8 @@ string MapSelection()
         return mapHelp;
 
     var place = pick.SelectedProvince?.Name ?? (pick.OnLand ? "Land" : "Water");
+    if (pick.SelectedProvince is { } province && connection.StartingOwners.TryGetValue(province.Id, out var owner))
+        place += $" ({owner})";
     if (connection.Ground?.IsBlocked(new(point.Longitude, point.Latitude)) == true)
         place += " (impassable)";
     if (pick.SelectedPlace is { } item && (item.Hub ? transportVisible : settlements?.Visible == true) && item.Name != place)
@@ -539,15 +546,37 @@ void UpdateSession(TextBlock text, SessionSetup options)
         activeCameraEntity?.Get<GlobePickScript>() is { Units: { } units } picker)
     {
         var selected = state.Units.FirstOrDefault(u => u.Id == units.Selected);
-        unitHelp = "\nClick land, P: deploy   N: cycle units   M: move to clicked land";
+        if (game.Input.IsKeyPressed(Keys.T))
+            units.DeployTypeIndex = (units.DeployTypeIndex + 1) % connection.UnitTypes.Count;
+        var deployType = connection.UnitTypes[units.DeployTypeIndex];
+        unitHelp = $"\nT: type   Click land, P: deploy {deployType}   N: cycle units   M: move/redirect   Shift+M: queue   X: stop";
         if (selected != null)
-            unitHelp += $"   Unit {selected.Id}: {(!selected.Moving ? "idle" : selected.OnRoad ? "road" : "walking")}";
-        if (picker.SelectedLocation is { } target)
+        {
+            unitHelp += $"\nUnit {selected.Id} ({selected.TypeId}) {selected.Strength}%: {(!selected.Moving ? "idle" : selected.OnRoad ? "road" : "off-road")}";
+            unitHelp += selected.Supplied ? "   supplied" : "   out of supply";
+            if (selected.Defending != null) unitHelp += $"   defending {selected.Defending}";
+            if (selected.FrontContacts.Length > 0) unitHelp += $"   front: {selected.FrontContacts.Length} opposing";
+            if (selected.Moving) unitHelp += $"   ETA {state.CurrentDate + selected.Remaining:yyyy-MM-dd HH:mm}";
+        }
+        if (picker.SelectedLink is { } link)
+        {
+            var closed = state.ClosedLinks.Contains(link.Id);
+            unitHelp += $"\n{link.Kind} {link.Id}   I: {(closed ? "reopen" : "disable")}";
+            if (game.Input.IsKeyPressed(Keys.I))
+                pending = session.SendCommandAsync(new SetLinkClosedIntent(link.Id, !closed), ct);
+        }
+        if (pending != null) return;
+        if (selected != null && game.Input.IsKeyPressed(Keys.X))
+            pending = session.SendCommandAsync(new StopUnitIntent(selected.Id), ct);
+        else if (picker.SelectedLocation is { } target)
         {
             if (game.Input.IsKeyPressed(Keys.P))
-                pending = session.SendCommandAsync(new DeployUnitIntent(target.Longitude, target.Latitude), ct);
+                pending = session.SendCommandAsync(new DeployUnitIntent(target.Longitude, target.Latitude, deployType), ct);
             else if (game.Input.IsKeyPressed(Keys.M) && selected != null)
-                pending = session.SendCommandAsync(new MoveUnitIntent(selected.Id, target.Longitude, target.Latitude), ct);
+            {
+                var append = game.Input.IsKeyDown(Keys.LeftShift) || game.Input.IsKeyDown(Keys.RightShift);
+                pending = session.SendCommandAsync(new MoveUnitIntent(selected.Id, target.Longitude, target.Latitude, append), ct);
+            }
         }
         if (pending != null) return;
     }
@@ -612,6 +641,8 @@ void StartGameScene(string geoJsonPath, Universe? universe)
         roads = GlobeLines.Roads(game, home, connection.Roads, surfaceRadius);
     if (connection.Railways.Count > 0)
         railways = GlobeLines.Railways(game, home, connection.Railways, surfaceRadius);
+    if (connection.GroundUnits)
+        frontier = GlobeLines.Frontier(game, home, provinceIndex, connection.StartingOwners, surfaceRadius);
     if (connection.Settlements.Count > 0 || connection.Hubs.Count > 0)
         settlements = new SettlementOverlay(connection.Settlements, connection.Hubs, settlementMarkers, status!.Font, surfaceRadius, home, game.GraphicsDevice);
     if (connection.PhysicalLandPath is { } landPath)
@@ -671,7 +702,8 @@ void StartGameScene(string geoJsonPath, Universe? universe)
         {
             Priority = orbit.Priority + 1,
             Settlements = settlements,
-            Units = connection.GroundUnits ? new UnitOverlay(connection.State!, connection.Session!.PlayerId, unitMarkers, status!.Font, surfaceRadius) : null,
+            Units = connection.GroundUnits ? new UnitOverlay(connection.State!, connection.Session!.PlayerId, unitMarkers,
+                status!.Font, surfaceRadius, connection.Links) : null,
             Camera = cameraComponent,
             ProvinceIndex = provinceIndex,
             PhysicalLand = land,

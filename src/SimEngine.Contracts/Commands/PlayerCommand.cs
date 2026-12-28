@@ -15,6 +15,8 @@ namespace SimEngine.Contracts;
 [JsonDerivedType(typeof(ChooseEventOptionIntent), "chooseEventOption")]
 [JsonDerivedType(typeof(DeployUnitIntent), "deployUnit")]
 [JsonDerivedType(typeof(MoveUnitIntent), "moveUnit")]
+[JsonDerivedType(typeof(StopUnitIntent), "stopUnit")]
+[JsonDerivedType(typeof(SetLinkClosedIntent), "setLinkClosed")]
 public abstract record PlayerCommand;
 
 /// <summary>Lobby only. Request exclusive control, or pass null to spectate.</summary>
@@ -23,8 +25,10 @@ public sealed record SelectEntityCommand(uint? EntityId) : PlayerCommand;
 /// <summary>Game-specific input. Only the server supplies the issuing entity.</summary>
 public abstract record EntityIntent : PlayerCommand;
 
-public sealed record DeployUnitIntent(double Longitude, double Latitude) : EntityIntent;
-public sealed record MoveUnitIntent(uint UnitId, double Longitude, double Latitude) : EntityIntent;
+public sealed record DeployUnitIntent(double Longitude, double Latitude, string TypeId = "infantry") : EntityIntent;
+public sealed record MoveUnitIntent(uint UnitId, double Longitude, double Latitude, bool Append = false) : EntityIntent;
+public sealed record StopUnitIntent(uint UnitId) : EntityIntent;
+public sealed record SetLinkClosedIntent(string LinkId, bool Closed) : EntityIntent;
 
 /// <summary>Choose a pending narrative option for the player's assigned country.</summary>
 public sealed record ChooseEventOptionIntent(long InstanceId, string OptionId) : EntityIntent;

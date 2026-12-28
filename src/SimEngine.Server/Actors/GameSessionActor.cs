@@ -292,8 +292,10 @@ public sealed class GameSessionActor : ReceiveActor
         IEntityCommand command = intent switch
         {
             ChooseEventOptionIntent choice => new ChooseEventOptionCommand(issuer, choice.InstanceId, choice.OptionId),
-            DeployUnitIntent deploy => new DeployUnitCommand(issuer, new(deploy.Longitude, deploy.Latitude)),
-            MoveUnitIntent move => new MoveUnitCommand(issuer, new EntityId(move.UnitId), new(move.Longitude, move.Latitude)),
+            DeployUnitIntent deploy => new DeployUnitCommand(issuer, new(deploy.Longitude, deploy.Latitude), deploy.TypeId),
+            MoveUnitIntent move => new MoveUnitCommand(issuer, new EntityId(move.UnitId), new(move.Longitude, move.Latitude), move.Append),
+            StopUnitIntent stop => new StopUnitCommand(issuer, new EntityId(stop.UnitId)),
+            SetLinkClosedIntent link => new SetLinkClosedCommand(issuer, link.LinkId, link.Closed),
             _ => _options.CreateEntityCommand?.Invoke(issuer, intent)
                 ?? throw new CommandRejectedException($"Unsupported intent '{intent.GetType().Name}'."),
         };
@@ -835,6 +837,7 @@ public sealed class GameSessionActor : ReceiveActor
             Weather = CollectWeather(),
             PendingDecisions = ProjectDecisions(narrative),
             Units = ProjectUnits(GetEngine().State),
+            ClosedLinks = [.. GetEngine().State.GetOrCreateExtension<GroundNavigation>().Closed],
             CountryDeltas = CollectTreasuryDeltas(),
         };
         _pendingStreamEvents.Clear();
@@ -1044,6 +1047,7 @@ public sealed class GameSessionActor : ReceiveActor
             SimulatedWeather = _live != null,
             PendingDecisions = ProjectDecisions(narrative),
             Units = ProjectUnits(engine.State),
+            ClosedLinks = [.. engine.State.GetOrCreateExtension<GroundNavigation>().Closed],
             Sequence = _sequence,
             Stage = _stage,
             Speed = _speed,
@@ -1090,8 +1094,19 @@ public sealed class GameSessionActor : ReceiveActor
         {
             var unit = entry.Component;
             var position = unit.Position;
+            var control = state.GetOrCreateExtension<GroundControl>();
             return new GroundUnitState(entry.Id.Value, unit.Owner.Value, position.Longitude, position.Latitude,
-                unit.Moving, unit.Moving && unit.Route[unit.Index].OnRoad);
+                unit.Moving, unit.Moving && unit.Route[unit.Index].OnRoad)
+            {
+                TypeId = unit.TypeId,
+                Supplied = state.GetOrCreateExtension<GroundSupply>().IsSupplied(entry.Id),
+                Defending = control.Defending.GetValueOrDefault(entry.Id),
+                Strength = state.GetOrCreateExtension<GroundCombat>().Strength(entry.Id),
+                FrontContacts = [.. control.Fronts.Where(f => f.Left == entry.Id || f.Right == entry.Id)
+                    .Select(f => (f.Left == entry.Id ? f.Right : f.Left).Value)],
+                Route = [.. unit.Route.Skip(unit.Index).Select(leg => new RoutePoint(leg.End.Longitude, leg.End.Latitude))],
+                Remaining = unit.Remaining,
+            };
         })];
 
     private static PendingDecision[] ProjectDecisions(NarrativeState narrative) =>

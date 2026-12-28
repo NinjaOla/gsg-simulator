@@ -1,6 +1,17 @@
 namespace SimEngine.Contracts;
 
-public sealed record GroundUnitState(uint Id, uint Owner, double Longitude, double Latitude, bool Moving, bool OnRoad);
+public readonly record struct RoutePoint(double Longitude, double Latitude);
+
+public sealed record GroundUnitState(uint Id, uint Owner, double Longitude, double Latitude, bool Moving, bool OnRoad)
+{
+    public string TypeId { get; init; } = "infantry";
+    public bool Supplied { get; init; }
+    public string? Defending { get; init; }
+    public int Strength { get; init; } = 100;
+    public uint[] FrontContacts { get; init; } = [];
+    public RoutePoint[] Route { get; init; } = [];
+    public TimeSpan Remaining { get; init; }
+}
 
 /// <summary>
 /// A full baseline of a session's synced read model, fetched once when a client
@@ -71,6 +82,7 @@ public sealed record SessionSnapshot
 
     public PendingDecision[] PendingDecisions { get; init; } = [];
     public GroundUnitState[] Units { get; init; } = [];
+    public string[] ClosedLinks { get; init; } = [];
     public WeatherSummary? Weather { get; init; }
 
     /// <summary>The game runs the weather simulation, so weather maps can be requested.</summary>

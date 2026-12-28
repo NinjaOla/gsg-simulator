@@ -17,6 +17,31 @@ internal sealed class GlobeLines : IDisposable
     private readonly ModelComponent _surface;
     public bool Visible { get; set; } = true;
 
+    public static GlobeLines Frontier(global::Stride.Engine.Game game, Entity globe, GeoJsonProvinceIndex provinces,
+        IReadOnlyDictionary<uint, string> owners, float radius)
+    {
+        var frontier = new GlobeLines(game, globe, [], radius);
+        var edges = new Dictionary<(Vector2, Vector2), string>();
+        var shared = new List<(Vector3, Vector3)>();
+        foreach (var (id, polygon) in provinces.Polygons)
+        {
+            if (!uint.TryParse(id, out var province) || !owners.TryGetValue(province, out var owner)) continue;
+            var a = polygon.Exterior[^1];
+            foreach (var b in polygon.Exterior)
+            {
+                if (a == b) continue;
+                var key = a.X < b.X || a.X == b.X && a.Y < b.Y ? (a, b) : (b, a);
+                if (!edges.TryAdd(key, owner) && edges[key] != owner)
+                    shared.Add((GeoProjection.ToUnitSphere(a.X, a.Y), GeoProjection.ToUnitSphere(b.X, b.Y)));
+                a = b;
+            }
+        }
+        if (shared.Count > 0)
+            frontier._layers.Add(new Layer(game, globe, radius + 0.0014f, shared,
+                new Style("Frontier", new Color(209, 59, 64), 0, 3, 3)));
+        return frontier;
+    }
+
     public static GlobeLines Rivers(global::Stride.Engine.Game game, Entity globe, IReadOnlyList<GeoJsonFeature> features, float radius)
     {
         var style = new Style("Rivers", new Color(18, 94, 190), 0.0004f, 3, 4);

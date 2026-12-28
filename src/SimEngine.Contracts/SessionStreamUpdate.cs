@@ -41,6 +41,7 @@ public sealed record SessionStreamUpdate
     /// <summary>All currently pending decisions, including those for other countries.</summary>
     public PendingDecision[] PendingDecisions { get; init; } = [];
     public GroundUnitState[] Units { get; init; } = [];
+    public string[] ClosedLinks { get; init; } = [];
 
     /// <summary>Countries whose treasury changed during the step (absolute balances).</summary>
     public CountryTreasuryDelta[] CountryDeltas { get; init; } = [];

@@ -1,4 +1,5 @@
 using SimEngine.Telemetry;
+using SimEngine.State.Movement;
 using Stride.CommunityToolkit.Engine;
 using Stride.Core.Mathematics;
 using Stride.Engine;
@@ -16,6 +17,7 @@ internal sealed class GlobePickScript : SyncScript
     public required GlobeOrbitCameraController Orbit { get; init; }
     public SettlementOverlay? Settlements { get; init; }
     public UnitOverlay? Units { get; init; }
+    public TransportLink? SelectedLink { get; private set; }
     public SettlementOverlay.Place? SelectedPlace { get; private set; }
     /// <summary>A click on one of these is not a click on the globe behind it.</summary>
     public IReadOnlyList<UIElement> Panels { get; set; } = [];
@@ -32,6 +34,7 @@ internal sealed class GlobePickScript : SyncScript
         var hovered = Settlements?.Update(Orbit, Input, overPanel || pickedUnit);
         if (pickedUnit)
         {
+            SelectedLink = null;
             SelectedLocation = null;
             SelectedPlace = null;
             SelectedProvince = null;
@@ -81,6 +84,7 @@ internal sealed class GlobePickScript : SyncScript
         }
         var result = ProvinceIndex.Lookup(lon, lat);
         SelectedLocation = (lon, lat);
+        SelectedLink = Units?.NearestLink(lon, lat);
         SelectedProvince = result.IsInside && uint.TryParse(result.Id, out var id) ? (id, result.Name) : null;
         OnLand = result.IsInside || PhysicalLand?.Lookup(lon, lat).IsInside == true;
 

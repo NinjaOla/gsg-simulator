@@ -11,6 +11,7 @@ using SimEngine.Networking.InProc;
 using SimEngine.Networking.Tcp;
 using SimEngine.Server;
 using SimEngine.Server.Gateway;
+using SimEngine.State.Movement;
 
 namespace SimEngine.Game.Ui.Stride;
 
@@ -37,6 +38,9 @@ internal sealed class StrideSession(ILoggerFactory? loggerFactory) : IAsyncDispo
     public string? PhysicalLandPath { get; private set; }
     public SimEngine.State.Movement.GroundMap? Ground { get; private set; }
     public bool GroundUnits { get; private set; }
+    public IReadOnlyDictionary<uint, string> StartingOwners { get; private set; } = new Dictionary<uint, string>();
+    public IReadOnlyDictionary<string, TransportLink> Links { get; private set; } = new Dictionary<string, TransportLink>();
+    public IReadOnlyList<string> UnitTypes { get; private set; } = [];
     public IReadOnlyList<GeoJsonFeature> Rivers { get; private set; } = [];
     public IReadOnlyList<RoadSegment> Roads { get; private set; } = [];
     public IReadOnlyList<Settlement> Settlements { get; private set; } = [];
@@ -137,6 +141,8 @@ internal sealed class StrideSession(ILoggerFactory? loggerFactory) : IAsyncDispo
             var hubs = asset.ReadHubs();
             var railways = asset.Railways.ReadFeatures();
             var ground = asset.LoadGround();
+            if (asset.GroundUnits)
+                Links = WorldAssetInfo.ReadTransportLinks(roads, railways, hubs).Where(l => l.CanDisable).ToDictionary(l => l.Id);
             listing ??= await client.CreateGameAsync(new CreateGameRequest
             {
                 Name = $"{setup.PlayerName}'s game",
@@ -153,6 +159,9 @@ internal sealed class StrideSession(ILoggerFactory? loggerFactory) : IAsyncDispo
             PhysicalLandPath = asset.PhysicalLandPath;
             Ground = ground;
             GroundUnits = asset.GroundUnits;
+            if (GroundUnits) StartingOwners = asset.Countries.SelectMany(c => c.OwnedProvinceIds.Select(p => (p.Value, c.Tag)))
+                .ToDictionary(p => p.Value, p => p.Tag);
+            UnitTypes = [.. asset.UnitTypes.Keys.OrderBy(id => id != "infantry")];
             Rivers = rivers;
             Roads = roads;
             Settlements = settlements;
