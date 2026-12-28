@@ -10,6 +10,33 @@ namespace SimEngine.Tests.Game;
 public sealed class GroundControlTests
 {
     [Fact]
+    public void IndexedContactsMatchOrderedPairsAcrossHighLatitudeAndMixedOwners()
+    {
+        var map = new GroundMap("""{"type":"Polygon","coordinates":[[[-5,78],[5,78],[5,82],[-5,82],[-5,78]]]}""", []);
+        var state = new SimulationState();
+        var owners = new[] { state.Entities.Create(), state.Entities.Create(), state.Entities.Create() };
+        for (var i = 0; i < 36; i++)
+        {
+            var position = new GroundPoint((i * 17 % 36 - 18) * 0.2, 80 + i % 4 * 0.06);
+            state.Entities.Attach(state.Entities.Create(), new GroundUnit(owners[i % 3], position, []));
+        }
+
+        var control = state.GetOrCreateExtension<GroundControl>();
+        control.Map = map;
+        control.KmPerDegree = 6371 * Math.PI / 180;
+        var units = state.Entities.Query<GroundUnit>().ToArray();
+        var expected = new List<(EntityId, EntityId)>();
+        foreach (var (id, unit) in units)
+            foreach (var (otherId, other) in units)
+                if (otherId.Value < id.Value && other.Owner != unit.Owner && control.InReach(unit.Position, other.Position, 20))
+                    expected.Add((otherId, id));
+
+        ContactDetection.FindFronts(control, units);
+        Assert.NotEmpty(expected);
+        Assert.Equal(expected, control.Fronts);
+    }
+
+    [Fact]
     public void PilotHubsSupportDefendersAndHaveAProvince()
     {
         var world = WorldCatalog.Find("norway")!;

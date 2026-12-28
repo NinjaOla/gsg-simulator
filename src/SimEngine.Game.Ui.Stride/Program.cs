@@ -549,7 +549,8 @@ void UpdateSession(TextBlock text, SessionSetup options)
         if (game.Input.IsKeyPressed(Keys.T))
             units.DeployTypeIndex = (units.DeployTypeIndex + 1) % connection.UnitTypes.Count;
         var deployType = connection.UnitTypes[units.DeployTypeIndex];
-        unitHelp = $"\nT: type   Click land, P: deploy {deployType}   N: cycle units   M: move/redirect   Shift+M: queue   X: stop";
+        unitHelp = $"\nT: type   Click land, P: deploy {deployType}   Left-click unit: select   N: cycle units" +
+            "\nRight-click: move/redirect   Shift+right-click: queue waypoint   X: stop";
         if (selected != null)
         {
             unitHelp += $"\nUnit {selected.Id} ({selected.TypeId}) {selected.Strength}%: {(!selected.Moving ? "idle" : selected.OnRoad ? "road" : "off-road")}";
@@ -566,7 +567,9 @@ void UpdateSession(TextBlock text, SessionSetup options)
                 pending = session.SendCommandAsync(new SetLinkClosedIntent(link.Id, !closed), ct);
         }
         if (pending != null) return;
-        if (selected != null && game.Input.IsKeyPressed(Keys.X))
+        if (picker.TakeMove() is { } move)
+            pending = session.SendCommandAsync(move, ct);
+        else if (selected != null && game.Input.IsKeyPressed(Keys.X))
             pending = session.SendCommandAsync(new StopUnitIntent(selected.Id), ct);
         else if (picker.SelectedLocation is { } target)
         {

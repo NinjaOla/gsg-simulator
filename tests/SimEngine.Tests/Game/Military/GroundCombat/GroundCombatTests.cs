@@ -12,6 +12,34 @@ namespace SimEngine.Tests.Game;
 public sealed class GroundCombatTests
 {
     [Fact]
+    public void EachUnitFiresOnceAtFirstContactWithCurrentSupply()
+    {
+        var state = new SimulationState();
+        var first = Deploy(state, 1);
+        var second = Deploy(state, 1.1);
+        var third = Deploy(state, 1.05);
+        ref var isolated = ref state.Entities.GetRef<GroundUnit>(second);
+        isolated = isolated with { TypeId = "heavy" };
+        var map = new GroundMap("""{"type":"Polygon","coordinates":[[[0,0],[3,0],[3,3],[0,3],[0,0]]]}""", []);
+        var types = new Dictionary<string, GroundUnitType>
+        {
+            ["infantry"] = new(1, 1, 6, 6, 0),
+            ["heavy"] = new(1, 1, 6, 6, 1),
+        };
+        var engine = new SimulationEngine(new SimulationEngineOptions
+        {
+            InitialState = state, StartDate = DateTimeOffset.UnixEpoch, Seed = 1, DefaultTickDelta = TimeSpan.FromHours(1),
+        }, [new GroundCombatSystem(types), new GroundControlSystem(map, 6371, [], []),
+            new GroundSupplySystem(new GroundRouter(map, [], 6371), 6371, types)]);
+
+        engine.Step();
+        var battle = state.GetOrCreateExtension<GroundCombat>();
+        Assert.Equal(91, battle.Strength(first));
+        Assert.Equal(94, battle.Strength(second));
+        Assert.Equal(100, battle.Strength(third));
+    }
+
+    [Fact]
     public void DefendersTakeLessDamageAndFightResumesAfterLoad()
     {
         var state = new SimulationState();
@@ -38,9 +66,11 @@ public sealed class GroundCombatTests
         stream.Position = 0;
         var resumed = SimulationEngine.Load(stream, systems, components, sections);
         Assert.Equal(battle.Strength(attacker), resumed.State.GetOrCreateExtension<GroundCombat>().Strength(attacker));
-        for (var i = 0; i < 30; i++) resumed.Step();
+        for (var i = 0; i < 30 && resumed.State.Entities.Has<GroundUnit>(attacker); i++) resumed.Step();
         Assert.Equal(defender, Assert.Single(resumed.State.Entities.Query<GroundUnit>()).Id);
         Assert.Empty(resumed.State.GetOrCreateExtension<GroundControl>().Fronts);
+        Assert.False(resumed.State.GetOrCreateExtension<GroundSupply>().IsSupplied(attacker));
+        Assert.True(state.GetOrCreateExtension<GroundSupply>().IsSupplied(attacker));
     }
 
     private static EntityId Deploy(SimulationState state, double longitude)

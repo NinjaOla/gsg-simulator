@@ -70,6 +70,10 @@ Engine/
  SimulationEngineTickTests.cs
 Events/DeferredEventBusTests.cs
 Game/
+ Military/
+  GroundCombat/GroundCombatTests.cs
+  GroundControl/GroundControlTests.cs
+  Supply/GroundSupplyTests.cs
  ClimateZoneTests.cs
  ContentHasherTests.cs
  ContentPackTests.cs
@@ -111,6 +115,7 @@ State/
  AdjacencyGraphTests.cs
  AStarPathfinderTests.cs
  EntityStoreTests.cs
+ GroundMapTests.cs
  HaversineHeuristicTests.cs
  MovementTests.cs
  RelationshipGraphTests.cs

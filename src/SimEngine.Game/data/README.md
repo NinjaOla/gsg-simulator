@@ -614,9 +614,11 @@ The home body's `groundUnits: true` enables point-based ground orders alongside
 province movement. Choose Norway or Finnmark (`XFM`, county 56) in the lobby
 with Left/Right and Enter, then start with
 **S**. Press **T** to cycle deployment types (default: infantry), then
-click owned dry land and press **P** to deploy. Click a unit or press
-**N** to cycle your units. Click a destination and press **M** to move or
-redirect, **Shift+M** to append a waypoint, or **X** to stop. On a mapped
+click owned dry land and press **P** to deploy. Left-click one of your units
+to select it or press **N** to cycle your units. **Right-click** to move or
+redirect, **Shift+right-click** to append each waypoint, or **X** to stop.
+Right-drag orbits the globe without issuing orders. You can also left-click
+a destination and press **M** to move or **Shift+M** to append. On a mapped
 crossing over impassable terrain the unit continues to the next safe road
 point before stopping or redirecting. The yellow border marks the selection;
 breadcrumbs and ETA show its committed route. Spectators see units but

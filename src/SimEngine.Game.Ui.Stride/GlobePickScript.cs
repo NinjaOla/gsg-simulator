@@ -1,3 +1,4 @@
+using SimEngine.Contracts;
 using SimEngine.Telemetry;
 using SimEngine.State.Movement;
 using Stride.CommunityToolkit.Engine;
@@ -17,6 +18,35 @@ internal sealed class GlobePickScript : SyncScript
     public required GlobeOrbitCameraController Orbit { get; init; }
     public SettlementOverlay? Settlements { get; init; }
     public UnitOverlay? Units { get; init; }
+    private (uint Unit, Vector2 Start, bool Append)? _rightPress;
+    private readonly Queue<MoveUnitIntent> _moves = new();
+
+    public MoveUnitIntent? TakeMove() => _moves.TryDequeue(out var move) ? move : null;
+
+    private (uint Unit, bool Append)? ReadMoveClick(bool blocked)
+    {
+        if (blocked || Orbit.InOverview || !Orbit.Target.IsHome || Units?.Selected is not { } unit)
+        {
+            _rightPress = null;
+            return null;
+        }
+
+        if (Input.IsMouseButtonPressed(MouseButton.Right))
+            _rightPress = (unit, Input.MousePosition, Input.IsKeyDown(Keys.LeftShift) || Input.IsKeyDown(Keys.RightShift));
+        if (_rightPress is not { } press) return null;
+
+        // Once a drag starts, returning to the press point must not issue an order.
+        var bounds = Game.Window.ClientBounds;
+        var offset = (Input.MousePosition - press.Start) * new Vector2(bounds.Width, bounds.Height);
+        if (press.Unit != unit || offset.LengthSquared() > 4 * 4)
+        {
+            _rightPress = null;
+            return null;
+        }
+        if (!Input.IsMouseButtonReleased(MouseButton.Right)) return null;
+        _rightPress = null;
+        return (unit, press.Append);
+    }
     public TransportLink? SelectedLink { get; private set; }
     public SettlementOverlay.Place? SelectedPlace { get; private set; }
     /// <summary>A click on one of these is not a click on the globe behind it.</summary>
@@ -32,6 +62,7 @@ internal sealed class GlobePickScript : SyncScript
         var overPanel = OverPanel;
         var pickedUnit = Units?.Update(Orbit, Input, overPanel) == true;
         var hovered = Settlements?.Update(Orbit, Input, overPanel || pickedUnit);
+        var move = ReadMoveClick(overPanel || pickedUnit);
         if (pickedUnit)
         {
             SelectedLink = null;
@@ -40,7 +71,7 @@ internal sealed class GlobePickScript : SyncScript
             SelectedProvince = null;
             return;
         }
-        if (!Input.IsMouseButtonPressed(MouseButton.Left) || overPanel)
+        if (overPanel || (move == null && !Input.IsMouseButtonPressed(MouseButton.Left)))
         {
             return;
         }
@@ -76,6 +107,11 @@ internal sealed class GlobePickScript : SyncScript
         var (lon, lat) = GeoProjection.ToLonLat(hitPoint - target.Center);
         if (hovered is { Area: false })
             (lon, lat) = ((float)hovered.Longitude, (float)hovered.Latitude);
+        if (move is { } order)
+        {
+            _moves.Enqueue(new MoveUnitIntent(order.Unit, lon, lat, order.Append));
+            return;
+        }
         SelectedPlace = hovered;
         if (target.Body is { IsHome: false } body)
         {

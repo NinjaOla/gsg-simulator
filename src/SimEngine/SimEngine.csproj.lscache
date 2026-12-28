@@ -91,10 +91,16 @@ State/
   IWorldLoader.cs
   WorldLoaders.cs
  Movement/
+  GroundMap.cs
+  GroundRouter.cs
+  GroundTravelCost.cs
+  GroundUnit.cs
+  GroundUnitSystem.cs
   MovementComponent.cs
   MovementComponentCodec.cs
   MovementNetwork.cs
   MovementSystem.cs
+  TransportNetwork.cs
  Pathfinding/
   AStarPathfinder.cs
   FixedPointGeo.cs

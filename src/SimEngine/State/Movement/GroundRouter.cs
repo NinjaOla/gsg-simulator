@@ -15,8 +15,7 @@ public sealed class GroundRouter
     private readonly Dictionary<string, GroundSpeed> _speeds;
     public GroundMap Map => _map;
     public IReadOnlyDictionary<string, TransportLink> Links { get; }
-    private readonly int _radiusKm;
-    private const int WalkingKph = 3;
+    private readonly GroundTravelCost _travel;
 
     public GroundRouter(GroundMap map, IEnumerable<GroundRoad> roads, int radiusKm,
         IReadOnlyDictionary<string, GroundSpeed>? speeds = null, IEnumerable<TransportLink>? links = null)
@@ -27,7 +26,7 @@ public sealed class GroundRouter
             throw new ArgumentException("Ground speed factors must be positive.", nameof(speeds));
         _map = map;
         Links = (links ?? []).ToDictionary(l => l.Id, StringComparer.Ordinal);
-        _radiusKm = radiusKm;
+        _travel = new(radiusKm);
         var junctions = new Dictionary<GroundPoint, int>();
         foreach (var road in roads)
         {
@@ -49,7 +48,7 @@ public sealed class GroundRouter
                 }
                 if (previous >= 0 && previous != node)
                 {
-                    var time = Duration(_points[previous], point, road.SpeedKph);
+                    var time = _travel.Duration(_points[previous], point, road.SpeedKph);
                     _edges[previous].Add(new(node, time, road.LinkId));
                     _edges[node].Add(new(previous, time, road.LinkId));
                 }
@@ -66,8 +65,8 @@ public sealed class GroundRouter
         if (!_speeds.TryGetValue(typeId, out var speed)) return null;
         if (!_map.CanStand(start) || !_map.CanStand(goal)) return null;
         if (start == goal) return [];
-        var offRoadKph = WalkingKph * speed.OffRoad;
-        var best = _map.CanWalk(start, goal) ? Duration(start, goal, offRoadKph) : long.MaxValue;
+        var offRoadKph = GroundTravelCost.WalkingSpeed(speed);
+        var best = _map.CanWalk(start, goal) ? _travel.Duration(start, goal, offRoadKph) : long.MaxValue;
         var finish = -1;
         var costs = new long[_points.Count];
         Array.Fill(costs, long.MaxValue);
@@ -92,7 +91,7 @@ public sealed class GroundRouter
             foreach (var edge in _edges[node])
             {
                 if (edge.LinkId != null && closed?.Contains(edge.LinkId) == true) continue;
-                var ticks = edge.Ticks == 0 ? 0 : Math.Max(1L, (long)(edge.Ticks / speed.Road));
+                var ticks = GroundTravelCost.RoadTicks(edge.Ticks, speed);
                 var cost = priority.Cost + ticks;
                 if (cost >= costs[edge.To] || cost >= best) continue;
                 costs[edge.To] = cost;
@@ -117,16 +116,6 @@ public sealed class GroundRouter
     }
 
     private IEnumerable<Edge> Access(GroundPoint point, decimal offRoadKph) =>
-        _points.Select((p, i) => new Edge(i, Duration(point, p, offRoadKph)))
+        _points.Select((p, i) => new Edge(i, _travel.Duration(point, p, offRoadKph)))
             .OrderBy(e => e.Ticks).Take(128).Where(e => _map.CanWalk(point, _points[e.To])).Take(16);
-
-    private long Duration(GroundPoint a, GroundPoint b, decimal kph)
-    {
-        if (a == b) return 0;
-        const double radians = Math.PI / 180;
-        var x = (a.Longitude - b.Longitude) * Math.Cos((a.Latitude + b.Latitude) * radians / 2);
-        var y = a.Latitude - b.Latitude;
-        var metres = Math.Max(1L, (long)Math.Round(Math.Sqrt(x * x + y * y) * radians * _radiusKm * 1000));
-        return Math.Max(1L, (long)(metres * (decimal)TimeSpan.TicksPerHour / (1000 * kph)));
-    }
 }
