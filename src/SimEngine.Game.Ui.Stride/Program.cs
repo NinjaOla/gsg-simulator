@@ -64,6 +64,8 @@ SimulatedWeatherOverlay? simulatedWeather = null;
 ClimateOverlay? climate = null;
 Entity? borderEntity = null;
 GlobeLand? physicalLand = null;
+GlobeLines? rivers = null;
+GlobeLines? roads = null;
 StackPanel? overlay = null;
 var globeLabels = new Canvas();
 var stationMarkers = new Canvas();
@@ -85,6 +87,8 @@ finally
     simulatedWeather?.Dispose();
     climate?.Dispose();
     physicalLand?.Dispose();
+    rivers?.Dispose();
+    roads?.Dispose();
     foreach (var globe in globes)
         globe.Texture.Dispose();
     starfield?.Dispose();
@@ -262,6 +266,10 @@ void Update(Scene _, GameTime gameTime)
             climate = null;
             physicalLand?.Dispose();
             physicalLand = null;
+            rivers?.Dispose();
+            rivers = null;
+            roads?.Dispose();
+            roads = null;
             if (weather is not null)
             {
                 gameHud.Children.Remove(weather.Panel);
@@ -306,6 +314,8 @@ void Update(Scene _, GameTime gameTime)
 
     if (orbit is not null && game.Input.IsKeyPressed(Keys.U))
         showUiText = !showUiText;
+    if (roads != null && game.Input.IsKeyPressed(Keys.J))
+        roads.Visible = !roads.Visible;
     globeLabels.Visibility = showUiText ? Visibility.Visible : Visibility.Collapsed;
     overlay!.Visibility = Visibility.Visible;
 
@@ -316,7 +326,7 @@ void Update(Scene _, GameTime gameTime)
     else if (orbit is not null)
     {
         overlay.Visibility = showUiText ? Visibility.Visible : Visibility.Collapsed;
-        status!.Text = $"Map preview   Esc: main menu\n{CameraHelp}{orbit.TargetHelp}";
+        status!.Text = $"Map preview   Esc: main menu\n{CameraHelp}{orbit.TargetHelp}{MapSelection()}";
     }
 
     if (orbit is not null && connection.State is { } clock)
@@ -341,11 +351,29 @@ void Update(Scene _, GameTime gameTime)
             (float)gameTime.Elapsed.TotalSeconds);
     }
     physicalLand?.Update();
+    if (orbit != null)
+    {
+        rivers?.Update(game.GraphicsContext.CommandList, orbit);
+        roads?.Update(game.GraphicsContext.CommandList, orbit);
+    }
 }
 
 static bool IsSessionError(Exception ex) => ex is IOException or SocketException or TimeoutException or InvalidDataException
     or UnauthorizedAccessException or InvalidOperationException or ArgumentException or ContentMismatchException
     or CommandRejectedException or RemoteRequestException;
+
+string MapSelection()
+{
+    var roadHelp = roads == null ? "" : roads.Visible ? "   J: hide roads" : "   J: show roads";
+    if (physicalLand == null || orbit is not { InOverview: false, Target.IsHome: true } ||
+        activeCameraEntity?.Get<GlobePickScript>() is not { SelectedLocation: { } point } pick)
+        return roadHelp;
+
+    var place = pick.SelectedProvince?.Name ?? (pick.OnLand ? "Land" : "Water");
+    var scale = orbit.Target.Body is { } body
+        ? $"   ~{orbit.UnitsPerPixel * body.RadiusKm * 1000 / orbit.Target.Radius:F0} m/pixel at centre" : "";
+    return $"{roadHelp}\n{place}   Lat {point.Latitude:F4}   Lon {point.Longitude:F4}{scale}";
+}
 
 void UpdateSession(TextBlock text, SessionSetup options)
 {
@@ -471,7 +499,7 @@ void UpdateSession(TextBlock text, SessionSetup options)
     var canSave = connection.ClimateMap?.HasNormals == false && state.HostPlayerId == session.PlayerId;
     var saveHelp = canSave ? "   F5: save" : "";
     text.Text = $"{role}   Tick {state.TickNumber}   {state.Stage}   Speed {state.Speed}\n" +
-        $"Space: pause/resume   Up/Down: speed{saveHelp}   Esc: main menu\n{CameraHelp}{orbit?.TargetHelp}{readings}{news}{notice}";
+        $"Space: pause/resume   Up/Down: speed{saveHelp}   Esc: main menu\n{CameraHelp}{orbit?.TargetHelp}{MapSelection()}{readings}{news}{notice}";
     if (canSave && game.Input.IsKeyPressed(Keys.F5))
     {
         savedName = null;
@@ -524,6 +552,11 @@ void StartGameScene(string geoJsonPath, Universe? universe)
     var home = AddGlobe(new GlobeTarget(Vector3.Zero, GlobeRadius, universe?.Home),
         GlobeSurface.CreateTexture(game.GraphicsDevice, land ?? provinceIndex, out var backdrop, oceanOnly: land != null));
     const float landRadius = GlobeRadius + 0.002f;
+    var surfaceRadius = land != null ? landRadius : GlobeRadius;
+    if (connection.Rivers.Count > 0)
+        rivers = new GlobeLines(game, home, connection.Rivers, surfaceRadius, roads: false);
+    if (connection.Roads.Count > 0)
+        roads = new GlobeLines(game, home, connection.Roads, surfaceRadius, roads: true);
     if (connection.PhysicalLandPath is { } landPath)
         physicalLand = new GlobeLand(game.GraphicsDevice, home, landPath, landRadius);
     home.Add(new BackgroundComponent { Texture = starfield, Is2D = false, Intensity = 1f });
@@ -580,6 +613,7 @@ void StartGameScene(string geoJsonPath, Universe? universe)
             Camera = cameraComponent,
             ProvinceIndex = provinceIndex,
             PhysicalLand = land,
+            LandRadius = land != null ? landRadius : null,
             Orbit = orbit,
         };
         activeCameraEntity.Add(picker);

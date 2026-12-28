@@ -20,6 +20,7 @@ internal sealed class GlobeOrbitCameraController : SyncScript
     private int targetIndex;
     public GlobeTarget Target => Targets[targetIndex];
     public float Zoom => Math.Max(zoom, 0.5f);
+    public float UnitsPerPixel { get; private set; }
     public bool InOverview => Targets.Count > 1 && zoom < 0.5f;
     public string TargetHelp => Targets.Count == 1 ? "" :
         $"\nTarget: {(InOverview ? "Solar system" : Target.Body!.Name)}   0: Overview   {string.Join("   ", Targets.Take(9).Select((t, i) => $"{i + 1}: {t.Body!.Name}"))}   Tab: cycle";
@@ -75,7 +76,7 @@ internal sealed class GlobeOrbitCameraController : SyncScript
         var fitDistance = radius / MathF.Sin(halfAngle);
         var keys = (Input.IsKeyDown(Keys.PageUp) ? 1 : 0) - (Input.IsKeyDown(Keys.PageDown) ? 1 : 0);
         var steps = Input.MouseWheelDelta + keys * 8f * (float)Game.UpdateTime.Elapsed.TotalSeconds;
-        zoom = Math.Clamp(zoom * MathF.Pow(1.2f, steps), Targets.Count > 1 ? OverviewZoom : 0.5f, 48f);
+        zoom = Math.Clamp(zoom * MathF.Pow(1.2f, steps), Targets.Count > 1 ? OverviewZoom : 0.5f, 72f);
         if (Input.IsKeyPressed(Keys.Home))
         {
             zoom = 1f;
@@ -84,6 +85,7 @@ internal sealed class GlobeOrbitCameraController : SyncScript
         }
 
         var altitude = (fitDistance - radius) / Math.Max(zoom, 0.5f);
+        UnitsPerPixel = 2 * halfHeight * altitude / bounds.Height;
         if (!InOverview && Input.IsMouseButtonDown(MouseButton.Right))
         {
             var delta = Input.MouseDelta;

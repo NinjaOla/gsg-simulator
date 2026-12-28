@@ -37,6 +37,50 @@ public sealed class PackLayerTests : IDisposable
     }
 
     [Fact]
+    public void GeographyCombinesNestedFilesAndAppliesAddOnsByFeatureId()
+    {
+        const string body = "bodies/earth";
+        Write($"packs/earth/{body}/body.json",
+            """{"name":"Earth","radiusKm":6371,"provinces":"map.geojson","roads":"roads/","rivers":"river.geojson"}""");
+        Write($"packs/earth/{body}/roads/z.geojson", Collection(Line("keep")));
+        Write($"packs/earth/{body}/roads/europe/norway/a.geojson", Collection(Line("edit"), Line("gone")));
+        Write($"packs/earth/{body}/rivers.geojson", "{}"); // not an implicit folder
+        Write($"packs/earth/{body}/river.geojson", Collection(Line("edit")));
+        AddOn("pass");
+        Write($"mods/pass/{body}/roads/new.geojson", Collection(Line("edit"), Line("new"),
+            """{"type":"Feature","id":"gone","properties":{"remove":true},"geometry":null}"""));
+        var game = Load("pass");
+        var roads = game.Roads.ReadFeatures();
+        Assert.Equal(["edit", "keep", "new"], roads.Select(r => r.Feature.GetProperty("id").GetString()));
+        Assert.Equal(PathOf($"mods/pass/{body}/roads/new.geojson"), roads[0].File);
+        Assert.Equal(PathOf($"packs/earth/{body}/river.geojson"), Assert.Single(game.Rivers.ReadFeatures()).File);
+
+        AddOn("reset");
+        Write($"mods/reset/{body}/body.json", """{"roads":"historical.geojson","rivers":null}""");
+        Write($"mods/reset/{body}/historical.geojson", Collection(Line("old")));
+        var reset = Load("pass", "reset");
+        Assert.Equal("old", Assert.Single(reset.Roads.ReadFeatures()).Feature.GetProperty("id").GetString());
+        Assert.Empty(reset.Rivers.ReadFeatures());
+    }
+
+    [Fact]
+    public void DuplicateGeographyIdsNameBothFilesInTheSamePack()
+    {
+        Write("packs/earth/bodies/earth/roads/a.geojson", Collection(Line("pass")));
+        Write("packs/earth/bodies/earth/roads/region/b.geojson", Collection(Line("pass")));
+        var error = Assert.Throws<InvalidDataException>(() => Load().Roads.ReadFeatures());
+        Assert.Contains("a.geojson", error.Message);
+        Assert.Contains("b.geojson", error.Message);
+        Assert.Contains("pass", error.Message);
+    }
+
+    private static string Collection(params string[] features) =>
+        $$"""{"type":"FeatureCollection","features":[{{string.Join(",", features)}}]}""";
+
+    private static string Line(string id) =>
+        $$$"""{"type":"Feature","id":"{{{id}}}","properties":{},"geometry":{"type":"LineString","coordinates":[[1,2],[3,4]]}}""";
+
+    [Fact]
     public void AddOnChangesOnlyWhatItMentions()
     {
         AddOn("tweak");
@@ -250,6 +294,7 @@ public sealed class PackLayerTests : IDisposable
     [InlineData("bodies/moom/body.json", """{"radiusKm":5}""", "name")]
     [InlineData("bodies/moon/body.json", """{"look":{"low":"red"}}""", "#RRGGBB")]
     [InlineData("bodies/earth/body.json", """{"provinces":"../map.geojson"}""", "map.geojson")]
+    [InlineData("bodies/earth/body.json", """{"roads":"../roads/"}""", "roads")]
     [InlineData("rule.json", "{}", "rules.json")]
     [InlineData("country/ARG.json", "{}", "countries")]
     [InlineData("countries/ARG.json", "[]", "object")]

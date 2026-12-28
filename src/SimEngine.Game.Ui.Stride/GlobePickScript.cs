@@ -12,6 +12,7 @@ internal sealed class GlobePickScript : SyncScript
     public required CameraComponent Camera { get; init; }
     public required GeoJsonProvinceIndex ProvinceIndex { get; init; }
     public GeoJsonProvinceIndex? PhysicalLand { get; init; }
+    public float? LandRadius { get; init; }
     public required GlobeOrbitCameraController Orbit { get; init; }
     /// <summary>A click on one of these is not a click on the globe behind it.</summary>
     public IReadOnlyList<UIElement> Panels { get; set; } = [];
@@ -48,7 +49,8 @@ internal sealed class GlobePickScript : SyncScript
             return;
         }
         var target = Orbit.Target;
-        if (!TryIntersectSphere(ray, target.Center, target.Radius, out var hitPoint))
+        var radius = target.IsHome ? LandRadius ?? target.Radius : target.Radius;
+        if (!TryIntersectSphere(ray, target.Center, radius, out var hitPoint))
         {
             return;
         }

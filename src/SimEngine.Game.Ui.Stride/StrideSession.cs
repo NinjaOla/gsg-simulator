@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using SimEngine.Client;
 using SimEngine.Contracts;
+using SimEngine.Game.Packs;
 using SimEngine.Game.Seeding;
 using SimEngine.Game.Worlds;
 using SimEngine.Networking;
@@ -34,6 +35,8 @@ internal sealed class StrideSession(ILoggerFactory? loggerFactory) : IAsyncDispo
     public SessionStateCache? State => _subscription?.Cache;
     public string? MapPath { get; private set; }
     public string? PhysicalLandPath { get; private set; }
+    public IReadOnlyList<GeoJsonFeature> Rivers { get; private set; } = [];
+    public IReadOnlyList<GeoJsonFeature> Roads { get; private set; } = [];
     public Universe? Universe { get; private set; }
     public Weather.EnvironmentMap? ClimateMap { get; private set; }
     public int? HostPort => _server?.Port;
@@ -123,6 +126,8 @@ internal sealed class StrideSession(ILoggerFactory? loggerFactory) : IAsyncDispo
             var asset = WorldCatalog.Find(listing?.WorldId ?? setup.WorldId, listing?.AddOns ?? setup.AddOns)
                 ?? throw new InvalidDataException("The selected world is not installed.");
             var world = StaticWorld.Load(asset.WorldId, asset.AddOns);
+            var rivers = asset.Rivers.ReadFeatures();
+            var roads = asset.Roads.ReadFeatures();
             listing ??= await client.CreateGameAsync(new CreateGameRequest
             {
                 Name = $"{setup.PlayerName}'s game",
@@ -137,6 +142,8 @@ internal sealed class StrideSession(ILoggerFactory? loggerFactory) : IAsyncDispo
             Session = joined;
             MapPath = asset.MapPath;
             PhysicalLandPath = asset.PhysicalLandPath;
+            Rivers = rivers;
+            Roads = roads;
             Universe = world.Universe;
             ClimateMap = world.Environment;
         }

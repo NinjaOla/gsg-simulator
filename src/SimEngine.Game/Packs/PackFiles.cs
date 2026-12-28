@@ -21,10 +21,15 @@ internal static class PackFiles
 
     public static string Asset(string root, string file)
     {
+        var path = RelativePath(root, file);
+        return File.Exists(path) ? path : throw new InvalidDataException($"Missing asset: {path}");
+    }
+
+    public static string RelativePath(string root, string file)
+    {
         if (file.Contains('\\') || file.Contains(':') || file.Split('/').Any(s => s.Trim() is "" or "." or ".."))
             throw new InvalidDataException($"{root}: invalid relative asset path '{file}'.");
-        var path = Path.GetFullPath(file.Replace('/', Path.DirectorySeparatorChar), Path.GetFullPath(root));
-        return File.Exists(path) ? path : throw new InvalidDataException($"Missing asset: {path}");
+        return Path.GetFullPath(file.Replace('/', Path.DirectorySeparatorChar), Path.GetFullPath(root));
     }
 
     public static T Read<T>(string path, JsonTypeInfo<T> type) where T : class

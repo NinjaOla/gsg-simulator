@@ -51,6 +51,8 @@ public sealed record WorldAssetInfo
     /// <summary>GeoJSON with the provinces of the home body.</summary>
     public string MapPath { get; init; }
     public string? PhysicalLandPath { get; }
+    public GeoJsonLayer Rivers => Content.Rivers;
+    public GeoJsonLayer Roads => Content.Roads;
     public string? EnvironmentPath { get; }
     public string? MarinePath { get; }
 
@@ -83,7 +85,7 @@ public sealed record WorldAssetInfo
 
     /// <summary>
     /// A hash for each kind of content. Saves keep them, so that a later version can tell what changed in the packs.
-    /// Labels, looks and marine borders are left out: they do not affect the simulation.
+    /// Labels, looks, road and river overlays and marine borders are visual only.
     /// </summary>
     internal IReadOnlyDictionary<string, string> Parts => _parts ??= new SortedDictionary<string, string>(StringComparer.Ordinal)
     {

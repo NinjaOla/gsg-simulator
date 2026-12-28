@@ -103,7 +103,7 @@ with a `body.json`, such as [Earth](packs/earth/bodies/earth/body.json) and
 - `{ "bodies": ["earth"] }` in an add-on removes the Moon and Mars.
   `{ "addBodies": ["venus"] }` adds one to whatever is there.
 - `home` is the body with the province map. Only it can have `provinces`, `physicalLand`,
-  `climate`, `marine` and `simulatedWeather` so far. The first four name files beside `body.json`.
+  `climate`, `marine`, `roads`, `rivers` and `simulatedWeather` so far. The first four name files beside `body.json`.
 - `yearDays` is the length of the year in days of 24 hours, 30 to 5000. Without it the year follows Earth's calendar.
   See [Climate](#climate).
 - `simulatedWeather` offers the simulated weather. See [Climate](#climate).
@@ -113,6 +113,49 @@ with a `body.json`, such as [Earth](packs/earth/bodies/earth/body.json) and
   home, `low` and `high` colours, and optionally `polarCap`, `craters` and `seed`.
   It is not in the content hash. Globe size follows `radiusKm`.
 - A lane to a body that is defined but not listed is left out.
+
+### Road and river files
+
+Organise by feature first. Everything below `roads/` or `rivers/` is for
+authors: the loader does not interpret regions, country names or ownership.
+For example, [Norway](packs/norway/bodies/earth/body.json) declares
+`"roads": "roads/", "rivers": "rivers/"` and uses:
+
+```text
+bodies/earth/
+  roads/europe/norway/european.geojson
+  roads/europe/norway/national.geojson
+  roads/europe/norway/connections.geojson
+  rivers/europe/norway/glomma.geojson
+  rivers/europe/norway/gudbrandsdalslagen.geojson
+  rivers/europe/norway/numedalslagen.geojson
+```
+
+To extend the network, an enabled add-on needs only its `pack.json` and
+e.g. `bodies/earth/roads/new-pass.geojson`. No extra `body.json` is needed.
+Each directory contributes all nested `.geojson` FeatureCollections, in
+ordinal relative-path order within each pack, lower packs first. Explicit
+paths are relative to the declaring `body.json`. A single file such as
+`"roads": "historical.geojson"` replaces the whole layer; `null` clears it.
+
+Each `Feature` should carry a permanent top-level string `id`. Keep it when
+moving a feature or editing its coordinates. New IDs append, and matching
+IDs in a higher pack replace the entire feature. IDs are unique per layer
+within a pack, across all its files. Anonymous features only append. To
+remove one inherited road, supply a FeatureCollection like this:
+
+```json
+{
+  "type": "FeatureCollection",
+  "features": [
+    {"type":"Feature","id":"no-e6-0001","properties":{"remove":true},"geometry":null}
+  ]
+}
+```
+
+Use matching endpoints for links across files. See the [Norway pilot](#norway-map-pilot)
+for road structures and river attributes. These are display layers, not
+simulation movement edges.
 
 ### Provinces
 
@@ -434,8 +477,8 @@ typical coordinate density of admin_1 features.
 Choose **Norway (map pilot)** to inspect mainland Norway and coastal islands
 on an otherwise empty Earth-sized globe. Oslo is the capital. County numbers
 are local to this pack, not the IDs from `earth`. Populations are placeholders
-as in Earth. The pilot has no weather or transport network. Water is cut out
-of both land and counties; this does not add routing within a county.
+as in Earth. The pilot has no weather or unit routing. Water is cut out
+of both land and counties. Press **J** to toggle the road network in Stride.
 
 Source: [©Kartverket](https://www.kartverket.no/), [N250 Kartdata](https://kartkatalog.geonorge.no/no/metadata/442cae64-b447-478d-b384-545bc1d9ab48),
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), filtered, simplified
@@ -443,15 +486,45 @@ and reprojected. The pilot used the [national FGDB](https://nedlasting.geonorge.
 downloaded 28 December 2026. Processing in EUREF89 / UTM zone 33N:
 
 1. Dissolve municipalities by county and subtract `Havflate` from national
-   coverage. Omit islands under 1 km². Simplify the coast at 500 m.
+   coverage. Omit coastal islands under 5 km² before simplifying the coast
+   at 1 km (pilot 1.0 used 1 km² and 500 m). These are physical map choices,
+   not camera settings or minimum clearances for ships. A uniform 2 km
+   trial put central Bergen and Ålesund sample points offshore.
 2. Combine touching `Innsjø` and `InnsjøRegulert` polygons before filtering.
-   Keep lakes of at least 25 km² (56). Keep connected `Elv` stretches of
-   at least 5 km² with estimated width `2 × area / perimeter` of at least
-   100 m (12). Omit streams. Simplify lakes at 250 m and rivers at 50 m
-   to preserve bends, then subtract both from land.
+   Keep lakes of at least 50 km² (19). For `Elv`, approximate 750 m width
+   sustained for 3 km: inset by 375 m, keep connected cores whose bounding
+   box diagonal plus 750 m reaches 3 km, expand by 375 m and clip to the
+   original banks (5 reaches). Simplify lakes at 250 m and river polygons
+   at 50 m, then subtract both from land.
 3. Remove fragments and holes below 1 km². Simplify shared county borders
    together at 250 m, clip to dry land and export longitude/latitude to
    six decimals. Dissolve the result for the separate `land.geojson` mask.
+4. Trace selected reaches of Glomma, Gudbrandsdalslågen and Numedalslågen
+   through N250 river, stream and lake features on a 40 m grid, favouring
+   channel centres. Simplify at 90 m and split at physical water boundaries.
+5. Keep European and national routes (`E`, `R`) from `N250_Samferdsel_senterlinje`:
+   operational `enkelBilveg` links (`vegfase=V`) and `bilferje` car ferries.
+   Snap the two R77 ends 6 m apart. Connect eight detached components by
+   shortest existing county/municipal roads (13.3 km total). Merge through
+   degree-two nodes only where route and structure match. Simplify normal
+   roads at 100 m, other links at 35 m, preserving endpoints.
+
+Stride draws rivers in blue. For each river,
+`segment` numbers run downstream. Consecutive segments share an endpoint.
+Where `waterPolygon` is true, the path continues through physical water
+without drawing a blue line over it.
+
+Each road `LineString` carries `route` (category plus number where available),
+`lengthM` before simplification and `structure`. Shared endpoints join links;
+crossing lines do not create junctions. The pilot maps Kartverket's
+[medium](https://register.geonorge.no/sosi-kodelister/kartdata/mediumsamferdsel)
+to `normal` (ground, gold), `bridge` (elevated, cream) or `tunnel` (underground,
+dark purple). `ferry` (cyan) comes from the car ferry type. These are map
+approximations, not a complete bridge inventory. A road crossing a river
+does not by itself establish a bridge. The 1 km coast may differ from a
+road's actual shoreline. No overlay changes picking, weather or movement.
+Click a bank to see the county, coordinates and approximate centre-screen
+scale. A narrow river drawn over land may still pick as land.
 
 ## Marine regions (EEZ overlay)
 

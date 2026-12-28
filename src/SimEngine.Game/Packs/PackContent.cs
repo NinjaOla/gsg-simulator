@@ -24,6 +24,8 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
 {
     /// <summary>Provinces that a pack defined and a higher one took away. Lower packs may still mention them.</summary>
     public required IReadOnlySet<uint> RemovedProvinces { get; init; }
+    public required GeoJsonLayer Roads { get; init; }
+    public required GeoJsonLayer Rivers { get; init; }
 
     /// <summary>The simulated weather of the home body, or null if it is not offered.</summary>
     public SimulatedWeatherFiles? SimulatedWeather { get; init; }
@@ -47,6 +49,7 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
         var owners = new SortedDictionary<uint, (string Tag, string File)>();
         var provinces = new SortedDictionary<string, SortedDictionary<uint, LayeredRecord>>(StringComparer.Ordinal); // by body
         var climates = new SortedDictionary<string, ClimateLayers>(StringComparer.Ordinal); // by body
+        var overlays = new Dictionary<string, (GeoJsonLayer Roads, GeoJsonLayer Rivers)>(StringComparer.Ordinal);
         // The pack that added each province, and the last file to mention it.
         var knownProvinces = new Dictionary<uint, (string Pack, string File)>();
         foreach (var pack in stack)
@@ -63,6 +66,7 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
                     bodies.Clear();
                     provinces.Clear();
                     climates.Clear();
+                    overlays.Clear();
                     knownProvinces.Clear();
                     owners.Clear();
                     continue;
@@ -93,17 +97,24 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
                 var list = Path.Combine(folder, "provinces.json");
                 var climate = Path.Combine(folder, "climate");
                 var hasClimate = Directory.Exists(climate) && !PackFiles.IsEmpty(climate);
-                if (File.Exists(file)) Merge(bodies, Path.GetFileName(folder), file);
-                else if (!File.Exists(list) && !hasClimate || !bodies.ContainsKey(Path.GetFileName(folder)))
+                var id = PackFiles.Identifier(Path.GetFileName(folder));
+                var changes = File.Exists(file) ? LayeredRecord.ReadObject(file) : new JsonObject();
+                if (!overlays.TryGetValue(id, out var maps))
+                    overlays.Add(id, maps = (new GeoJsonLayer(), new GeoJsonLayer()));
+                maps.Roads.Merge(folder, "roads", changes);
+                maps.Rivers.Merge(folder, "rivers", changes);
+                if (!File.Exists(file) && (!bodies.ContainsKey(id) || changes.Count == 0 && !File.Exists(list) && !hasClimate))
                     throw new InvalidDataException($"{folder}: body.json is missing.");
-                climates.TryGetValue(Path.GetFileName(folder), out var layers);
-                if (File.Exists(file) && LayeredRecord.ReadObject(file).ContainsKey("climate")) layers?.ReplaceGrid();
+                if (!bodies.TryGetValue(id, out var body)) bodies.Add(id, body = new LayeredRecord());
+                if (File.Exists(file) || changes.Count > 0) body.Merge(changes, file);
+                climates.TryGetValue(id, out var layers);
+                if (changes.ContainsKey("climate")) layers?.ReplaceGrid();
                 if (hasClimate)
                 {
-                    if (layers == null) climates.Add(Path.GetFileName(folder), layers = new ClimateLayers());
+                    if (layers == null) climates.Add(id, layers = new ClimateLayers());
                     layers.Merge(climate);
                 }
-                if (File.Exists(list)) MergeProvinces(Path.GetFileName(folder), list, pack.Id);
+                if (File.Exists(list)) MergeProvinces(id, list, pack.Id);
             }
             foreach (var file in PackFiles.Json(Path.Combine(pack.Root, "countries")))
             {
@@ -141,6 +152,8 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
             new(listed.ToDictionary(p => p.Key, p => p.Value.Build(LayerJson.Default.ProvinceSpec))))
         {
             RemovedProvinces = removed,
+            Roads = overlays[home].Roads,
+            Rivers = overlays[home].Rivers,
             ClimateZones = climates.GetValueOrDefault(home)?.BuildZones() ?? [],
             WeatherLayers = climates.GetValueOrDefault(home)?.BuildLayers() ?? [],
             NormalFiles = climates.GetValueOrDefault(home)?.Normals ?? [],
