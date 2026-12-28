@@ -13,6 +13,7 @@ internal sealed class MapLayers
     public GeoJsonLayer Railways { get; } = new();
     public GeoJsonLayer Airports { get; } = new();
     public GeoJsonLayer Ports { get; } = new();
+    public GeoJsonLayer Impassable { get; } = new();
 
     public void Merge(string folder, JsonObject changes)
     {
@@ -22,6 +23,7 @@ internal sealed class MapLayers
         Railways.Merge(folder, "railways", changes);
         Airports.Merge(folder, "airports", changes);
         Ports.Merge(folder, "ports", changes);
+        Impassable.Merge(folder, "impassable", changes);
     }
 }
 

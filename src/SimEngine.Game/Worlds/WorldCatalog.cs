@@ -5,6 +5,7 @@ using SimEngine.Game.Seeding;
 using SimEngine.Game.Weather;
 using SimEngine.State.Loading;
 using SimEngine.State.Loading.GeoJson;
+using SimEngine.State.Movement;
 
 namespace SimEngine.Game.Worlds;
 
@@ -57,6 +58,9 @@ public sealed record WorldAssetInfo
     public GeoJsonLayer Railways => Content.Layers.Railways;
     public GeoJsonLayer Airports => Content.Layers.Airports;
     public GeoJsonLayer Ports => Content.Layers.Ports;
+    public GeoJsonLayer Impassable => Content.Layers.Impassable;
+    public GroundMap? LoadGround() => PhysicalLandPath == null ? null :
+        new GroundMap(File.ReadAllText(PhysicalLandPath), Impassable.ReadFeatures().Select(f => f.Feature.GetProperty("geometry").GetRawText()));
     public IReadOnlyList<TransportHub> ReadHubs() =>
         [.. Airports.ReadFeatures().Select(f => TransportHub.Read(f, true)), .. Ports.ReadFeatures().Select(f => TransportHub.Read(f, false))];
     public IReadOnlyList<Settlement> ReadSettlements()
@@ -118,7 +122,7 @@ public sealed record WorldAssetInfo
                 Layers = Content.WeatherLayers.OrderBy(l => l.Key, StringComparer.Ordinal),
             }),
         ["events"] = Hash(EventFiles),
-        ["map"] = Hash([MapPath, .. new[] { PhysicalLandPath }.OfType<string>()]),
+        ["map"] = Hash([MapPath, .. new[] { PhysicalLandPath }.OfType<string>(), .. Impassable.Files]),
         ["start"] = Hash([], new { Content.Rules, Content.Countries, Content.Owners, Content.Provinces }),
     };
     private SortedDictionary<string, string>? _parts;

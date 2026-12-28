@@ -64,6 +64,7 @@ SimulatedWeatherOverlay? simulatedWeather = null;
 ClimateOverlay? climate = null;
 Entity? borderEntity = null;
 GlobeLand? physicalLand = null;
+GlobeLand? barriers = null;
 GlobeLines? rivers = null;
 GlobeLines? roads = null;
 GlobeLines? railways = null;
@@ -91,6 +92,7 @@ finally
     simulatedWeather?.Dispose();
     climate?.Dispose();
     physicalLand?.Dispose();
+    barriers?.Dispose();
     rivers?.Dispose();
     roads?.Dispose();
     railways?.Dispose();
@@ -273,6 +275,8 @@ void Update(Scene _, GameTime gameTime)
             climate = null;
             physicalLand?.Dispose();
             physicalLand = null;
+            barriers?.Dispose();
+            barriers = null;
             rivers?.Dispose();
             rivers = null;
             roads?.Dispose();
@@ -372,6 +376,7 @@ void Update(Scene _, GameTime gameTime)
             (float)gameTime.Elapsed.TotalSeconds);
     }
     physicalLand?.Update();
+    barriers?.Update();
     if (orbit != null)
     {
         rivers?.Update(game.GraphicsContext.CommandList, orbit);
@@ -394,6 +399,8 @@ string MapSelection()
         return mapHelp;
 
     var place = pick.SelectedProvince?.Name ?? (pick.OnLand ? "Land" : "Water");
+    if (connection.Ground?.IsBlocked(new(point.Longitude, point.Latitude)) == true)
+        place += " (impassable)";
     if (pick.SelectedPlace is { } item && (item.Hub ? transportVisible : settlements?.Visible == true) && item.Name != place)
         place = $"{item.Name}, {place}";
     var scale = orbit.Target.Body is { } body
@@ -589,6 +596,8 @@ void StartGameScene(string geoJsonPath, Universe? universe)
         settlements = new SettlementOverlay(connection.Settlements, connection.Hubs, settlementMarkers, status!.Font, surfaceRadius, home, game.GraphicsDevice);
     if (connection.PhysicalLandPath is { } landPath)
         physicalLand = new GlobeLand(game.GraphicsDevice, home, landPath, landRadius);
+    if (connection.Ground?.Barriers is { IsEmpty: false } ice)
+        barriers = new GlobeLand(game.GraphicsDevice, home, ice, landRadius + 0.00025f, new Color(205, 232, 245));
     home.Add(new BackgroundComponent { Texture = starfield, Is2D = false, Intensity = 1f });
     foreach (var body in universe?.Bodies.Where(b => !b.IsHome) ?? [])
     {

@@ -50,6 +50,7 @@ internal static class PackChanges
         if (!before.Railways.Files.SequenceEqual(after.Railways.Files)) lines.Add("new railway overlay");
         if (!before.Airports.Files.SequenceEqual(after.Airports.Files)) lines.Add("new airport overlay");
         if (!before.Ports.Files.SequenceEqual(after.Ports.Files)) lines.Add("new port overlay");
+        if (!before.Impassable.Files.SequenceEqual(after.Impassable.Files)) lines.Add("changed movement barriers");
         Records("settlement type", "settlement types", Json(old.SettlementTypes, t => t.ToString()), Json(now.SettlementTypes, t => t.ToString()));
         Records("road type", "road types", Json(old.Infrastructure.Types, t => t.ToString()), Json(now.Infrastructure.Types, t => t.ToString()));
         Records("structure", "structures", Json(old.Infrastructure.Structures, s => s.ToString()), Json(now.Infrastructure.Structures, s => s.ToString()));
@@ -71,7 +72,7 @@ internal static class PackChanges
 
     private static string Body(BodySpec body) => JsonSerializer.Serialize(
         body with { Provinces = null, PhysicalLand = null, Rivers = null, Roads = null, Cities = null,
-            Airports = null, Ports = null, Railways = null, Climate = null, Marine = null }, LayerJson.Default.BodySpec);
+            Airports = null, Ports = null, Railways = null, Impassable = null, Climate = null, Marine = null }, LayerJson.Default.BodySpec);
 
     private static Dictionary<string, string> Events(WorldAssetInfo asset) =>
         Json(EventCatalog.Resolve(asset.EventFiles).ToDictionary(e => e.Key, e => e.Value.Spec),

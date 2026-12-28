@@ -117,7 +117,7 @@ with a `body.json`, such as [Earth](packs/earth/bodies/earth/body.json) and
 ### Road, river and settlement files
 
 Organise by feature first. Everything below `roads/`, `rivers/`, `cities/`,
-`railways/`, `airports/` or `ports/` is for
+`railways/`, `airports/`, `ports/` or `impassable/` is for
 authors: the loader does not interpret regions, country names or ownership.
 For example, [Norway](packs/norway/bodies/earth/body.json) declares
 `"roads": "roads/", "rivers": "rivers/", "cities": "cities/"` and uses:
@@ -586,6 +586,12 @@ industrial and naval hubs, not a complete list of docks. Hub `Point` features
 require `id`, `properties.name` and `properties.role`: `military` for either,
 `international` or `dual` for airports, `industrial` for ports. Railway
 features use `LineString`. These are map symbols, not freight capacity.
+
+`impassable/` contains Polygon or MultiPolygon exclusions. Norway uses
+N250 `SnøIsbre` areas of at least 1 km² simplified at 150 m, clipped to
+land. These pale blue areas and the holes in `land.geojson` block placement
+and every part of an off-road leg, not just its endpoints. Glacier edges
+are blocked; a shoreline itself is land. The mask is part of the content hash.
 
 Stride draws rivers in blue. For each river,
 `segment` numbers run downstream. Consecutive segments share an endpoint.
