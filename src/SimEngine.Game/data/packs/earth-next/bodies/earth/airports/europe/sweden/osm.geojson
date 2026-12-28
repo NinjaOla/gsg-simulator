@@ -1,0 +1,12 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"se-air-mmx","properties":{"name":"Malmö Airport","role":"international"},"geometry":{"type":"Point","coordinates":[13.36971874775739,55.5361868]}},
+{"type":"Feature","id":"se-air-got","properties":{"name":"Göteborg Landvetter Airport","role":"international"},"geometry":{"type":"Point","coordinates":[12.287763001236742,57.662414749999996]}},
+{"type":"Feature","id":"se-air-arn","properties":{"name":"Stockholm-Arlanda flygplats","role":"international"},"geometry":{"type":"Point","coordinates":[17.937044334194475,59.6467921]}},
+{"type":"Feature","id":"se-air-ume","properties":{"name":"Umeå Airport","role":"international"},"geometry":{"type":"Point","coordinates":[20.288655093670805,63.7903095]}},
+{"type":"Feature","id":"se-air-vst","properties":{"name":"Stockholm-Västerås Flygplats","role":"international"},"geometry":{"type":"Point","coordinates":[16.631214886515107,59.5895789]}},
+{"type":"Feature","id":"se-air-rnb","properties":{"name":"Ronneby Airport","role":"dual"},"geometry":{"type":"Point","coordinates":[15.272677842123656,56.268616050000006]}},
+{"type":"Feature","id":"se-air-scr","properties":{"name":"Sälen Trysil Airport","role":"international"},"geometry":{"type":"Point","coordinates":[12.833295450012834,61.1640852]}},
+{"type":"Feature","id":"se-air-vby","properties":{"name":"Visby flygplats","role":"international"},"geometry":{"type":"Point","coordinates":[18.34705855149554,57.66543765]}},
+{"type":"Feature","id":"se-air-krn","properties":{"name":"Kiruna flygplats","role":"international"},"geometry":{"type":"Point","coordinates":[20.333082140070225,67.8200558]}},
+{"type":"Feature","id":"se-air-nyo","properties":{"name":"Stockholm-Skavsta flygplats","role":"international"},"geometry":{"type":"Point","coordinates":[16.914041018331503,58.79247385]}}
+]}

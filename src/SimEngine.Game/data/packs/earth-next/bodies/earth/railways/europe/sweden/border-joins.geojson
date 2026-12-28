@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"se-join-railways-3217279690","properties":{"structure":"bridge","route":"Norge-/Vänerbanan"},"geometry":{"type":"LineString","coordinates":[[11.66985,58.934796],[11.669849,58.934799]]}},
+{"type":"Feature","id":"se-join-railways-251356718","properties":{"structure":"normal","route":"Värmlandsbanan"},"geometry":{"type":"LineString","coordinates":[[12.243422,59.931855],[12.243419,59.931853]]}},
+{"type":"Feature","id":"se-join-railways-5595129324","properties":{"structure":"normal","route":"Mittbanan"},"geometry":{"type":"LineString","coordinates":[[12.060254,63.336913],[12.060259,63.336916]]}},
+{"type":"Feature","id":"se-join-railways-2449493290","properties":{"structure":"tunnel","route":"Malmbanan"},"geometry":{"type":"LineString","coordinates":[[18.105743,68.43005],[18.105725,68.429958]]}}
+]}

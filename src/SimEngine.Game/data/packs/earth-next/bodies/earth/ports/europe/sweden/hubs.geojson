@@ -1,0 +1,13 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"se-port-goteborg","properties":{"name":"Göteborg","role":"industrial"},"geometry":{"type":"Point","coordinates":[11.86,57.695]}},
+{"type":"Feature","id":"se-port-malmo","properties":{"name":"Malmö","role":"industrial"},"geometry":{"type":"Point","coordinates":[13.0144,55.6196]}},
+{"type":"Feature","id":"se-port-stockholm","properties":{"name":"Stockholm","role":"industrial"},"geometry":{"type":"Point","coordinates":[18.1,59.35]}},
+{"type":"Feature","id":"se-port-lulea","properties":{"name":"Luleå","role":"industrial"},"geometry":{"type":"Point","coordinates":[22.1521,65.5635]}},
+{"type":"Feature","id":"se-port-oxelosund","properties":{"name":"Oxelösund","role":"industrial"},"geometry":{"type":"Point","coordinates":[17.1,58.67]}},
+{"type":"Feature","id":"se-port-norrkoping","properties":{"name":"Norrköping","role":"industrial"},"geometry":{"type":"Point","coordinates":[16.22,58.6]}},
+{"type":"Feature","id":"se-port-helsingborg","properties":{"name":"Helsingborg","role":"industrial"},"geometry":{"type":"Point","coordinates":[12.7091,56.0309]}},
+{"type":"Feature","id":"se-port-karlskrona","properties":{"name":"Karlskrona","role":"military"},"geometry":{"type":"Point","coordinates":[15.5927,56.1625]}},
+{"type":"Feature","id":"se-port-trelleborg","properties":{"name":"Trelleborg","role":"industrial"},"geometry":{"type":"Point","coordinates":[13.1525,55.3739]}},
+{"type":"Feature","id":"se-port-sundsvall","properties":{"name":"Sundsvall","role":"industrial"},"geometry":{"type":"Point","coordinates":[17.3429,62.3991]}},
+{"type":"Feature","id":"se-port-gavle","properties":{"name":"Gävle","role":"industrial"},"geometry":{"type":"Point","coordinates":[17.22,60.69]}}
+]}
