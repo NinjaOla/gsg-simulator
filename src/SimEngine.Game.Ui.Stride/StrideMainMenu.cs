@@ -154,7 +154,7 @@ internal sealed class StrideMainMenu
             world.Text = $"World: {World.DisplayName}";
             addOns.Text = WorldCatalog.AddOnsFor(World.WorldId, []).Count == 0 ? "Add-ons: none available"
                 : AddOns.Count == 0 ? "Add-ons: none" : $"Add-ons: {AddOns.Count} on";
-            weather.Text = !World.SupportsSimulatedWeather ? "Weather: only one model for this world" :
+            weather.Text = World.OnlySimulatedWeather ? "Weather: always simulated on this planet" : !World.SupportsSimulatedWeather ? "Weather: only one model for this world" :
                 _simulatedWeather ? "Weather: simulated every hour, with maps" : "Weather: regional";
         }
         ShowChoices();

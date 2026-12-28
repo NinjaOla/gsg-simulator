@@ -14,7 +14,6 @@ internal static class OceanProbe
             CompareProfile(EnvironmentProfile.Read(path));
             return;
         }
-        CompareProfile(WorldCatalog.Find("divide")!.ReadEnvironment()!);
         var earth = WorldCatalog.Find("earth")!.ReadEnvironment()!;
         // Use the published surface categories for an Earth-sized cost fixture, never province ownership.
         static ClimateCell FixtureCell(ClimateCell cell)

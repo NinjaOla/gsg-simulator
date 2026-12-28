@@ -27,6 +27,7 @@ public sealed record ClimateCell(uint CellId, uint BodyId, string Region, long A
     {
         if (onLand || Physical != null || Region is "Polar ocean" or "Temperate ocean" or "Monsoon ocean" or "Tropical ocean")
             return Region;
+        if (months.IsEmpty) return Region;
         if (months.Length != 12) throw new ArgumentException("Expected twelve monthly normals.", nameof(months));
         int coldest = int.MaxValue, warmest = int.MinValue;
         foreach (var month in months)
@@ -430,8 +431,8 @@ public sealed class EnvironmentMap
     public IReadOnlyDictionary<string, ClimateZone>? ClimateZones { get; }
     public bool HasNormals { get; }
     public PlanetSettings? Planet { get; }
-    /// <summary>The simulated weather, or null if the world does not offer it.</summary>
-    public SimulatedWeatherFiles? SimulatedWeather { get; internal init; }
+    /// <summary>The simulated weather, or null if the world does not offer it. A grid without averages works with nothing else.</summary>
+    public SimulatedWeatherFiles? SimulatedWeather { get; }
     internal bool OceanExperiment { get; private init; }
     public bool SeaIceExperiment { get; private init; }
     public bool PartialIceCover { get; private init; }
@@ -511,10 +512,18 @@ public sealed class EnvironmentMap
     {
     }
 
+    /// <summary>A grid for the simulated weather, such as one from the world editor.</summary>
+    public EnvironmentMap(EnvironmentProfile profile, SimulatedWeatherFiles weather, string file = "environment")
+        : this(profile, file, null, (weather ?? throw new ArgumentNullException(nameof(weather))).YearDays, weather)
+    {
+    }
+
     /// <param name="added">Provinces that the profile does not mention, each with the cell whose weather it gets.</param>
-    internal EnvironmentMap(EnvironmentProfile profile, string file, IReadOnlyDictionary<uint, uint>? added, int yearDays = WeatherSim.YearPart.Earth)
+    internal EnvironmentMap(EnvironmentProfile profile, string file, IReadOnlyDictionary<uint, uint>? added, int yearDays = WeatherSim.YearPart.Earth,
+        SimulatedWeatherFiles? simulated = null)
     {
         YearDays = yearDays;
+        SimulatedWeather = simulated;
         ArgumentNullException.ThrowIfNull(profile);
         void Require(bool ok, string field)
         {
@@ -533,7 +542,7 @@ public sealed class EnvironmentMap
         Simulation = profile.Simulation ?? throw new InvalidDataException($"{file}: missing simulation settings.");
         Require(Simulation.ClimateBaseline || Simulation.PhysicsFirst, "simulation: select at least one climate model");
         Require(!planetary || !Simulation.ClimateBaseline && profile.GridColumns != null, "planetary simulation requires physics only and gridColumns");
-        Require(!profile.Cells.IsDefaultOrEmpty && !profile.Normals.IsDefault && (planetary || HasNormals) &&
+        Require(!profile.Cells.IsDefaultOrEmpty && !profile.Normals.IsDefault && (planetary || HasNormals || simulated != null) &&
             !profile.Layers.IsDefault && !profile.Bindings.IsDefault, "cells/normals/layers/bindings");
         Require(profile.Cells.All(c => c != null) && profile.Layers.All(l => l != null) &&
             profile.Normals.All(n => n != null) && profile.Bindings.All(b => b != null), "null entry");
@@ -608,7 +617,7 @@ public sealed class EnvironmentMap
                 $"{id} newWetDayMm10/ridgeBlockPercent");
             Require(!cell.Neighbors.IsDefault && (cell.Upwind is not { } upwind || Linked(upwind)) && cell.Neighbors.All(n => Linked(n.CellId) && n.Weight > 0)
                 && cell.Neighbors.DistinctBy(n => n.CellId).Count() == cell.Neighbors.Length, $"{id} upwind/neighbors");
-            Require(!cell.Provinces.IsDefault && (planetary || !cell.Provinces.IsEmpty || cell.Surface == ThermalSurface.Ocean) &&
+            Require(!cell.Provinces.IsDefault && (!HasNormals || !cell.Provinces.IsEmpty || cell.Surface == ThermalSurface.Ocean) &&
                 (cell.Physical?.LandFractionE6 != 0 || cell.Provinces.IsEmpty) &&
                 cell.Provinces.All(p => p.ProvinceId > 0 && p.AreaM2 > 0) &&
                 cell.Provinces.Sum(p => (decimal)p.AreaM2) <= cell.AreaM2 &&
@@ -695,7 +704,7 @@ public sealed class EnvironmentMap
             var regions = cells.Select(c => planetary
                 ? new WeatherRegion(c.StationName ?? c.Region, c.Normal == null ? [] : normals[c.Normal],
                     LongitudeE6: c.LongitudeE6, LatitudeE6: c.LatitudeE6, Surface: c.Surface)
-                : new WeatherRegion(c.StationName ?? c.Region, normals[c.Normal!],
+                : new WeatherRegion(c.StationName ?? c.Region, c.Normal == null ? [] : normals[c.Normal],
                 c.Upwind is { } u ? indices[u] : -1, c.RidgeBlockPercent, c.Monsoon,
                 c.LongitudeE6, c.LatitudeE6, c.Surface, c.NewWetDayMm10)).ToImmutableArray();
             return new BodyMap(group.Key, cells, regions,

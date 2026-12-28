@@ -12,8 +12,8 @@ public static class Divide
         var project = WorldProject.CreatePlanetary("divide", columns: 24)
             .Paint(continent, 1)
             .Paint(island, null, unassigned: true)
-            .PaintSurface(0, [84, 85, 108, 109], null, 1800)
-            .DrawRange(0, [new(-15, -29), new(-15, 54)], 3200, 60);
+            .PaintSurface([84, 85, 108, 109], null, 1800)
+            .DrawRange([new(-15, -29), new(-15, 54)], 3200, 250);
         var scenario = project.Scenarios[0];
         var profile = scenario.Environment!;
         Dictionary<uint, string> stations = new()
@@ -23,12 +23,17 @@ public static class Divide
         };
         return project.SetScenario(0, scenario with
         {
-            Name = "Divide (Experimental)", Countries = [new("DIV", "Divide", 1, [1])],
+            Name = "Divide", Countries = [new("DIV", "Divide", 1, [1])],
             Environment = profile with
             {
                 Stations = [.. stations.Keys.Order()],
                 Cells = [.. profile.Cells.Select(c => c with { StationName = stations.GetValueOrDefault(c.CellId) })],
             },
-        }) with { States = [project.States[0] with { Name = "Crosslands", Population = 1_200_000 }] };
+        }) with
+        {
+            States = [project.States[0] with { Name = "Crosslands", Population = 1_200_000 }],
+            // Both poles are open sea and freeze over. With as much CO2 as on Earth today, the ice keeps cooling the planet for decades.
+            Planet = project.Planet! with { Weather = project.Planet.Weather with { Co2Ppm = 1000 }, Mountains = [project.Planet.Mountains[0] with { Name = "The Divide" }] },
+        };
     }
 }

@@ -14,7 +14,7 @@
   <ItemGroup>
     <None Remove="data\packs\**\*.json;data\packs\**\*.geojson;data\mods\**\*.json;data\mods\**\*.geojson;data\localization\**\*.json" />
     <Content Include="data\packs\**\*.json;data\packs\**\*.geojson" TargetPath="Worlds\packs\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="data\mods\**\*.json;data\mods\**\*.geojson" TargetPath="Worlds\mods\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="data\mods\**\*.json;data\mods\**\*.geojson;data\mods\**\*.csv;data\mods\**\*.gz;data\mods\**\*.state" TargetPath="Worlds\mods\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- Terrain, plates, volcanoes and starting weather for the simulated weather. -->
     <Content Include="data\packs\**\*.csv;data\packs\**\*.gz;data\packs\**\*.state" TargetPath="Worlds\packs\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="data\localization\**\*.json" TargetPath="localization\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

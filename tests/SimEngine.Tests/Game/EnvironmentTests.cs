@@ -35,7 +35,7 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
     [InlineData("partial")]
     public void IceProbeReportsMarineStateAndBothPolarHeatImports(string mode)
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "Worlds", "mods", "divide", "bodies", "globe", "climate", "cells.json");
+        var path = PhysicsGrid.Path;
         var config = new ConfigurationManager
         {
             ["Profile"] = path, ["SeaIce"] = mode, ["Cells"] = "1,85", ["GlobalHeat"] = "true",
@@ -77,7 +77,7 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
     [Fact]
     public void DailyProbeReplaysThroughLeapDayAndReportsOnlyTheSelectedWindow()
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "Worlds", "mods", "divide", "bodies", "globe", "climate", "cells.json");
+        var path = PhysicsGrid.Path;
         var config = new ConfigurationManager
         {
             ["Profile"] = path, ["Seed"] = "43", ["Cells"] = "82,82", ["Start"] = "2023-12-01",
@@ -115,7 +115,7 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
     {
         var config = new ConfigurationManager
         {
-            ["Profile"] = Path.Combine(AppContext.BaseDirectory, "Worlds", "mods", "divide", "bodies", "globe", "climate", "cells.json"),
+            ["Profile"] = PhysicsGrid.Path,
             ["DailyFrom"] = date, ["DailyThrough"] = date, ["GlobalHeat"] = "true", ["Cells"] = "82",
         };
         var log = new ProbeLog();

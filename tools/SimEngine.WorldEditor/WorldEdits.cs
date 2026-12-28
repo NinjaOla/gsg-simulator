@@ -140,15 +140,16 @@ public sealed record EditChanges(ImmutableArray<EditLayer> Authored, ImmutableAr
         var landChanged = !ReferenceEquals(before.PhysicalLand, after.PhysicalLand);
         if (landChanged) layers.Add(new(LayerKind.Land));
         var radius = before.RadiusKm != after.RadiusKm;
+        var planetChanged = before.Planet != after.Planet;
         foreach (var id in before.Scenarios.Concat(after.Scenarios).Select(s => s.Id).Distinct())
         {
             var a = before.Scenarios.FirstOrDefault(s => s.Id == id);
             var b = after.Scenarios.FirstOrDefault(s => s.Id == id);
-            if (landChanged || !geometry.IsEmpty || radius || a != b) scenarios.Add(id);
-            if (a?.Overrides != b?.Overrides)
+            if (!planetChanged && (landChanged || !geometry.IsEmpty || radius || a != b)) scenarios.Add(id);
+            if (planetChanged)
             {
-                layers.Add(new(LayerKind.Climate, id));
-                cells.UnionWith((a?.Overrides ?? []).Concat(b?.Overrides ?? []).Select(o => o.CellId));
+                Overview(before.Planet, after.Planet, id);
+                scenarios.Add(id);
             }
             if (a?.Countries != b?.Countries && (a == null || b == null || !a.Countries.SequenceEqual(b.Countries)))
             {
@@ -178,7 +179,7 @@ public sealed record EditChanges(ImmutableArray<EditLayer> Authored, ImmutableAr
                 if (b != null) layers.UnionWith(EditLayer.Grid(b));
                 continue;
             }
-            if (x.Materials != y.Materials || x.Planet != y.Planet || x.Simulation != y.Simulation)
+            if (x.Simulation != y.Simulation)
                 layers.Add(new(LayerKind.Climate, id));
             if (x.Normals != y.Normals)
             {
@@ -221,7 +222,7 @@ public sealed record EditChanges(ImmutableArray<EditLayer> Authored, ImmutableAr
                 var d = y.Cells[i];
                 if (c == d) continue;
                 cells.Add(c.CellId);
-                if (c.Region != d.Region || c.Normal != d.Normal || c.Surface != d.Surface || c.Physical != d.Physical)
+                if (c.Region != d.Region || c.Normal != d.Normal || c.Surface != d.Surface)
                     layers.Add(new(LayerKind.Climate, id));
                 if (c.Region != d.Region)
                     foreach (var rule in x.Layers)
@@ -236,6 +237,13 @@ public sealed record EditChanges(ImmutableArray<EditLayer> Authored, ImmutableAr
         }
         return new([.. layers], [.. scenarios], [.. states], [.. cells], geometry, [.. grids], radius)
             { From = before.States, To = after.States };
+
+        void Overview(PlanetSpec? x, PlanetSpec? y, string scenario)
+        {
+            if (x?.Mountains != y?.Mountains) layers.Add(new(LayerKind.Weather, scenario));
+            if (x == null || y == null || (x with { Mountains = y.Mountains }) != y) layers.Add(new(LayerKind.Climate, scenario));
+            cells.UnionWith((x?.Cells ?? []).Except(y?.Cells ?? []).Concat((y?.Cells ?? []).Except(x?.Cells ?? [])).Select(c => c.CellId));
+        }
     }
 
     public static bool SameLayout(EnvironmentProfile a, EnvironmentProfile b)
@@ -294,6 +302,7 @@ public sealed class WorldEdits(WorldProject project)
         if (Current == proposed) return;
         if (proposed.Scenarios.DistinctBy(s => s.Id, StringComparer.OrdinalIgnoreCase).Count() != proposed.Scenarios.Length)
             throw new InvalidDataException("Choose a unique scenario ID.");
+        proposed.Planet?.Validate(proposed.Id, proposed.Scenarios[0].Environment!, proposed.RadiusKm);
         var changes = EditChanges.Between(Current, proposed);
         if (changes.RadiusChanged || !changes.Geometry.IsEmpty)
             proposed = proposed with { RebuildGrid = true };

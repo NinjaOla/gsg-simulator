@@ -103,8 +103,7 @@ internal sealed class Atlas : IDisposable
     public bool IsLand(double lon, double lat) => _mask?[Pixel(lon, lat)] == true;
 
     public void Redraw(WorldProject project, Scenario scenario, PaintTool tool, int selected,
-        int layer, EnvironmentModel? preview, bool flat, EditChanges? edit, bool physicsView = false, bool surfaceView = false,
-        bool precipitationView = false)
+        int layer, EnvironmentModel? preview, bool flat, EditChanges? edit, bool physicsView = false, bool precipitationView = false)
     {
         var initial = _lastStates.IsDefault;
         Geography(project.States, edit);
@@ -171,14 +170,14 @@ internal sealed class Atlas : IDisposable
         }
         if (overlay > 0 && profile?.GridColumns != null)
         {
-            if (tool == PaintTool.Climate && profile.Version == 1)
+            if (tool == PaintTool.Climate && project.Planet == null)
             {
                 var normals = profile.Normals.ToDictionary(n => n.Id, n => n.Months);
                 oceanTints = [.. profile.Cells.Select(c => GlobeSurface.ClimateTint(c.ClimateAt(false, normals[c.Normal!].AsSpan()), profile.ClimateZones))];
             }
             var effect = profile.Layers.ElementAtOrDefault(layer);
             var stations = profile.Stations.ToHashSet();
-            var crossings = tool == PaintTool.Weather && profile.Version == 1 && profile.Simulation.PhysicsFirst
+            var crossings = tool == PaintTool.Weather && profile.Simulation.PhysicsFirst
                 ? profile.Crossings.Select(e => e.A).ToHashSet() : null;
             WeatherDay Reading(uint id) => physicsView && preview!.HasComparison ? preview.ComparisonWeather(id) : preview!.Weather(id);
             var deposits = effect is DecayingField f
@@ -186,7 +185,7 @@ internal sealed class Atlas : IDisposable
             var mask = effect?.CellIds?.ToHashSet();
             tints = [.. profile.Cells.Select(c => tool switch
             {
-                PaintTool.Climate or PaintTool.Weather when c.Physical != null => GlobeSurface.PhysicalTint(c.Physical),
+                PaintTool.Climate or PaintTool.Weather when project.Planet is { } planet => PlanetTint(planet, c),
                 PaintTool.Climate => GlobeSurface.ClimateTint(c.Region, profile.ClimateZones),
                 PaintTool.Weather when crossings?.Contains(c.CellId) == true => Color.Gold,
                 PaintTool.Weather => c.Monsoon ? new Color(73, 197, 188) : c.RidgeBlockPercent > 0 ?
@@ -196,8 +195,7 @@ internal sealed class Atlas : IDisposable
                     mask?.Contains(c.CellId) == true ? new Color(98, 190, 193) : Water,
                 PaintTool.Preview when precipitationView && preview != null => Rain(Reading(c.CellId)),
                 PaintTool.Preview when preview != null => Color.Lerp(new(72, 142, 212), new(234, 115, 70),
-                    Math.Clamp(((surfaceView && preview.Heat(c.CellId) is { } heat ? heat.SurfaceC10 :
-                        Reading(c.CellId).TemperatureC10) + 200) / 550f, 0, 1)),
+                    Math.Clamp((Reading(c.CellId).TemperatureC10 + 200) / 550f, 0, 1)),
                 _ => Water,
             })];
         }
@@ -242,14 +240,24 @@ internal sealed class Atlas : IDisposable
         }
         _upload.UnionWith(_damage);
         _damage.Clear();
-        if (precipitationView && tool == PaintTool.Preview && overlay > 0 && profile?.Planet != null && preview != null)
+        if (precipitationView && tool == PaintTool.Preview && overlay > 0 && profile != null && preview != null)
         {
             foreach (var cell in profile.Cells)
-                if (preview.Heat(cell.CellId) is { } h)
-                    WindOverlay.Draw(Width, Height, cell, h.Air.EastMs10, h.Air.NorthMs10, pixel => Mark(pixel, flat));
+                if (preview.Wind(cell.CellId) is { } wind)
+                    WindOverlay.Draw(Width, Height, cell, (int)MathF.Round(wind.East * 10), (int)MathF.Round(wind.North * 10), pixel => Mark(pixel, flat));
         }
-        if (tool == PaintTool.Weather && profile?.Version == 2 && overlay > 0)
-            HighlightLinks(profile, profile.Crossings.Select(e => (e.A, e.B)), flat);
+        if (tool is PaintTool.Weather or PaintTool.Climate && overlay > 0)
+            foreach (var range in project.Planet?.Mountains ?? [])
+                for (var i = 1; i < range.Line.Length; i++)
+                    Line(new(range.Line[i - 1].Longitude, range.Line[i - 1].Latitude), new(range.Line[i].Longitude, range.Line[i].Latitude), flat);
+    }
+
+    private static Color PlanetTint(PlanetSpec planet, ClimateCell cell)
+    {
+        if (cell.Surface == ThermalSurface.Ocean) return new(25, 77, 133);
+        var ground = planet.Cells.FirstOrDefault(c => c.CellId == cell.CellId)?.Ground;
+        var low = ground == null ? new Color(78, 170, 105) : GlobeSurface.ClimateTint(ground, null);
+        return Color.Lerp(low, new(230, 174, 110), Math.Min(1, PlanetFiles.HeightOf(planet, cell) / 2000f) * (ground == null ? 1 : 0.5f));
     }
 
     private static Color Rain(WeatherDay day) => Color.Lerp(new(36, 44, 70), new(48, 208, 248),
@@ -268,22 +276,6 @@ internal sealed class Atlas : IDisposable
         _pixels[DisplayIndex(i, flat)] = Color.Gold;
         _temporary.Add(TileAt(i));
         _upload.Add(TileAt(i));
-    }
-
-    public void HighlightLinks(EnvironmentProfile profile, IEnumerable<(uint A, uint B)> links, bool flat)
-    {
-        var cells = profile.Cells.ToDictionary(c => c.CellId);
-        foreach (var (a, b) in links)
-        {
-            var left = cells[a];
-            var right = cells[b];
-            var lon = left.LongitudeE6 / 1e6 + Math.IEEERemainder((right.LongitudeE6 - left.LongitudeE6) / 1e6, 360) / 2;
-            var lat = (left.LatitudeE6 + right.LatitudeE6) / 2e6;
-            var half = 180d / profile.GridColumns!.Value;
-            var dx = left.LongitudeE6 == right.LongitudeE6 ? half : 0;
-            var dy = dx == 0 ? half : 0;
-            Line(new(lon - dx, Math.Max(-90, lat - dy)), new(lon + dx, Math.Min(90, lat + dy)), flat);
-        }
     }
 
     public void Outline(IReadOnlyList<Coordinate> points, bool flat, bool close = true)

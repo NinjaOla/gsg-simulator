@@ -24,7 +24,7 @@ public sealed class SimulatedWeatherFiles
     internal SimulatedWeatherFiles(SimulatedWeatherSettings settings, string geography, SortedDictionary<string, string> files)
     {
         (Settings, Geography, _files) = (settings, geography, files);
-        _planet = new(Read);
+        _planet = new(ReadPlanet);
     }
 
     internal const string TerrainFile = "terrain.bin.gz", StartFile = "start.state";
@@ -37,13 +37,28 @@ public sealed class SimulatedWeatherFiles
     /// <exception cref="InvalidDataException">One of the files has a mistake.</exception>
     public PlanetData Planet => _planet.Value;
 
+    /// <summary>Reads a folder <c>climate</c> that is not part of an installed pack.</summary>
+    public static SimulatedWeatherFiles Read(string folder, int radiusKm, int yearDays)
+    {
+        var files = new Packs.ClimateLayers();
+        files.Merge(folder);
+        return files.Build(new("planet", radiusKm, YearDays: yearDays));
+    }
+
     /// <summary>From the body, which has other uses for it too.</summary>
     internal double RadiusKm { get; init; } = 6371;
     internal int YearDays { get; init; } = YearPart.Earth;
 
     public SimOptions Options(int seed, DateTime start) => Settings.Options(Planet, seed, start, RadiusKm, YearDays);
 
-    private PlanetData Read()
+    /// <summary>Tells one ground from another. The starting weather only fits the terrain it was made on.</summary>
+    public string TerrainFingerprint()
+    {
+        using var packed = new System.IO.Compression.GZipStream(File.OpenRead(_files[TerrainFile]), System.IO.Compression.CompressionMode.Decompress);
+        return Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(packed));
+    }
+
+    private PlanetData ReadPlanet()
     {
         using var terrain = File.OpenRead(_files[TerrainFile]);
         using var zones = Open(Zones);

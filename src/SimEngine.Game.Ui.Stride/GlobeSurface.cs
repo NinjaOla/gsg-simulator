@@ -199,7 +199,14 @@ internal static class GlobeSurface
     }
 
     internal static Color ClimateTint(string region, IReadOnlyDictionary<string, ClimateZone>? zones) =>
-        zones?.GetValueOrDefault(region)?.Color is { } color ? ParseColor(color) : CustomTint(region);
+        zones?.GetValueOrDefault(region)?.Color is { } color ? ParseColor(color) : region switch
+        {
+            // The only names on a planet without climate zones.
+            "Ocean" => new(25, 77, 133),
+            "Coast" => new(96, 150, 128),
+            "Land" => new(78, 170, 105),
+            _ => CustomTint(region),
+        };
 
     private static Color CustomTint(string region)
     {

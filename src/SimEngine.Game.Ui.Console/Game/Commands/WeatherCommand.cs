@@ -39,7 +39,7 @@ public sealed class WeatherCommand : ICommand
                 AnsiConsole.WriteLine($"Weather is disabled for {province.Name}.");
                 return;
             }
-            if (map.Planetary && summary.Grid is { } grid)
+            if (!map.HasNormals && summary.Grid is { } grid)
             {
                 var day = map.ProvinceWeather(id.Value, grid.TemperatureC10, grid.PrecipitationMm10);
                 AnsiConsole.WriteLine($"{province.Name}: {summary.Date:yyyy-MM-dd} mean {day.TemperatureC10 / 10m:F1} C, precipitation {day.PrecipitationMm10 / 10m:F1} mm.");

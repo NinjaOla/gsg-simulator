@@ -4,11 +4,18 @@ namespace SimEngine.WorldEditor;
 
 public sealed record PreviewOptions(ulong Seed, int Days, bool Effects)
 {
-    public int SpinUpCycles { get; init; }
+    /// <summary>Only for planets: the weather to begin with. <see cref="StartingWeatherFile.Find"/></summary>
+    public string? StartingWeather { get; init; }
+
+    /// <summary>Only for planets: first makes new starting weather with this many years, and saves it as <see cref="SaveStartingWeather"/>.</summary>
+    public int StartingYears { get; init; }
+    public string? SaveStartingWeather { get; init; }
+    public bool UseGpu { get; init; }
 }
 public sealed record PreviewResult(long Revision, EnvironmentModel? Model, int RebuiltCells, EnvironmentProfile? Profile)
 {
-    public SpinUpResult? SpinUp { get; init; }
+    /// <summary>The new starting weather, if any was made.</summary>
+    public string? StartingWeather { get; init; }
 }
 
 // The UI thread owns the queue. Only one worker uses the cache, even when
@@ -21,6 +28,12 @@ public sealed class PreviewBuilder : IDisposable
     private Task<PreviewResult>? _running;
     private Request? _pending;
     private long _revision;
+    /// <summary>How far a long calculation is. Empty at other times.</summary>
+    public string Progress => _progress;
+    private volatile string _progress = "";
+    /// <summary>The finished grid of the newest request, already while its weather is still being calculated.</summary>
+    public EnvironmentProfile? Grid => _grid is { } grid && grid.Revision == _revision ? grid.Profile : null;
+    private volatile PreviewResult? _grid;
     public bool Busy => _running != null || _pending != null;
 
     public void Schedule(WorldProject project, Scenario scenario, PreviewOptions? options, bool rebuild = false,
@@ -49,6 +62,7 @@ public sealed class PreviewBuilder : IDisposable
         }
         if (_pending is not { } request) return null;
         _pending = null;
+        _progress = "";
         _cancel = new();
         var token = _cancel.Token;
         var cache = _cache;
@@ -56,7 +70,7 @@ public sealed class PreviewBuilder : IDisposable
         return null;
     }
 
-    private static PreviewResult Build(GridCache cache, Request request, CancellationToken token)
+    private PreviewResult Build(GridCache cache, Request request, CancellationToken token)
     {
         var (revision, project, scenario, options, edit) = request;
         // Warm the clean geometry cache for imported global grids without
@@ -64,16 +78,12 @@ public sealed class PreviewBuilder : IDisposable
         if (options == null && scenario.Environment?.GridColumns != null)
             project = project with { RebuildGrid = true };
         var profile = cache.Resolve(project, scenario, edit, token);
+        _grid = new(revision, null, cache.RebuiltCells, profile);
         EnvironmentModel? model = null;
-        SpinUpResult? spinUp = null;
+        if (profile != null && options != null && project.Planetary)
+            return Planet(cache.RebuiltCells, profile, request, options, token);
         if (profile != null && options != null)
         {
-            if (options.SpinUpCycles != 0)
-            {
-                spinUp = ClimateSpinUp.Run(profile, scenario.StartDate, options.Seed, options.SpinUpCycles, token);
-                if (!spinUp.Converged) return new(revision, null, cache.RebuiltCells, profile) { SpinUp = spinUp };
-                profile = profile with { InitialClimate = spinUp.Initial };
-            }
             if (!options.Effects) profile = profile with { Layers = [], Bindings = [] };
             model = new(new EnvironmentMap(profile), scenario.StartDate, options.Seed, detailedHeat: true);
             for (var day = 1; day <= options.Days; day++)
@@ -82,7 +92,43 @@ public sealed class PreviewBuilder : IDisposable
                 model.AdvanceTo(scenario.StartDate.AddDays(day));
             }
         }
-        return new(revision, model, cache.RebuiltCells, profile) { SpinUp = spinUp };
+        return new(revision, model, cache.RebuiltCells, profile);
+    }
+
+    private PreviewResult Planet(int cells, EnvironmentProfile profile, Request request, PreviewOptions options, CancellationToken token)
+    {
+        var (revision, project, scenario, _, _) = request;
+        var folder = Directory.CreateTempSubdirectory("world-editor-").FullName;
+        try
+        {
+            var simulated = Path.Combine(folder, "simulated");
+            var state = Path.Combine(simulated, "start.state");
+            PlanetFiles.Write(project, simulated, options.StartingYears > 0 ? null : options.StartingWeather
+                ?? throw new InvalidDataException("Make starting weather for this planet first."));
+            SimulatedWeatherFiles Read() => SimulatedWeatherFiles.Read(folder, project.RadiusKm, project.Planet!.YearDays);
+            string? made = null;
+            if (options.StartingYears > 0)
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                StartingWeather.Make(Read(), state, new(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc), options.StartingYears, options.StartingWeather, options.UseGpu, null,
+                    at => _progress = $"Year {at.Year} of {options.StartingYears}, part {at.Part} of 12: {at.AirC:F1} C, " +
+                        $"about {Math.Ceiling(clock.Elapsed.TotalMinutes * (1 - at.Done) / at.Done):F0} minutes left", token);
+                made = options.SaveStartingWeather;
+                if (made != null) File.Copy(state, made, overwrite: true);
+            }
+            var model = EnvironmentModel.Simulate(new(profile, Read()), scenario.StartDate, options.Seed);
+            for (var day = 1; day <= options.Days; day++)
+            {
+                token.ThrowIfCancellationRequested();
+                model.AdvanceTo(scenario.StartDate.AddDays(day));
+                _progress = $"Preview: day {day} of {options.Days}";
+            }
+            return new(revision, model, cells, profile) { StartingWeather = made };
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
     }
 
     public void Dispose()

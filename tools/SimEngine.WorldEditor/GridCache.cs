@@ -52,9 +52,7 @@ public sealed class GridCache
         ArgumentNullException.ThrowIfNull(scenario);
         RebuiltCells = ProjectedStates = 0;
         var profile = scenario.Environment;
-        if (profile == null || profile.Version == 1 && !project.RebuildGrid && !scenario.RebuildGrid) return profile;
-        if (profile.Planet is { } planet && planet.RadiusKm != project.RadiusKm)
-            profile = profile with { Planet = planet with { RadiusKm = project.RadiusKm } };
+        if (profile == null || !project.Planetary && !project.RebuildGrid && !scenario.RebuildGrid) return profile;
         if (profile.GridColumns is not { } columns)
             throw new InvalidDataException("This fixture has authored intersections. Choose a global grid before editing land.");
         if (columns < 3 || profile.Cells.Length % columns != 0)
@@ -90,11 +88,11 @@ public sealed class GridCache
         }
         var previous = layout.Radius == project.RadiusKm ? layout.Resolved : null;
         RebuiltCells = previous == null ? profile.Cells.Length : layout.Dirty.Count;
-        var result = ClimateGrid.Compute(profile, columns, project.RadiusKm, _index, layout.Source, previous, layout.Dirty, token);
+        var result = ClimateGrid.Compute(profile, columns, project.RadiusKm, project.Planetary, _index, layout.Source, previous, layout.Dirty, token);
         layout.Source = profile;
         layout.Resolved = result;
         layout.Radius = project.RadiusKm;
         layout.Dirty.Clear();
-        return profile.Version == 2 ? PlanetaryGrid.Compile(result, scenario.Overrides) : result;
+        return result;
     }
 }

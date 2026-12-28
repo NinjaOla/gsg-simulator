@@ -304,8 +304,9 @@ comes from the pack, in `bodies/<body>/climate/simulated/`. No mods with code.
 4. **Starting weather for modders**, either way:
    - Set start values in the editor: temperature, ice, snow and soil water. Quick, and the weather settles in the game.
    - Built: simulate some years with [StartWeather.cs](../tools/StartWeather.cs) and save the result as `start.state`. One file, whatever the date of the game.
-5. **Remove the engine in `Weather/Physics`** when Divide and the editor use the simulated weather.
-   The editor then paints the ground types above instead of `materials.json`.
+5. **The world editor** (built): it makes planets with simulated weather, and Divide is one of them. It paints heights and the
+   ground types above, draws mountains, and makes the starting weather. Such a planet has no averages, so it cannot have regional weather.
+6. **Remove the engine in `Weather/Physics`.** No pack uses it any more.
 
 **Done when** a pack can describe another planet with its own terrain and starting
 weather, without a change to the code, and Earth's weather is the same as before.

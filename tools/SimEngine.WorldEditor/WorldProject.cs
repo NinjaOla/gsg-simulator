@@ -10,16 +10,26 @@ using SimEngine.State;
 
 namespace SimEngine.WorldEditor;
 
-public sealed record StateShape(uint Id, string Name, long Population, Geometry? Shape);
+public sealed record StateShape(uint Id, string Name, long Population, Geometry? Shape)
+{
+    /// <summary>Not used any more. Older project files still name it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+#pragma warning disable CA1822 // read from files, never kept
+    public string? Key { get => null; init { } }
+#pragma warning restore CA1822
+}
 public sealed record Nation(string Tag, string Name, uint Capital, ImmutableArray<uint> Owns,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? TreasuryE2 = null);
-public sealed record SurfaceOverride(uint CellId, string? MaterialId, int? ElevationM);
 public sealed record Scenario(string Id, string Name, DateOnly StartDate, ImmutableArray<Nation> Countries,
     EnvironmentProfile? Environment)
 {
     public bool RebuildGrid { get; init; }
     [JsonIgnore] internal int GridRevision { get; init; }
-    public ImmutableArray<SurfaceOverride> Overrides { get; init; } = [];
+    /// <summary>Always empty. Older project files still name it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+#pragma warning disable CA1822 // read from files, never kept
+    public ImmutableArray<JsonElement> Overrides { get => default; init { } }
+#pragma warning restore CA1822
 }
 
 public sealed partial record WorldProject(int Version, string Id, int RadiusKm, uint NextId,
@@ -27,15 +37,21 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
 {
     public string? Source { get; init; }
     public string[] Requires { get; init; } = [];
+    /// <summary>The ground and values of a planet with simulated weather. Null for a world whose weather follows averages.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string[]? InheritedMaterials { get; init; }
+    public PlanetSpec? Planet { get; init; }
+    /// <summary>Not used any more. Older project files still name it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+#pragma warning disable CA1822 // read from files, never kept
+    public string[]? InheritedMaterials { get => null; init { } }
+#pragma warning restore CA1822
     public UniverseFiles? Universe { get; init; }
     /// <summary>Only in projects saved before <see cref="Universe"/>: an unedited copy of the source's bodies and lanes.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public JsonElement? Space { get; init; }
     public bool RebuildGrid { get; init; }
     public Geometry? PhysicalLand { get; init; }
-    [JsonIgnore] public bool Planetary => Scenarios[0].Environment?.Version == 2;
+    [JsonIgnore] public bool Planetary => Planet != null;
     public ImmutableArray<LayerSetting> Layers { get; init; } = [];
 
     public LayerSetting Display(EditLayer layer) => Layers.FirstOrDefault(s => s.Layer == layer) ?? new(layer);
@@ -58,7 +74,7 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
     public static WorldProject CreatePlanetary(string id, int radiusKm = SimulationState.DefaultRadiusKm, int columns = 24) =>
         new(1, id, radiusKm, 2, [new(1, "Island", 100_000, null)],
             [new(id, id, new DateOnly(2023, 12, 31), [new("ALP", "Alpha", 1, [1])],
-                ClimateGrid.Create(id, columns, planetary: true))]) { RebuildGrid = true };
+                ClimateGrid.Create(id, columns, planetary: true))]) { RebuildGrid = true, Planet = new() };
 
     public static WorldProject Fork(string source, string id) =>
         Fork(WorldCatalog.Browse().FirstOrDefault(a => a.WorldId == source)
@@ -72,6 +88,8 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
         if (id.Equals(source, StringComparison.OrdinalIgnoreCase) || asset.PackVersions.Any(p =>
             p.Split('@')[0].Equals(id, StringComparison.OrdinalIgnoreCase)))
             throw new InvalidDataException($"Choose a new ID for the copy of {source}.");
+        if (asset.OnlySimulatedWeather)
+            throw new InvalidDataException($"{asset.DisplayName} was painted in this editor. Open its project file (.world.json) instead: the installed pack only has the finished terrain.");
         var states = ReadStates(asset);
         var countries = asset.Countries.Select(c => new Nation(c.Tag, c.DisplayName, c.CapitalProvinceId.Value,
             [.. c.OwnedProvinceIds.Select(p => p.Value)], c.TreasuryE2)).ToImmutableArray();
@@ -81,8 +99,7 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
             InitialClimate = null,
         };
         var last = states.Max(s => s.Id);
-        // Add-ons target the original and cannot be required by a new ID. Keep their resolved materials inline.
-        var inherited = asset.MaterialFiles.Where(file => !asset.AddOns.Contains(Path.GetFileName(Path.GetDirectoryName(file))!));
+        // Add-ons target the original and cannot be required by a new ID.
         var project = new WorldProject(1, id, asset.RadiusKm, checked(last + 1), states,
             [new(id, $"{asset.DisplayName} - {id}", asset.StartDate,
                 countries, profile)])
@@ -90,8 +107,6 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
             Source = source,
             PhysicalLand = asset.PhysicalLandPath == null ? null : Read<Geometry>(asset.PhysicalLandPath),
             Requires = [.. asset.PackVersions.Select(p => p.Split('@')[0]).Where(p => p != "core" && !asset.AddOns.Contains(p))],
-            InheritedMaterials = asset.MaterialFiles.Count == 0 ? null :
-                [.. inherited.SelectMany(file => EnvironmentProfile.ReadMaterials(file)).Select(m => m.Id)],
             Universe = Copy(asset.UniverseFiles),
         };
         return Validate(project, source);
@@ -168,6 +183,14 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
 
     public void Save(string path) => Save(path, overwrite: true);
 
+    /// <summary>Also copies the starting weather that was made for the project at <paramref name="from"/>.</summary>
+    public void SaveCopy(string path, string from)
+    {
+        SaveCopy(path);
+        if (Planetary && StartingWeatherFile.PathFor(this, from) is var old && File.Exists(old))
+            File.Copy(old, StartingWeatherFile.PathFor(this, path), overwrite: true);
+    }
+
     public void SaveCopy(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -232,18 +255,21 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
             throw new InvalidDataException($"{path}: state IDs must be below {SimEngine.Game.Worlds.Universe.ProvincesPerBody}.");
         foreach (var scenario in project.Scenarios)
         {
-            if ((scenario.Environment?.Version == 2) != project.Planetary)
-                throw new InvalidDataException($"{path}: cannot mix planetary and legacy geography.");
-            if (scenario.Environment is not { } profile) continue;
+            if (scenario.Environment?.Version == 2)
+                throw new InvalidDataException($"{path}: this planet was made for the older weather model. Make a new one with World > New planet.");
+            if (scenario.Environment is not { } profile)
+            {
+                if (project.Planetary) throw new InvalidDataException($"{path}: {scenario.Id} has no grid.");
+                continue;
+            }
             if (project.Planetary)
             {
-                profile.Planet?.Validate(path);
-                if (project.PhysicalLand is not (null or Polygon or MultiPolygon) || scenario.Overrides.IsDefault ||
-                    profile.GridColumns is not >= 3 || profile.Cells.IsDefaultOrEmpty ||
-                    profile.Materials.IsDefaultOrEmpty || profile.Materials.Any(m => m == null) ||
-                    profile.Crossings.IsDefault || profile.Cells.Any(c => c?.Physical == null || c.Neighbors.IsDefault))
-                    throw new InvalidDataException($"{path}: invalid planetary grid or land.");
-                _ = new EnvironmentMap(ClimateGrid.Resolve(project, scenario)!, path);
+                if (project.PhysicalLand is not (null or Polygon or MultiPolygon) || profile.Version != 1 || !profile.Normals.IsDefaultOrEmpty ||
+                    profile.GridColumns is not >= 4 || profile.Cells.IsDefaultOrEmpty || profile.Cells.Length != profile.GridColumns * profile.GridColumns / 2 ||
+                    profile.Cells.Any(c => c == null || c.Neighbors.IsDefault || c.Normal != null) ||
+                    !EditChanges.SameLayout(profile, project.Scenarios[0].Environment!))
+                    throw new InvalidDataException($"{path}: invalid grid or land. All scenarios of a planet need the same grid.");
+                project.Planet!.Validate(path, profile, project.RadiusKm);
                 continue;
             }
             if (profile.Version != 1 || profile.Normals.IsDefaultOrEmpty || profile.Normals.Any(n => n == null || n.Months.Length != 12) ||
@@ -302,12 +328,19 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
     {
         var current = Scenarios[index];
         foreach (var layer in EditLayer.Grid(current)) WorldEdits.Require(this, layer, "replace grid");
-        if (Planetary && (!current.Overrides.IsEmpty || !current.Environment!.Crossings.IsEmpty ||
-            current.Environment.Stations.Length > 0))
-            throw new InvalidDataException("Reset surface overrides, crossings and report cells before replacing the grid.");
-        var profile = columns == 0 && !Planetary ? null : ClimateGrid.Create(current.Id, columns, Planetary);
-        if (profile != null && current.Environment is { Version: 2 } existing)
-            profile = profile with { Planet = existing.Planet, Materials = existing.Materials };
+        if (Planet is { } planet)
+        {
+            if (!planet.Cells.IsEmpty) throw new InvalidDataException("Reset the painted heights and ground before replacing the grid.");
+            // The ground is the same in all scenarios, so they share the grid too.
+            return this with
+            {
+                Scenarios = [.. Scenarios.Select(s => s with
+                {
+                    Environment = ClimateGrid.Create(s.Id, columns, planetary: true), RebuildGrid = true, GridRevision = s.GridRevision + 1,
+                })],
+            };
+        }
+        var profile = columns == 0 ? null : ClimateGrid.Create(current.Id, columns);
         return SetScenario(index, current with
         {
             Environment = profile, RebuildGrid = true, GridRevision = current.GridRevision + 1,

@@ -28,9 +28,9 @@ internal sealed partial class WorldEditorScene
     private Action? _browseProjects;
     private int _layerPage;
     private readonly TextBlock _progress = new();
-    private enum HeatPanel { None, Planet, Land, Ocean, Field, Materials, NewMaterial }
-    private HeatPanel _heatPanel;
-    private int _libraryIndex;
+    private enum PlanetPanel { None, Planet, NewGround }
+    private PlanetPanel _planetPanel;
+    private int _crest = 3000, _halfWidth = 250, _range;
 
     private void Layout()
     {
@@ -74,7 +74,7 @@ internal sealed partial class WorldEditorScene
         Button(left, "Save project", Save);
         Button(left, "Validate and export", () =>
         {
-            var path = PackExporter.Export(_world, Path.Combine(Path.GetDirectoryName(_path) ?? "", _output));
+            var path = PackExporter.Export(_world, Path.Combine(Path.GetDirectoryName(_path) ?? "", _output), null, StartingWeatherFile.Find(_world, _path));
             _message.Text = $"Exported {path}";
         });
         if (RangeTool)
@@ -83,7 +83,11 @@ internal sealed partial class WorldEditorScene
             {
                 if (_vertices.Count > 0) _vertices.RemoveAt(_vertices.Count - 1);
                 _dirty = true;
-            }, "Apply", () => Edit(_world.DrawRange(_scenario, _vertices, _edgeLift, _edgeBlock)));
+            }, "Apply", () =>
+            {
+                Edit(_world.DrawRange(_vertices, _crest, _halfWidth));
+                _range = _world.Planet!.Mountains.Length - 1;
+            });
         }
         else if (_tool is PaintTool.Land or PaintTool.Ocean or PaintTool.States or PaintTool.Climate or PaintTool.Weather or PaintTool.Effects)
         {
@@ -104,8 +108,7 @@ internal sealed partial class WorldEditorScene
         }
         Label(right, _showLayers ? "Layers" : _tool.ToString(), 22);
         if (_showLayers) LayersPanel(right);
-        else if (_heatPanel is HeatPanel.Materials or HeatPanel.NewMaterial) WorldPanel(right);
-        else if (_heatPanel != HeatPanel.None && _world.Planetary) ThermalPanel(right);
+        else if (_planetPanel != PlanetPanel.None && _world.Planetary) PlanetSettingsPanel(right);
         else switch (_tool)
         {
             case PaintTool.World: WorldPanel(right); break;
@@ -116,24 +119,26 @@ internal sealed partial class WorldEditorScene
                 Label(right, "Zoom in for small borders. Hold Alt to disable snapping. A shared edit moves all highlighted states.");
                 break;
             case PaintTool.Preview: PreviewPanel(right); break;
+            case PaintTool.Effects when _world.Planetary:
+                Label(right, "Effects change the averages of regional weather. The weather of this planet is calculated from its land, sea and sun.");
+                break;
             case PaintTool.Effects when Current.Environment != null: EffectsPanel(right); break;
             default:
                 if (Current.Environment?.GridColumns == null)
                     Label(right, "Set a global grid in World.");
                 else if (_tool == PaintTool.Climate) ClimatePanel(right);
+                else if (_tool == PaintTool.Weather && _world.Planetary) MountainsPanel(right);
                 else if (_tool == PaintTool.Weather)
                 {
                     var winds = Profile.Simulation.PhysicsFirst ? WindsWithEdges : Winds;
-                    if (!RangeTool) Dropdown(right, "Weather preset", winds.Length, _wind, i => winds[i], i => _wind = i);
-                    if (RangeTool || (WindInput)_wind is WindInput.EastEdge or WindInput.NorthEdge)
+                    Dropdown(right, "Weather preset", winds.Length, _wind, i => winds[i], i => _wind = i);
+                    if ((WindInput)_wind is WindInput.EastEdge or WindInput.NorthEdge)
                     {
                         var block = Field(right, "Cross-flow blocking %", _edgeBlock.ToString(CultureInfo.InvariantCulture));
-                        var lift = Field(right, RangeTool ? "Crest above sea level (m)" : "Lift (metres)", _edgeLift.ToString(CultureInfo.InvariantCulture));
+                        var lift = Field(right, "Lift (metres)", _edgeLift.ToString(CultureInfo.InvariantCulture));
                         Button(right, "Set edge brush", () =>
                             (_edgeBlock, _edgeLift) = (Number(block, 0, 100), Number(lift, 0, 9000)));
-                        Label(right, RangeTool
-                            ? "Set the brush, then click a line across links and Apply. Gold shows ridges. Set both to 0 to reset crossed edges to generated relief."
-                            : "Physics only. Paint the chosen edge of each cell. Set both to 0 to erase. Gold marks edge owners.");
+                        Label(right, "Physics only. Paint the chosen edge of each cell. Set both to 0 to erase. Gold marks edge owners.");
                     }
                     else Label(right, "Paint prevailing wind, monsoon or rain shadow. This changes weather patterns, not monthly averages.");
                     Button(right, "Mark report cells", () => SelectTool(PaintTool.Reports));
@@ -187,7 +192,7 @@ internal sealed partial class WorldEditorScene
         void SelectTool(PaintTool tool)
         {
             _tool = tool;
-            _heatPanel = HeatPanel.None;
+            _planetPanel = PlanetPanel.None;
             _baselines = null;
             _pin = null;
             _showLayers = false;
@@ -241,17 +246,6 @@ internal sealed partial class WorldEditorScene
 
     private void WorldPanel(StackPanel p)
     {
-        if (_heatPanel is HeatPanel.Materials or HeatPanel.NewMaterial)
-        {
-            MaterialsPanel(p, (newId, radius, columns) =>
-            {
-                CheckNewId(newId, WorldCatalog.Browse());
-                Open(WorldProject.CreatePlanetary(newId, radius, columns), NewPath(newId));
-                _libraryIndex = 0;
-                OpenHeat(HeatPanel.Materials);
-            });
-            return;
-        }
         if (_baselines is { } catalog)
         {
             var source = catalog[_baseline];
@@ -299,7 +293,7 @@ internal sealed partial class WorldEditorScene
         Button(files, "Save as", () =>
         {
             var path = file.Text.Trim();
-            _world.SaveCopy(path);
+            _world.SaveCopy(path, _path);
             _path = path;
             _backedUp = _world;
             _message.Text = $"Saved {_path}";
@@ -328,12 +322,17 @@ internal sealed partial class WorldEditorScene
         Pair(p, "Replace grid", () =>
         {
             Edit(_world.ReplaceGrid(_scenario, Columns()));
-            _message.Text = "Replaced climate, report cells and effects in this scenario. Undo to restore.";
-        }, "Materials", () =>
+            _message.Text = $"Replaced climate, report cells and effects in {(_world.Planetary ? "all scenarios" : "this scenario")}. Undo to restore.";
+        }, "New planet", () =>
         {
-            _libraryIndex = 0;
-            OpenHeat(HeatPanel.Materials);
+            var newId = id.Text.Trim();
+            CheckNewId(newId, WorldCatalog.Browse());
+            var (radius, columns) = (Radius(), Columns());
+            if (radius is < SimulatedWeatherSettings.MinRadiusKm or > SimulatedWeatherSettings.MaxRadiusKm)
+                throw new InvalidDataException($"The weather of a planet can be simulated from {SimulatedWeatherSettings.MinRadiusKm} to {SimulatedWeatherSettings.MaxRadiusKm} km radius.");
+            Open(WorldProject.CreatePlanetary(newId, radius, columns), NewPath(newId));
         });
+        Label(p, "New globe: weather from climate presets. New planet: weather simulated from land, mountains and sun.");
         var name = Field(p, "Scenario name", Current.Name);
         var date = Field(p, "Start date", Current.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         var output = Field(p, "Export folder", _output);
@@ -522,98 +521,87 @@ internal sealed partial class WorldEditorScene
         Label(p, "Shift-click or search for a state to select it without changing ownership.");
     }
 
-    private void MaterialsPanel(StackPanel panel, Action<string, int, int> createPlanet)
-    {
-        var library = _world.Planetary ? Profile.Materials : SurfaceMaterial.EarthLike;
-        var selected = library[_libraryIndex];
-        if (_heatPanel == HeatPanel.NewMaterial)
-        {
-            var template = selected.Ocean ? SurfaceMaterial.EarthLike[0] : selected;
-            Label(panel, $"New land material from {template.Id}", 18);
-            var id = Field(panel, "Unique ID", "");
-            var label = Field(panel, "Label key (optional)", "");
-            EditText Value(string name, double value) => Field(panel, name, value.ToString(CultureInfo.InvariantCulture));
-            var albedo = Value("Albedo (0..1)", template.Albedo);
-            var capacity = Value("Heat capacity (J/m2/K)", template.HeatCapacityJm2K);
-            var evaporation = Value("Evaporation (0..3)", template.EvaporationFactor);
-            var drag = Value("Wind drag (0..1)", template.WindDrag);
-            var soil = Value("Soil capacity (mm)", template.SoilCapacityMm);
-            var roots = Value("Root access (0..1)", template.RootAccessFactor);
-            Label(panel, "Adds to all scenarios. ID: letters, digits, dot, dash or underscore.");
-            Pair(panel, "Cancel", () => OpenHeat(HeatPanel.Materials), "Create", () =>
-            {
-                var key = id.Text.Trim();
-                var material = template with
-                {
-                    Id = key, LabelKey = string.IsNullOrWhiteSpace(label.Text) ? $"material.{key}" : label.Text.Trim(),
-                    Albedo = Read(albedo), HeatCapacityJm2K = Number(capacity, Profile.Planet == null ? 1000 : 2_000_000, 1_000_000_000),
-                    EvaporationFactor = Read(evaporation), WindDrag = Read(drag),
-                    SoilCapacityMm = Number(soil, 1, 10000), RootAccessFactor = Read(roots),
-                };
-                Edit(_world.AddMaterial(material));
-                _libraryIndex = Profile.Materials.Length - 1;
-                _material = Profile.Materials.Count(m => !m.Ocean) - 1;
-                OpenHeat(HeatPanel.Materials);
-                _message.Text = $"Created {key}. Choose Paint material to use it in {Current.Id}.";
-            });
-            return;
-        }
+    private static string Text(double value) => value.ToString(CultureInfo.InvariantCulture);
 
-        Button(panel, "Back to World", () => OpenHeat(HeatPanel.None));
-        Dropdown(panel, _world.Planetary ? $"Materials in {Current.Id}" : "Planetary defaults", library.Length,
-            _libraryIndex, i => $"{library[i].Id}  {library[i].LabelKey}", i => _libraryIndex = i);
-        Label(panel, selected.Id, 18);
-        Label(panel, $"{(selected.Ocean ? "Ocean" : "Land")} / {selected.LabelKey}");
-        Label(panel, $"Albedo {selected.Albedo} / heat capacity {selected.HeatCapacityJm2K} J/m2/K");
-        Label(panel, $"Evaporation {selected.EvaporationFactor} / wind drag {selected.WindDrag}");
-        Label(panel, $"Soil {selected.SoilCapacityMm} mm / root access {selected.RootAccessFactor}");
-        if (!_world.Planetary)
+    private void GroundPanel(StackPanel p)
+    {
+        var planet = _world.Planet!;
+        Button(p, "Planet settings", () => OpenPlanet(PlanetPanel.Planet));
+        Label(p, "Green land, tan highlands. The climate follows from land, heights, sea and sun.");
+        var elevation = Field(p, "Height (m)", _elevation.ToString(CultureInfo.InvariantCulture));
+        Button(p, "Paint height", () => Select(SurfaceBrush.Elevation), _surfaceBrush == SurfaceBrush.Elevation);
+        if (!planet.Grounds.IsEmpty)
         {
-            Label(panel, "This project uses presets. Create a separate blank planetary globe to paint materials. Your current project is not converted.");
-            var id = Field(panel, "New planetary project ID", _world.Id + "_planet");
-            var columns = Field(panel, "Grid columns (even, 4..360)", "24");
-            Button(panel, "New planetary globe", () => createPlanet(id.Text.Trim(), _world.RadiusKm, Number(columns, 4, 360)));
-            return;
+            _ground = Math.Min(_ground, planet.Grounds.Length - 1);
+            Dropdown(p, "Ground", planet.Grounds.Length, _ground, i => planet.Grounds[i].Name, i => _ground = i);
+            var ground = planet.Grounds[_ground];
+            Button(p, "Paint ground", () => Select(SurfaceBrush.Ground), _surfaceBrush == SurfaceBrush.Ground);
+            var read = GroundFields(p, ground);
+            Button(p, $"Change {ground.Name}", () => Edit(_world.ChangeGround(read())));
         }
-        if (_world.InheritedMaterials?.Contains(selected.Id) == true) Label(panel, "Inherited from a pack (read-only).");
-        if (selected.Effects != null) Label(panel, "Includes thermal effects. A copy keeps these effects.");
-        if (selected.Ocean) Label(panel, "Open water uses this material automatically.");
-        else Button(panel, "Paint material", () =>
+        Button(p, "New ground", () => OpenPlanet(PlanetPanel.NewGround));
+        Button(p, "Reset to usual land", () => Select(SurfaceBrush.Reset), _surfaceBrush == SurfaceBrush.Reset);
+
+        void Select(SurfaceBrush brush)
         {
-            _material = library.Take(_libraryIndex).Count(m => !m.Ocean);
-            _surfaceBrush = SurfaceBrush.Material;
-            _tool = PaintTool.Climate;
-            OpenHeat(HeatPanel.None);
-        });
-        Button(panel, "New land material", () => OpenHeat(HeatPanel.NewMaterial));
+            _elevation = Number(elevation, 1, PlanetSpec.MaxHeightM);
+            _surfaceBrush = brush;
+            _refresh = true;
+        }
+    }
+
+    private Func<Ground> GroundFields(StackPanel p, Ground ground)
+    {
+        var reflects = Field(p, "Sunlight reflected (0.02..0.9)", Text(ground.Reflects));
+        var water = Field(p, "Room for water (1..500 mm)", Text(ground.SoilWaterMm));
+        var heat = Field(p, "Heat storage (0.2..5, soil = 1)", Text(ground.HeatStorage));
+        var plants = Field(p, "Plants can grow (yes / no)", ground.Plants ? "yes" : "no");
+        return () => ground with
+        {
+            Reflects = Read(reflects), SoilWaterMm = Read(water), HeatStorage = Read(heat), Plants = YesNo(plants),
+        };
+    }
+
+    private static bool YesNo(EditText input) => input.Text.Trim().ToLowerInvariant() switch
+    {
+        "yes" => true,
+        "no" => false,
+        _ => throw new InvalidDataException($"{input.Name}: enter yes or no."),
+    };
+
+    private void MountainsPanel(StackPanel p)
+    {
+        if (RangeTool)
+        {
+            var crest = Field(p, "Crest above sea level (m)", _crest.ToString(CultureInfo.InvariantCulture));
+            var width = Field(p, "From crest to foot (km)", _halfWidth.ToString(CultureInfo.InvariantCulture));
+            Button(p, "Set mountain brush", () => (_crest, _halfWidth) = (Number(crest, 300, PlanetSpec.MaxHeightM), Number(width, 50, 1000)));
+            Label(p, "Set the brush, click a line along the crest, then Apply. Mountains only rise from land. Wind has to climb them, so rain falls on one side.");
+        }
+        var ranges = _world.Planet!.Mountains;
+        if (ranges.IsEmpty) Label(p, "No mountains yet.");
+        else
+        {
+            _range = Math.Min(_range, ranges.Length - 1);
+            Dropdown(p, "Mountains", ranges.Length, _range, i => $"{ranges[i].Name}  {ranges[i].CrestM} m", i => _range = i);
+            var name = Field(p, "Name", ranges[_range].Name);
+            Pair(p, "Rename", () => Edit(_world.RenameRange(ranges[_range].Name, name.Text.Trim())), "Remove", () => Edit(_world.RemoveRange(ranges[_range].Name)));
+        }
+        Button(p, "Mark report cells", () => SelectReports());
+
+        void SelectReports()
+        {
+            _tool = PaintTool.Reports;
+            CancelGesture();
+            _refresh = true;
+        }
     }
 
     private void ClimatePanel(StackPanel p)
     {
         if (_world.Planetary)
         {
-            Button(p, Profile.Planet == null ? "Enable planetary heat" : "Planet settings", () => OpenHeat(HeatPanel.Planet));
-            Label(p, "Blue ocean, green land, tan highlands. * = override. Open water uses the ocean material.");
-            var materials = Profile.Materials.Where(m => !m.Ocean).ToArray();
-            _material = Math.Min(_material, materials.Length - 1);
-            Dropdown(p, "Land material", materials.Length, _material, i => materials[i].Id, i => _material = i);
-            var m = materials[_material];
-            Label(p, $"Soil {m.SoilCapacityMm} mm / roots {m.RootAccessFactor} / evaporation {m.EvaporationFactor}");
-            Label(p, $"Albedo {m.Albedo} / drag {m.WindDrag} / {m.HeatCapacityJm2K} J/m2/K");
-            if (Profile.Planet != null)
-                Pair(p, "Land heat", () => OpenHeat(HeatPanel.Land), "Ocean heat", () => OpenHeat(HeatPanel.Ocean));
-            var elevation = Field(p, "Regional elevation (m)", _elevation.ToString(CultureInfo.InvariantCulture));
-            Button(p, "Paint elevation", () => Select(SurfaceBrush.Elevation), _surfaceBrush == SurfaceBrush.Elevation);
-            Button(p, "Paint material", () => Select(SurfaceBrush.Material), _surfaceBrush == SurfaceBrush.Material);
-            Button(p, "Reset to generated", () => Select(SurfaceBrush.Reset), _surfaceBrush == SurfaceBrush.Reset);
-            var path = Field(p, "Import material library", "materials.json");
-            Button(p, "Add materials", () => Change(Profile.AddLandMaterials(EnvironmentProfile.ReadMaterials(path.Text))));
-            void Select(SurfaceBrush brush)
-            {
-                _elevation = Number(elevation, 0, 9000);
-                _surfaceBrush = brush;
-                _refresh = true;
-            }
+            GroundPanel(p);
             return;
         }
         if (Profile.Simulation.PhysicsFirst)
@@ -692,8 +680,6 @@ internal sealed partial class WorldEditorScene
         if (effect != null)
         {
             var subject = effect is DecayingField && !_mask ? "deposits" : "mask";
-            if (effect is DecayingField && Profile.Planet != null)
-                Button(p, "Heat at capacity", () => OpenHeat(HeatPanel.Field));
             if (effect is DecayingField)
                 Button(p, _mask ? "Switch to deposits" : "Switch to mask", () => { _mask = !_mask; _refresh = true; });
             Button(p, $"{(_erase ? "Erase" : "Paint")} {subject}", () => { _erase = !_erase; _refresh = true; });
@@ -716,27 +702,17 @@ internal sealed partial class WorldEditorScene
             Label(p, "Set a global grid in World.");
             return;
         }
-        if (Profile.Planet != null)
-        {
-            Pair(p, "Air", () => Surface(false), "Surface", () => Surface(true));
-            Button(p, "Wind + precipitation", Precipitation, _precipitationView);
-            Label(p, _precipitationView ? "Gold arrows: wind direction. Dark to blue: 0-20 mm/day." :
-                _surfaceView ? "Surface temperature (C)" : "Air temperature (C)");
-        }
-        else
-        {
-            Pair(p, "Temperature", () => Surface(false), "Precipitation", Precipitation);
-            Label(p, _precipitationView ? "Rain + snow. Dark to blue: 0-20 mm/day." : "Daily mean temperature (C)");
-        }
+        Pair(p, "Temperature", Temperature, _world.Planetary ? "Rain + wind" : "Precipitation", Precipitation);
+        Label(p, !_precipitationView ? "Daily mean temperature (C)" : _world.Planetary ? "Rain + snow. Dark to blue: 0-20 mm/day. Gold arrows: wind." :
+            "Rain + snow. Dark to blue: 0-20 mm/day.");
         void Precipitation()
         {
             _precipitationView = true;
             _dirty = _refresh = true;
         }
-        void Surface(bool surface)
+        void Temperature()
         {
             _precipitationView = false;
-            _surfaceView = surface;
             _dirty = _refresh = true;
         }
         if (Profile.Simulation is { ClimateBaseline: true, PhysicsFirst: true })
@@ -747,37 +723,41 @@ internal sealed partial class WorldEditorScene
             _dirty = true;
         }
         var seed = Field(p, "Seed", (_options?.Seed ?? (_world.Planetary ? 42UL : 7UL)).ToString(CultureInfo.InvariantCulture));
-        var days = Field(p, "Days after start", (_options?.Days ?? 365).ToString(CultureInfo.InvariantCulture));
-        Pair(p, "With effects", () => Preview(true), "Without", () => Preview(false));
-        if (Current.Environment is { Planet: not null, Layers.IsEmpty: true, Bindings.IsEmpty: true })
+        var days = Field(p, "Days after start", (_options?.Days ?? (_world.Planetary ? 10 : 365)).ToString(CultureInfo.InvariantCulture));
+        if (_world.Planetary)
         {
-            var cycles = Field(p, "Max spin-up cycles (2-100)", (_options is { SpinUpCycles: > 0 } warm ? warm.SpinUpCycles : 12).ToString(CultureInfo.InvariantCulture));
-            Button(p, "Run spin-up", () => Preview(true, Number(cycles, 2, 100)));
-            if (_spinUp is { Initial: { } initial } result)
-                Button(p, $"Export warmed (seed {initial.Seed})", () =>
-                {
-                    if (_spinUp != result || _builds.Busy || seed.Text != initial.Seed.ToString(CultureInfo.InvariantCulture))
-                        throw new InvalidDataException("Run spin-up with the current seed before exporting.");
-                    var folder = Path.Combine(Path.GetDirectoryName(_path) ?? "", _output);
-                    _message.Text = $"Exported {PackExporter.ExportWarmed(_world, folder, Current.Id, result)}";
-                });
+            var file = StartingWeatherFile.PathFor(_world, _path);
+            var start = StartingWeatherFile.Find(_world, _path);
+            Label(p, start == null ? "This land has no starting weather yet. Preview and export need it." : "Starting weather is ready.");
+            Button(p, "Preview", () => Run(new(Seed(), Number(days, 0, 3660), true)
+            {
+                StartingWeather = start ?? throw new InvalidDataException("Make starting weather first."),
+            }));
+            var years = Field(p, "Years to simulate (1-100)", start == null ? "10" : "3");
+            Button(p, "Make starting weather", () => Run(new(Seed(), 0, true)
+            {
+                StartingWeather = start, StartingYears = Number(years, 1, 100), SaveStartingWeather = file, UseGpu = true,
+            }));
+            Label(p, "It runs in the background: about a minute for each year on a graphics card, five without. Painting land, heights or mountains stops it.");
         }
+        else Pair(p, "With effects", () => Preview(true), "Without", () => Preview(false));
         Button(p, "Rebuild all", () => { _atlas.Invalidate(); SetWorld(true); });
         Label(p, (_precipitationView ? "" : "Blue -20 C to red 35 C. ") +
             "Hover to inspect simulated conditions. A preview never changes the project.");
-        void Preview(bool effects, int spinUpCycles = 0)
+        ulong Seed() => ulong.Parse(seed.Text, CultureInfo.InvariantCulture);
+        void Preview(bool effects) => Run(new(Seed(), Number(days, 0, 3660), effects));
+        void Run(PreviewOptions options)
         {
-            _options = new(ulong.Parse(seed.Text, CultureInfo.InvariantCulture), Number(days, 0, 3660), effects)
-                { SpinUpCycles = spinUpCycles };
+            _options = options;
             _preview = null;
             ScheduleBuild();
             _dirty = true;
         }
     }
 
-    private void OpenHeat(HeatPanel panel)
+    private void OpenPlanet(PlanetPanel panel)
     {
-        _heatPanel = panel;
+        _planetPanel = panel;
         _refresh = true;
     }
 
@@ -785,83 +765,38 @@ internal sealed partial class WorldEditorScene
         double.TryParse(input.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && double.IsFinite(n)
             ? n : throw new InvalidDataException($"{input.Name}: enter a finite number.");
 
-    private void ThermalPanel(StackPanel panel)
+    private void PlanetSettingsPanel(StackPanel panel)
     {
-        EditText Value(string name, double value) => Field(panel, name, value.ToString(CultureInfo.InvariantCulture));
-        void Apply(EnvironmentProfile changed)
+        Button(panel, "Back", () => OpenPlanet(PlanetPanel.None));
+        var planet = _world.Planet!;
+        if (_planetPanel == PlanetPanel.NewGround)
         {
-            Change(changed);
-            OpenHeat(HeatPanel.None);
-        }
-        Button(panel, "Back", () => OpenHeat(HeatPanel.None));
-        if (_heatPanel == HeatPanel.Planet)
-        {
-            var planet = Profile.Planet ?? new();
-            var day = Value("Day (12..48 hours)", planet.DayHours);
-            var year = Value("Year (30..5000 local days)", planet.YearDays);
-            var tilt = Value("Axial tilt (degrees)", planet.AxialTilt);
-            var sun = Value("Solar irradiance (W/m2)", planet.SolarIrradiance);
-            var direction = Value("Rotation (+1 or -1)", planet.Direction);
-            var pressure = Value("Reference pressure (hPa)", planet.ReferencePressureHpa);
-            var greenhouse = Value("Greenhouse (0..0.75)", planet.Greenhouse);
-            Label(panel, $"Radius {_world.RadiusKm} km (World). 24 h / 365 d uses Gregorian seasons. Other cycles start at the scenario epoch.");
-            Button(panel, "Apply planet", () =>
+            Label(panel, "New ground", 18);
+            var name = Field(panel, "Name", "");
+            var read = GroundFields(panel, planet.Grounds.IsEmpty ? Ground.Sand : planet.Grounds[Math.Min(_ground, planet.Grounds.Length - 1)]);
+            Button(panel, "Create", () =>
             {
-                var value = new PlanetSettings(Number(day, 12, 48), Number(year, 30, 5000), Read(tilt), Read(sun),
-                    Number(direction, -1, 1), Read(pressure), Read(greenhouse), _world.RadiusKm);
-                value.Validate(Current.Id);
-                Apply(Profile with { Planet = value });
+                Edit(_world.AddGround(read() with { Name = name.Text.Trim() }));
+                _ground = _world.Planet!.Grounds.Length - 1;
+                _surfaceBrush = SurfaceBrush.Ground;
             });
-            Button(panel, "Earth-like preset", () => Apply(Profile with { Planet = new(RadiusKm: _world.RadiusKm) }));
             return;
         }
-        var field = _heatPanel == HeatPanel.Field ? Profile.Layers.ElementAtOrDefault(_layer) as DecayingField : null;
-        if (_heatPanel == HeatPanel.Field && field == null) return;
-        var material = _heatPanel == HeatPanel.Ocean ? Profile.Materials.Single(m => m.Ocean) :
-            Profile.Materials.Where(m => !m.Ocean).ElementAt(_material);
-        if (field == null && _world.InheritedMaterials?.Contains(material.Id) == true)
+        var w = planet.Weather;
+        var year = Field(panel, "Year (30..5000 days of 24 hours)", Text(planet.YearDays));
+        var day = Field(panel, "Noon to noon (12..240 hours)", Text(w.DayHours));
+        var gravity = Field(panel, "Gravity (6..14 m/s2)", Text(w.Gravity));
+        var tilt = Field(panel, "Axial tilt (0..45 degrees)", Text(w.AxialTilt));
+        var sun = Field(panel, "Sunlight (1225..1500 W/m2)", Text(w.SunlightWm2));
+        var co2 = Field(panel, "CO2 (100..5000 ppm)", Text(w.Co2Ppm));
+        var height = Field(panel, "Usual height of land (m)", Text(planet.LandHeightM));
+        var storms = Field(panel, "Hurricanes (yes / no)", w.Hurricanes ? "yes" : "no");
+        Button(panel, "Apply planet", () => Edit(_world.SetPlanet(Number(year, 30, 5000), Number(height, 1, PlanetSpec.MaxHeightM), w with
         {
-            Label(panel, $"{material.Id} is inherited. Edit its source materials.json or import a new material ID.");
-            return;
-        }
-        var effects = (field != null ? field.EffectsAtCapacity : material.Effects) ?? new();
-        Label(panel, field == null ? material.Id : $"{field.Id} at capacity", 18);
-        var albedo = Value(field == null ? "Base albedo (0..1)" : "Albedo delta (-1..1)",
-            field == null ? material.Albedo : effects.AlbedoAdd);
-        var capacity = Value(field == null ? "Capacity (J/m2/K)" : "Capacity multiplier (0.5..2)",
-            field == null ? material.HeatCapacityJm2K : effects.HeatCapacityMultiplier);
-        var transmission = Value("Solar transmission (0..1)", effects.SolarTransmission);
-        var surface = Value("Surface heat (W/m2)", effects.HeatFluxWm2);
-        var air = Value("Air heat (W/m2)", effects.AirHeatFluxWm2);
-        var evaporation = Value("Evaporation multiplier (0..3)", effects.EvaporationMultiplier);
-        Label(panel, "Signed heat: -500..500 W/m2. Ocean preset: 205 MJ/m2/K (50 m).");
-        Button(panel, "Apply heat", () =>
-        {
-            var value = effects with
-            {
-                SolarTransmission = Read(transmission),
-                HeatFluxWm2 = Read(surface),
-                AirHeatFluxWm2 = Read(air),
-                EvaporationMultiplier = Read(evaporation)
-            };
-            if (field != null)
-            {
-                value = value with { AlbedoAdd = Read(albedo), HeatCapacityMultiplier = Read(capacity) };
-                value.Validate(field.Id);
-                Apply(Profile with { Layers = Profile.Layers.SetItem(_layer, field with { EffectsAtCapacity = value }) });
-                return;
-            }
-            value.Validate(material.Id);
-            var reflectance = Read(albedo);
-            if (reflectance is < 0 or > 1) throw new InvalidDataException("Albedo must be 0..1.");
-            var updated = material with
-            {
-                Albedo = reflectance,
-                HeatCapacityJm2K = Number(capacity, 2_000_000, 1_000_000_000),
-                Effects = value
-            };
-            Apply(Profile with { Materials = Profile.Materials.Replace(material, updated) });
-        });
+            DayHours = Read(day), Gravity = Read(gravity), AxialTilt = Read(tilt), SunlightWm2 = Read(sun), Co2Ppm = Read(co2), Hurricanes = YesNo(storms),
+        })));
+        Button(panel, "Like Earth", () => Edit(_world.SetPlanet(365, planet.LandHeightM, SimulatedWeatherSettings.EarthLike)));
+        Label(panel, $"Radius {_world.RadiusKm} km: change it in World. After a change, make starting weather again, or the old weather adapts during the game.");
     }
 
     private static int Number(EditText field, int min, int max) =>

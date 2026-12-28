@@ -27,6 +27,7 @@
     <ProjectReference Include="..\..\tools\SimEngine.WorldEditor\SimEngine.WorldEditor.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="..\Fixtures\physics\*.json" LinkBase="Physics" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\Fixtures\packs\climate\**\*.json" TargetPath="Worlds\packs\climate\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\Fixtures\packs\valleys\**\*.json"
              TargetPath="Worlds\packs\valleys\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

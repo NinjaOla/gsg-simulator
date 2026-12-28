@@ -355,7 +355,7 @@ dry and blocked controls, and check area-weighted heat and vapour transfers
 including saved water remainders. This does not establish long-term rainfall
 accuracy. The editor and game now draw daily wind over precipitation. Crossing
 reports follow the actual signed transport after blocking; uplift is part of
-precipitation, not an additional withdrawal. See [M3 checks](../examples/divide/README.md#m3-wind-and-water-checks)
+precipitation, not an additional withdrawal. See [M3 checks](../examples/divide/older-physics.md#m3-wind-and-water-checks)
 for the editor/export/reload comparison and Windows visual record.
 
 Check a resting uniform atmosphere, pressure-driven acceleration, opposite
@@ -669,7 +669,7 @@ removed the extreme daily winds in both runs, but accuracy, regional and
 cost gates still fail. Do not replace shipped v1 or enable currents. These
 measurements concern thermal-only 4A, not the flat M4 fixture.
 
-Use the [reproduction commands](../examples/divide/README.md#reproducing-the-measurements)
+Use the [reproduction commands](../examples/divide/older-physics.md#reproducing-the-measurements)
 with `WeatherProbe__Seed` set to 42 (default) and 43. The NOAA exporter
 produced 18,048 cells: 10,215 ocean, 3,149 mixed and 4,684 land. Release,
 Windows, 2023-12-31 start, 2024 warm-up, then 3,652 days in 2025–34. The
@@ -778,7 +778,7 @@ or a timing run; no performance optimization in this change.
 
 #### M5 daily budgets and turbulent heat exchange
 
-Use the [headless daily trace](../examples/divide/README.md#headless-daily-traces)
+Use the [headless daily trace](../examples/divide/older-physics.md#headless-daily-traces)
 with the same physical profile. For seed 42 compare `Start` 2023-12-31 and
 2013-12-31, `DailyFrom` 2025-01-01 and `DailyThrough` 2025-12-31. Cells:
 `193084,100080,131045,132045,137038,137039,137040,137041,136041,134005,115003,115004,146135,180090,120088,151030`.
@@ -826,7 +826,7 @@ convergence and humidity before changing evaporation or precipitation rules.
 **Replay:** the Divide gateway test compares serialized public weather against
 an independent offline run at January 31 and July 31. Both in-process and TCP
 loopback match for uninterrupted and reloaded campaigns, including a second
-client. [Editor spin-up](../examples/divide/README.md#optional-editor-spin-up)
+client. [Editor spin-up](../examples/divide/older-physics.md#optional-editor-spin-up)
 also passes a separate export and save/load test. The adjusted headless Divide
 seed 42 warmed export settled in eight cycles (16.6608 MJ/m², 0.2476 mm,
 0.0204 m/s). The native editor spin-up screen and shared-session visual route
@@ -845,7 +845,7 @@ residual was below 0.000004 J/m²; net area-weighted atmospheric transport
 was below 0.000000001 J/m² in magnitude. These checks do not test eccentricity.
 
 **Freezing matters, but converting the cold store directly to ice fails.**
-The [offline replay](../examples/divide/README.md#headless-daily-traces)
+The [offline replay](../examples/divide/older-physics.md#headless-daily-traces)
 uses nine pure-ocean cells, 2025, and the preceding December 31 closing state.
 Hold recorded absorbed sunlight, precipitation and latent fluxes fixed;
 recompute radiation and sensible exchange. The control matched each day's
@@ -876,7 +876,7 @@ from the start instead of converting an already supercooled store.
 
 #### M5 coupled sea ice
 
-**Do not adopt yet.** The [opt-in probe](../examples/divide/README.md#coupled-sea-ice-experiment)
+**Do not adopt yet.** The [opt-in probe](../examples/divide/older-physics.md#coupled-sea-ice-experiment)
 corrects supercooled liquid but overcools winter air. Shipped Earth, the
 standard planetary slab and the separate current experiment remain unchanged.
 
@@ -966,7 +966,7 @@ persists even with seasonal open water.
 
 #### M5 winter heat budget
 
-Run the [daily probe](../examples/divide/README.md#headless-daily-traces)
+Run the [daily probe](../examples/divide/older-physics.md#headless-daily-traces)
 with `WeatherProbe__GlobalHeat=true`, the physical NOAA export, cells
 `100080,180090`, start 2023-12-31, and `DailyFrom` 2024-12-01 through
 `DailyThrough` 2034-11-30. This shifted window covers ten complete winters:
@@ -1003,7 +1003,7 @@ add a winter reflection multiplier. No change to solver defaults or saves.
 
 #### M5 directional heat and moving pressure
 
-**Keep both [air experiments](../examples/divide/README.md#directional-heat-and-moving-pressure)
+**Keep both [air experiments](../examples/divide/older-physics.md#directional-heat-and-moving-pressure)
 opt-in.** Use the same partial ice solver, materials, moisture transport and
 wind integration throughout. The control exchanged heat symmetrically: a 5 K
 warm pulse on an equatorial ring sent 17.5 MJ/m² to each neighbour even when
@@ -1085,7 +1085,7 @@ that limit and the incident transport budget fixed before testing shorter steps.
 
 #### M5 spherical boundary comparison
 
-**Geometry alone did not resolve the cold bias.** The [headless comparison](../examples/divide/README.md#spherical-boundary-comparison)
+**Geometry alone did not resolve the cold bias.** The [headless comparison](../examples/divide/older-physics.md#spherical-boundary-comparison)
 uses the same partial ice, symmetric sensible exchange, pressure, wind, terrain
 and daily timestep. `faces` replaces the implied boundary length with the
 spherical arc. Bound projected travel to one centre spacing, multiply by the
@@ -1127,7 +1127,7 @@ turbulent mixing; do not infer the effect of substeps from this run.
 
 #### M5 four-hour transport
 
-The [four-hour probe](../examples/divide/README.md#four-hour-atmospheric-transport)
+The [four-hour probe](../examples/divide/older-physics.md#four-hour-atmospheric-transport)
 uses partial ice and spherical faces. It removes both the one-link travel
 limit and the one-transfer-per-day restriction. Six times per UTC day,
 diagnose pressure including heat already transported, integrate momentum
@@ -1233,7 +1233,7 @@ and 18.23 mm after eight, before evaporation. Returning the receiver's full
 humidity instead kept 10 mm and cut global precipitation MAE to 61.21 / 61.22.
 But that makes transport symmetric away from ridges, losing plume direction.
 
-The final [saturation experiment](../examples/divide/README.md#transport-saturation)
+The final [saturation experiment](../examples/divide/older-physics.md#transport-saturation)
 returns only the humidity common to the post-ridge donor and receiver.
 The moist anomaly moves downwind; turbulence still mixes both ways. No new
 coefficient. The uniform test stays at 10 mm for all six intervals and the
@@ -1296,7 +1296,7 @@ shared-session visual checks remain pending on an isolated client.
 
 #### M5 signed bias and moist ascent
 
-[Reproduction and field definitions](../examples/divide/README.md#m5-moisture-and-climate-diagnostics).
+[Reproduction and field definitions](../examples/divide/older-physics.md#m5-moisture-and-climate-diagnostics).
 Physical NOAA Earth, 18,048 cells, partial ice, start 2023-12-31, warm through
 2024, measure 2025–34. The earlier 20.566 C polar error is **MAE**, not RMSE.
 Seed 42 saturation global MAE reproduced at 9.204 C / 60.918 mm per month.

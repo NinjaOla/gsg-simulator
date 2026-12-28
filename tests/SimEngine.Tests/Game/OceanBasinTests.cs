@@ -12,8 +12,7 @@ public sealed class OceanBasinTests
     [Fact]
     public void ClosedCornerAtTheSeamConservesHeatAndLeavesLandUntouched()
     {
-        var world = Divide.Create();
-        var body = new EnvironmentMap(ClimateGrid.Resolve(world, world.Scenarios[0])!).Bodies.Single();
+        var body = new EnvironmentMap(PhysicsGrid.Read()).Bodies.Single();
         int n = body.Columns;
         int[] wet = [0, n - 1, n, 2 * n - 1];
         var cells = body.Cells.Select((cell, i) => cell with
@@ -44,8 +43,7 @@ public sealed class OceanBasinTests
     [Fact]
     public void CoupledDivideChangesWeatherAndReplaysOnlyWithTheSameSolver()
     {
-        var world = Divide.Create();
-        var profile = ClimateGrid.Resolve(world, world.Scenarios[0])!;
+        var profile = PhysicsGrid.Read();
         var start = new DateOnly(2023, 12, 31);
         var map = EnvironmentMap.ForOceanExperiment(profile);
         var control = new EnvironmentModel(new(profile), start, 42);

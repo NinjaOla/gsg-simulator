@@ -58,7 +58,7 @@ on Earth and fantasy maps, see the [regional climate plan](planetary-climate-pla
 | --- | --- | --- |
 | Earth v1 default (also when `simulation` is omitted) | true | false |
 | v1 comparison | true | true |
-| v1 physics only or v2 planetary (including Divide) | false | true |
+| v1 physics only or v2 planetary (no shipped pack) | false | true |
 
 To compare offline, copy the v1 environment outside shipped data, set
 `"simulation": { "climateBaseline": true, "physicsFirst": true }` there and

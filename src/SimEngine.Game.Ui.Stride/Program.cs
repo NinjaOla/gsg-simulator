@@ -466,7 +466,7 @@ void UpdateSession(TextBlock text, SessionSetup options)
         }
     }
     overlay!.Visibility = showUiText || error is not null ? Visibility.Visible : Visibility.Collapsed;
-    var canSave = connection.ClimateMap?.Planetary == true && state.HostPlayerId == session.PlayerId;
+    var canSave = connection.ClimateMap?.HasNormals == false && state.HostPlayerId == session.PlayerId;
     var saveHelp = canSave ? "   F5: save" : "";
     text.Text = $"{role}   Tick {state.TickNumber}   {state.Stage}   Speed {state.Speed}\n" +
         $"Space: pause/resume   Up/Down: speed{saveHelp}   Esc: main menu\n{CameraHelp}{orbit?.TargetHelp}{readings}{news}{notice}";

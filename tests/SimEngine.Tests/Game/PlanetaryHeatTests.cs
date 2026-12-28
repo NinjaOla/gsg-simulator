@@ -186,8 +186,7 @@ public sealed class PlanetaryHeatTests
 
     private static EnvironmentProfile Profile()
     {
-        var divide = Divide.Create();
-        return ClimateGrid.Resolve(divide, divide.Scenarios[0])!;
+        return PhysicsGrid.Read();
     }
 
     [Fact]

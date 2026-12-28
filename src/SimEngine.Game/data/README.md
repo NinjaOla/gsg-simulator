@@ -259,6 +259,9 @@ Earth these are the months. With another `yearDays` they are twelfths of that ye
 is always the amount for one month of about 30 days, so a longer year does not make a place drier.
 A mod that only sets `yearDays` stretches the averages of the pack below over the new year.
 
+**Planets without averages.** A map without `normals.json` and `climateZones.json`, but with `simulatedWeather`, always has
+the simulated weather. The menu then offers no choice. [Divide](../../../examples/divide/README.md) is one, made with the world editor.
+
 **Starting weather.** There is one `start.state`, made for 1 January. A game that starts in July begins with
 January's snow, sea and temperatures. The air adapts within weeks; sea and snow take months.
 

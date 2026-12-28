@@ -24,7 +24,7 @@ internal static class NewGamePrompt
                 .AddChoices(WorldCatalog.All));
         world = AddOnPrompt.Run(world);
 
-        var simulatedWeather = world.SupportsSimulatedWeather && AnsiConsole.Prompt(
+        var simulatedWeather = world.OnlySimulatedWeather || world.SupportsSimulatedWeather && AnsiConsole.Prompt(
             new SelectionPrompt<bool>()
                 .Title("Weather:")
                 .UseConverter(p => p

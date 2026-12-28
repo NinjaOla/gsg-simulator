@@ -34,6 +34,8 @@ internal sealed class BodyState
             Weather = new SimulatedWeatherEngine(body, start, live);
         else
         {
+            if (body.Materials.IsEmpty && body.Regions.Any(r => r.Months.IsEmpty))
+                throw new InvalidDataException("This planet has no averages, so it only has simulated weather.");
             if (simulation.PhysicsFirst) Physics = PhysicsWeatherEngine.Create(body, start, bodySeed, detailedHeat);
             if (simulation.ClimateBaseline)
             {
@@ -158,6 +160,17 @@ public sealed class EnvironmentModel : IEnvironmentView
         .Select(l => new ActiveStorm(l.Rule.Id, l.StormDay, Map.Cells[l.StormCell].LatitudeE6, Map.Cells[l.StormCell].LongitudeE6));
 
     public EnvironmentModel(EnvironmentMap map, DateOnly start, ulong seed) : this(map, start, seed, null) { }
+
+    /// <summary>The simulated weather of a game, without the game around it.</summary>
+    public static EnvironmentModel Simulate(EnvironmentMap map, DateOnly start, ulong seed)
+    {
+        var live = new LiveWeather();
+        live.Start(map, start, seed);
+        return new(map, start, seed, null, live: live);
+    }
+
+    /// <summary>Wind near the ground in m/s at this moment, or null if only daily averages of the climate are known.</summary>
+    public (float East, float North)? Wind(uint cellId) => Live?.Wind(Map.Locations[cellId].Index);
 
     public EnvironmentModel(EnvironmentMap map, DateOnly start, ulong seed, bool detailedHeat)
         : this(map, start, seed, null, detailedHeat) { }

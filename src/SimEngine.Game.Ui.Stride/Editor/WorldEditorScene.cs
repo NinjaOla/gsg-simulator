@@ -25,7 +25,7 @@ internal sealed partial class WorldEditorScene : IDisposable
     private readonly UIPage _page = new();
     private readonly PreviewBuilder _builds = new();
     private PreviewOptions? _options;
-    private SpinUpResult? _spinUp;
+    private PlanetSpec? _builtPlanet;
     private long _buildStart;
     private long _release;
     private int _dragFrames;
@@ -58,11 +58,10 @@ internal sealed partial class WorldEditorScene : IDisposable
     private EnvironmentProfile? _compiled;
     private bool RangeTool => _world.Planetary && _tool == PaintTool.Weather;
     private bool _unassigned;
-    private int _elevation, _material;
-    private enum SurfaceBrush { Elevation, Material, Reset }
+    private int _elevation = 1000, _ground;
+    private enum SurfaceBrush { Elevation, Ground, Reset }
     private SurfaceBrush _surfaceBrush;
     private bool _physicsView;
-    private bool _surfaceView;
     private bool _precipitationView;
     private Scenario Current => _world.Scenarios[_scenario];
     private EnvironmentProfile Profile => Current.Environment ?? throw new InvalidDataException("Create a grid first.");
@@ -153,8 +152,8 @@ internal sealed partial class WorldEditorScene : IDisposable
     private void SetWorld(bool rebuild = false)
     {
         CancelGesture();
-        _heatPanel = HeatPanel.None;
-        if (rebuild) _material = 0;
+        _planetPanel = PlanetPanel.None;
+        if (rebuild) _ground = _range = 0;
         if (rebuild) _index = null;
         else _index?.Refresh(_world, _edits.LastChange);
         _state = Math.Min(_state, _world.States.Length - 1);
@@ -164,18 +163,18 @@ internal sealed partial class WorldEditorScene : IDisposable
             _physicsView = false;
             if (_wind >= Winds.Length) _wind = 0;
         }
-        if (Current.Environment?.Planet == null) _surfaceView = false;
         _country = Math.Min(_country, Current.Countries.Length - 1);
         _normal = Math.Max(0, Math.Min(_normal, (Current.Environment?.Normals.Length ?? 1) - 1));
         _layer = Math.Max(0, Math.Min(_layer, (Current.Environment?.Layers.Length ?? 0) - 1));
         if (rebuild || _requested?.Id != Current.Id || _requested.StartDate != Current.StartDate ||
             !ReferenceEquals(_requested.Environment, Current.Environment) ||
             _edits.LastChange is { RadiusChanged: true } or { Geometry.IsEmpty: false } ||
-            _world.Planetary && (_requested.Overrides != Current.Overrides ||
+            _world.Planetary && (_builtPlanet != _world.Planet ||
                 _edits.LastChange?.Authored.Contains(new(LayerKind.Land)) == true))
         {
             _preview = null;
-            if (Current.Environment == null || _options is { SpinUpCycles: > 0 }) _options = null;
+            // Simulating takes long, and other land needs other starting weather.
+            if (Current.Environment == null || _world.Planetary) _options = null;
             ScheduleBuild(rebuild);
         }
         _dirty = _refresh = true;
@@ -183,7 +182,7 @@ internal sealed partial class WorldEditorScene : IDisposable
 
     private void ScheduleBuild(bool rebuild = false)
     {
-        _spinUp = null;
+        _builtPlanet = _world.Planet;
         _buildStart = _release == 0 ? Stopwatch.GetTimestamp() : _release;
         _requested = Current;
         _compiled = null;
@@ -250,11 +249,9 @@ internal sealed partial class WorldEditorScene : IDisposable
                 if (_builds.Poll() is { } result)
                 {
                     _preview = result.Model;
-                    _spinUp = result.SpinUp;
-                    if (_spinUp is { } spin)
+                    if (result.StartingWeather is { } made)
                     {
-                        _message.Text = $"{(spin.Converged ? "Settled" : "Not settled")} after {spin.Cycles} cycles: " +
-                            $"{spin.HeatDifferenceMJm2:F2} MJ/m2, {spin.StorageDifferenceMm:F2} mm, {spin.WindDifferenceMs:F2} m/s";
+                        _message.Text = $"Saved starting weather: {made}";
                         _refresh = true;
                     }
                     _compiled = result.Profile;
@@ -264,7 +261,12 @@ internal sealed partial class WorldEditorScene : IDisposable
                         $" / cells: {result.RebuiltCells:N0} / tiles: {_buildTiles ?? 0} / {elapsed:N0} ms";
                     if (_dragFrames > 0) _progress.Text += $" / drag {_dragMs / _dragFrames:F1} ms per frame";
                 }
-                else _progress.Text = _options == null ? "Rebuilding grid..." : "Preview pending...";
+                else if (_compiled == null && _world.Planetary && _builds.Grid is { } grid)
+                {
+                    _compiled = grid;
+                    _dirty = true;
+                }
+                else _progress.Text = _options == null ? "Rebuilding grid..." : _builds.Progress is { Length: > 0 } progress ? progress : "Preview pending...";
             }
             catch (Exception ex) when (IsEditorError(ex))
             {
@@ -305,17 +307,12 @@ internal sealed partial class WorldEditorScene : IDisposable
         if (_dirty)
         {
             var display = _world.Planetary && _compiled != null ? Current with { Environment = _compiled } : Current;
-            _atlas.Redraw(_world, display, _tool, _state, _layer, _preview, _flat, _edits.LastChange, _physicsView, _surfaceView,
+            _atlas.Redraw(_world, display, _tool, _state, _layer, _preview, _flat, _edits.LastChange, _physicsView,
                 _precipitationView);
             UpdateBorders(scene);
             _buildTiles ??= _atlas.RedrawnTiles;
             _atlas.Outline(_vertices, _flat, !RangeTool);
-            if (RangeTool && _vertices.Count >= 2)
-            {
-                var links = PlanetaryGrid.CrossedLinks(Profile, _vertices);
-                _atlas.HighlightLinks(Profile, links, _flat);
-                _message.Text = $"Range preview: {links.Count} crossed links. Apply to commit, Esc to cancel.";
-            }
+            if (RangeTool && _vertices.Count >= 2) _message.Text = "Apply to raise the mountains, Esc to cancel.";
             _dirty = false;
         }
         if (_flat) NavigateMap();
@@ -332,22 +329,12 @@ internal sealed partial class WorldEditorScene : IDisposable
             if (cell >= 0)
             {
                 var c = (_compiled ?? Profile).Cells[cell];
-                if (c.Physical is { } ground)
+                if (_world.Planet is { } planet)
                 {
-                    var edit = Current.Overrides.FirstOrDefault(o => o.CellId == c.CellId);
-                    _inspect.Text += $"   #{c.CellId}   {ground.LandFractionE6 / 10000m:F1}% land   {ground.MaterialId}" +
-                        $"{(edit?.MaterialId == null ? "" : "*")}   {ground.ElevationM} m{(edit?.ElevationM == null ? "" : "*")}";
-                    if (_tool == PaintTool.Climate && edit != null)
-                    {
-                        var source = Profile.Cells[cell].Physical!;
-                        var generated = source.LandFractionE6 == 0 ? "land" : source.MaterialId;
-                        _inspect.Text += ground.LandFractionE6 == 0 ? "\nLand overrides inactive over ocean" :
-                            $"\nGenerated: {generated}, {source.ElevationM} m   Override: {edit.MaterialId ?? "unchanged"}, " +
-                            (edit.ElevationM is { } metres ? $"{metres} m" : "unchanged");
-                    }
-                    if (RangeTool && _compiled != null)
-                        foreach (var edge in _compiled.Crossings.Where(e => e.A == c.CellId || e.B == c.CellId))
-                            _inspect.Text += $"\n{(Profile.Crossings.Contains(edge) ? "Manual" : "Relief")} {edge.A}-{edge.B}   crest {edge.CrestM} m   ascent {edge.Ascent(ground.ElevationM)} m   {edge.BlockPercent}% block";
+                    var edit = planet.Cells.FirstOrDefault(o => o.CellId == c.CellId);
+                    _inspect.Text += $"   #{c.CellId}   {c.Region}";
+                    if (c.Surface != ThermalSurface.Ocean) _inspect.Text += $"   {PlanetFiles.HeightOf(planet, c)} m   {edit?.Ground ?? "Soil"}";
+                    else if (edit != null) _inspect.Text += "   painted for land, not used at sea";
                 }
                 else if (_tool == PaintTool.Climate)
                     _inspect.Text += $"    #{c.CellId}   Cell preset: {c.Normal}   Region: {c.Region}";
@@ -357,35 +344,13 @@ internal sealed partial class WorldEditorScene : IDisposable
                     var report = _preview.Inspect(c.CellId);
                     var compare = _physicsView && _preview.HasComparison;
                     var day = compare ? _preview.ComparisonWeather(c.CellId) : report.Day;
-                    var model = compare || !Profile.Simulation.ClimateBaseline ? "Physics" : "Predefined";
+                    var model = compare || !Profile.Simulation.ClimateBaseline ? "Physics" : _world.Planetary ? "Simulated" : "Predefined";
                     _inspect.Text += $"\n{model} {report.Date:yyyy-MM-dd}   {day.TemperatureC10 / 10m:F1} C";
                     _inspect.Text += _world.Planetary
                         ? $"   {(day.RainMm10 + day.SnowfallMm10) / 10m:F1} mm precip   soil {day.SoilMm10 / 10m:F1} mm"
                         : $"   {day.RainMm10 / 10m:F1} mm rain   {day.SnowfallMm10 / 10m:F1} mm snow   effects {report.Applied.ShiftMC / 1000m:F2} C";
-                    if (_tool == PaintTool.Preview && report.Heat is { WaterC10: not null })
-                        _inspect.Text += "\nThermal ocean - currents unavailable";
-                    if (_tool == PaintTool.Preview && _precipitationView && report.Heat is { } weather && _compiled != null)
-                    {
-                        var water = weather.Water;
-                        _inspect.Text += $"\nWind E/N {weather.Air.EastMs10 / 10m:F1}/{weather.Air.NorthMs10 / 10m:F1} m/s   pressure {weather.Air.PressureHpa10 / 10m:F1} hPa" +
-                            $"   snowpack {day.SnowpackMm10 / 10m:F1} mm   uplift {weather.Air.UpliftMm10 / 10m:F1} mm" +
-                            $"\nLand P/E {water.LandPrecipitationMm10 / 10m:F1}/{water.LandEvaporationMm10 / 10m:F1}   runoff {day.RunoffMm10 / 10m:F1}" +
-                            $"   sea P/E {water.MarinePrecipitationMm10 / 10m:F1}/{water.MarineEvaporationMm10 / 10m:F1} mm";
-                        for (int j = 0; j < _compiled.Crossings.Length; j++)
-                        {
-                            var edge = _compiled.Crossings[j];
-                            if (edge.A != c.CellId && edge.B != c.CellId) continue;
-                            var flow = _preview.CrossingFlows[j];
-                            _inspect.Text += WindOverlay.Crossing(edge, flow.FromAToBPermille, flow.UpliftMm10);
-                        }
-                    }
-                    else if (_tool == PaintTool.Preview && report.Heat is { Budget: { } b } h)
-                    {
-                        _inspect.Text += $"\nSurface {h.SurfaceC10 / 10m:F1} C   W/m2: sun {b.IncidentWm2:F1}   absorbed {b.AbsorbedWm2:F1}   outgoing {b.OutgoingWm2:F1}   to air {b.ExchangeWm2:F1}" +
-                            $"\nExternal ground/air {b.SurfaceSourceWm2:F1}/{b.AirSourceWm2:F1}   transport {b.TransportJm2 / 86400:F1}   latent {b.LatentJm2 / 86400:F1}   stored {(b.ClosingJm2 - b.OpeningJm2) / 86400:F1} W/m2" +
-                            $"\nAlbedo {b.Albedo:F2}   transmission {b.Transmission:F2}   capacity {b.CapacityJm2K / 1e6:F2} MJ/m2/K" +
-                            (b.Saturated ? "   saturated" : "");
-                    }
+                    if (_preview.Wind(c.CellId) is { } wind)
+                        _inspect.Text += $"   snow on the ground {day.SnowpackMm10 / 10m:F1} mm   wind east/north {wind.East:F1}/{wind.North:F1} m/s";
                 }
             }
             if (input.IsMouseButtonPressed(MouseButton.Left))
@@ -550,8 +515,8 @@ internal sealed partial class WorldEditorScene : IDisposable
         }
         Edit(_tool switch
         {
-            PaintTool.Climate when _world.Planetary => _world.PaintSurface(_scenario, _cells,
-                _surfaceBrush == SurfaceBrush.Material ? Profile.Materials.Where(m => !m.Ocean).ElementAt(_material).Id : null,
+            PaintTool.Climate when _world.Planetary => _world.PaintSurface(_cells,
+                _surfaceBrush == SurfaceBrush.Ground ? _world.Planet!.Grounds[_ground].Name : null,
                 _surfaceBrush == SurfaceBrush.Elevation ? _elevation : null),
             PaintTool.Climate => _world.PaintClimate(_scenario, _cells, _normal),
             PaintTool.Weather => _world.PaintWeather(_scenario, _cells, (WindInput)_wind, _edgeBlock, _edgeLift),

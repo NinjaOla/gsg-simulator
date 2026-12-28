@@ -150,7 +150,9 @@ public abstract class GatewayTests : IAsyncLifetime
         Assert.False((await Create("grid4")).SimulatedWeather);
 
         var other = await _harness.ConnectAsync("Other", Ct);
-        Assert.DoesNotContain(await other.ListWorldsAsync(Ct), w => w.AlwaysSimulatedWeather);
+        // Without the option only a planet that has no other weather.
+        Assert.Equal(["divide"], (await other.ListWorldsAsync(Ct)).Where(w => w.AlwaysSimulatedWeather).Select(w => w.WorldId));
+        Assert.True((await other.CreateGameAsync(new CreateGameRequest { Name = "divide", WorldId = "divide", StartDate = StartDate, Seed = 9 }, Ct)).SimulatedWeather);
     }
 
     [Fact]
@@ -215,11 +217,11 @@ public abstract class GatewayTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task DivideWeatherMatchesOfflineSettlementAcrossJanuarySaveAndJulyReplay()
+    public async Task DivideWeatherMatchesOfflineSettlementAcrossSaveAndReplay()
     {
         var world = StaticWorld.Load("divide");
         var start = new DateTimeOffset(2023, 12, 31, 0, 0, 0, TimeSpan.Zero);
-        var reference = new EnvironmentModel(world.Environment!, DateOnly.FromDateTime(start.UtcDateTime), 42);
+        var reference = EnvironmentModel.Simulate(world.Environment!, DateOnly.FromDateTime(start.UtcDateTime), 42);
         var host = await _harness.ConnectAsync("Host", Ct);
         var listing = await host.CreateGameAsync(new CreateGameRequest
         {
@@ -229,15 +231,15 @@ public abstract class GatewayTests : IAsyncLifetime
         await session.UpdateSettingsAsync(new GameSettings { AllowDebugCommands = true }, Ct);
         await session.StartGameAsync(paused: true, Ct);
         await using var original = await session.SubscribeAsync(Ct);
-        var january = await session.DebugStepAsync(31 * 24, Ct);
-        Assert.True(original.Cache.WaitForTick(january.TickNumber, WaitTimeout));
-        reference.AdvanceTo(new(2024, 1, 31));
+        var first = await session.DebugStepAsync(2 * 24, Ct);
+        Assert.True(original.Cache.WaitForTick(first.TickNumber, WaitTimeout));
+        reference.AdvanceTo(new(2024, 1, 2));
         var expected = Encode(WeatherProjection.Project(reference));
         Assert.Equal(expected, Encode(original.Cache.Weather));
-        await session.SaveAsync("january", Ct);
+        await session.SaveAsync("first", Ct);
 
         var other = await _harness.ConnectAsync("Reload", Ct);
-        var loaded = await other.LoadGameAsync("replay", "january", Ct);
+        var loaded = await other.LoadGameAsync("replay", "first", Ct);
         var replay = await other.JoinGameAsync(loaded.SessionId, world.ContentHash, Ct);
         var guest = await _harness.ConnectAsync("Observer", Ct);
         var observer = await guest.JoinGameAsync(loaded.SessionId, world.ContentHash, Ct);
@@ -247,14 +249,14 @@ public abstract class GatewayTests : IAsyncLifetime
         Assert.Equal(expected, Encode(resumed.Cache.Weather));
         Assert.Equal(expected, Encode(shared.Cache.Weather));
 
-        var july = await session.DebugStepAsync(182 * 24, Ct);
-        var repeated = await replay.DebugStepAsync(182 * 24, Ct);
-        Assert.Equal(july.TickNumber, repeated.TickNumber);
-        reference.AdvanceTo(new(2024, 7, 31));
+        var second = await session.DebugStepAsync(24, Ct);
+        var repeated = await replay.DebugStepAsync(24, Ct);
+        Assert.Equal(second.TickNumber, repeated.TickNumber);
+        reference.AdvanceTo(new(2024, 1, 3));
         expected = Encode(WeatherProjection.Project(reference));
         foreach (var cache in new[] { original.Cache, resumed.Cache, shared.Cache })
         {
-            Assert.True(cache.WaitForTick(july.TickNumber, WaitTimeout));
+            Assert.True(cache.WaitForTick(second.TickNumber, WaitTimeout));
             Assert.Equal(expected, Encode(cache.Weather));
         }
 

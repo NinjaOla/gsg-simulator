@@ -63,8 +63,9 @@ public sealed class LobbyActor : ReceiveActor
         var sessionId = Guid.NewGuid().ToString("N");
         var replyTo = Sender;
 
-        var simulatedWeather = request.SimulatedWeather ||
-            _alwaysSimulatedWeather && WorldCatalog.Find(request.WorldId) is { SupportsSimulatedWeather: true };
+        var world = WorldCatalog.Find(request.WorldId);
+        var simulatedWeather = request.SimulatedWeather || world is { OnlySimulatedWeather: true } ||
+            _alwaysSimulatedWeather && world is { SupportsSimulatedWeather: true };
 
         // Initialize first: if the world is unknown the session replies with a
         // failure and the game is never registered.
@@ -203,7 +204,7 @@ public sealed class LobbyActor : ReceiveActor
         [.. WorldCatalog.All.Select(w => new WorldOption
         {
             WorldId = w.WorldId, DisplayName = w.DisplayName, SupportsSimulatedWeather = w.SupportsSimulatedWeather,
-            AlwaysSimulatedWeather = _alwaysSimulatedWeather && w.SupportsSimulatedWeather,
+            AlwaysSimulatedWeather = w.OnlySimulatedWeather || _alwaysSimulatedWeather && w.SupportsSimulatedWeather,
         })];
 
     private static Exception Flatten(AggregateException? aggregate)

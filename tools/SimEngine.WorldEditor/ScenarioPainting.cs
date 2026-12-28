@@ -7,58 +7,76 @@ public enum WindInput { FromWest, FromEast, Monsoon, RainShadow, EastEdge, North
 
 public sealed partial record WorldProject
 {
-    public WorldProject AddMaterial(SurfaceMaterial material)
+    public WorldProject AddGround(Ground ground)
     {
-        ArgumentNullException.ThrowIfNull(material);
-        if (!Planetary) throw new InvalidDataException("Surface materials require a planetary world.");
-        var scenarios = Scenarios.ToBuilder();
-        for (var i = 0; i < scenarios.Count; i++)
-        {
-            var profile = EditableProfile(i, LayerKind.Climate);
-            scenarios[i] = scenarios[i] with { Environment = profile.AddLandMaterials([material]) };
-        }
-        return this with { Scenarios = scenarios.MoveToImmutable() };
+        ArgumentNullException.ThrowIfNull(ground);
+        var planet = EditablePlanet(LayerKind.Climate, "add ground");
+        return Checked(planet with { Grounds = planet.Grounds.Add(ground) });
     }
 
-    public WorldProject PaintSurface(int scenario, IEnumerable<int> indices, string? materialId, int? elevationM)
+    public WorldProject ChangeGround(Ground ground)
+    {
+        ArgumentNullException.ThrowIfNull(ground);
+        var planet = EditablePlanet(LayerKind.Climate, "change ground");
+        return Checked(planet with { Grounds = [.. planet.Grounds.Select(g => g.Name == ground.Name ? ground : g)] });
+    }
+
+    /// <summary>The planet's values, such as gravity and tilt.</summary>
+    public WorldProject SetPlanet(int yearDays, int landHeightM, SimulatedWeatherSettings weather) =>
+        Checked(EditablePlanet(LayerKind.Climate, "change the planet") with { YearDays = yearDays, LandHeightM = landHeightM, Weather = weather });
+
+    /// <summary>Paints heights, ground or both. Neither = back to the usual land.</summary>
+    public WorldProject PaintSurface(IEnumerable<int> indices, string? ground, int? elevationM)
     {
         ArgumentNullException.ThrowIfNull(indices);
-        var profile = EditableProfile(scenario, LayerKind.Climate);
-        if (profile.Version != 2 || elevationM is < 0 or > 9000 ||
-            materialId != null && !profile.Materials.Any(m => !m.Ocean && m.Id == materialId))
-            throw new InvalidDataException("Choose a planetary land material and elevation in 0..9000 m.");
-        var current = Scenarios[scenario];
-        var edits = current.Overrides.ToDictionary(o => o.CellId);
+        var planet = EditablePlanet(LayerKind.Climate, "paint");
+        var cells = Scenarios[0].Environment!.Cells;
+        var edits = planet.Cells.ToDictionary(o => o.CellId);
         foreach (var i in indices)
         {
-            var id = profile.Cells[i].CellId;
-            if (materialId == null && elevationM == null) edits.Remove(id);
+            var id = cells[i].CellId;
+            if (ground == null && elevationM == null) edits.Remove(id);
             else
             {
                 var prior = edits.GetValueOrDefault(id);
-                edits[id] = new(id, materialId ?? prior?.MaterialId, elevationM ?? prior?.ElevationM);
+                edits[id] = new(id, ground ?? prior?.Ground, elevationM ?? prior?.ElevationM);
             }
         }
-        return SetScenario(scenario, current with { Overrides = [.. edits.Values.OrderBy(o => o.CellId)] });
+        return Checked(planet with { Cells = [.. edits.Values.OrderBy(o => o.CellId)] });
     }
 
-    public WorldProject DrawRange(int scenario, IReadOnlyList<Coordinate> path, int crestM, int blockPercent)
+    public WorldProject DrawRange(IReadOnlyList<Coordinate> path, int crestM, int halfWidthKm)
     {
-        var profile = EditableProfile(scenario, LayerKind.Weather);
-        if (profile.Version != 2 || crestM is < 0 or > 9000 || blockPercent is < 0 or > 100)
-            throw new InvalidDataException("Use a planetary grid, 0..9000 m crest and 0..100% blocking.");
-        var links = PlanetaryGrid.CrossedLinks(profile, path);
-        if (links.Count == 0) throw new InvalidDataException("The line did not cross any neighbour links.");
-        var edges = profile.Crossings.ToDictionary(e => PlanetaryGrid.Pair(e.A, e.B));
-        foreach (var (a, b) in links)
-        {
-            if (crestM == 0 && blockPercent == 0) edges.Remove((a, b));
-            else edges[(a, b)] = new(a, b, blockPercent, 0) { CrestM = crestM };
-        }
-        return SetScenario(scenario, Scenarios[scenario] with
-        {
-            Environment = profile with { Crossings = [.. edges.OrderBy(e => e.Key).Select(e => e.Value)] },
-        });
+        ArgumentNullException.ThrowIfNull(path);
+        var planet = EditablePlanet(LayerKind.Weather, "draw mountains");
+        var number = 1;
+        while (planet.Mountains.Any(m => m.Name == $"Range {number}")) number++;
+        return Checked(planet with { Mountains = planet.Mountains.Add(new($"Range {number}", crestM, halfWidthKm, [.. path.Select(p => new MapPoint(p.X, p.Y))])) });
+    }
+
+    public WorldProject RenameRange(string from, string to)
+    {
+        var planet = EditablePlanet(LayerKind.Weather, "rename mountains");
+        return Checked(planet with { Mountains = [.. planet.Mountains.Select(m => m.Name == from ? m with { Name = to } : m)] });
+    }
+
+    public WorldProject RemoveRange(string name)
+    {
+        var planet = EditablePlanet(LayerKind.Weather, "remove mountains");
+        return Checked(planet with { Mountains = planet.Mountains.RemoveAll(m => m.Name == name) });
+    }
+
+    private PlanetSpec EditablePlanet(LayerKind kind, string reason)
+    {
+        if (Planet is not { } planet) throw new InvalidDataException("Only a planet with simulated weather has this.");
+        foreach (var scenario in Scenarios) WorldEdits.Require(this, new(kind, scenario.Id), reason);
+        return planet;
+    }
+
+    private WorldProject Checked(PlanetSpec planet)
+    {
+        planet.Validate(Id, Scenarios[0].Environment!, RadiusKm);
+        return this with { Planet = planet };
     }
 
     public WorldProject ToggleStation(int scenario, uint id)
@@ -82,7 +100,7 @@ public sealed partial record WorldProject
     {
         ArgumentNullException.ThrowIfNull(indices);
         var profile = EditableProfile(scenario, LayerKind.Climate);
-        if (profile.Version == 2) throw new InvalidDataException("Use the planetary surface brush.");
+        if (Planetary) throw new InvalidDataException("Paint ground and heights on a planet. Its climate follows from them.");
         var preset = profile.Normals[normal].Id;
         var region = profile.Cells.FirstOrDefault(sample => sample.Normal == preset)?.Region ?? preset;
         var cells = profile.Cells.ToBuilder();
@@ -103,7 +121,7 @@ public sealed partial record WorldProject
     {
         ArgumentNullException.ThrowIfNull(indices);
         var profile = EditableProfile(scenario, LayerKind.Weather);
-        if (profile.Version == 2) throw new InvalidDataException("Use the planetary range tool.");
+        if (Planetary) throw new InvalidDataException("Draw mountains on a planet. Its winds follow from them.");
         var columns = profile.GridColumns!.Value;
         if (wind is WindInput.EastEdge or WindInput.NorthEdge)
         {

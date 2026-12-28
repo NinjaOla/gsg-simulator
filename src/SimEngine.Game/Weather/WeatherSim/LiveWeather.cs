@@ -13,7 +13,7 @@ internal readonly record struct SimulatedDay(float Temperature, float Normal, fl
     float Soil, float SoilRoom, float Evaporation, bool Hurricane);
 
 /// <summary>
-/// The optional simulated weather of Earth: a running <see cref="Simulation"/> of air, sea and land, one hour per hour of
+/// The simulated weather of a planet: a running <see cref="Simulation"/> of air, sea and land, one hour per hour of
 /// game time. It hands every finished day to <see cref="SimulatedWeatherEngine"/>, which turns it into the same
 /// <see cref="WeatherDay"/> readings as the regional model.
 /// </summary>
@@ -86,6 +86,21 @@ public sealed class LiveWeather : IDisposable
         return PlaceReport.For(Running.World, latitude, longitude).Encode();
     }
 
+    /// <summary>The average over the simulation's cells within a cell of the game, m/s.</summary>
+    internal (float East, float North) Wind(int cell)
+    {
+        var world = Running.World;
+        float east = 0, north = 0;
+        foreach (var tile in _tiles[cell])
+        {
+            var at = _today.CellOf[tile];
+            var field = SphereGrid.F(at % SphereGrid.NX, at / SphereGrid.NX);
+            east += world.WindEast(World.Levels - 1, field);
+            north += world.WindNorth(World.Levels - 1, field);
+        }
+        return (east / _tiles[cell].Length, north / _tiles[cell].Length);
+    }
+
     /// <summary>Starts from the world in the pack, whatever its season, and simulates the day before the game begins.</summary>
     internal void Start(EnvironmentMap map, DateOnly start, ulong seed)
     {
@@ -123,25 +138,26 @@ public sealed class LiveWeather : IDisposable
         Seed = seed;
         _normals = [.. simulation.World.Climate.AirT.Select(month => (float[])month.Clone())];
         _cells = map.Bodies[0].Cells;
-        _tiles = [.. _cells.Select(cell => TilesOf(simulation.World, cell))];
+        var columns = map.Bodies[0].Columns;
+        _tiles = [.. _cells.Select(cell => TilesOf(simulation.World, cell, columns, _cells.Length / columns))];
         _simulation = simulation;
         _today = NewSums(simulation.World);
         _finished.Clear();
     }
 
     /// <summary>
-    /// The simulation keeps 50 km subcells. A game cell covers sixteen of them; one with land reads the land among them,
+    /// The simulation keeps 50 km subcells. A cell of Earth's grid covers sixteen of them; one with land reads the land among them,
     /// so that coastal provinces do not get the weather of the open sea.
     /// </summary>
-    private static int[] TilesOf(World world, ClimateCell cell)
+    private static int[] TilesOf(World world, ClimateCell cell, int columns, int rows)
     {
-        const int sub = SphereGrid.Sub;
-        int width = SphereGrid.NX * sub, height = SphereGrid.NY * sub;
+        const int width = SphereGrid.NX * SphereGrid.Sub, height = SphereGrid.NY * SphereGrid.Sub;
+        int across = Math.Max(1, (int)Math.Round(width / (double)columns)), down = Math.Max(1, (int)Math.Round(height / (double)rows));
         var column = (int)Math.Round((cell.LongitudeE6 / 1e6 + 180) / 360 * width);
         var row = (int)Math.Round((cell.LatitudeE6 / 1e6 + 90) / 180 * height);
-        var all = new List<int>(sub * sub);
-        for (var y = row - sub / 2; y < row + sub / 2; y++)
-            for (var x = column - sub / 2; x < column + sub / 2; x++)
+        var all = new List<int>(across * down);
+        for (var y = row - down / 2; y < row - down / 2 + down; y++)
+            for (var x = column - across / 2; x < column - across / 2 + across; x++)
                 all.Add(world.Terrain.TileAt((x % width + width) % width, Math.Clamp(y, 0, height - 1)));
         var land = cell.Surface != ThermalSurface.Ocean;
         var same = all.Where(tile => world.Terrain.TileIsLand[tile] == land).ToArray();

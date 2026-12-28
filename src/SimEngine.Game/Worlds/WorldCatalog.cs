@@ -27,6 +27,7 @@ public sealed record WorldAssetInfo
         EnvironmentPath = home.Climate;
         MarinePath = home.Marine;
         SupportsSimulatedWeather = home.SimulatedWeather;
+        OnlySimulatedWeather = SupportsSimulatedWeather && Content.NormalFiles.Count + Content.ClimateZones.Count == 0;
         Countries = [.. Content.Countries.Select(c => new CountryDefinition(c.Key, c.Value.Name, new(c.Value.Capital),
             [.. Content.Owners.Where(o => o.Value == c.Key).Select(o => new Ids.ProvinceId(o.Key))]) { TreasuryE2 = c.Value.TreasuryE2 })];
         PackVersions = [.. stack.Select(p => $"{p.Id}@{p.Manifest.Version}")];
@@ -69,9 +70,15 @@ public sealed record WorldAssetInfo
     /// <summary>Whether a game here can use the weather simulation instead of the model in the climate file.</summary>
     public bool SupportsSimulatedWeather { get; }
 
+    /// <summary>
+    /// A planet without <c>normals.json</c> or <c>climateZones.json</c> has nothing for regional weather to follow, so all its games
+    /// have simulated weather.
+    /// </summary>
+    public bool OnlySimulatedWeather { get; }
+
     /// <summary>The features of a new game. Not part of the content hash: every client has the files for both kinds of weather.</summary>
     public IReadOnlyList<string> FeaturesFor(bool simulatedWeather) =>
-        !simulatedWeather ? DefaultFeatures :
+        !simulatedWeather && !OnlySimulatedWeather ? DefaultFeatures :
         SupportsSimulatedWeather ? [.. DefaultFeatures, GameFeatures.SimulatedWeather] :
         throw new ArgumentException($"{DisplayName} has no weather simulation.", nameof(simulatedWeather));
 
@@ -136,7 +143,8 @@ public sealed record WorldAssetInfo
         var added = known.Count == Content.Provinces.Count ? [] : WorldCatalog.LoadMap(this).Provinces
             .Where(p => !known.Contains(p.ProvinceId.Value))
             .ToDictionary(p => p.ProvinceId.Value, p => profile.NearestLand(p.CentroidLatE6, p.CentroidLonE6));
-        var map = new EnvironmentMap(profile, EnvironmentPath!, added, Content.Universe.Bodies[Universe.Home.Id].YearDays) { SimulatedWeather = Content.SimulatedWeather };
+        var map = new EnvironmentMap(profile, EnvironmentPath!, added, Content.Universe.Bodies[Universe.Home.Id].YearDays,
+            Content.SimulatedWeather);
         if (map.Planet is { } planet && planet.RadiusKm != RadiusKm)
             throw new InvalidDataException($"{EnvironmentPath}: planet radiusKm differs from the body's.");
         return map;

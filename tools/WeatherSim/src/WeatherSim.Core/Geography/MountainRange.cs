@@ -39,6 +39,14 @@ public sealed record MountainRange(string Name, float HalfWidthKm, float MinElev
         return false;
     }
 
+    /// <summary>From the spine, in km on a planet of Earth's size.</summary>
+    public float DistanceKm(float lat, float lon)
+    {
+        float nearest = float.MaxValue;
+        for (int i = 0; i + 1 < Spine.Length; i++) nearest = MathF.Min(nearest, DistanceKm(lat, lon, Spine[i], Spine[i + 1]));
+        return nearest;
+    }
+
     static float DistanceKm(float lat, float lon, (float Lat, float Lon) a, (float Lat, float Lon) b)
     {
         // Flat-map distance around the point; accurate enough at mountain-range scale.
