@@ -1,0 +1,13 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"se-join-roads-8534620033","properties":{"type":"highway","structure":"bridge","route":"E6"},"geometry":{"type":"LineString","coordinates":[[11.251689,59.094361],[11.251648,59.094354]]}},
+{"type":"Feature","id":"se-join-roads-1725454433","properties":{"type":"highway","structure":"bridge","route":"E6"},"geometry":{"type":"LineString","coordinates":[[11.251958,59.094435],[11.251648,59.094354]]}},
+{"type":"Feature","id":"se-join-roads-1437840970","properties":{"type":"paved","structure":"normal","route":"E18"},"geometry":{"type":"LineString","coordinates":[[11.749144,59.487291],[11.749049,59.487188]]}},
+{"type":"Feature","id":"se-join-roads-6838571340","properties":{"type":"paved","structure":"normal","route":"E18"},"geometry":{"type":"LineString","coordinates":[[11.748993,59.487289],[11.749049,59.487188]]}},
+{"type":"Feature","id":"se-join-roads-157221","properties":{"type":"paved","structure":"normal","route":"61"},"geometry":{"type":"LineString","coordinates":[[12.240654,59.930882],[12.240626,59.93089]]}},
+{"type":"Feature","id":"se-join-roads-24180422","properties":{"type":"paved","structure":"normal","route":"E16"},"geometry":{"type":"LineString","coordinates":[[12.513482,60.25585],[12.513474,60.255871]]}},
+{"type":"Feature","id":"se-join-roads-611094126","properties":{"type":"paved","structure":"normal","route":"66"},"geometry":{"type":"LineString","coordinates":[[12.837088,61.266861],[12.837142,61.267012]]}},
+{"type":"Feature","id":"se-join-roads-2610064326","properties":{"type":"paved","structure":"normal","route":"E14"},"geometry":{"type":"LineString","coordinates":[[12.05937,63.336258],[12.059363,63.336216]]}},
+{"type":"Feature","id":"se-join-roads-290039805","properties":{"type":"paved","structure":"normal","route":"E12"},"geometry":{"type":"LineString","coordinates":[[14.59124,66.135479],[14.591144,66.135477]]}},
+{"type":"Feature","id":"se-join-roads-282488997","properties":{"type":"paved","structure":"normal","route":"95"},"geometry":{"type":"LineString","coordinates":[[15.834726,66.755148],[15.834636,66.755155]]}},
+{"type":"Feature","id":"se-join-roads-34228731","properties":{"type":"paved","structure":"normal","route":"E10"},"geometry":{"type":"LineString","coordinates":[[18.106774,68.435213],[18.106782,68.435203]]}}
+]}

@@ -22,3 +22,52 @@ split on dry land and mark hidden water sections. Six-decimal WGS84 output.
 These are generalised visual reaches, not a barrier or a bridge inventory.
 Starts are not necessarily headwaters; the two Vänern tributary/outlet
 traces stop at the lake, and the Finnish layer handles the Torne border.
+
+## Transport
+
+Use osmium 4.4.0 and NumPy 2.6.0 in addition to the packages above.
+The dated OpenStreetMap (ODbL 1.0) extract is from Geofabrik, not
+the moving `latest` alias. Preserve the input locally for repeat builds.
+
+```sh
+curl -fSL https://download.geofabrik.de/europe/sweden/sweden-261227.osm.pbf -o inputs/se.pbf
+echo '97c50949b91b1595f340d6184af1de44  inputs/se.pbf' | md5sum -c -
+python tools/sweden_extract.py inputs
+python tools/sweden_transport.py inputs
+```
+
+Keep OSM derivatives in their own files. Trim by OSM relation 52822
+using representative way nodes, with explicit way choices on the Finland
+seam. The small `border-joins.geojson` files are map adapters, not surveyed
+links: match the listed OSM termini to existing Norwegian endpoints under
+25 m away, without editing either source. R73 needs no adapter. Four
+Swedish road endpoints connect directly to Finland (both E4 carriageways,
+98 and E45). Ten distinct Norwegian road termini connect including the
+AC 1116 connector to E12.
+
+Select motorways, E and national numbers through 99, key regional routes
+136, 137, 392, 395 and AC 1116, and Gotland's main roads. Use other
+primary/secondary roads and ramps only for connections. Join the
+Nynäshamn and Oskarshamn car ferries to Visby using mapped road nodes
+for landings. These include approximate terminal access (up to 1.7 km at
+Nynäshamn to reach dry land). No international ferries.
+
+Split at shared OSM nodes, not polyline crossings. In EPSG:3006 sample
+each through route by the nearest link endpoint to each occupied 12 km
+cell centre, also keeping border and ferry nodes. Multi-source shortest
+paths select one mapped path per neighbouring sample pair, penalising
+connectors by 2×. Paths using over 2 km of connectors are retained only
+to join components. Use the connected mainland network. This drops
+redundant carriageways and ramps; traffic is undirected. These samples,
+junctions and property changes, not arbitrary OSM editing splits, set
+the initial gameplay access points. Join matching links only at other
+degree-two nodes, checking vertex and endpoint degrees, then simplify
+normal links at 100 m and structures at 35 m. IDs use source node IDs.
+Highways are mapped motorways; other surfaces default to paved.
+
+The resulting 9,721 road links form one endpoint component across all
+21 counties. In an undirected endpoint check, removing the E4 bridge
+`se-roads-5352830353-241832-241832` left a detour between its ends.
+Mapped structures are not inferred from the coarser water or river
+geometry; shore discrepancies are possible. These are data checks,
+not an engine routing or render test.
