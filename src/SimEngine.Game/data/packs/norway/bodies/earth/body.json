@@ -3,5 +3,5 @@
   "physicalLand": "land.geojson", "provinces": "provinces.geojson",
   "rivers": "rivers/", "roads": "roads/", "cities": "cities/",
   "railways": "railways/", "ports": "ports/", "airports": "airports/",
-  "impassable": "impassable/"
+  "impassable": "impassable/", "groundUnits": true
 }

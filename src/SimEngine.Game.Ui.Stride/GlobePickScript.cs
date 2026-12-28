@@ -15,6 +15,7 @@ internal sealed class GlobePickScript : SyncScript
     public float? LandRadius { get; init; }
     public required GlobeOrbitCameraController Orbit { get; init; }
     public SettlementOverlay? Settlements { get; init; }
+    public UnitOverlay? Units { get; init; }
     public SettlementOverlay.Place? SelectedPlace { get; private set; }
     /// <summary>A click on one of these is not a click on the globe behind it.</summary>
     public IReadOnlyList<UIElement> Panels { get; set; } = [];
@@ -27,7 +28,15 @@ internal sealed class GlobePickScript : SyncScript
     {
         if (Input is null) return;
         var overPanel = OverPanel;
-        var hovered = Settlements?.Update(Orbit, Input, overPanel);
+        var pickedUnit = Units?.Update(Orbit, Input, overPanel) == true;
+        var hovered = Settlements?.Update(Orbit, Input, overPanel || pickedUnit);
+        if (pickedUnit)
+        {
+            SelectedLocation = null;
+            SelectedPlace = null;
+            SelectedProvince = null;
+            return;
+        }
         if (!Input.IsMouseButtonPressed(MouseButton.Left) || overPanel)
         {
             return;

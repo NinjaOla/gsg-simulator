@@ -21,6 +21,7 @@ public sealed class SessionStateCache
     private readonly List<string> _events = [];
     private WorldNews[] _news = [];
     private PendingDecision[] _pendingDecisions = [];
+    private GroundUnitState[] _units = [];
     private WeatherSummary? _weather;
     private bool _simulatedWeather;
 
@@ -185,6 +186,11 @@ public sealed class SessionStateCache
         get { lock (_gate) { return _news; } }
     }
 
+    public IReadOnlyList<GroundUnitState> Units
+    {
+        get { lock (_gate) { return _units; } }
+    }
+
     public IReadOnlyList<PendingDecision> PendingDecisions
     {
         get { lock (_gate) { return _pendingDecisions; } }
@@ -283,6 +289,7 @@ public sealed class SessionStateCache
             _settings = snapshot.Settings;
             _players = snapshot.Players;
             ApplyNarrative(snapshot.News, snapshot.PendingDecisions);
+            _units = snapshot.Units;
 
             _countries.Clear();
             foreach (var country in snapshot.Countries)
@@ -330,6 +337,7 @@ public sealed class SessionStateCache
 
             _events.AddRange(update.Events);
             ApplyNarrative(update.News, update.PendingDecisions);
+            _units = update.Units;
 
             Monitor.PulseAll(_gate);
         }

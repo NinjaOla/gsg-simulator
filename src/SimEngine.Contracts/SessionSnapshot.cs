@@ -1,5 +1,7 @@
 namespace SimEngine.Contracts;
 
+public sealed record GroundUnitState(uint Id, uint Owner, double Longitude, double Latitude, bool Moving, bool OnRoad);
+
 /// <summary>
 /// A full baseline of a session's synced read model, fetched once when a client
 /// connects. After applying this, the client folds in per-tick
@@ -68,6 +70,7 @@ public sealed record SessionSnapshot
     public WorldNews[] News { get; init; } = [];
 
     public PendingDecision[] PendingDecisions { get; init; } = [];
+    public GroundUnitState[] Units { get; init; } = [];
     public WeatherSummary? Weather { get; init; }
 
     /// <summary>The game runs the weather simulation, so weather maps can be requested.</summary>

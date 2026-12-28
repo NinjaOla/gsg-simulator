@@ -6,12 +6,14 @@ using SimEngine.Game.Components;
 using SimEngine.Game.Events;
 using SimEngine.Game.Narrative;
 using SimEngine.Game.Seeding;
+using SimEngine.Game.Units;
 using SimEngine.Game.Weather;
 using SimEngine.Game.Worlds;
 using SimEngine.Ids;
 using SimEngine.State;
 using SimEngine.State.Components;
 using SimEngine.State.Loading;
+using SimEngine.State.Movement;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 
@@ -287,10 +289,14 @@ public sealed class GameSessionActor : ReceiveActor
         }
 
         var issuer = new EntityId(id);
-        var command = intent is ChooseEventOptionIntent choice
-            ? new ChooseEventOptionCommand(issuer, choice.InstanceId, choice.OptionId)
-            : _options.CreateEntityCommand?.Invoke(issuer, intent)
-            ?? throw new CommandRejectedException($"Unsupported intent '{intent.GetType().Name}'.");
+        IEntityCommand command = intent switch
+        {
+            ChooseEventOptionIntent choice => new ChooseEventOptionCommand(issuer, choice.InstanceId, choice.OptionId),
+            DeployUnitIntent deploy => new DeployUnitCommand(issuer, new(deploy.Longitude, deploy.Latitude)),
+            MoveUnitIntent move => new MoveUnitCommand(issuer, new EntityId(move.UnitId), new(move.Longitude, move.Latitude)),
+            _ => _options.CreateEntityCommand?.Invoke(issuer, intent)
+                ?? throw new CommandRejectedException($"Unsupported intent '{intent.GetType().Name}'."),
+        };
         if (command.Issuer != issuer)
         {
             throw new CommandRejectedException("The order does not match the controlled entity.");
@@ -828,6 +834,7 @@ public sealed class GameSessionActor : ReceiveActor
             News = CollectNews(narrative.News),
             Weather = CollectWeather(),
             PendingDecisions = ProjectDecisions(narrative),
+            Units = ProjectUnits(GetEngine().State),
             CountryDeltas = CollectTreasuryDeltas(),
         };
         _pendingStreamEvents.Clear();
@@ -1036,6 +1043,7 @@ public sealed class GameSessionActor : ReceiveActor
             Weather = _environment == null ? null : WeatherProjection.Project(_environment),
             SimulatedWeather = _live != null,
             PendingDecisions = ProjectDecisions(narrative),
+            Units = ProjectUnits(engine.State),
             Sequence = _sequence,
             Stage = _stage,
             Speed = _speed,
@@ -1076,6 +1084,15 @@ public sealed class GameSessionActor : ReceiveActor
         _lastWeather = _environment.LastSettledDate;
         return WeatherProjection.Project(_environment);
     }
+
+    private static GroundUnitState[] ProjectUnits(SimulationState state) =>
+        [.. state.Entities.Query<GroundUnit>().Select(entry =>
+        {
+            var unit = entry.Component;
+            var position = unit.Position;
+            return new GroundUnitState(entry.Id.Value, unit.Owner.Value, position.Longitude, position.Latitude,
+                unit.Moving, unit.Moving && unit.Route[unit.Index].OnRoad);
+        })];
 
     private static PendingDecision[] ProjectDecisions(NarrativeState narrative) =>
         narrative.Pending.Select(d => new PendingDecision(

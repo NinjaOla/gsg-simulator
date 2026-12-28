@@ -19,6 +19,21 @@ public sealed class GroundMapTests
     }
 
     [Fact]
+    public void RoutingRequiresAMappedCrossingAndChargesWalkingForAccess()
+    {
+        var map = new GroundMap(Land, []);
+        GroundPoint start = new(1, 2.5), goal = new(4, 2.5);
+        Assert.Null(new GroundRouter(map, [], 6371).Route(start, goal));
+        var router = new GroundRouter(map, [new GroundRoad([new(1.1, 2.5), new(3.9, 2.5)], 32)], 6371);
+        var route = router.Route(start, goal)!;
+        Assert.Equal([false, true, false], route.Select(l => l.OnRoad));
+        Assert.Null(router.Route(start, new(2.5, 2.5)));
+        var walk = Assert.Single(router.Route(start, new(1.1, 2.5))!);
+        Assert.False(walk.OnRoad);
+        Assert.InRange(TimeSpan.FromTicks(walk.DurationTicks).TotalHours, 3.6, 3.8);
+    }
+
+    [Fact]
     public void LandMaskWorksWithoutExtraBarriers()
     {
         var map = new GroundMap(Land, []);

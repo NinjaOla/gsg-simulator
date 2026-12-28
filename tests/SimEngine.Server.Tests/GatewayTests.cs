@@ -50,6 +50,54 @@ public abstract class GatewayTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task NorwayUnitsAreControlledReplicatedAndResumeTheirJourneyAfterLoad()
+    {
+        var world = StaticWorld.Load("norway");
+        var host = await _harness.ConnectAsync("Host", Ct);
+        var listing = await host.CreateGameAsync(new CreateGameRequest
+        {
+            Name = "ground", WorldId = world.WorldId, StartDate = StartDate, Seed = 42,
+        }, Ct);
+        var session = await host.JoinGameAsync(listing.SessionId, world.ContentHash, Ct);
+        await session.UpdateSettingsAsync(new GameSettings { AllowDebugCommands = true }, Ct);
+        var guest = await _harness.ConnectAsync("Observer", Ct);
+        var other = await guest.JoinGameAsync(listing.SessionId, world.ContentHash, Ct);
+        await using var view = await other.SubscribeAsync(Ct);
+        var country = Assert.Single(view.Cache.Countries).ControllableEntityId;
+        await session.SendCommandAsync(new SelectEntityCommand(country), Ct);
+        await session.StartGameAsync(paused: true, Ct);
+        var deploy = new DeployUnitIntent(10.746, 59.913);
+        await Assert.ThrowsAsync<CommandRejectedException>(() => other.SendCommandAsync(deploy, Ct));
+        await Assert.ThrowsAsync<CommandRejectedException>(() => session.SendCommandAsync(new DeployUnitIntent(0, 0), Ct));
+        await session.SendCommandAsync(deploy, Ct);
+        Assert.Empty(view.Cache.Units);
+        await session.DebugStepAsync(1, Ct);
+        Assert.True(view.Cache.WaitForTick(1, WaitTimeout));
+        var unit = Assert.Single(view.Cache.Units);
+        Assert.Equal(country, unit.Owner);
+        var move = new MoveUnitIntent(unit.Id, 10.74, 61.11);
+        await Assert.ThrowsAsync<CommandRejectedException>(() => other.SendCommandAsync(move, Ct));
+        await session.SendCommandAsync(move, Ct);
+        await session.DebugStepAsync(1, Ct);
+        Assert.True(view.Cache.WaitForTick(2, WaitTimeout));
+        var moving = Assert.Single(view.Cache.Units);
+        Assert.True(moving.Moving);
+        Assert.NotEqual(unit.Latitude, moving.Latitude);
+        await session.SaveAsync("march", Ct);
+        var loader = await _harness.ConnectAsync("Loader", Ct);
+        var saved = await loader.LoadGameAsync("reloaded", "march", Ct);
+        var restored = await loader.JoinGameAsync(saved.SessionId, world.ContentHash, Ct);
+        await using var restoredView = await restored.SubscribeAsync(Ct);
+        Assert.Equal(moving, Assert.Single(restoredView.Cache.Units));
+        await restored.StartGameAsync(paused: true, Ct);
+        await restored.DebugStepAsync(12, Ct);
+        Assert.True(restoredView.Cache.WaitForTick(14, WaitTimeout));
+        var arrived = Assert.Single(restoredView.Cache.Units);
+        Assert.False(arrived.Moving);
+        Assert.Equal((move.Longitude, move.Latitude), (arrived.Longitude, arrived.Latitude));
+    }
+
+    [Fact]
     public async Task EnvironmentReplicatesOnlyPublicReadingsToBothClients()
     {
         var world = StaticWorld.Load("valleys");

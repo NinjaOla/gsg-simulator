@@ -71,6 +71,7 @@ GlobeLines? railways = null;
 bool transportVisible = true;
 SettlementOverlay? settlements = null;
 var settlementMarkers = new Canvas();
+var unitMarkers = new Canvas();
 StackPanel? overlay = null;
 var globeLabels = new Canvas();
 var stationMarkers = new Canvas();
@@ -132,6 +133,7 @@ void Start(Scene rootScene)
     };
     overlay.Children.Add(status);
     gameHud.Children.Add(settlementMarkers);
+    gameHud.Children.Add(unitMarkers);
     gameHud.Children.Add(overlay);
     gameHud.Children.Add(date);
     gameHud.Children.Add(globeLabels);
@@ -287,6 +289,7 @@ void Update(Scene _, GameTime gameTime)
             settlements?.Dispose();
             settlements = null;
             settlementMarkers.Children.Clear();
+            unitMarkers.Children.Clear();
             if (weather is not null)
             {
                 gameHud.Children.Remove(weather.Panel);
@@ -529,10 +532,27 @@ void UpdateSession(TextBlock text, SessionSetup options)
         }
     }
     overlay!.Visibility = showUiText || error is not null ? Visibility.Visible : Visibility.Collapsed;
-    var canSave = connection.ClimateMap?.HasNormals == false && state.HostPlayerId == session.PlayerId;
+    var canSave = (connection.GroundUnits || connection.ClimateMap?.HasNormals == false) && state.HostPlayerId == session.PlayerId;
     var saveHelp = canSave ? "   F5: save" : "";
+    var unitHelp = "";
+    if (controlled != null && orbit is { InOverview: false, Target.IsHome: true } &&
+        activeCameraEntity?.Get<GlobePickScript>() is { Units: { } units } picker)
+    {
+        var selected = state.Units.FirstOrDefault(u => u.Id == units.Selected);
+        unitHelp = "\nClick land, P: deploy   N: cycle units   M: move to clicked land";
+        if (selected != null)
+            unitHelp += $"   Unit {selected.Id}: {(!selected.Moving ? "idle" : selected.OnRoad ? "road" : "walking")}";
+        if (picker.SelectedLocation is { } target)
+        {
+            if (game.Input.IsKeyPressed(Keys.P))
+                pending = session.SendCommandAsync(new DeployUnitIntent(target.Longitude, target.Latitude), ct);
+            else if (game.Input.IsKeyPressed(Keys.M) && selected != null)
+                pending = session.SendCommandAsync(new MoveUnitIntent(selected.Id, target.Longitude, target.Latitude), ct);
+        }
+        if (pending != null) return;
+    }
     text.Text = $"{role}   Tick {state.TickNumber}   {state.Stage}   Speed {state.Speed}\n" +
-        $"Space: pause/resume   Up/Down: speed{saveHelp}   Esc: main menu\n{CameraHelp}{orbit?.TargetHelp}{MapSelection()}{readings}{news}{notice}";
+        $"Space: pause/resume   Up/Down: speed{saveHelp}   Esc: main menu\n{CameraHelp}{orbit?.TargetHelp}{MapSelection()}{unitHelp}{readings}{news}{notice}";
     if (canSave && game.Input.IsKeyPressed(Keys.F5))
     {
         savedName = null;
@@ -651,6 +671,7 @@ void StartGameScene(string geoJsonPath, Universe? universe)
         {
             Priority = orbit.Priority + 1,
             Settlements = settlements,
+            Units = connection.GroundUnits ? new UnitOverlay(connection.State!, connection.Session!.PlayerId, unitMarkers, status!.Font, surfaceRadius) : null,
             Camera = cameraComponent,
             ProvinceIndex = provinceIndex,
             PhysicalLand = land,

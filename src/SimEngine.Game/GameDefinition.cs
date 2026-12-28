@@ -61,6 +61,7 @@ public sealed record GameManifest(
 
 public static class GameFeatures
 {
+    public const string GroundUnits = "ground-units";
     /// <summary>Chosen when a game is created, and kept in its saves. Replaces the regional weather model of Earth by WeatherSim.</summary>
     public const string SimulatedWeather = "weathersim";
 }
@@ -140,6 +141,12 @@ public sealed class GameDefinition
             }
             systems.Add(new EnvironmentSystem(map));
             codecs.Add(new EnvironmentCodec(map));
+        }
+        if (manifest.EnabledFeatures.Contains(GameFeatures.GroundUnits))
+        {
+            if (asset?.GroundUnits != true) throw new InvalidDataException($"{scenarioId}: ground units are not enabled.");
+            systems.Add(new GroundUnitSystem(asset.LoadGroundRouter()));
+            return new GameDefinition(manifest, systems, [.. GameCodecs.All, new GroundUnitCodec()], codecs);
         }
         return new GameDefinition(manifest, systems, GameCodecs.All, codecs);
     }

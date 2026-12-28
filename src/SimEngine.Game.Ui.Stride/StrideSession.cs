@@ -36,6 +36,7 @@ internal sealed class StrideSession(ILoggerFactory? loggerFactory) : IAsyncDispo
     public string? MapPath { get; private set; }
     public string? PhysicalLandPath { get; private set; }
     public SimEngine.State.Movement.GroundMap? Ground { get; private set; }
+    public bool GroundUnits { get; private set; }
     public IReadOnlyList<GeoJsonFeature> Rivers { get; private set; } = [];
     public IReadOnlyList<RoadSegment> Roads { get; private set; } = [];
     public IReadOnlyList<Settlement> Settlements { get; private set; } = [];
@@ -151,6 +152,7 @@ internal sealed class StrideSession(ILoggerFactory? loggerFactory) : IAsyncDispo
             MapPath = asset.MapPath;
             PhysicalLandPath = asset.PhysicalLandPath;
             Ground = ground;
+            GroundUnits = asset.GroundUnits;
             Rivers = rivers;
             Roads = roads;
             Settlements = settlements;

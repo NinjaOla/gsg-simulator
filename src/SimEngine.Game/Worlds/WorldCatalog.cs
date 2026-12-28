@@ -59,8 +59,23 @@ public sealed record WorldAssetInfo
     public GeoJsonLayer Airports => Content.Layers.Airports;
     public GeoJsonLayer Ports => Content.Layers.Ports;
     public GeoJsonLayer Impassable => Content.Layers.Impassable;
-    public GroundMap? LoadGround() => PhysicalLandPath == null ? null :
-        new GroundMap(File.ReadAllText(PhysicalLandPath), Impassable.ReadFeatures().Select(f => f.Feature.GetProperty("geometry").GetRawText()));
+    public GroundMap? LoadGround(Stream? provinces = null) => PhysicalLandPath == null ? null :
+        new GroundMap(File.ReadAllText(PhysicalLandPath), Impassable.ReadFeatures().Select(f => f.Feature.GetProperty("geometry").GetRawText()), provinces);
+
+    internal GroundRouter LoadGroundRouter()
+    {
+        using var provinces = File.OpenRead(MapPath);
+        var map = LoadGround(provinces) ?? throw new InvalidDataException("Ground units require physicalLand.");
+        return new GroundRouter(map, ReadRoads().Select(road =>
+        {
+            var geometry = road.Source.Feature.GetProperty("geometry");
+            if (geometry.GetProperty("type").GetString() != "LineString")
+                throw new InvalidDataException($"{road.Source.File}: expected a road LineString.");
+            var points = geometry.GetProperty("coordinates").EnumerateArray()
+                .Select(p => new GroundPoint(p[0].GetDouble(), p[1].GetDouble())).ToArray();
+            return new GroundRoad(points, 32m * road.Type.SpeedMultiplier);
+        }), RadiusKm);
+    }
     public IReadOnlyList<TransportHub> ReadHubs() =>
         [.. Airports.ReadFeatures().Select(f => TransportHub.Read(f, true)), .. Ports.ReadFeatures().Select(f => TransportHub.Read(f, false))];
     public IReadOnlyList<Settlement> ReadSettlements()
@@ -86,7 +101,17 @@ public sealed record WorldAssetInfo
     public IReadOnlyList<string> AddOns { get; }
     public IReadOnlyList<string> LocalizationRoots { get; }
     internal IReadOnlyList<string> EventFiles { get; }
-    internal IReadOnlyList<string> DefaultFeatures => EnvironmentPath == null ? ["movement"] : ["movement", "environment"];
+    public bool GroundUnits => Content.Universe.Bodies[Universe.Home.Id].GroundUnits;
+    internal IReadOnlyList<string> DefaultFeatures
+    {
+        get
+        {
+            List<string> features = ["movement"];
+            if (EnvironmentPath != null) features.Add("environment");
+            if (GroundUnits) features.Add(GameFeatures.GroundUnits);
+            return features;
+        }
+    }
 
     /// <summary>Whether a game here can use the weather simulation instead of the model in the climate file.</summary>
     public bool SupportsSimulatedWeather { get; }
@@ -122,7 +147,9 @@ public sealed record WorldAssetInfo
                 Layers = Content.WeatherLayers.OrderBy(l => l.Key, StringComparer.Ordinal),
             }),
         ["events"] = Hash(EventFiles),
-        ["map"] = Hash([MapPath, .. new[] { PhysicalLandPath }.OfType<string>(), .. Impassable.Files]),
+        ["map"] = Hash([MapPath, .. new[] { PhysicalLandPath }.OfType<string>(), .. Impassable.Files,
+            .. GroundUnits ? Roads.Files : []], GroundUnits ? Content.Infrastructure.Types.OrderBy(t => t.Key, StringComparer.Ordinal)
+                .Select(t => new { t.Key, t.Value.SpeedMultiplier }) : null),
         ["start"] = Hash([], new { Content.Rules, Content.Countries, Content.Owners, Content.Provinces }),
     };
     private SortedDictionary<string, string>? _parts;

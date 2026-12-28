@@ -13,6 +13,8 @@ namespace SimEngine.Contracts;
 [JsonDerivedType(typeof(SetSpeedPlayerCommand), "setSpeed")]
 [JsonDerivedType(typeof(SelectEntityCommand), "selectEntity")]
 [JsonDerivedType(typeof(ChooseEventOptionIntent), "chooseEventOption")]
+[JsonDerivedType(typeof(DeployUnitIntent), "deployUnit")]
+[JsonDerivedType(typeof(MoveUnitIntent), "moveUnit")]
 public abstract record PlayerCommand;
 
 /// <summary>Lobby only. Request exclusive control, or pass null to spectate.</summary>
@@ -20,6 +22,9 @@ public sealed record SelectEntityCommand(uint? EntityId) : PlayerCommand;
 
 /// <summary>Game-specific input. Only the server supplies the issuing entity.</summary>
 public abstract record EntityIntent : PlayerCommand;
+
+public sealed record DeployUnitIntent(double Longitude, double Latitude) : EntityIntent;
+public sealed record MoveUnitIntent(uint UnitId, double Longitude, double Latitude) : EntityIntent;
 
 /// <summary>Choose a pending narrative option for the player's assigned country.</summary>
 public sealed record ChooseEventOptionIntent(long InstanceId, string OptionId) : EntityIntent;

@@ -606,7 +606,28 @@ to `normal` (ground, gold), `bridge` (elevated, cream) or `tunnel` (underground,
 dark purple). `ferry` (cyan) comes from the car ferry type. These are map
 approximations, not a complete bridge inventory. A road crossing a river
 does not by itself establish a bridge. The 1 km coast may differ from a
-road's actual shoreline. No overlay changes picking, weather or movement.
+road's actual shoreline.
+
+### Ground units in the Norway pilot
+
+The home body's `groundUnits: true` enables point-based ground orders alongside
+province movement. Select Norway in the lobby (Right, Enter), then start with
+**S**. Click owned dry land and press **P** to deploy. Click a unit or press
+**N** to cycle your units. Click a destination and press **M** to move an
+idle unit. The yellow border marks the selection. Spectators see units but
+cannot issue orders. Orders take effect at the next simulation tick, so
+resume with Space before expecting changes. **F5** saves the host's current
+simulation state, including routes already in progress.
+
+The engine compares direct walking at 3 km/h with travelling via mapped
+roads at 32 km/h times the road type's speed multiplier. Each end can
+walk to up to 16 visible vertices among the nearest 128. Only shared
+endpoints join roads. Authored links, including ferries, bridges and tunnels,
+remain usable across the simplified ground mask. Walking never crosses water
+or ice. There is no automatic off-road detour around obstacles: if no
+direct or road route exists, order shorter legs around the obstacle.
+Railways and hubs don't carry units yet. Deployment is free in this pilot;
+there is no recruitment or combat model.
 Click a bank to see the county, coordinates and approximate centre-screen
 scale. A narrow river drawn over land may still pick as land.
 
