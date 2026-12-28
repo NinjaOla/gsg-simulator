@@ -71,8 +71,9 @@ single street. The city keeps its holder until it falls or surrenders.
 - Blowing your own bridge is an order, and so is preparing one in advance.
 - **Roads and railways** set how many troops can be fed along them. Ten brigades on
   one forest road starve.
-- **Terrain:** forest, city, mountain and mud slow and hide. High mountains cannot
-  be crossed. Weather turns fields to mud.
+- **Terrain:** forest, city, mountain and mud slow and hide. Some ridges can
+  only be crossed on [pass roads or trails](map-and-territory.md#mountain-passes-and-chokepoints).
+  Weather turns fields to mud.
 - **Chokepoints appear by themselves** where few roads, bridges or open ways exist.
   A map view marks them for both sides.
 

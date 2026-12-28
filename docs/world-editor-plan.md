@@ -335,7 +335,12 @@ Four runtime contracts matter when extending the editor:
    currently creates land provinces. Follow the
    [land, ocean and provinces plan](ocean-geometry-plan.md) for physical
    shores and lakes. Neither simulated weather cells nor administrative
-   boundaries should determine the shoreline on a physical map.
+   boundaries should determine the shoreline on a physical map. Show the
+   climate grid over lake and terrain outlines so authors can
+   [mark or auto-mark cells and subcells](ocean-geometry-plan.md#mark-cells-in-the-editor)
+   for movement conditions without rewriting weather inputs. At a mixed
+   shoreline, let authors select water and land subcells separately and
+   show which readings are shared by the whole cell.
 4. **Preview and validation.** Staged exports load alongside the target
    installation's packs and enabled mods, reusing discovery, seeding and
    environment validation rather than modifying the installed catalog.

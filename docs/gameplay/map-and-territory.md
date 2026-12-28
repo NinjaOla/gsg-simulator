@@ -113,12 +113,33 @@ same war ends the same way at the same hour. Finnmark itself keeps all its data.
 | Large river without a bridge, on foot | 3 hours extra | |
 | **Impassable** | Never | Never |
 
-- **Leaving the road** makes a *track*. It behaves like any small road: both sides
-  can use it, it can be cut, and it joins the roads it meets.
+- **Leaving the road** on passable ground makes a *track*. It behaves like any
+  small road: both sides can use it, it can be cut, and it joins the roads it meets.
 - **Impassable** in the frontline prototype includes lakes and glaciers.
-  The main game's province graph does not yet route around lakes. High
-  mountains and deep swamp follow when we have heights.
-- **Chokepoints** are not marked by hand. They are where few ways through exist.
+  The main game's province graph does not yet route around lakes.
+
+### Mountain passes and chokepoints
+
+**Land is not always passable.** A steep ridge can block movement off-road
+while a road through the pass connects the valleys on either side.
+
+| Ground | What can cross |
+| --- | --- |
+| Open | Units can leave the road and make tracks |
+| Difficult | Allowed units move more slowly and carry less |
+| Road only | Follow an open road or tunnel. No tracks or shortcuts across bends |
+| Impassable | No route for that movement type |
+
+The same range might have a foot trail and just one road suitable for trucks.
+If the road closes, people can still walk over the pass but freight needs a
+detour. A second tunnel could make both valleys less dependent on that road.
+The [movement graph](../ocean-geometry-plan.md#mountain-passes) determines
+where the chokepoints are. The map author need not label them.
+
+**Weather changes the route, not the terrain.** A frozen lake may open a
+seasonal crossing for walkers but not trucks. After heavy rain a swamp can
+become impassable to vehicles until it drains, even after the rain stops.
+The route preview should explain why. See [weather and movement](../ocean-geometry-plan.md#apply-conditions-in-movement).
 
 ## Resources
 

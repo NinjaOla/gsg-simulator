@@ -41,7 +41,7 @@ order. These are checks of the files, not results from a future route solver.
 | Which province administers this land? | Current province polygons clipped to dry land |
 | Can a unit get there, and how far is it? | Engine movement graph built from physical geometry and permitted crossings |
 | What does the player see and select? | The same geography, with optional political and weather overlays |
-| How much water influences a weather cell? | An area summary at the weather model's resolution |
+| Which weather readings describe a route? | Editor-approved links to existing cells or surface subcells |
 
 Reuse `body.json` → `physicalLand` → `land.geojson` (a Polygon or
 MultiPolygon of **dry land**). Add a proposed optional `lakes` →
@@ -147,31 +147,84 @@ fjord head. A route around a lake is longer than the straight line. An
 island is unreachable until a crossing opens; closing it removes that route.
 Changing only an administrative border creates no physical shortcut.
 
-### 5. Feed weather without making weather the map
+#### Mountain passes
 
-Keep the existing regional and simulated grids. Sample land, lake and ocean
-coverage from the physical polygons at each grid's resolution. Small lakes
-can affect movement even if too small for a separate weather sample. Relate
-existing named lakes to physical IDs, retaining depth and surface height.
-Convert weather shore coordinates (`lat, lon`) explicitly to GeoJSON
-(`lon, lat`). Do not cut the same lake out twice.
+Add a separate [passability layer](gameplay/map-and-territory.md#mountain-passes-and-chokepoints)
+on dry land. Start with editor-drawn barriers and explicit routes through
+them. Later, use slope and local relief to suggest barriers for review.
+Elevation alone would wrongly block high, flat plateaus.
 
-Update `PlanetFiles`, `PlanetImport` and `ClimateGrid` so an administrative
-edit only updates province intersections. Preserve authored normals and
-stations. When physical coverage changes, rebuild affected weather inputs
-and invalidate incompatible starting weather. In WeatherSim, keep lake
-identity even for cells already marked water: today its lake test starts
-with land cells only.
+For each movement type, remove forbidden off-road connections from the
+engine graph rather than giving them a high cost. Keep permitted road,
+trail and tunnel links through the barrier. Enter or leave them only at
+valid access points. A tunnel crossing a surface road is not a junction.
+Generate tracks and calculate supply routes under the same restrictions.
+Keep the only usable crossing when simplifying the network.
 
-**Pass:** a border edit leaves weather inputs unchanged apart from province
-overlaps. A lake edit updates coverage, not the grid layout. The movement
-result is identical with regional, simulated or no weather.
+**Pass:** add two valleys in one province to the small fixture. Trucks must
+follow a winding pass road for its full length. Close it and verify that
+trucks cannot cross, even by creating a track, while a separate foot trail
+still works for walkers. Open a second road and verify that freight can
+reroute without changing the terrain or province boundary.
+
+### 5. Link the map to existing weather
+
+**The lake polygon is an editor underlay, not input to WeatherSim.** Keep
+the current grids, lake outlines, depths, elevations and starting weather.
+Do not generate weather lakes from physical shorelines. The map says where
+the water is. Weather can change whether a particular route is usable today.
+
+#### Mark cells in the editor
+
+1. Show the climate grid over the physical map. Select a coastline, lake,
+   swamp or crossing. Start with whole cells.
+2. **Show subcells** reveals existing [WeatherSim surface tiles](../tools/WeatherSim/src/WeatherSim.Core/Geography/Terrain.cs)
+   where available. On the default Earth grid a refined cell has 4 × 4
+   subcells, roughly 50 km each. A uniform cell has one surface reading.
+   Zooming in does not create extra simulation detail.
+3. **Auto-mark** suggests intersecting cells or subcells and shows their
+   overlap with the underlay. Add or remove individual marks before applying.
+   For example, pick the water subcells along a fjord and the land subcells
+   for the road beside it. Flag a mismatch if a narrow inlet or lake has no
+   matching water subcell. Never reclassify the whole cell to make it fit.
+4. Save the feature ID, grid location and optional subcell selection with
+   the scenario, not runtime tile indices. Preserve manual choices on reopen.
+   Flag stale links after shoreline, grid or refinement changes.
+
+Show the resolution of each reading. Snow and soil water can vary by
+subcell, but [ice is shared across a WeatherSim cell](../tools/WeatherSim/src/WeatherSim.Core/Layers/SurfaceLayer.cs).
+Selecting two parts of a lake in that cell does not give two independent ice
+readings. Never use sea ice as evidence that a nearby lake has frozen.
+
+#### Apply conditions in movement
+
+Keep the base graph. After weather settles, the engine checks the latest
+readings for each affected link and movement type before routing or entering
+it. Show the reason for a closure and reroute or wait. Do not redraw terrain.
+
+| Feature | Normal rule | Temporary change |
+| --- | --- | --- |
+| Lake | No ordinary land route | Open a designated crossing only when ice conditions along the whole crossing meet the rule for that unit. Close it on thaw |
+| Swamp | Slow off-road travel where allowed | Saturated ground can stop vehicles while a raised road stays open. Reopen once the ground drains |
+| Mountain pass | Use the road through the ridge | Heavy snow can close the road until conditions improve or crews clear it |
+
+Start with soil wetness and snow already available to gameplay. WeatherSim
+models ice, but the [daily gameplay summary](../src/SimEngine.Game/Weather/WeatherSim/LiveWeather.cs)
+does not yet report lake ice. Expose that reading before enabling ice routes.
+A cold air temperature, an unrelated frozen part of a large lake or a missing
+reading must not open a crossing. Without weather, use the base rules.
+
+**Pass:** auto-mark a mixed coast, correct one subcell and reopen the project.
+The correction survives without counting both parent and subcell. Weather
+inputs and `start.state` stay unchanged. Test a crossing before freeze,
+while frozen and after thaw, and a swamp before rain, when saturated and
+after drainage. Only eligible routes change; the polygons do not.
 
 ### 6. Roll out without breaking other worlds
 
 Keep the legacy province-only fallback for packs without `physicalLand`
 and preserve existing Divide exports without a lake layer. Include new
-gameplay geometry, crossing data and graph build version in the content
+gameplay geometry, cell links, crossing rules and graph build version in the content
 hash for opted-in packs. Load the same static inputs locally on server and
 client through the world catalog; do not send shapes over the wire. Save
 campaign border changes and crossing state separately from the base map.
