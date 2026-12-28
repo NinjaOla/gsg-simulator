@@ -332,10 +332,10 @@ Four runtime contracts matter when extending the editor:
    overlay use this local layout to interpret server weather arrays.
    Legacy Earth and station-only profiles need no changes.
 3. **Water.** The [loader](../src/SimEngine/State/Loading/GeoJson/GeoJsonWorldLoader.cs)
-   currently creates land provinces. In the first release water is the
-   complement of land plus simulated ocean cells. Do not generate fake
-   countries or provinces for it. Use the separate
-   [ocean geometry plan](ocean-geometry-plan.md) for navigable sea regions.
+   currently creates land provinces. Follow the
+   [land, ocean and provinces plan](ocean-geometry-plan.md) for physical
+   shores and lakes. Neither simulated weather cells nor administrative
+   boundaries should determine the shoreline on a physical map.
 4. **Preview and validation.** Staged exports load alongside the target
    installation's packs and enabled mods, reusing discovery, seeding and
    environment validation rather than modifying the installed catalog.

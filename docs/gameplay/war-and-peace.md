@@ -33,11 +33,31 @@ special forces, nuclear weapons.
 
 - Control follows roads and places. The [front line](map-and-territory.md#the-front-line)
   is worked out from that, so it is smooth and moves with the troops.
-- A big city has several districts, so it can be fought over for weeks.
+- Even a big city is [one selectable area](map-and-territory.md#places-and-cities).
+  If a [peace deal divides it](map-and-territory.md#dividing-a-city), each
+  sector gets its own orders, holder and supply routes.
 - Units may leave the road. It is slower, and supplies hardly follow.
 - Units are battalions in the prototype. Whether a world war needs brigades instead is
   open. Either way you give orders to armies, not to single units.
 - Time runs in steps of six hours while a war is active nearby, days otherwise.
+
+## City orders
+
+Give the army a goal, not street-by-street orders. The general handles placement.
+
+| Order | What the army does |
+| --- | --- |
+| Attack | Fight for control of the selected city or sector |
+| Defend | Hold the urban area and its approaches |
+| Surround | Cut the city's supply links without entering it |
+| Besiege | Maintain the encirclement and wait for surrender rather than assault |
+| Relieve | Reopen a supply route to the city |
+
+**Surrounded is not captured.** A city can still receive supplies by sea if
+its port is open and a working route reaches it. Once cut off, it draws on
+local reserves. Show how long those reserves are expected to last, civilian
+conditions and defender morale. A siege can last weeks without tracking a
+single street. The city keeps its holder until it falls or surrenders.
 
 ## Rivers, roads and chokepoints
 

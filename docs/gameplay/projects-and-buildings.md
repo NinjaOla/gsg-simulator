@@ -6,10 +6,14 @@
 | --- | --- | --- |
 | Examples | Factories, farms, shops, housing, local roads | Oil field, dam, high-voltage line, airport, bridge |
 | Who decides | Firms and people | You, or a company asking you |
-| On the map | A number per state | A real place |
+| On the map | Totals by settlement or land area, summed by state | A real place |
 | Your influence | Taxes, rules, subsidies, power, roads | Direct |
 
 No building slots, and no factory levels to click up in every state.
+
+You can choose where public jobs go without placing every office. Moving an
+agency can give firms a reason to build housing and shops nearby. See
+[making Alta a hub](map-and-territory.md#making-alta-a-hub-over-100-years).
 
 ## The project list
 

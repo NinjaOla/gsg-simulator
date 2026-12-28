@@ -107,4 +107,6 @@ capital.
 ## Not solved yet
 
 Migration, religion, language and minorities, and terror are left out on purpose.
-Migration comes first: it needs only living standards here and there.
+Migration comes first. Compare jobs, housing costs and living standards at
+both ends. A move adds residents to one settlement and takes them from another,
+even within the same state. See [Alta over 100 years](map-and-territory.md#making-alta-a-hub-over-100-years).

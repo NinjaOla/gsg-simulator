@@ -1,28 +1,100 @@
 # Map and territory
 
-**No tiles.** An earlier version of this plan divided the world into 10 km tiles.
-That made fronts and borders look like stairs. Now each thing uses what fits it:
+**A small fishing village should be able to become a major industrial city over
+80 simulated years without anyone having to redraw the political map.**
 
-| Thing | Stored as |
+Geography sets the possibilities. People and investment change which places
+matter. Political borders decide who administers them.
+
+## Map architecture
+
+**Administrative GeoJSON gives us the provinces at the start of a campaign.**
+The scenario says which country owns each one. From then on, the current
+[administrative borders](#borders-in-layers) determine who governs where.
+Redrawing a province doesn't move a coastline, a town or a railway.
+
+The [land, ocean and provinces plan](../ocean-geometry-plan.md) starts with
+Finnmark. A fjord stays open to the sea, a lake blocks travel on foot, and
+neither depends on whether the weather grid is fine enough to show it.
+
+**No permanent gameplay tiles.** The old 10 km tiles made fronts and borders
+look like stairs. Instead, use the shape that fits each thing:
+
+| Layer | What belongs there |
 | --- | --- |
-| Peacetime borders | GeoJSON shapes, in [layers](#borders-in-layers) |
-| Towns, city districts, plants, ports | GPS points |
-| Roads and railways | Lines between points |
-| Who holds what in a war | A holder per place and per stretch of road |
-| Weather | The weather grid, about 200 km per cell. A place looks up its cell |
-| Front line and occupied land | **Not stored.** Worked out from who holds what |
+| Land and water | Coastlines, lakes, terrain, land use and farmland |
+| Administration | Province boundaries, initially from GeoJSON, later changed by reforms and treaties |
+| Places | GPS centres for settlements, plants and ports. Towns and cities also have an urban area |
+| Deposits | A centre, extent and remaining resources |
+| Networks | Roads, railways, shipping routes, power lines and pipelines between places |
+| Weather | Its own grid, about 200 km per cell. A place looks up its cell |
+| Control | Who holds each place and stretch of road |
+| Derived maps | Population density, economic activity, supply coverage, front lines and occupied land, worked out from the layers above |
 
-Population lives in places. Jobs, income, opinions and factories are kept per
-state (about 2,600). When a state is divided, they are shared out by where people
-live.
+Keep politics and administration at state level. When a state splits, people
+follow their settlements, industry follows its sites, agriculture follows
+productive land and infrastructure follows its routes. A sparsely populated
+valley might supply most of a state's power. Dividing everything by population
+would give the dam to the wrong side.
+
+**Spend detail where things are happening.** Use regional totals for routine
+work in quiet countryside. Track population, jobs and housing in settlements.
+Work out local movement and supply in active conflicts, but resolve fighting
+one place at a time. Zoom changes what we draw, never the simulation result.
 
 ## Places and cities
 
-- **A small town** is one point with one holder.
-- **A big city** is a group of district points, perhaps 5–20, joined by streets
-  and bridges. It can be half taken, or split by its river. Districts can be made
-  from population data. You see one city until you zoom in or it is fought over.
-- **Countryside** follows the nearest place that can be reached.
+**One city, one place, one target** unless a [peace deal divides it](#dividing-a-city).
+The GPS point tells us where the city is.
+The place holds the population. If a state has a million people in one city and
+another 500,000 in towns and rural settlements, its total is 1.5 million. We
+don't need to know which street anyone lives on.
+
+If the starting urban area is unknown, estimate it from population and density.
+A million people at 5,000 per km² gives 200 km², or a radius of about 8 km.
+After that, keep **population, housing capacity and built-up area** separately.
+With room for 1.15 million, another 100,000 residents can move in without the
+city spreading. Building taller adds capacity; developing land at the edge
+also expands the footprint. Density is population divided by built-up area.
+Even a large city needs no districts or street map.
+
+A GPS centre and radius are enough for a village. For a large city, use a
+simplified polygon, or several polygons if the built-up area has gaps. This
+lets development follow a shoreline or a transport corridor without treating
+everything inside a circle as urban.
+
+**Oslo has two outlines.** Its administrative boundary includes forests and
+lakes. Its built-up area can extend into neighbouring municipalities. The GPS
+point anchors the label, not the boundary. One province can contain several
+towns, and one urban area can cross a provincial border without becoming
+two cities.
+
+Click anywhere in the highlighted area, or on the city marker when zoomed out,
+to give a [city order](war-and-peace.md#city-orders). Show the target before
+confirmation: **Defend Oslo** or **Hold countryside outside Oslo**. Troops
+inside the area use urban terrain. Outside it they use the local terrain.
+
+### Making Alta a hub over 100 years
+
+Playing Norway, you decide to make Alta a northern hub. You can **require a
+government agency to move its jobs to Alta** and put new public posts there.
+Moving 1,000 posts from Oslo means 1,000 fewer in Oslo. It does not instantly
+move 1,000 households. Some staff move, some leave and some posts stay vacant.
+
+Over the next decades you can improve the port, strengthen the power supply
+and make land available for housing. Firms decide whether to invest. Workers
+weigh jobs and wages against rents and living conditions. If housing lags,
+higher rents can swallow the wage advantage.
+
+After a century, look at where people work and where goods travel. Do nearby
+towns trade through Alta? Are private employers still hiring when public
+hiring stops? That's how you know you built a hub. No special status or
+border change is needed. The same choices should work in any settlement.
+
+You could also split Finnmark into three regions, give Alta its own
+administration like Oslo, merge neighbouring municipalities or move the
+national capital to Alta. These are political decisions, not automatic
+rewards for reaching a population threshold.
 
 ## Roads, rivers and open country
 
@@ -43,8 +115,9 @@ same war ends the same way at the same hour. Finnmark itself keeps all its data.
 
 - **Leaving the road** makes a *track*. It behaves like any small road: both sides
   can use it, it can be cut, and it joins the roads it meets.
-- **Impassable** is its own map layer, with lakes and glaciers now. High mountains
-  and deep swamp follow when we have heights. We can draw in it by hand.
+- **Impassable** in the frontline prototype includes lakes and glaciers.
+  The main game's province graph does not yet route around lakes. High
+  mountains and deep swamp follow when we have heights.
 - **Chokepoints** are not marked by hand. They are where few ways through exist.
 
 ## Resources
@@ -71,6 +144,10 @@ fuel embargo did nothing. Fuel must be tied to deposits, or it is not strategic.
 
 ## The front line
 
+Keep three questions separate: **Who owns the land? Who controls the routes
+and places? Where are troops present?** Holding the nearest town does not
+give an army hundreds of kilometres of empty countryside.
+
 Every unit has three zones. Size and equipment decide how wide they are.
 
 | Zone | Depends on | Means | In the test |
@@ -86,7 +163,7 @@ Every unit has three zones. Size and equipment decide how wide they are.
   end inwards, 2 km an hour. After a day only the ground around the units is left.
 - **All other land** stays with its owner. A small pocket (under 100 km²) changes
   hands when it is surrounded and has no town or unit left.
-- Rivers and lakes slow walking down, so the line bends around them.
+- Rivers slow crossings. Lakes force a detour unless a crossing is available.
 
 ![The pocket at Lakselv a day after the road behind it was cut](img/front-encircled.png)
 ![Zones around a guarded road; orange is under fire](img/front-zones.png)
@@ -129,12 +206,16 @@ resistance, depending on how they are treated and what they had before.
 
 ## Borders in layers
 
+The campaign save keeps reforms, treaties and the resulting boundaries
+separate from the source GeoJSON. Starting a new campaign still gives you
+the original provinces.
+
 | Layer | Holds | Changes when |
 | --- | --- | --- |
 | 1. Source map | Our own file, [made from](#where-the-map-comes-from) OpenStreetMap or Natural Earth | We make a newer one |
 | 2. **Our map edits** | Small islands removed, missing ones added, a coast nudged for looks or play | We see fit |
-| 3. Border changes | Every treaty line, in order, with date | A peace deal or reform |
-| 4. Ownership | Which country owns each state | A state is transferred |
+| 3. Border changes | Dated splits, mergers and boundary changes | A peace deal or reform |
+| 4. Ownership | Which country owns each state, initially set by the scenario | A state is transferred |
 | 5. Control | Who holds each place and road | Every hour in a war |
 | 6. Claims | Who says it should be theirs | Politics |
 
@@ -152,7 +233,8 @@ resistance, depending on how they are treated and what they had before.
 1. **Choose land:** click whole states, or draw a line. Helpers: *along the front*,
    *a strip of N km*, *a line of latitude*, *follow the river*, *an old border*.
 2. **See the result before signing:** people, towns, factories, lines and
-   resources on each side.
+   resources on each side. If the line crosses a city, choose **Divide city**
+   or bend the line around it to keep it on either side.
 3. **Choose what it becomes:** part of a neighbouring state, a new state, or a new
    country. The game suggests one by size.
 
@@ -172,6 +254,26 @@ Tested on Finnmark, with 4,000 km² as the limit for a new state:
 - No land is lost, and no two states overlap. The tests check this.
 - The part with the state capital keeps the old name.
 - Money and debt are divided by people. Factories follow their place.
+
+### Dividing a city
+
+**A peace deal can create a divided city during play.** Think of Berlin's
+Soviet and Western sectors. The treaty can assign separate administrations
+without transferring sovereignty, or make the line a national border.
+
+The agreed line cuts the urban area, not the GPS marker. Each side becomes a
+separately selectable place under the same city name. Only divided cities need
+sectors. No street map is required.
+
+- **People and housing:** preview each side's share using local data where
+  available, otherwise use its share of the built-up area. The totals must
+  match the original city exactly. Nobody moves just because a line was drawn.
+- **Sites and access:** factories and stations stay where they are. Roads and
+  railways crossing the line become border crossings. A treaty can guarantee
+  access to a sector surrounded by the other side's territory.
+- **After signing:** each sector can grow, trade and receive supplies separately.
+  Growth does not move the line. A later agreement can reunite the city using
+  the sectors' current populations and assets, not the old pre-division totals.
 
 ## Where the map comes from
 
@@ -207,9 +309,12 @@ Licences are kept in [THIRD-PARTY.md](../../THIRD-PARTY.md).
 
 ## Not solved yet
 
+- How much shoreline detail to keep worldwide. Compare the
+  [Norway pilot](../ocean-geometry-plan.md#1-prove-the-geometry-in-two-small-maps)
+  with the source before choosing a simplification tolerance.
 - Zones do not depend on terrain or weather yet, and the general ignores enemy guns.
 - Heights, so mountains slow and block. That also decides many borders.
-- City districts are planned, not tested. Finnmark has no big city.
+- How to handle overlapping urban areas. Finnmark has no big city to test this on.
 - Railways are in the data, but carry no supplies yet. Finnmark has almost none.
 - Water rights along rivers, and zones at sea.
 - Berlin was merged into Brandenburg when small provinces were joined. **Rule to

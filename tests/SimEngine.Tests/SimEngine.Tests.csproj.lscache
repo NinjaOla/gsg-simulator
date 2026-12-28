@@ -70,6 +70,7 @@ Engine/
  SimulationEngineTickTests.cs
 Events/DeferredEventBusTests.cs
 Game/
+ ClimateZoneTests.cs
  ContentHasherTests.cs
  ContentPackTests.cs
  EarthWeatherTests.cs
@@ -79,12 +80,13 @@ Game/
  GameSaveLoadTests.cs
  GameWorldSeederTests.cs
  NarrativeTests.cs
- OceanBasinTests.cs
  PackLayerTests.cs
- PlanetaryHeatTests.cs
+ PlanetEditorTests.cs
  PopulationSystemTests.cs
+ RegionalEditorTests.cs
  SimulatedWeatherTests.cs
  UniverseTests.cs
+ WeatherLayerTests.cs
  WeatherMapTests.cs
  WorldEditorTests.cs
 GameUiConsole/

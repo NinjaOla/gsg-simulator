@@ -453,11 +453,13 @@ American Samoa is `ASM` with `iso_sov1` of `USA`. All 285 features have
 `iso_sov1`, 56 also have `iso_sov2`, and 6 have `iso_sov3`. These are source
 attributes, not assignments of exclusive ownership in the game.
 
-## Feature `terrain` property (planned)
+## Physical shores and lakes (planned)
 
-The current loader creates land provinces. A `terrain` property for sea
-provinces and land-sea adjacency is [proposed](../../../docs/ocean-geometry-plan.md),
-not implemented by the EEZ overlay.
+The current loader creates land provinces. [Divide](mods/divide/bodies/globe/body.json)
+already uses `physicalLand` for an independent land outline. Earth does not yet.
+The [physical map plan](../../../docs/ocean-geometry-plan.md) extends that
+approach to lake outlines and movement. Neither EEZ borders nor the lakes in
+`climate/simulated/geography.json` currently define movement barriers.
 
 ## Optional Western Europe subset (not shipped)
 

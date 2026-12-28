@@ -101,8 +101,10 @@ The same picture as a table. Read a row as "when this changes, it moves…":
 
 | You asked | Answer | More |
 | --- | --- | --- |
+| Can I turn Alta into a regional hub? | Move public jobs there and invest in links. People and firms decide whether to follow | [Map](map-and-territory.md#making-alta-a-hub-over-100-years) |
 | Can one take 10 km of a state? | Yes. Choose "a strip of 10 km" or draw any line | [Map](map-and-territory.md#drawing-a-peace) |
-| Dynamic states after peace? | Yes. Small strips join the neighbour, large cuts become a new state | [Map](map-and-territory.md#borders-in-layers) |
+| Can a peace deal divide a city like Berlin? | Yes. Draw the line and agree who administers each sector and who can cross | [Map](map-and-territory.md#dividing-a-city) |
+| Are the starting provinces permanent? | No. Reforms and peace deals can split, merge or redraw them without changing the source GeoJSON | [Map](map-and-territory.md#borders-in-layers) |
 | Resources: number or zones? | Deposits on the map, shown as a heat map; the state number is the sum | [Map](map-and-territory.md#resources) |
 | 0–100% stability? | No. Four reasons people accept a government; stability is only their summary | [People](people-and-politics.md#stability) |
 | "100% = fights 10% better"? | No. Support decides how *long* a country fights, not how well | [War](war-and-peace.md#willingness-to-continue) |

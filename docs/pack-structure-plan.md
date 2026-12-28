@@ -325,5 +325,5 @@ weather, without a change to the code, and Earth's weather is the same as before
   radius, one province graph and one climate. Only `home` may have provinces at
   first; the loader says so clearly.
 - Mods with code, a mod browser, or automatic downloads.
-- Sea provinces. The [ocean plan](ocean-geometry-plan.md) wants a separate world ID
-  for them; in this structure that would be a playable pack that requires `earth`.
+- Sea provinces. The [physical map plan](ocean-geometry-plan.md) uses a separate
+  pilot pack for shorelines and lakes without assigning province IDs to water.
