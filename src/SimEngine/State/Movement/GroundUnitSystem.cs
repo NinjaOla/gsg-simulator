@@ -27,4 +27,18 @@ public sealed class GroundUnitSystem(GroundRouter router) : ISimulationSystem
 public sealed class GroundNavigation
 {
     public GroundRouter? Router { get; internal set; }
+    public SortedSet<string> Closed { get; } = new(StringComparer.Ordinal);
+
+    public void SetClosed(SimulationState state, string id, bool closed)
+    {
+        if (!closed)
+        {
+            Closed.Remove(id);
+            return;
+        }
+        if (!Closed.Add(id)) return;
+        foreach (var (unitId, unit) in state.Entities.Query<GroundUnit>())
+            if (unit.Moving)
+                state.Entities.GetRef<GroundUnit>(unitId) = unit.Reroute(Router!, Closed);
+    }
 }
