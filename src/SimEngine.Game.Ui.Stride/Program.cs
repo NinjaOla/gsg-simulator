@@ -440,7 +440,7 @@ void UpdateSession(TextBlock text, SessionSetup options)
     {
         StartGameScene(connection.MapPath!, connection.Universe);
         overlay!.VerticalAlignment = VerticalAlignment.Top;
-        if (connection.ClimateMap?.Planetary == true || state.SimulatedWeather)
+        if (state.SimulatedWeather)
         {
             overlay.BackgroundColor = new Color(9, 20, 38, 205);
             text.TextSize = 17f;
@@ -454,15 +454,12 @@ void UpdateSession(TextBlock text, SessionSetup options)
     {
         if (climate != null)
             readings = climate.Readings(summary);
-        if (!map.Planetary)
+        var time = new EarthTemperature(state.CurrentDate, state.TickDuration) { YearDays = map.YearDays };
+        foreach (var s in summary.Stations)
         {
-            var time = new EarthTemperature(state.CurrentDate, state.TickDuration) { YearDays = map.YearDays };
-            foreach (var s in summary.Stations)
-            {
-                var station = map.Region(s.CellId);
-                var temperature = time.TemperatureC10(station, s.TemperatureC10, s.SoilMm10, s.RainMm10 + s.SnowfallMm10 > 0);
-                readings += $"\n{station.Name} [{s.CellId}]: {temperature / 10m:F1} C   rain {s.RainMm10 / 10m:F1} mm   snow {s.SnowfallMm10 / 10m:F1} mm   {s.Hazards}";
-            }
+            var station = map.Region(s.CellId);
+            var temperature = time.TemperatureC10(station, s.TemperatureC10, s.SoilMm10, s.RainMm10 + s.SnowfallMm10 > 0);
+            readings += $"\n{station.Name} [{s.CellId}]: {temperature / 10m:F1} C   rain {s.RainMm10 / 10m:F1} mm   snow {s.SnowfallMm10 / 10m:F1} mm   {s.Hazards}";
         }
     }
     overlay!.Visibility = showUiText || error is not null ? Visibility.Visible : Visibility.Collapsed;

@@ -33,7 +33,7 @@ public sealed record WorldAssetInfo
         PackVersions = [.. stack.Select(p => $"{p.Id}@{p.Manifest.Version}")];
         AddOns = [.. addOns ?? []];
         EventFiles = [.. stack.SelectMany(p => PackFiles.Json(Path.Combine(p.Root, "events")))];
-        MaterialFiles = [.. stack.Select(p => Path.Combine(p.Root, "materials.json")).Where(File.Exists)];
+
         LocalizationRoots = [.. stack.Select(p => Path.Combine(p.Root, "localization")).Where(Directory.Exists)];
     }
 
@@ -63,7 +63,6 @@ public sealed record WorldAssetInfo
     /// <summary>The add-ons the player chose, in order: the last one wins.</summary>
     public IReadOnlyList<string> AddOns { get; }
     public IReadOnlyList<string> LocalizationRoots { get; }
-    public IReadOnlyList<string> MaterialFiles { get; }
     internal IReadOnlyList<string> EventFiles { get; }
     internal IReadOnlyList<string> DefaultFeatures => EnvironmentPath == null ? ["movement"] : ["movement", "environment"];
 
@@ -93,7 +92,7 @@ public sealed record WorldAssetInfo
             Bodies = Universe.Bodies.Select(b => new { b.Id, b.Name, Content.Universe.Bodies[b.Id].Gateway, b.RadiusKm, Content.Universe.Bodies[b.Id].YearDays }),
             Content.Universe.Universe.Lanes,
         }),
-        ["climate"] = Hash([.. new[] { EnvironmentPath }.OfType<string>(), .. Content.NormalFiles, .. MaterialFiles, .. SimulatedWeather?.Paths ?? []],
+        ["climate"] = Hash([.. new[] { EnvironmentPath }.OfType<string>(), .. Content.NormalFiles, .. SimulatedWeather?.Paths ?? []],
             new
             {
                 SimulatedWeather?.Settings, SimulatedWeather?.Geography,
@@ -121,16 +120,8 @@ public sealed record WorldAssetInfo
     public EnvironmentProfile? ReadEnvironment()
     {
         if (EnvironmentPath == null) return null;
-        var profile = EnvironmentProfile.Read(EnvironmentPath).WithAverages(Content.NormalFiles, Content.ClimateZones, EnvironmentPath)
+        return EnvironmentProfile.Read(EnvironmentPath).WithAverages(Content.NormalFiles, Content.ClimateZones, EnvironmentPath)
             .WithLayers(Content.WeatherLayers, RadiusKm, EnvironmentPath).WithoutProvinces(Content.RemovedProvinces) with { WorldId = WorldId };
-        if (profile.Version != 2 || MaterialFiles.Count == 0) return profile;
-        var materials = profile.Materials.IsDefault ? [] : profile.Materials;
-        foreach (var path in MaterialFiles)
-        {
-            materials = materials.AddRange(EnvironmentProfile.ReadMaterials(path));
-            SurfaceMaterial.Validate(materials, path);
-        }
-        return profile with { Materials = materials };
     }
 
     public EnvironmentMap? LoadEnvironment()
@@ -143,11 +134,8 @@ public sealed record WorldAssetInfo
         var added = known.Count == Content.Provinces.Count ? [] : WorldCatalog.LoadMap(this).Provinces
             .Where(p => !known.Contains(p.ProvinceId.Value))
             .ToDictionary(p => p.ProvinceId.Value, p => profile.NearestLand(p.CentroidLatE6, p.CentroidLonE6));
-        var map = new EnvironmentMap(profile, EnvironmentPath!, added, Content.Universe.Bodies[Universe.Home.Id].YearDays,
+        return new(profile, EnvironmentPath!, added, Content.Universe.Bodies[Universe.Home.Id].YearDays,
             Content.SimulatedWeather);
-        if (map.Planet is { } planet && planet.RadiusKm != RadiusKm)
-            throw new InvalidDataException($"{EnvironmentPath}: planet radiusKm differs from the body's.");
-        return map;
     }
 }
 

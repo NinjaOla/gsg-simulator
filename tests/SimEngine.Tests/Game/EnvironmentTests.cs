@@ -13,7 +13,7 @@ using Xunit;
 
 namespace SimEngine.Tests.Game;
 
-public sealed class EnvironmentTests(ITestOutputHelper output)
+public sealed class EnvironmentTests
 {
     private static readonly DateTimeOffset EndJanuary = new(2024, 1, 31, 22, 0, 0, TimeSpan.Zero);
     private static readonly DateOnly Start = new(2023, 12, 31);
@@ -30,64 +30,18 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
         }
     }
 
-    [Theory]
-    [InlineData("true")]
-    [InlineData("partial")]
-    public void IceProbeReportsMarineStateAndBothPolarHeatImports(string mode)
-    {
-        var path = PhysicsGrid.Path;
-        var config = new ConfigurationManager
-        {
-            ["Profile"] = path, ["SeaIce"] = mode, ["Cells"] = "1,85", ["GlobalHeat"] = "true",
-            ["DailyFrom"] = "2024-01-31", ["DailyThrough"] = "2024-01-31",
-        };
-        var log = new ProbeLog();
-        WeatherProbe.Run(log, config, false);
-        var ice = Assert.Single(log.Rows, r => r.Name == "DailyIce").Fields;
-        Assert.Equal(1u, ice["CellId"]);
-        Assert.Equal(-1.8, ice["WaterC"]);
-        Assert.True(Assert.IsType<double>(ice["ThicknessM"]) > 0);
-        var globe = Assert.Single(log.Rows, r => r.Name == "DailyGlobe").Fields;
-        var map = EnvironmentMap.ForSeaIceExperiment(EnvironmentProfile.Read(path), mode == "partial");
-        var model = new EnvironmentModel(map, Start, 42, detailedHeat: true);
-        model.AdvanceTo(new(2024, 1, 31));
-        var reference = model.Heat(1)!.Value.Ice!.Value;
-        Assert.Equal(reference.Coverage * 100, ice["CoverPercent"]);
-        Assert.Equal(reference.FloeThicknessM, ice["FloeThicknessM"]);
-        double Import(int sign) => map.WeatherCells.Where(id => sign * map.Cell(id).LatitudeE6 >= 60_000_000)
-            .Sum(id => model.Heat(id)!.Value.Budget!.Value.TransportJm2 * map.Cell(id).AreaM2) / 86400;
-        Assert.Equal(Import(1), globe["NorthImportW"]);
-        Assert.Equal(Import(-1), globe["SouthImportW"]);
-        var caps = log.Rows.Where(r => r.Name == "DailyPolarHeat").Select(r => r.Fields).ToArray();
-        Assert.Equal(2, caps.Length);
-        foreach (var (name, sign) in new[] { ("north", 1), ("south", -1) })
-        {
-            var cap = Assert.Single(caps, c => Equals(name, c["Cap"]));
-            double Read(string field) => Assert.IsType<double>(cap[field]);
-            var area = map.WeatherCells.Where(id => sign * map.Cell(id).LatitudeE6 >= 60_000_000)
-                .Sum(id => (double)map.Cell(id).AreaM2);
-            Assert.Equal(area, Read("AreaM2"));
-            Assert.Equal(Import(sign) / area, Read("SensibleImport"), 9);
-            Assert.Equal(Read("Absorbed") - Read("Outgoing") + Read("SensibleImport") + Read("External") + Read("Latent"),
-                Read("Storage"), 7);
-            Assert.InRange(Read("SurfaceReflected"), 0, Read("Sun") - Read("Absorbed"));
-        }
-    }
-
     [Fact]
     public void DailyProbeReplaysThroughLeapDayAndReportsOnlyTheSelectedWindow()
     {
-        var path = PhysicsGrid.Path;
         var config = new ConfigurationManager
         {
-            ["Profile"] = path, ["Seed"] = "43", ["Cells"] = "82,82", ["Start"] = "2023-12-01",
+            ["Seed"] = "43", ["Cells"] = "137039,137039", ["Start"] = "2023-12-01",
             ["DailyFrom"] = "2024-02-29", ["DailyThrough"] = "2024-03-01",
         };
         var log = new ProbeLog();
         WeatherProbe.Run(log, config, false);
-        var reference = new EnvironmentModel(new(EnvironmentProfile.Read(path)), new(2023, 12, 1), 43, detailedHeat: true);
-        reference.EnableMoistureTracking();
-        Assert.Equal(9, log.Rows.Count);
+        var reference = new EnvironmentModel(new(WorldCatalog.Find("earth")!.ReadEnvironment()!), new(2023, 12, 1), 43);
+        Assert.Equal(3, log.Rows.Count);
         foreach (var date in new[] { new DateOnly(2024, 2, 29), new DateOnly(2024, 3, 1) })
         {
             reference.AdvanceTo(date);
@@ -96,40 +50,12 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
                 .ToDictionary(row => row.Name!, row => row.Fields);
             Assert.All(rows.Values, fields =>
             {
-                Assert.Equal(82u, fields["CellId"]);
+                Assert.Equal(137039u, fields["CellId"]);
                 Assert.Equal(43UL, fields["Seed"]);
             });
-            Assert.Equal(reference.Weather(82).TemperatureC10 / 10d, rows["DailyWeather"]["AirC"]);
-            Assert.Equal(reference.PhysicsBudget(82).ClosingMm10 / 10d, rows["DailyMoisture"]["ClosingMm"]);
-            Assert.Equal(reference.Heat(82)!.Value.Budget!.Value.ClosingJm2, rows["DailyHeat"]["ClosingJm2"]);
-            Assert.Equal(0d, rows["DailyWater"]["LandResidual"]);
+            Assert.Equal(reference.Weather(137039).TemperatureC10 / 10d, rows["DailyWeather"]["AirC"]);
+            Assert.Equal(reference.Weather(137039).RainMm10 / 10d, rows["DailyWeather"]["RainMm"]);
         }
-    }
-
-    [Theory]
-    [InlineData("2024-03-21", 0)]
-    [InlineData("2024-06-21", 1)]
-    [InlineData("2024-09-20", 0)]
-    [InlineData("2024-12-21", -1)]
-    public void DailyGlobeRedistributesSunlightWithoutChangingTheTotal(string date, int season)
-    {
-        var config = new ConfigurationManager
-        {
-            ["Profile"] = PhysicsGrid.Path,
-            ["DailyFrom"] = date, ["DailyThrough"] = date, ["GlobalHeat"] = "true", ["Cells"] = "82",
-        };
-        var log = new ProbeLog();
-        WeatherProbe.Run(log, config, false);
-        var globe = Assert.Single(log.Rows, r => r.Name == "DailyGlobe").Fields;
-        double Read(string field) => Assert.IsType<double>(globe[field]);
-        // Divide has only 12 latitude bands, sampled at their centres.
-        Assert.InRange(Math.Abs(Read("Sun") / Read("Expected") - 1), 0, 0.01);
-        double contrast = Read("North") - Read("South");
-        if (season == 0) Assert.InRange(Math.Abs(contrast), 0, 1e-6);
-        else Assert.True(season * contrast > 200);
-        Assert.InRange(Math.Abs(Read("TransportJm2")), 0, 1e-7);
-        Assert.Equal(Read("Absorbed") - Read("Outgoing") + Read("External") + Read("Latent"), Read("Storage"), 7);
-        Assert.InRange(Read("MaxResidual"), 0, 1e-4);
     }
 
     [Theory]
@@ -172,129 +98,6 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void TrackingClosesDailyMoistureWithoutChangingEitherModel()
-    {
-        var source = WorldCatalog.Find("climate")!.LoadEnvironment()!;
-        var profile = new EnvironmentProfile(1, "test", [new("valley", source.Region(10).Months)],
-            [.. source.Cells.Values], [], []) { Simulation = new() { PhysicsFirst = true } };
-        var map = new EnvironmentMap(profile);
-        var tracked = new EnvironmentModel(map, Start, 42);
-        var control = new EnvironmentModel(map, Start, 42);
-        tracked.EnableMoistureTracking();
-        Assert.Throws<InvalidOperationException>(() => tracked.PhysicsBudget(10));
-        var previous = new Dictionary<uint, int>();
-        tracked.AdvanceTo(Start.AddDays(70), onDay: current =>
-        {
-            control.AdvanceTo(current.LastSettledDate);
-            foreach (var id in map.Cells.Keys)
-            {
-                var day = current.ComparisonWeather(id);
-                var b = current.PhysicsBudget(id);
-                if (previous.TryGetValue(id, out var closing)) Assert.Equal(closing, b.OpeningMm10);
-                Assert.Equal(b.OpeningMm10 + b.PrevailingMm10 + b.OnshoreMm10 + b.PressureMixMm10 + day.EvaporationMm10,
-                    day.RainMm10 + day.SnowfallMm10 + b.VentilationMm10 + b.OverflowMm10 + b.ClosingMm10);
-                previous[id] = b.ClosingMm10;
-                Assert.Equal(control.ComparisonWeather(id), day);
-                Assert.Equal(control.Weather(id), current.Weather(id));
-            }
-        });
-    }
-
-    [Fact]
-    public void ThermalPressureReversesWithTheSeasonAndTurnsInOppositeHemispheres()
-    {
-        static (MoistureBudget Sea, MoistureBudget Land) Sample(int latitude, int month)
-        {
-            var normal = new NormalSeries("flat", [.. Enumerable.Repeat(new MonthlyNormal(200, 0), 12)]);
-            var profile = new EnvironmentProfile(1, "breeze", [normal],
-                [new(1, 0, "sea", 100, normal.Id, latitude, 179000000, ThermalSurface.Ocean, [], [new(2, 1)]),
-                 new(2, 0, "land", 100, normal.Id, latitude, -179000000, ThermalSurface.Grassland,
-                     [new(1, 100)], [new(1, 1)])], [], [])
-            {
-                Simulation = new() { ClimateBaseline = false, PhysicsFirst = true },
-            };
-            var start = new DateOnly(2024, month, 20);
-            var model = new EnvironmentModel(new(profile), start, 42);
-            model.EnableMoistureTracking();
-            model.AdvanceTo(start.AddDays(1));
-            return (model.PhysicsBudget(1), model.PhysicsBudget(2));
-        }
-        var summer = Sample(30000000, 6);
-        var winter = Sample(30000000, 12);
-        var south = Sample(-30000000, 12);
-        Assert.True(summer.Sea.PressureHpa10 > summer.Land.PressureHpa10);
-        Assert.True(summer.Land.EastMs10 > 0 && summer.Land.NorthMs10 < 0);
-        Assert.True(winter.Sea.PressureHpa10 < winter.Land.PressureHpa10);
-        Assert.True(winter.Land.EastMs10 < 0 && winter.Land.NorthMs10 > 0);
-        Assert.True(south.Land.EastMs10 > 0 && south.Land.NorthMs10 > 0);
-    }
-
-    [Fact]
-    public void ForcedAscentFollowsFlowAndRequiresMoistureAndTransmission()
-    {
-        var normal = new NormalSeries("flat", [.. Enumerable.Repeat(new MonthlyNormal(200, 0), 12)]);
-        EnvironmentModel Run(bool reverse, int block, ThermalSurface surface)
-        {
-            ClimateCell Cell(uint id, uint other) => new(id, 0, "test", 100, normal.Id, 0, (int)id * 1000000,
-                surface, [new(id, 100)], [new(other, 1)], (id == 1) == reverse ? other : null);
-            var profile = new EnvironmentProfile(1, "test", [normal], [Cell(1, 2), Cell(2, 1)], [], [])
-            {
-                Simulation = new() { ClimateBaseline = false, PhysicsFirst = true },
-                Crossings = [new(1, 2, block, 1500)],
-            };
-            var model = new EnvironmentModel(new(profile), Start, 42);
-            model.EnableMoistureTracking();
-            model.AdvanceTo(Start.AddDays(1));
-            return model;
-        }
-        var eastward = Run(false, 0, ThermalSurface.Grassland);
-        var westward = Run(true, 0, ThermalSurface.Grassland);
-        Assert.True(eastward.PhysicsBudget(1).UpliftMm10 > 0);
-        Assert.Equal(0, eastward.PhysicsBudget(2).UpliftMm10);
-        Assert.True(westward.PhysicsBudget(2).UpliftMm10 > 0);
-        Assert.Equal(0, westward.PhysicsBudget(1).UpliftMm10);
-        Assert.Equal(0, Run(false, 100, ThermalSurface.Grassland).PhysicsBudget(1).UpliftMm10);
-        Assert.Equal(0, Run(false, 0, ThermalSurface.Desert).PhysicsBudget(1).UpliftMm10);
-    }
-
-    [Fact]
-    public void TransportConservesVolumeAcrossUnequalAreasAndRestoresFractionalDepths()
-    {
-        var normal = new NormalSeries("flat", [.. Enumerable.Repeat(new MonthlyNormal(200, 0), 12)]);
-        var profile = new EnvironmentProfile(1, "transport", [normal],
-            [new(1, 0, "sea", 101, normal.Id, 15000000, 0, ThermalSurface.Ocean, [], [new(2, 1)]),
-             new(2, 0, "coast", 307, normal.Id, 15000000, 1000000, ThermalSurface.Coast,
-                 [new(1, 100)], [new(1, 1), new(3, 1)], 1),
-             new(3, 0, "forest", 211, normal.Id, 15000000, 2000000, ThermalSurface.Forest,
-                 [new(2, 211)], [new(2, 1)], 2)], [], [])
-        {
-            Crossings = [new(2, 3, 20, 1000)],
-        };
-        var body = Assert.Single(new EnvironmentMap(profile).Bodies);
-        var weather = PhysicsWeatherEngine.Create(body, Start, 42);
-        long Volume(WeatherSnapshot state) => body.Cells.Select((cell, i) =>
-            cell.AreaM2 * state.VapourMm10![i] + state.VapourRemainder![i]).Sum();
-        var expected = Volume(weather.Capture(body));
-        for (var day = 0; day < 90; day++)
-        {
-            var today = weather.Step();
-            for (var i = 0; i < today.Length; i++)
-            {
-                var net = today[i].EvaporationMm10 - today[i].RainMm10 - today[i].SnowfallMm10;
-                expected += net * body.Cells[i].AreaM2;
-            }
-            Assert.Equal(expected, Volume(weather.Capture(body)));
-        }
-        var snapshot = weather.Capture(body);
-        Assert.Contains(snapshot.VapourRemainder!, r => r > 0);
-        var restored = PhysicsWeatherEngine.Create(body, Start, 42);
-        restored.Restore(body, snapshot, weather.NextDate.AddDays(-1));
-        for (var day = 0; day < 30; day++)
-            Assert.Equal(weather.Step().ToArray(), restored.Step().ToArray());
-        Assert.Equal(Volume(weather.Capture(body)), Volume(restored.Capture(body)));
-    }
-
-    [Fact]
     public void ShippedEarthUsesOnlySeededMonthlyNormals()
     {
         // Without its layers, which have tests of their own.
@@ -306,109 +109,10 @@ public sealed class EnvironmentTests(ITestOutputHelper output)
         while (reference.NextDate <= through) reference.Step();
         model.AdvanceTo(through);
         Assert.Equal(reference.Today.ToArray(), body.Cells.Select(c => model.Weather(c.CellId)));
-        Assert.False(model.HasComparison);
-        Assert.Throws<InvalidOperationException>(model.EnableMoistureTracking);
         var saved = EnvironmentSnapshot.Capture(model);
-        Assert.Null(saved.Comparison);
-        Assert.Null(Assert.Single(saved.Bodies).VapourMm10);
         var resumed = new EnvironmentModel(map, Start, 42, saved);
         resumed.AdvanceTo(through.AddDays(1));
         Assert.Equal(reference.Step().ToArray(), body.Cells.Select(c => resumed.Weather(c.CellId)));
-    }
-
-    [Fact]
-    public void PhysicsSeparatesSummerCoastalRainFromDryInteriors()
-    {
-        var map = WorldCatalog.Find("earth")!.LoadEnvironment()!;
-        var earth = Assert.Single(map.Bodies);
-        var run = new BodyState(earth, Start, 42, new() { ClimateBaseline = false, PhysicsFirst = true });
-        var coast = map.WeatherCellIndex(73.125, 18.095);
-        var desert = map.WeatherCellIndex(9.375, 23.809);
-        var inland = map.WeatherCells.IndexOf(136041u);
-        uint[] controls = [136041, 137040, 131041, 148160, 147013, 126141, 120010, 134005];
-        var indices = controls.Select(id => map.WeatherCells.IndexOf(id)).ToArray();
-        var precipitation = new int[controls.Length];
-        var inlandJuly = 0;
-        int january = 0, july = 0, sahara = 0, wetDays = 0;
-        while (run.Weather.NextDate.Year <= 2026)
-        {
-            var date = run.Weather.NextDate;
-            var today = run.Weather.Step();
-            if (date.Year > 2024)
-            {
-                for (var i = 0; i < indices.Length; i++)
-                {
-                    var sample = today[indices[i]];
-                    precipitation[i] += sample.RainMm10 + sample.SnowfallMm10;
-                }
-                continue;
-            }
-            if (date.Year != 2024) continue;
-            if (date.Month == 1) january += today[coast].RainMm10;
-            if (date.Month == 7)
-            {
-                july += today[coast].RainMm10;
-                inlandJuly += today[inland].RainMm10;
-                if (today[coast].Wet) wetDays++;
-            }
-            sahara += today[desert].RainMm10;
-        }
-        var totals = $"Mumbai Jan {january / 10m} mm, Jul {july / 10m} mm ({wetDays} wet days); Sahara {sahara / 10m} mm/year";
-        output.WriteLine($"{totals}; inland July {inlandJuly / 10m} mm");
-        Assert.True(inlandJuly >= 750, "Onshore moisture should reach inland Maharashtra.");
-        Assert.True(july > 2 * january && wetDays >= 10, totals);
-        Assert.True(sahara < 1000, totals);
-        for (var i = 0; i < controls.Length; i++)
-        {
-            var yearly = precipitation[i] / 20d;
-            var normal = map.Region(controls[i]).Months.Sum(m => m.PrecipitationMm10) / 10d;
-            output.WriteLine($"{controls[i]}: 2025-26 mean {yearly} mm/year; normal {normal}");
-            if (indices[i] == desert) Assert.InRange(yearly, 0, 100);
-            else Assert.InRange(yearly, normal * 0.4, normal * 2.5);
-        }
-    }
-
-    [Fact]
-    public void ComparingClimateModelsPreservesBothSequencesAndGameplayAcrossSave()
-    {
-        var source = WorldCatalog.Find("climate")!.LoadEnvironment()!;
-        var profile = new EnvironmentProfile(1, "test", [new("valley", source.Region(10).Months)],
-            [.. source.Cells.Values], [], []);
-        var dual = new EnvironmentMap(profile with { Simulation = new() { PhysicsFirst = true } });
-        var baseline = new EnvironmentModel(new(profile), Start, 42);
-        var physics = new EnvironmentModel(new(profile with
-        {
-            Simulation = new() { ClimateBaseline = false, PhysicsFirst = true },
-            Normals = [new("valley", [.. Enumerable.Repeat(new MonthlyNormal(-600, 0), 12)])],
-        }), Start, 42);
-        var options = new SimulationEngineOptions
-        {
-            StartDate = new DateTimeOffset(Start.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
-            Seed = 42, StateSectionCodecs = [new EnvironmentCodec(dual)],
-        };
-        var engine = new SimulationEngine(options, [new EnvironmentSystem(dual)]);
-        engine.Step(TimeSpan.FromDays(30));
-        using var stream = new MemoryStream();
-        engine.Save(stream);
-        stream.Position = 0;
-        var loaded = SimulationEngine.Load(stream, [new EnvironmentSystem(dual)], options.ComponentCodecs,
-            options.StateSectionCodecs, options.SaveMetadata);
-        loaded.Step(TimeSpan.FromDays(40));
-        var both = EnvironmentState.For(loaded.State);
-        Assert.Equal(Start.AddDays(70), both.LastSettledDate);
-        baseline.AdvanceTo(both.LastSettledDate);
-        physics.AdvanceTo(both.LastSettledDate);
-        Assert.NotEqual(baseline.Weather(10), physics.Weather(10));
-        foreach (var id in dual.Cells.Keys)
-        {
-            Assert.Equal(baseline.Weather(id), both.Weather(id));
-            Assert.Equal(physics.Weather(id), both.ComparisonWeather(id));
-        }
-        foreach (var id in dual.Provinces.Keys) Assert.Equal(baseline.Exposure(id), both.Exposure(id));
-        Assert.Throws<InvalidDataException>(() => new EnvironmentMap(profile with
-        {
-            Simulation = new() { ClimateBaseline = false },
-        }));
     }
 
     private static GameDefinition Definition(string id) =>

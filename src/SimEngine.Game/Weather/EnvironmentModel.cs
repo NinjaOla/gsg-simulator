@@ -4,29 +4,19 @@ using SimEngine.Events;
 namespace SimEngine.Game.Weather;
 
 public sealed record SourceReading(string Id, string LabelKey, DateOnly Effective, long Input, string Unit,
-    Climate Contribution, bool Saturated)
-{
-    public ThermalDelta? Thermal { get; init; }
-}
+    Climate Contribution, bool Saturated);
 public sealed record ClimateReport(DateOnly Date, uint CellId, WeatherDay Day, WeatherObservation Observation,
-    ImmutableArray<SourceReading> Sources, Climate Raw, WeatherFactors Applied, int? ReferenceDepartureC10)
-{
-    public ThermalReading? Heat { get; init; }
-}
+    ImmutableArray<SourceReading> Sources, Climate Raw, WeatherFactors Applied, int? ReferenceDepartureC10);
 
 internal sealed class BodyState
 {
     internal BodyMap Body { get; }
     internal IWeatherEngine Weather { get; }
-    internal IWeatherEngine? Comparison { get; }
-    internal PhysicsWeatherEngine? Physics { get; }
-    internal PlanetaryHeat? Heat => Physics?.Heat;
     internal LayerState[] Layers { get; }
     private readonly WeatherFactors[] _local;
     private readonly Climate[] _sums;
 
-    internal BodyState(BodyMap body, DateOnly start, ulong seed, SimulationSettings simulation, bool detailedHeat = false,
-        LiveWeather? live = null)
+    internal BodyState(BodyMap body, DateOnly start, ulong seed, LiveWeather? live = null)
     {
         Body = body;
         var bodySeed = seed ^ body.Id;
@@ -34,15 +24,9 @@ internal sealed class BodyState
             Weather = new SimulatedWeatherEngine(body, start, live);
         else
         {
-            if (body.Materials.IsEmpty && body.Regions.Any(r => r.Months.IsEmpty))
+            if (body.Regions.Any(r => r.Months.IsEmpty))
                 throw new InvalidDataException("This planet has no averages, so it only has simulated weather.");
-            if (simulation.PhysicsFirst) Physics = PhysicsWeatherEngine.Create(body, start, bodySeed, detailedHeat);
-            if (simulation.ClimateBaseline)
-            {
-                Weather = new EarthWeather(body.Regions, start, bodySeed, body.YearDays);
-                Comparison = Physics;
-            }
-            else Weather = Physics ?? throw new InvalidDataException("A weather engine is required.");
+            Weather = new EarthWeather(body.Regions, start, bodySeed, body.YearDays);
         }
         // The simulated weather makes its own monsoons and storms.
         Layers = live != null ? [] : [.. body.Layers.Select(rule => new LayerState(rule, body, start, bodySeed))];
@@ -55,7 +39,6 @@ internal sealed class BodyState
     {
         var date = Weather.NextDate;
         var global = default(Climate);
-        Heat?.Begin(date);
         Array.Clear(_sums);
         foreach (var layer in Layers)
         {
@@ -64,8 +47,6 @@ internal sealed class BodyState
                 foreach (var (id, m) in layer.Field)
                 {
                     var index = map.Locations[id].Index;
-                    if (field.EffectsAtCapacity != null)
-                        Heat!.Add(index, LayerState.ThermalStrength(field, m.Units));
                     _sums[index] += LayerState.Strength(field, m.Units);
                 }
                 continue;
@@ -95,7 +76,6 @@ internal sealed class BodyState
         var prior = Weather.Today;
         var factors = global.Resolve();
         var today = Weather.Step(factors, _local);
-        if (Comparison != null) Comparison.Step(factors, _local);
         if (events == null) return;
         for (var i = 0; i < today.Length; i++)
         {
@@ -111,13 +91,8 @@ public readonly record struct ActiveStorm(string Layer, int Day, int LatitudeE6,
 
 public interface IEnvironmentView
 {
-    bool HasComparison => false;
-    WeatherDay ComparisonWeather(uint cellId) => throw new InvalidOperationException("Comparison not enabled.");
     IEnumerable<ActiveStorm> Storms => [];
     ImmutableArray<uint> WeatherCells => [];
-    DateOnly? ThermalEpoch => null;
-    ThermalReading? Heat(uint cellId) => null;
-    ReadOnlySpan<CrossingFlow> CrossingFlows => [];
     DateOnly LastSettledDate { get; }
     ImmutableArray<uint> Stations { get; }
     WeatherDay Weather(uint cellId);
@@ -132,8 +107,8 @@ public sealed class EnvironmentModel : IEnvironmentView
     internal EnvironmentMap Map { get; }
     /// <summary>The weather simulation behind the readings, or null for the model in the world's profile.</summary>
     internal LiveWeather? Live { get; }
-    internal int SolverVersion => Live != null ? LiveSolver : Map.SolverVersion;
-    private const int LiveSolver = 100;
+    internal int SolverVersion => Live != null ? LiveSolver : RegionalSolver;
+    private const int RegionalSolver = 1, LiveSolver = 100;
     internal DateOnly Start { get; }
     internal BodyState[] Bodies { get; }
     internal Dictionary<string, LayerState> Layers { get; }
@@ -144,18 +119,6 @@ public sealed class EnvironmentModel : IEnvironmentView
     public DateOnly LastSettledDate { get; private set; }
     public ImmutableArray<uint> Stations => Map.Stations;
     public ImmutableArray<uint> WeatherCells => Map.WeatherCells;
-    public DateOnly? ThermalEpoch => Map.Planet == null ? null : Start;
-    public ReadOnlySpan<CrossingFlow> CrossingFlows => Map.Planet == null ? [] : Bodies[0].Heat!.Crossings;
-    public OceanDiagnostics? Ocean => Map.OceanExperiment ? Bodies[0].Heat!.Diagnostics : null;
-    public int TransportPasses => Bodies[0].Physics?.TransportPasses ?? 0;
-    public ReadOnlyMemory<MoistureInterval> TrackMoistureIntervals(uint cellId) =>
-        Bodies[0].Physics?.TrackIntervals(Map.Locations[cellId].Index) ??
-            throw new InvalidOperationException("Interval tracing requires four-hour transport.");
-    public ThermalReading? Heat(uint cellId)
-    {
-        var (body, index) = Map.Locations[cellId];
-        return Bodies[body].Heat?.Read(index);
-    }
     public IEnumerable<ActiveStorm> Storms => Layers.Values.Where(l => l.StormDay > 0).OrderBy(l => l.Rule.Id, StringComparer.Ordinal)
         .Select(l => new ActiveStorm(l.Rule.Id, l.StormDay, Map.Cells[l.StormCell].LatitudeE6, Map.Cells[l.StormCell].LongitudeE6));
 
@@ -166,38 +129,20 @@ public sealed class EnvironmentModel : IEnvironmentView
     {
         var live = new LiveWeather();
         live.Start(map, start, seed);
-        return new(map, start, seed, null, live: live);
+        return new(map, start, seed, null, live);
     }
 
     /// <summary>Wind near the ground in m/s at this moment, or null if only daily averages of the climate are known.</summary>
     public (float East, float North)? Wind(uint cellId) => Live?.Wind(Map.Locations[cellId].Index);
 
-    public EnvironmentModel(EnvironmentMap map, DateOnly start, ulong seed, bool detailedHeat)
-        : this(map, start, seed, null, detailedHeat) { }
-
-    internal EnvironmentModel(EnvironmentMap map, DateOnly start, ulong seed, EnvironmentSnapshot? saved, bool detailedHeat = false,
-        LiveWeather? live = null)
+    internal EnvironmentModel(EnvironmentMap map, DateOnly start, ulong seed, EnvironmentSnapshot? saved, LiveWeather? live = null)
     {
         ArgumentNullException.ThrowIfNull(map);
         Map = map;
         Start = start;
         Live = live;
-        if (saved == null && map.Initial is { } initial)
-        {
-            if (start != initial.Start || seed != map.InitialSeed)
-                throw new InvalidDataException($"Initial climate requires {initial.Start:yyyy-MM-dd} and seed {map.InitialSeed}.");
-            saved = initial;
-            if (!detailedHeat)
-            {
-                var body = initial.Bodies[0];
-                var heat = body.Heat!;
-                var reports = map.Stations.Select(id => heat.Reports[map.Locations[id].Index]).ToArray();
-                saved = initial with { Bodies = [body with { Heat = heat with { Reports = reports } }] };
-            }
-        }
         LastSettledDate = saved?.LastSettledDate ?? start;
-        Bodies = [.. map.Bodies.Select(body => new BodyState(body, start, seed, map.Simulation, detailedHeat, live))];
-        if (map.Planet != null) Bodies[0].Physics!.Configure(map, map.Bodies[0]);
+        Bodies = [.. map.Bodies.Select(body => new BodyState(body, start, seed, live))];
         Layers = Bodies.SelectMany(b => b.Layers).ToDictionary(l => l.Rule.Id, StringComparer.Ordinal);
         if (live == null)
             foreach (var b in map.Bindings.Values) Queues.TryAdd(b.ProducerId, new());
@@ -208,32 +153,6 @@ public sealed class EnvironmentModel : IEnvironmentView
         }
         else
             saved.Restore(this);
-    }
-
-    public bool HasComparison => Live == null && Map.Simulation.ClimateBaseline && Map.Simulation.PhysicsFirst;
-
-    private DateOnly? _trackingStarted;
-
-    public void EnableMoistureTracking()
-    {
-        if (!Map.Simulation.PhysicsFirst) throw new InvalidOperationException("Physics-first is disabled.");
-        foreach (var body in Bodies) body.Physics!.EnableBudgets();
-        _trackingStarted ??= LastSettledDate;
-    }
-
-    public MoistureBudget PhysicsBudget(uint cellId)
-    {
-        if (_trackingStarted == null || LastSettledDate <= _trackingStarted)
-            throw new InvalidOperationException("Advance at least one day with moisture tracking enabled.");
-        var (body, index) = Map.Locations[cellId];
-        return Bodies[body].Physics!.Budget(index);
-    }
-
-    public WeatherDay ComparisonWeather(uint cellId)
-    {
-        var (body, index) = Map.Locations[cellId];
-        var comparison = Bodies[body].Comparison ?? throw new InvalidOperationException("Comparison not enabled.");
-        return comparison.Today[index];
     }
 
     public WeatherDay Weather(uint cellId)
@@ -278,16 +197,12 @@ public sealed class EnvironmentModel : IEnvironmentView
             sum += value;
             if (!rule.Hidden)
                 sources.Add(new(rule.Id, rule.LabelKey, l.Effective, input, unit, value,
-                    l.Carbon.Saturated || (rule is DecayingField f && input >= f.CapacityUnitsPerCell))
-                {
-                    Thermal = rule is DecayingField { EffectsAtCapacity: not null } thermal
-                        ? LayerState.ThermalStrength(thermal, input) : null,
-                });
+                    l.Carbon.Saturated || (rule is DecayingField f && input >= f.CapacityUnitsPerCell)));
         }
         var day = state.Weather.Today[index];
         var observation = state.Weather.Observations[index];
         return new(LastSettledDate, cellId, day, observation, sources.ToImmutable(), sum, sum.Resolve(),
-            day.TemperatureC10 - observation.NormalC10) { Heat = state.Heat?.Read(index) };
+            day.TemperatureC10 - observation.NormalC10);
     }
 
     public ProvinceExposure Exposure(uint provinceId)

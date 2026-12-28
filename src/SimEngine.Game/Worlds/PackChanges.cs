@@ -44,8 +44,6 @@ internal static class PackChanges
             if (old.SimulatedWeather?.Start != weather.Start) lines.Add("new starting weather");
         }
         if (before.MarinePath != after.MarinePath) lines.Add("new sea borders");
-        Count(after.MaterialFiles.Except(before.MaterialFiles).Sum(f => EnvironmentProfile.ReadMaterials(f).Length),
-            "ground material", "ground materials", "added");
         if (!before.LocalizationRoots.SequenceEqual(after.LocalizationRoots)) lines.Add("texts changed");
         return lines;
 

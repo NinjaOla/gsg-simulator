@@ -5,26 +5,20 @@ reference supplies the seasons, not a script of historic weather. Persistent
 temperature departures, wet spells, regional signals and soil and snow stores
 carry yesterday's weather into today. See [Climate baseline](#climate-baseline).
 
-Git reference: `9a8c292` introduced real-world normals; `09131d4` is the last
-pre-physics revision before `c2025b5`. The Earth cells and normals survived
-unchanged. The later dual profile still used the baseline for gameplay, so
-only the comparison needs switching off. Retain terrain for offline experiments.
-
 ## Engine boundary
 
-- `BodyState` chooses the primary [IWeatherEngine](../src/SimEngine.Game/Weather/IWeatherEngine.cs)
-  and optional comparison once per body. [Regional](../src/SimEngine.Game/Weather/Regional/EarthWeather.cs)
-  implements the normals model; [Physics](../src/SimEngine.Game/Weather/Physics/PhysicsWeatherEngine.cs)
-  owns atmospheric and planetary state.
+- `BodyState` chooses the [IWeatherEngine](../src/SimEngine.Game/Weather/IWeatherEngine.cs) once per body:
+  [regional](../src/SimEngine.Game/Weather/Regional/EarthWeather.cs) weather from averages, or the
+  [simulated](#optional-the-weathersim-engine) weather.
 - [WeatherEngine](../src/SimEngine.Game/Weather/WeatherEngine.cs) shares the clock, seeded streams, double buffers, water
   settlement and common save state. Each implementation fills the next day
   and owns its additional replay data. Spans are borrowed, not history.
 - `EnvironmentModel` applies layers, publishes hazard changes and aggregates
-  province exposure from the primary engine. Consumers keep `IEnvironmentView`
+  province exposure from the engine. Consumers keep `IEnvironmentView`
   and the existing weather projection. Don't select solvers in gameplay or UI.
-- A save requires the same content and model selection. Keep the original
-  dual profile and matching pack for old dual runs; start a new campaign with
-  the new Earth default. No automatic state conversion or mid-game switching.
+- A save requires the same content and weather model. No automatic state conversion or switching during a game.
+- An older physical engine (`Weather/Physics`) was removed. Why it was not good enough is in the
+  [regional climate plan](planetary-climate-plan.md); its last version is in commit `17b2747`.
 
 ### Optional: the WeatherSim engine
 
@@ -48,77 +42,6 @@ the `earth` pack. It is chosen in `CreateGameRequest.SimulatedWeather` and kept 
   simulated year, and that July run was 1.4 C colder than it on average. With each
   place's own offset removed, cold snaps and heatwaves are 1.2% each (0.4% in the normals model).
 - Not built yet: a [30-day weather forecast](weather-forecast-spec.md).
-
-For regional elevation, drawable mountain ranges and simulated ocean currents
-on Earth and fantasy maps, see the [regional climate plan](planetary-climate-plan.md).
-
-## Scenario simulation settings
-
-| Profile | `climateBaseline` | `physicsFirst` |
-| --- | --- | --- |
-| Earth v1 default (also when `simulation` is omitted) | true | false |
-| v1 comparison | true | true |
-| v1 physics only or v2 planetary (no shipped pack) | false | true |
-
-To compare offline, copy the v1 environment outside shipped data, set
-`"simulation": { "climateBaseline": true, "physicsFirst": true }` there and
-point `WeatherProbe__Profile` at the copy. At least one model must be enabled. In dual mode
-both advance daily with separate buffers and random streams. Only baseline supplies
-province exposure, hazard events and station reports. Physics-first supplies these
-instead when running alone. Both runs persist across saves.
-
-The experimental physics-first model uses latitude and season for an approximate
-solar heat balance, with slower ocean temperature changes. Monthly normals are
-retained for inspection, not used to drive the calculation.
-
-At initialization a breadth-first traversal measures distance from open water
-around fully blocked edges. Each shared boundary is cached once. In summer the
-estimated land-sea heating contrast weakens prevailing winds and can reverse
-them in favour of onshore flow. This breeze splits across inland neighbours
-and weakens with distance, without a hard cutoff. Pressure drift and turbulent
-exchange supplement it. Water moves one link per day from yesterday's columns,
-not directly from a distant ocean. This is still grid-resolution dependent.
-
-Each transfer debits and credits the same volume using the smaller cell area.
-Sub-tenth-mm remainders persist across days and saves. There is no permanent
-ventilation sink: precipitation removes atmospheric water, evaporation returns
-it, and columns above 200 mm shed the excess as precipitation. The probe's
-signed contributions are rounded to cell depths; global conservation requires
-including the saved remainders. Ocean exchange and runoff are external to the
-atmospheric budget, not a closed ocean model.
-
-Convergence and warm surface heating favour convection. Desert cells start
-drier and resist convection. Forest roots access 300 mm of soil storage versus
-150 mm elsewhere. Soil availability, sunlight and vegetation limit evaporation.
-Mixed cells use the area outside province intersections for marine evaporation;
-only the land component draws on soil. No separate cloud layer is simulated.
-
-### Physics-first: mountain crossings
-
-`crossings` is an optional array of undirected neighbour pairs. For example,
-`{"a":115003,"b":115004,"blockPercent":45,"liftMetres":1200}` represents
-one illustrative Scandinavian crossing. Each pair must be unique and linked in
-both directions. Blocking (0-100%) attenuates transport only across the
-specified edge. Lift (0-9000 m) lowers the estimated crest temperature by
-9.8 C/km, without permanently cooling the destination. The net flow determines
-the windward cell. Half of the moving fraction's excess vapour above estimated
-crest capacity can precipitate there, capped by available moisture. This is a
-condensation approximation, not a vertical atmospheric column. The Earth pack
-combines manually specified crossings in Norway, the Western Ghats and the
-Himalayas with coarse NOAA grid relief. Baseline ignores these edges.
-
-### Physics-first: thermal pressure and wind
-
-Pressure is a daily diagnostic, not a simulation of air mass. Compare the
-seasonal target (75%) and yesterday's temperature (25%) with the annual solar
-balance. Each degree of warming lowers estimated pressure by 0.7 hPa relative
-to 1013.3 hPa, limited to +/-35 hPa. Neighbour gradients use approximate Earth
-distances with longitude wrapping. A 1 hPa drop per 100 km produces a nominal
-5 m/s response before friction and turning right in the north or left in the south.
-The strongest incoming direction provides a drift signal based on six hours
-of wind. The solver limits the pressure contribution to 10% of the column
-across outgoing links, before ridge attenuation. Net wind carries heat and
-moisture. See the [probe instructions](../.github/skills/verify-weather-cells/SKILL.md).
 
 ## Climate baseline
 

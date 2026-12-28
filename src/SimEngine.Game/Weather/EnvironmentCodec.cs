@@ -26,19 +26,7 @@ internal readonly record struct StreamPosition(ulong A, ulong B, ulong C, ulong 
 internal readonly record struct CellSnapshot(uint CellId, WeatherDay Day, WeatherObservation Observation);
 [method: JsonConstructor]
 internal readonly record struct FieldSnapshot(uint CellId, Material Material);
-internal sealed record WeatherSnapshot(uint BodyId, StreamPosition Local, CellSnapshot[] Cells)
-{
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public int[]? VapourMm10 { get; init; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public long[]? VapourRemainder { get; init; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public HeatSnapshot? Heat { get; init; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public WindVelocity[]? Wind { get; init; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public double[]? AdvectedPressurePa { get; init; }
-}
+internal sealed record WeatherSnapshot(uint BodyId, StreamPosition Local, CellSnapshot[] Cells);
 internal sealed record LayerSnapshot(string Id, CarbonLedger Carbon, long Emitted, long Removed,
     FieldSnapshot[] Field)
 {
@@ -51,27 +39,16 @@ internal sealed record QueueSnapshot(string ProducerId, Watermark Last, Environm
 internal sealed record EnvironmentSnapshot(int Version, string WorldId, DateOnly Start, DateOnly LastSettledDate,
     WeatherSnapshot[] Bodies, LayerSnapshot[] Layers, QueueSnapshot[] Queues)
 {
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public WeatherSnapshot[]? Comparison { get; init; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? ProfileHash { get; init; }
-
     internal static EnvironmentSnapshot Capture(EnvironmentModel model) => new(model.SolverVersion, model.Map.WorldId,
         model.Start, model.LastSettledDate, [.. model.Bodies.Select(b => b.Weather.Capture(b.Body))],
         [.. model.Layers.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => new LayerSnapshot(p.Key,
             p.Value.Carbon, p.Value.Emitted, p.Value.Removed,
             [.. p.Value.Field.OrderBy(m => m.Key).Select(m => new FieldSnapshot(m.Key, m.Value))]) { Timing = p.Value.CaptureTiming() })],
-        [.. model.Queues.Select(p => new QueueSnapshot(p.Key, p.Value.Last, [.. p.Value.Lines]))])
-    {
-        Comparison = model.HasComparison ? [.. model.Bodies.Select(b => b.Comparison!.Capture(b.Body))] : null,
-        ProfileHash = model.Map.ProfileHash,
-    };
+        [.. model.Queues.Select(p => new QueueSnapshot(p.Key, p.Value.Last, [.. p.Value.Lines]))]);
 
     internal void Restore(EnvironmentModel model)
     {
-        if (Version != model.SolverVersion || ProfileHash != model.Map.ProfileHash ||
-            Start > LastSettledDate || LastSettledDate == DateOnly.MaxValue ||
-            Comparison?.Length != (model.HasComparison ? Bodies.Length : (int?)null) ||
+        if (Version != model.SolverVersion || Start > LastSettledDate || LastSettledDate == DateOnly.MaxValue ||
             WorldId != model.Map.WorldId || Bodies.Length != model.Bodies.Length ||
             !Layers.Select(l => l.Id).SequenceEqual(model.Layers.Keys.Order(StringComparer.Ordinal)) ||
             !Queues.Select(q => q.ProducerId).SequenceEqual(model.Queues.Keys))
@@ -81,13 +58,7 @@ internal sealed record EnvironmentSnapshot(int Version, string WorldId, DateOnly
         for (var i = 0; i < Bodies.Length; i++)
         {
             var body = model.Bodies[i];
-            if (body.Heat is { } heat)
-                foreach (var layer in body.Layers)
-                    if (layer.Rule is DecayingField { EffectsAtCapacity: not null } field)
-                        foreach (var (id, m) in layer.Field)
-                            heat.Add(model.Map.Locations[id].Index, LayerState.ThermalStrength(field, m.Units));
             body.Weather.Restore(body.Body, Bodies[i], LastSettledDate);
-            if (Comparison != null) model.Bodies[i].Comparison!.Restore(model.Bodies[i].Body, Comparison[i], LastSettledDate);
         }
         foreach (var queue in Queues)
         {
@@ -161,10 +132,9 @@ public sealed class EnvironmentCodec(EnvironmentMap map) : IStateSectionCodec
         {
             var saved = payload.Deserialize<EnvironmentSnapshot>(Json)
                 ?? throw new InvalidDataException("Missing environment section.");
-            if (saved.Layers.Any(l => l == null) || saved.Bodies.Any(b => b == null) || saved.Queues.Any(q => q == null)
-                || saved.Comparison?.Any(b => b == null) == true)
+            if (saved.Layers.Any(l => l == null) || saved.Bodies.Any(b => b == null) || saved.Queues.Any(q => q == null))
                 throw new InvalidDataException("Null environment entry.");
-            state.GetOrCreateExtension<EnvironmentState>().Model = new(map, saved.Start, 0, saved, live: LiveWeather.For(state));
+            state.GetOrCreateExtension<EnvironmentState>().Model = new(map, saved.Start, 0, saved, LiveWeather.For(state));
         }
         catch (JsonException e)
         {

@@ -9,15 +9,7 @@ public sealed class EarthWeather : WeatherEngine
     private readonly int _yearDays;
 
     public EarthWeather(ImmutableArray<WeatherRegion> regions, DateOnly start, ulong seed, int yearDays = YearPart.Earth)
-        : base(regions, start, seed, planetary: false) => _yearDays = yearDays;
-
-    internal override void Restore(BodyMap body, WeatherSnapshot saved, DateOnly date)
-    {
-        if (saved.VapourMm10 != null || saved.VapourRemainder != null || saved.Heat != null ||
-            saved.Wind != null || saved.AdvectedPressurePa != null)
-            throw new InvalidDataException("Physics state cannot be loaded by the climate baseline.");
-        base.Restore(body, saved, date);
-    }
+        : base(regions, start, seed) => _yearDays = yearDays;
 
     private protected override void CalculateDay(DateOnly date, WeatherFactors global, ReadOnlySpan<WeatherFactors> local)
     {

@@ -7,7 +7,7 @@ using Stride.UI.Panels;
 
 namespace SimEngine.Game.Ui.Stride;
 
-internal enum MapMode { Off, Climate, Temperature, Weather, PhysicsTemperature, PhysicsWeather, SurfaceTemperature }
+internal enum MapMode { Off, Climate, Temperature, Weather }
 
 internal sealed class MapModePanel
 {
@@ -16,7 +16,7 @@ internal sealed class MapModePanel
     public Border Panel { get; }
     public MapMode Selected { get; private set; }
 
-    public MapModePanel(SpriteFont font, bool hasClimate, bool baseline = true, bool physics = false, bool thermal = false)
+    public MapModePanel(SpriteFont font, bool hasClimate)
     {
         _hasClimate = hasClimate;
         var stack = new StackPanel { Orientation = Orientation.Vertical };
@@ -29,17 +29,8 @@ internal sealed class MapModePanel
         stack.Children.Add(new TextBlock { Font = font, Text = "Map modes", TextSize = 20, TextColor = Color.White });
         if (hasClimate)
             Add(MapMode.Climate, "Climate   W");
-        if (baseline)
-        {
-            Add(MapMode.Temperature, physics ? "Baseline temp" : "Temperature");
-            Add(MapMode.Weather, physics ? "Baseline precip" : "Weather");
-        }
-        if (physics)
-        {
-            Add(MapMode.PhysicsTemperature, thermal ? "Air temperature" : "Physics temp");
-            if (thermal) Add(MapMode.SurfaceTemperature, "Surface temp");
-            Add(MapMode.PhysicsWeather, thermal ? "Wind + precip" : "Physics precip");
-        }
+        Add(MapMode.Temperature, "Temperature");
+        Add(MapMode.Weather, "Weather");
 
         void Add(MapMode mode, string label)
         {

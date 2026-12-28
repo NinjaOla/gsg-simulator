@@ -52,9 +52,7 @@ captures the flat editor without keeping a container running.
    This edits the scenario's existing `stations` list without changing weather.
    **Preview** shows daily mean temperature or precipitation (rain plus snow).
    Compare runs with and without effects using the same seed. New globes use
-   predefined weather without a physics simulation. On older v1 grids with
-   physics enabled, **Climate → Use predefined only** keeps the presets, effects,
-   report cells and weather inputs. Physics-only crossings stay stored but inactive.
+   weather from climate averages. New planets simulate theirs.
 5. **Save project** writes editable source. Ctrl+Z/Y undo/redo; Ctrl+S saves
    outside text fields. The editor checks for changes every minute, when
    switching projects and on exit. It writes unsaved changes to a separate

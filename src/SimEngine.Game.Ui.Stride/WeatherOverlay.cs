@@ -50,8 +50,7 @@ internal sealed class WeatherOverlay : IDisposable
     private Texture? _texture;
     private Material? _material;
     private MapMode _layer;
-    private bool IsTemperature => _layer is MapMode.Temperature or MapMode.PhysicsTemperature or MapMode.SurfaceTemperature;
-    private bool IsPhysics => _layer is MapMode.PhysicsTemperature or MapMode.PhysicsWeather;
+    private bool IsTemperature => _layer == MapMode.Temperature;
     private DateOnly? _shownDate;
     private DateTimeOffset _preview = new(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private EarthTemperature? _shown;
@@ -66,8 +65,7 @@ internal sealed class WeatherOverlay : IDisposable
     {
         _climate = climate;
         _map = map;
-        Modes = new MapModePanel(font, climate is not null, map?.Simulation.ClimateBaseline ?? true,
-            map?.Simulation.PhysicsFirst ?? false, map?.Planet != null);
+        Modes = new MapModePanel(font, climate is not null);
         _regions = map is null ? [.. EarthExamples.Regions] : [.. map.Stations.Select(map.Region)];
         _stations = _regions.Select(r => GeoProjection.ToUnitSphere(r.LongitudeE6 / 1_000_000f, r.LatitudeE6 / 1_000_000f)).ToArray();
         _readings = new TextBlock[_regions.Length];
@@ -156,47 +154,40 @@ internal sealed class WeatherOverlay : IDisposable
         }
         PositionMarkers(orbit);
 
-        var surface = _layer == MapMode.SurfaceTemperature;
         var time = new EarthTemperature(sessionTime ?? _preview,
-            IsTemperature && !surface ? tickDuration : TimeSpan.FromDays(1), _map?.Planet,
-            summary?.Grid?.Thermal?.Epoch ?? default) { YearDays = _map?.YearDays ?? WeatherSim.YearPart.Earth };
+            IsTemperature ? tickDuration : TimeSpan.FromDays(1)) { YearDays = _map?.YearDays ?? WeatherSim.YearPart.Earth };
         if (_shown == time && _shownDate == summary?.Date)
             return;
 
-        var interval = surface ? "daily close" : time.UtcHour is { } hour ? $"{hour:D2}:00 UTC" :
+        var interval = time.UtcHour is { } hour ? $"{hour:D2}:00 UTC" :
             IsTemperature ? "daily mean" : "daily total";
-        var comparison = IsPhysics && _map?.Simulation.ClimateBaseline == true;
-        var selectedGrid = comparison ? summary?.PhysicsComparison : summary?.Grid;
         if (_map is null)
             UpdatePreview(time, interval);
         else if (summary is not null)
         {
             var coverage = "Session stations / illustrative background";
-            if (comparison && selectedGrid == null)
-                throw new InvalidDataException("Missing physics comparison grid.");
-            if (selectedGrid is { } grid)
+            if (summary.Grid is { } grid)
             {
                 var count = _cellValues.Length;
-                if (grid.TemperatureC10.Length != count || grid.PrecipitationMm10.Length != count || grid.SoilMm10.Length != count ||
-                    _map.Planet != null && grid.Thermal?.SurfaceC10.Length != count)
+                if (grid.TemperatureC10.Length != count || grid.PrecipitationMm10.Length != count || grid.SoilMm10.Length != count)
                     throw new InvalidDataException("Weather grid does not match the local climate map.");
                 for (var i = 0; i < count; i++)
-                    _cellValues[i] = surface ? grid.Thermal!.SurfaceC10[i] : IsTemperature
+                    _cellValues[i] = IsTemperature
                         ? time.TemperatureC10(_map.Region(_map.WeatherCells[i]), grid.TemperatureC10[i],
                             grid.SoilMm10[i], grid.PrecipitationMm10[i] > 0)
                         : grid.PrecipitationMm10[i];
                 coverage = $"{count:N0} simulated land and ocean cells";
             }
             _details.Text = $"{coverage}\n{summary.Date:yyyy-MM-dd}  {interval}" +
-                (comparison ? "" : string.Concat(summary.Storms.Select(s => $"\n{s.Layer}: day {s.Day}")));
+                string.Concat(summary.Storms.Select(s => $"\n{s.Layer}: day {s.Day}"));
             foreach (var s in summary.Stations)
             {
                 var i = _map.Stations.IndexOf(s.CellId);
                 var precipitation = s.RainMm10 + s.SnowfallMm10;
-                _values[i] = comparison || surface ? _cellValues[_map.WeatherCells.IndexOf(s.CellId)] : IsTemperature
+                _values[i] = IsTemperature
                     ? time.TemperatureC10(_regions[i], s.TemperatureC10, s.SoilMm10, precipitation > 0)
                     : precipitation;
-                _readings[i].Text = $"{_regions[i].Name}   {_values[i] / 10m:F1} {(IsTemperature ? "C" : "mm")}   {(comparison ? "" : s.Hazards)}";
+                _readings[i].Text = $"{_regions[i].Name}   {_values[i] / 10m:F1} {(IsTemperature ? "C" : "mm")}   {s.Hazards}";
             }
         }
         else
@@ -212,15 +203,7 @@ internal sealed class WeatherOverlay : IDisposable
         {
             Attributes = { Emissive = new MaterialEmissiveMapFeature { EmissiveMap = new ComputeTextureColor(_texture) } },
         });
-        Paint(_pixels, time, selectedGrid != null, IsPhysics ? [] : summary?.Storms ?? []);
-        if (_layer == MapMode.PhysicsWeather && _map != null && selectedGrid?.Thermal?.Atmosphere is { } air)
-        {
-            if (air.EastMs10.Length != _cellValues.Length || air.NorthMs10.Length != _cellValues.Length)
-                throw new InvalidDataException("Wind grid does not match the local climate map.");
-            void Mark(int pixel) => _pixels[pixel] = Color.White;
-            for (var i = 0; i < _cellValues.Length; i++)
-                WindOverlay.Draw(Width, Height, _map.Cell(_map.WeatherCells[i]), air.EastMs10[i], air.NorthMs10[i], Mark);
-        }
+        Paint(_pixels, time, summary?.Grid != null, summary?.Storms ?? []);
         _texture.SetData(commands, _pixels);
         _earth.Materials[0] = _material;
     }
@@ -278,11 +261,7 @@ internal sealed class WeatherOverlay : IDisposable
             return;
         }
 
-        var prefix = IsPhysics ? "Physics-first  /  " : _map?.Simulation.PhysicsFirst == true ? "Baseline  /  " : "";
-        _title.Text = layer == MapMode.SurfaceTemperature ? "Surface temperature  /  C" :
-            _map?.Planet != null && layer == MapMode.PhysicsWeather ? "Wind direction  /  precip mm per day" :
-            _map?.Planet != null && IsTemperature ? "Air temperature  /  C" :
-            prefix + (IsTemperature ? "Temperature  /  C" : "Precipitation  /  mm per day");
+        _title.Text = IsTemperature ? "Temperature  /  C" : "Precipitation  /  mm per day";
         _help.Text = "F  Station" + (standalone ? "     N  Day" : "") +
             (standalone && layer == MapMode.Temperature ? "     H  Hour" : "");
         foreach (var (value, tint) in IsTemperature ? Temperature : Precipitation)

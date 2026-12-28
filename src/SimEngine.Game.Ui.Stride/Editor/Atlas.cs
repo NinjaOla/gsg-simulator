@@ -103,7 +103,7 @@ internal sealed class Atlas : IDisposable
     public bool IsLand(double lon, double lat) => _mask?[Pixel(lon, lat)] == true;
 
     public void Redraw(WorldProject project, Scenario scenario, PaintTool tool, int selected,
-        int layer, EnvironmentModel? preview, bool flat, EditChanges? edit, bool physicsView = false, bool precipitationView = false)
+        int layer, EnvironmentModel? preview, bool flat, EditChanges? edit, bool precipitationView = false)
     {
         var initial = _lastStates.IsDefault;
         Geography(project.States, edit);
@@ -177,9 +177,6 @@ internal sealed class Atlas : IDisposable
             }
             var effect = profile.Layers.ElementAtOrDefault(layer);
             var stations = profile.Stations.ToHashSet();
-            var crossings = tool == PaintTool.Weather && profile.Simulation.PhysicsFirst
-                ? profile.Crossings.Select(e => e.A).ToHashSet() : null;
-            WeatherDay Reading(uint id) => physicsView && preview!.HasComparison ? preview.ComparisonWeather(id) : preview!.Weather(id);
             var deposits = effect is DecayingField f
                 ? f.Initial.Select(d => d.CellId).ToHashSet() : [];
             var mask = effect?.CellIds?.ToHashSet();
@@ -187,15 +184,14 @@ internal sealed class Atlas : IDisposable
             {
                 PaintTool.Climate or PaintTool.Weather when project.Planet is { } planet => PlanetTint(planet, c),
                 PaintTool.Climate => GlobeSurface.ClimateTint(c.Region, profile.ClimateZones),
-                PaintTool.Weather when crossings?.Contains(c.CellId) == true => Color.Gold,
                 PaintTool.Weather => c.Monsoon ? new Color(73, 197, 188) : c.RidgeBlockPercent > 0 ?
                     new Color(195, 141, 104) : c.Upwind > c.CellId ? new Color(123, 116, 202) : new Color(82, 139, 186),
                 PaintTool.Reports => stations.Contains(c.CellId) ? Color.Gold : Water,
                 PaintTool.Effects => deposits.Contains(c.CellId) ? new Color(201, 125, 228) :
                     mask?.Contains(c.CellId) == true ? new Color(98, 190, 193) : Water,
-                PaintTool.Preview when precipitationView && preview != null => Rain(Reading(c.CellId)),
+                PaintTool.Preview when precipitationView && preview != null => Rain(preview.Weather(c.CellId)),
                 PaintTool.Preview when preview != null => Color.Lerp(new(72, 142, 212), new(234, 115, 70),
-                    Math.Clamp((Reading(c.CellId).TemperatureC10 + 200) / 550f, 0, 1)),
+                    Math.Clamp((preview.Weather(c.CellId).TemperatureC10 + 200) / 550f, 0, 1)),
                 _ => Water,
             })];
         }

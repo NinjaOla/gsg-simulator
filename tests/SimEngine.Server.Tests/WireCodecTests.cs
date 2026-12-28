@@ -10,26 +10,6 @@ namespace SimEngine.Server.Tests;
 public sealed class WireCodecTests
 {
     [Fact]
-    public void PhysicsComparisonStreamsSeparateReadingsInCellOrder()
-    {
-        var profile = new EnvironmentProfile(1, "ocean", [new("cold", [.. Enumerable.Repeat(new MonthlyNormal(-300, 0), 12)])],
-            [.. Enumerable.Range(0, 3).Select(i => new ClimateCell((uint)i + 1, 0, "ocean", 100, "cold",
-                0, (i - 1) * 120_000_000, ThermalSurface.Ocean, [], []))], [], [])
-        {
-            GridColumns = 3, Simulation = new() { PhysicsFirst = true },
-        };
-        var model = new EnvironmentModel(new(profile), new DateOnly(2024, 7, 1), 42);
-        var update = new SessionStreamUpdate { Weather = WeatherProjection.Project(model) };
-        var encoded = WireCodec.Encode(new ServerMessages.StreamUpdatePush(update));
-        var summary = Assert.IsType<ServerMessages.StreamUpdatePush>(WireCodec.DecodeServer(encoded)).Update.Weather!;
-        var physics = Assert.IsType<WeatherGrid>(summary.PhysicsComparison);
-        Assert.All(summary.Grid!.TemperatureC10, t => Assert.True(t < 0));
-        Assert.All(physics.TemperatureC10, t => Assert.True(t > 0));
-        Assert.Equal(model.WeatherCells.Select(id => model.ComparisonWeather(id).TemperatureC10), physics.TemperatureC10);
-        Assert.Equal(model.WeatherCells.Select(id => model.ComparisonWeather(id).RainMm10), physics.PrecipitationMm10);
-    }
-
-    [Fact]
     public void FullWorldStreamsWeatherBeyondNamedStations()
     {
         var map = Assert.IsType<EnvironmentMap>(StaticWorld.Load("earth").Environment);
@@ -38,7 +18,6 @@ public sealed class WireCodecTests
         var encoded = WireCodec.Encode(new ServerMessages.StreamUpdatePush(update));
         var received = Assert.IsType<ServerMessages.StreamUpdatePush>(WireCodec.DecodeServer(encoded));
         var grid = Assert.IsType<WeatherGrid>(received.Update.Weather!.Grid);
-        Assert.Null(received.Update.Weather.PhysicsComparison);
         Assert.True(map.WeatherCells.Length > map.Stations.Length);
         Assert.Equal(map.WeatherCells.Length, grid.TemperatureC10.Length);
         var west = map.WeatherCellIndex(-69, -4);

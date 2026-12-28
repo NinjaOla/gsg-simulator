@@ -179,22 +179,11 @@ public sealed record EditChanges(ImmutableArray<EditLayer> Authored, ImmutableAr
                 if (b != null) layers.UnionWith(EditLayer.Grid(b));
                 continue;
             }
-            if (x.Simulation != y.Simulation)
-                layers.Add(new(LayerKind.Climate, id));
             if (x.Normals != y.Normals)
             {
                 layers.Add(new(LayerKind.Climate, id));
                 var presets = y.Normals.Except(x.Normals).Select(n => n.Id).ToHashSet();
                 cells.UnionWith(y.Cells.Where(c => c.Normal != null && presets.Contains(c.Normal)).Select(c => c.CellId));
-            }
-            if (x.Crossings != y.Crossings)
-            {
-                layers.Add(new(LayerKind.Weather, id));
-                foreach (var edge in x.Crossings.Concat(y.Crossings))
-                {
-                    cells.Add(edge.A);
-                    cells.Add(edge.B);
-                }
             }
             if (x.Stations != y.Stations)
             {

@@ -114,19 +114,22 @@ public sealed class PlanetEditorTests : IDisposable
     public void ProjectsFromOlderVersionsLoadOrSayWhyNot()
     {
         var file = Path.Combine(_temp.FullName, "old.world.json");
-        WorldProject.Create("old", columns: 0).Paint(ClimateGrid.Brush(20, 20, 10), 1).Save(file);
+        WorldProject.Create("old", columns: 8).Paint(ClimateGrid.Brush(20, 20, 10), 1).Save(file);
         var text = File.ReadAllText(file);
         var old = text.Replace("\"population\":", "\"key\":\"A1\",\"population\":", StringComparison.Ordinal)
-            .Replace("\"environment\":", "\"overrides\":[],\"environment\":", StringComparison.Ordinal);
+            .Replace("\"environment\":", "\"overrides\":[],\"environment\":", StringComparison.Ordinal)
+            .Replace("\"stations\":", "\"simulation\":{\"physicsFirst\":true},\"crossings\":[{\"a\":1,\"b\":2}],\"stations\":", StringComparison.Ordinal);
         Assert.NotEqual(text, old);
         File.WriteAllText(file, old);
         WorldProject.Load(file).Save(file);
         Assert.Equal(text, File.ReadAllText(file));
 
-        var planet = Tiny();
-        var scenario = planet.Scenarios[0];
-        (planet with { Planet = null, Scenarios = [scenario with { Environment = PhysicsGrid.Read() with { WorldId = scenario.Id } }] }).Save(file);
-        Assert.Contains("older weather model", Assert.Throws<InvalidDataException>(() => WorldProject.Load(file)).Message);
+        Tiny().Save(file);
+        text = File.ReadAllText(file);
+        old = text.Replace("\"environment\":{\"version\":1", "\"environment\":{\"version\":2,\"materials\":[]", StringComparison.Ordinal);
+        Assert.NotEqual(text, old);
+        File.WriteAllText(file, old);
+        Assert.Contains("older physical model", Assert.Throws<InvalidDataException>(() => WorldProject.Load(file)).Message);
     }
 
     [Fact]

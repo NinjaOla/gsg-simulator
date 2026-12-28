@@ -37,62 +37,6 @@ public sealed class WorldEditorTests : IDisposable
     }
 
     [Fact]
-    public void PhysicalSpinUpReportsTheRunLimitAndCanBeStopped()
-    {
-        var start = new DateOnly(2023, 12, 31);
-        var profile = PhysicsGrid.Read() with { Planet = new(DayHours: 30, YearDays: 400) };
-        var result = ClimateSpinUp.Run(profile, start, 42, 2);
-        Assert.Equal(500, result.DaysPerCycle);
-        Assert.False(result.Converged);
-        Assert.Throws<OperationCanceledException>(() => ClimateSpinUp.Run(profile, start, 42, 12, new(true)));
-
-        var settled = ClimateSpinUp.Run(PhysicsGrid.Read(), start, 42, 12);
-        Assert.True(settled.Converged);
-        var map = new EnvironmentMap(PhysicsGrid.Read() with { InitialClimate = settled.Initial });
-        var campaign = new EnvironmentModel(map, start, 42);
-        var resumed = Reload(map, start, 31);
-        campaign.AdvanceTo(start.AddDays(213));
-        resumed.AdvanceTo(start.AddDays(213));
-        Assert.Equal(map.WeatherCells.Select(campaign.Weather), map.WeatherCells.Select(resumed.Weather));
-        Assert.Throws<InvalidDataException>(() => new EnvironmentModel(map, start, 43));
-    }
-
-    [Fact]
-    public void ActivePackMaterialsParticipateInValidationAndTheContentHash()
-    {
-        var project = WorldProject.Create("materials", columns: 8)
-            .Paint(ClimateGrid.Brush(20, 20, 10), 1);
-        var pack = PackExporter.Export(project, _temp.FullName);
-        File.Copy(PhysicsGrid.Path, Path.Combine(pack, "bodies", "globe", "climate", "cells.json"), overwrite: true);
-        var before = WorldCatalog.ValidateStagedPack(pack, project.Id);
-        var hash = WorldCatalog.ComputeContentHash(before);
-        var path = Path.Combine(pack, "materials.json");
-        var forest = SurfaceMaterial.EarthLike[0] with { Id = "mod.forest" };
-        File.WriteAllText(path, JsonSerializer.Serialize(new[] { forest }, JsonSerializerOptions.Web));
-        var after = WorldCatalog.ValidateStagedPack(pack, project.Id);
-        Assert.NotEqual(hash, WorldCatalog.ComputeContentHash(after));
-        Assert.Contains(forest, after.ReadEnvironment()!.Materials);
-        File.WriteAllText(path, JsonSerializer.Serialize(new[] { SurfaceMaterial.EarthLike[0] }, JsonSerializerOptions.Web));
-        Assert.Contains("land", Assert.Throws<InvalidDataException>(() => after.LoadEnvironment()).Message);
-        File.WriteAllText(path, """[{"id":"mod.forest","unsupportedFlux":1}]""");
-        Assert.Contains("unsupportedFlux", Assert.Throws<InvalidDataException>(() => after.LoadEnvironment()).Message);
-    }
-
-    [Fact]
-    public void CrossingBrushWrapsAtDateLineAndOnlyErasesTheSelectedEdge()
-    {
-        var world = WorldProject.Create("ridge", columns: 8)
-            .PaintWeather(0, [15], WindInput.EastEdge, 45, 1200)
-            .PaintWeather(0, [15], WindInput.NorthEdge, 70, 3000);
-        var path = Path.Combine(_temp.FullName, "ridge.json");
-        world.Save(path);
-        var reopened = WorldProject.Load(path);
-        Assert.Contains(new AirCrossing(16, 9, 45, 1200), reopened.Scenarios[0].Environment!.Crossings);
-        var erased = reopened.PaintWeather(0, [15], WindInput.EastEdge, 0, 0);
-        Assert.Equal(new AirCrossing(16, 8, 70, 3000), Assert.Single(erased.Scenarios[0].Environment!.Crossings));
-    }
-
-    [Fact]
     public void BrowserRescansAndCopiesDoNotRequireAddOns()
     {
         var root = _temp.FullName;
@@ -362,11 +306,11 @@ public sealed class WorldEditorTests : IDisposable
     }
 
     [Fact]
-    public async Task PredefinedWeatherPreservesPaintedLayersAcrossPreviewAndExport()
+    public async Task PaintedWeatherAndLayersSurviveUndoPreviewAndExport()
     {
         var project = WorldProject.Create("presets", columns: 8).Paint(ClimateGrid.Brush(30, 20, 12), 1)
             .PaintClimate(0, [12], 1).PaintWeather(0, [12], WindInput.RainShadow)
-            .PaintWeather(0, [12], WindInput.EastEdge).ToggleStation(0, 13);
+            .ToggleStation(0, 13);
         var scenario = project.Scenarios[0];
         var effect = new PeriodicCurve
         {
@@ -374,11 +318,11 @@ public sealed class WorldEditorTests : IDisposable
             InitialPhaseYears = 1, ReferencePhaseYears = 0, PeriodYears = 2,
             Knots = [new(0, 0), new(1, -2000), new(2, 0)], CellIds = [13],
         };
-        var dual = scenario.Environment! with { Simulation = new() { PhysicsFirst = true }, Layers = [effect] };
-        var edits = new WorldEdits(project.SetScenario(0, scenario with { Environment = dual }));
-        edits.Apply(edits.Current.UsePredefinedWeather(0));
+        var painted = scenario.Environment! with { Layers = [effect] };
+        var edits = new WorldEdits(project);
+        edits.Apply(project.SetScenario(0, scenario with { Environment = painted }));
         Assert.True(edits.Undo());
-        Assert.Same(dual, edits.Current.Scenarios[0].Environment);
+        Assert.Same(scenario.Environment, edits.Current.Scenarios[0].Environment);
         Assert.True(edits.Redo());
 
         var path = Path.Combine(_temp.FullName, "presets.world.json");
@@ -393,35 +337,17 @@ public sealed class WorldEditorTests : IDisposable
             await Task.Yield();
         }
         var preview = Assert.IsType<EnvironmentModel>(result!.Model);
-        Assert.False(preview.HasComparison);
-        Assert.Throws<InvalidOperationException>(preview.EnableMoistureTracking);
         Assert.Equal(-2000, preview.Inspect(13).Applied.ShiftMC);
         Assert.Equal(0, preview.Inspect(14).Applied.ShiftMC);
 
         var pack = PackExporter.Export(reopened, _temp.FullName);
         var map = WorldCatalog.ValidateStagedPack(pack, reopened.Id).LoadEnvironment()!;
-        Assert.True(map.Simulation.ClimateBaseline);
-        Assert.False(map.Simulation.PhysicsFirst);
         Assert.Equal("Hot desert", map.Cell(13).Normal);
         Assert.Equal(85, map.Cell(13).RidgeBlockPercent);
         Assert.Equal(13u, Assert.Single(map.Stations));
-        Assert.Equal(Assert.Single(dual.Crossings), Assert.Single(map.Crossings));
         var campaign = new EnvironmentModel(map, scenario.StartDate, 7);
         campaign.AdvanceTo(preview.LastSettledDate);
         Assert.Equal(map.WeatherCells.Select(preview.Weather), map.WeatherCells.Select(campaign.Weather));
-    }
-
-    [Fact]
-    public void PredefinedSwitchRespectsClimateLocksAndRejectsPlanetaryGrids()
-    {
-        var project = WorldProject.Create("locked", columns: 8);
-        var scenario = project.Scenarios[0];
-        var physics = scenario.Environment! with { Simulation = new() { ClimateBaseline = false, PhysicsFirst = true } };
-        var edits = new WorldEdits(project.SetScenario(0, scenario with { Environment = physics }));
-        var predefined = edits.Current.UsePredefinedWeather(0);
-        edits.SetDisplay(new(new(LayerKind.Climate, scenario.Id), Locked: true));
-        Assert.Throws<InvalidDataException>(() => edits.Apply(predefined));
-        Assert.Throws<InvalidDataException>(() => WorldProject.CreatePlanetary("planet").UsePredefinedWeather(0));
     }
 
     [Fact]

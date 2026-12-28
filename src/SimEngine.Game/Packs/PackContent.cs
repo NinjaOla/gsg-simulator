@@ -34,7 +34,7 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
     /// <summary>From <c>climate/regional/layers.json</c>.</summary>
     public OrderedDictionary<string, WeatherLayer> WeatherLayers { get; init; } = [];
 
-    private static readonly string[] KnownFiles = ["pack.json", "universe.json", "rules.json", "ownership.json", "materials.json"];
+    private static readonly string[] KnownFiles = ["pack.json", "universe.json", "rules.json", "ownership.json"];
     private static readonly string[] KnownFolders = ["bodies", "countries", "events", "localization"];
 
     public static PackContent Load(IReadOnlyList<InstalledPack> stack)

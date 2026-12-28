@@ -29,10 +29,4 @@ internal static class WindOverlay
             Dot(radius - k * 0.65, -k * 0.5);
         }
     }
-
-    internal static string Crossing(AirCrossing edge, int flow, int uplift)
-    {
-        var direction = flow == 0 ? $"{edge.A}-{edge.B} still" : flow > 0 ? $"{edge.A} -> {edge.B}" : $"{edge.B} -> {edge.A}";
-        return $"\n{direction}   block {edge.BlockPercent}%   transmitted {Math.Abs(flow) / 10m:F1}%   uplift {uplift / 10m:F1} mm";
-    }
 }

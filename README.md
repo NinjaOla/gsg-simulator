@@ -52,8 +52,7 @@ camera and multiplayer controls.
 
 New games start on **January 1, 2000** unless the host chooses another date.
 On **World (Earth, Moon, Mars)**, Earth uses [1981–2010 climate normals](src/SimEngine.Game/data/README.md#earth-climate)
-with seeded daily variation. The [weather engine solution](docs/world-weather-model.md)
-keeps physics available for experiments without running it during normal Earth campaigns.
+with seeded daily variation. See [how the weather works](docs/world-weather-model.md).
 Use `weather` for simulated station readings or `weather province Oslo` for
 the province's climate zone and monthly averages. In Stride, press **W** to
 show climate regions and click a province to inspect it.

@@ -1,5 +1,9 @@
 # Regional climate simulation for Earth and fantasy worlds
 
+> **History.** The engine described here (`Weather/Physics`) was removed after commit `17b2747`, with its probes, its
+> Divide 2.0.0 and the page with its measurements. [WeatherSim](world-weather-model.md#optional-the-weathersim-engine) does
+> what this plan was after. Commands and files named below exist only in that commit and earlier.
+
 **Decision: pause M5; no Earth rollout.** Use the [weather engine solution](world-weather-model.md)
 with predefined climate and seeded variability for Earth. Keep [Divide](../examples/divide/README.md)
 and the physics probes opt-in. The experiments below describe the previous
@@ -78,7 +82,7 @@ physical result for fixed geography, materials, forcing and seed.
 
 | Input | Responsibility in the new profile | What must change |
 | --- | --- | --- |
-| Physical mask | Supplies land fraction, open-water connectivity and coastal thermal and evaporation weights. | [ClimateGrid](../tools/SimEngine.WorldEditor/ClimateGrid.cs) currently treats cells without province links as ocean. Compile the mask independently. In [physics](../src/SimEngine.Game/Weather/Physics/PhysicsWeatherEngine.cs), stop inferring water percentage from uncovered province area. |
+| Physical mask | Supplies land fraction, open-water connectivity and coastal thermal and evaporation weights. | [ClimateGrid](../tools/SimEngine.WorldEditor/ClimateGrid.cs) currently treats cells without province links as ocean. Compile the mask independently. In physics, stop inferring water percentage from uncovered province area. |
 | Province intersections | Weight cell observations for each province. Unmapped land still participates in heat, wind and water exchange. | Allow land cells without province links in [EnvironmentMap](../src/SimEngine.Game/Weather/EnvironmentProfile.cs). Keep the requirement that each gameplay province is covered or explicitly disabled. |
 | Surface materials | Supply physical properties independently of reference temperatures and rain. | The [Earth builder](../tools/world_climate.py) currently assigns desert and forest from those same normals. Start the experimental export with generic land and open ocean. Add independent land-cover data or explicit material overrides later; record the source. |
 | Historical normals | Optional reference for reports and offline evaluation, never initial conditions or solver inputs. | For the first new profile, accept either a complete reference grid or none. Reject partial or malformed series. Keep the legacy baseline's twelve-month requirement. |
@@ -355,7 +359,7 @@ dry and blocked controls, and check area-weighted heat and vapour transfers
 including saved water remainders. This does not establish long-term rainfall
 accuracy. The editor and game now draw daily wind over precipitation. Crossing
 reports follow the actual signed transport after blocking; uplift is part of
-precipitation, not an additional withdrawal. See [M3 checks](../examples/divide/older-physics.md#m3-wind-and-water-checks)
+precipitation, not an additional withdrawal. See M3 checks
 for the editor/export/reload comparison and Windows visual record.
 
 Check a resting uniform atmosphere, pressure-driven acceleration, opposite
@@ -364,7 +368,7 @@ against a shorter-step reference: stable end velocities alone do not prove
 that the air moved the right distance. Select the simplest bounded method
 that passes these checks within the performance budget.
 
-Reuse the [existing flux accounting](../src/SimEngine.Game/Weather/Physics/PhysicsWeatherEngine.cs):
+Reuse the existing flux accounting:
 exchange the same volume at both ends of a link, retain fractional remainders
 and bound total exports by the donor's inventory. Use signed energy transfers
 as well. Replace Earth-specific temperature, soil and vapour limits in the new
@@ -486,7 +490,7 @@ shipped dual Earth p95 was 3.907 ms/day (median of three runs). Even 4A on
 the cost fixture exceeded it. Repeat on the physical Earth export in M5;
 neither version is ready to replace the shipped Earth solver.
 
-The [experiment](../src/SimEngine.Game/Weather/Physics/OceanTransport.cs) uses 12
+The experiment uses 12
 Jacobi passes from rest for a daily wind-curl streamfunction. Only corners
 surrounded by open ocean participate; differences across faces close the
 volume budget without a prognostic height field. Move donor heat through
@@ -669,7 +673,7 @@ removed the extreme daily winds in both runs, but accuracy, regional and
 cost gates still fail. Do not replace shipped v1 or enable currents. These
 measurements concern thermal-only 4A, not the flat M4 fixture.
 
-Use the [reproduction commands](../examples/divide/older-physics.md#reproducing-the-measurements)
+Use the reproduction commands
 with `WeatherProbe__Seed` set to 42 (default) and 43. The NOAA exporter
 produced 18,048 cells: 10,215 ocean, 3,149 mixed and 4,684 land. Release,
 Windows, 2023-12-31 start, 2024 warm-up, then 3,652 days in 2025–34. The
@@ -778,7 +782,7 @@ or a timing run; no performance optimization in this change.
 
 #### M5 daily budgets and turbulent heat exchange
 
-Use the [headless daily trace](../examples/divide/older-physics.md#headless-daily-traces)
+Use the headless daily trace
 with the same physical profile. For seed 42 compare `Start` 2023-12-31 and
 2013-12-31, `DailyFrom` 2025-01-01 and `DailyThrough` 2025-12-31. Cells:
 `193084,100080,131045,132045,137038,137039,137040,137041,136041,134005,115003,115004,146135,180090,120088,151030`.
@@ -826,7 +830,7 @@ convergence and humidity before changing evaporation or precipitation rules.
 **Replay:** the Divide gateway test compares serialized public weather against
 an independent offline run at January 31 and July 31. Both in-process and TCP
 loopback match for uninterrupted and reloaded campaigns, including a second
-client. [Editor spin-up](../examples/divide/older-physics.md#optional-editor-spin-up)
+client. Editor spin-up
 also passes a separate export and save/load test. The adjusted headless Divide
 seed 42 warmed export settled in eight cycles (16.6608 MJ/m², 0.2476 mm,
 0.0204 m/s). The native editor spin-up screen and shared-session visual route
@@ -845,7 +849,7 @@ residual was below 0.000004 J/m²; net area-weighted atmospheric transport
 was below 0.000000001 J/m² in magnitude. These checks do not test eccentricity.
 
 **Freezing matters, but converting the cold store directly to ice fails.**
-The [offline replay](../examples/divide/older-physics.md#headless-daily-traces)
+The offline replay
 uses nine pure-ocean cells, 2025, and the preceding December 31 closing state.
 Hold recorded absorbed sunlight, precipitation and latent fluxes fixed;
 recompute radiation and sensible exchange. The control matched each day's
@@ -876,7 +880,7 @@ from the start instead of converting an already supercooled store.
 
 #### M5 coupled sea ice
 
-**Do not adopt yet.** The [opt-in probe](../examples/divide/older-physics.md#coupled-sea-ice-experiment)
+**Do not adopt yet.** The opt-in probe
 corrects supercooled liquid but overcools winter air. Shipped Earth, the
 standard planetary slab and the separate current experiment remain unchanged.
 
@@ -966,7 +970,7 @@ persists even with seasonal open water.
 
 #### M5 winter heat budget
 
-Run the [daily probe](../examples/divide/older-physics.md#headless-daily-traces)
+Run the daily probe
 with `WeatherProbe__GlobalHeat=true`, the physical NOAA export, cells
 `100080,180090`, start 2023-12-31, and `DailyFrom` 2024-12-01 through
 `DailyThrough` 2034-11-30. This shifted window covers ten complete winters:
@@ -1003,7 +1007,7 @@ add a winter reflection multiplier. No change to solver defaults or saves.
 
 #### M5 directional heat and moving pressure
 
-**Keep both [air experiments](../examples/divide/older-physics.md#directional-heat-and-moving-pressure)
+**Keep both air experiments
 opt-in.** Use the same partial ice solver, materials, moisture transport and
 wind integration throughout. The control exchanged heat symmetrically: a 5 K
 warm pulse on an equatorial ring sent 17.5 MJ/m² to each neighbour even when
@@ -1085,7 +1089,7 @@ that limit and the incident transport budget fixed before testing shorter steps.
 
 #### M5 spherical boundary comparison
 
-**Geometry alone did not resolve the cold bias.** The [headless comparison](../examples/divide/older-physics.md#spherical-boundary-comparison)
+**Geometry alone did not resolve the cold bias.** The headless comparison
 uses the same partial ice, symmetric sensible exchange, pressure, wind, terrain
 and daily timestep. `faces` replaces the implied boundary length with the
 spherical arc. Bound projected travel to one centre spacing, multiply by the
@@ -1127,7 +1131,7 @@ turbulent mixing; do not infer the effect of substeps from this run.
 
 #### M5 four-hour transport
 
-The [four-hour probe](../examples/divide/older-physics.md#four-hour-atmospheric-transport)
+The four-hour probe
 uses partial ice and spherical faces. It removes both the one-link travel
 limit and the one-transfer-per-day restriction. Six times per UTC day,
 diagnose pressure including heat already transported, integrate momentum
@@ -1233,7 +1237,7 @@ and 18.23 mm after eight, before evaporation. Returning the receiver's full
 humidity instead kept 10 mm and cut global precipitation MAE to 61.21 / 61.22.
 But that makes transport symmetric away from ridges, losing plume direction.
 
-The final [saturation experiment](../examples/divide/older-physics.md#transport-saturation)
+The final saturation experiment
 returns only the humidity common to the post-ridge donor and receiver.
 The moist anomaly moves downwind; turbulence still mixes both ways. No new
 coefficient. The uniform test stays at 10 mm for all six intervals and the
@@ -1296,7 +1300,7 @@ shared-session visual checks remain pending on an isolated client.
 
 #### M5 signed bias and moist ascent
 
-[Reproduction and field definitions](../examples/divide/older-physics.md#m5-moisture-and-climate-diagnostics).
+Reproduction and field definitions.
 Physical NOAA Earth, 18,048 cells, partial ice, start 2023-12-31, warm through
 2024, measure 2025–34. The earlier 20.566 C polar error is **MAE**, not RMSE.
 Seed 42 saturation global MAE reproduced at 9.204 C / 60.918 mm per month.

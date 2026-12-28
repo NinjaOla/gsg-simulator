@@ -96,7 +96,6 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
         var profile = asset.ReadEnvironment() is not { } original ? null : original with
         {
             WorldId = id,
-            InitialClimate = null,
         };
         var last = states.Max(s => s.Id);
         // Add-ons target the original and cannot be required by a new ID.
@@ -255,8 +254,6 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
             throw new InvalidDataException($"{path}: state IDs must be below {SimEngine.Game.Worlds.Universe.ProvincesPerBody}.");
         foreach (var scenario in project.Scenarios)
         {
-            if (scenario.Environment?.Version == 2)
-                throw new InvalidDataException($"{path}: this planet was made for the older weather model. Make a new one with World > New planet.");
             if (scenario.Environment is not { } profile)
             {
                 if (project.Planetary) throw new InvalidDataException($"{path}: {scenario.Id} has no grid.");
@@ -287,7 +284,11 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
     private static T Read<T>(string path)
     {
         using var stream = File.OpenRead(path);
-        return JsonSerializer.Deserialize<T>(stream, Json) ?? throw new InvalidDataException($"Empty file: {path}");
+        using var document = JsonDocument.Parse(stream);
+        if (document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("scenarios", out var scenarios) && scenarios.ValueKind == JsonValueKind.Array &&
+            scenarios.EnumerateArray().Any(s => s.ValueKind == JsonValueKind.Object && s.TryGetProperty("environment", out var grid) && grid.ValueKind == JsonValueKind.Object && EnvironmentProfile.IsOld(grid)))
+            throw new InvalidDataException($"{path}: {EnvironmentProfile.OldModel}");
+        return document.Deserialize<T>(Json) ?? throw new InvalidDataException($"Empty file: {path}");
     }
 
     public WorldProject AddState(string name, long population) => this with
@@ -308,7 +309,7 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
         var clone = source with
         {
             Id = id, Name = id,
-            Environment = source.Environment is { } profile ? profile with { WorldId = id, InitialClimate = null } : null,
+            Environment = source.Environment is { } profile ? profile with { WorldId = id } : null,
         };
         return this with { Scenarios = Scenarios.Add(clone) };
     }

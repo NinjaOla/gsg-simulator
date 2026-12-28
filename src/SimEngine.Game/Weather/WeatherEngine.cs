@@ -47,13 +47,14 @@ public readonly record struct WeatherDay(
 /// <summary>Shared daily buffers, deterministic streams and water settlement for one body.</summary>
 public abstract class WeatherEngine : IWeatherEngine
 {
+    private const int SoilLimit = 1500;
     private protected readonly ImmutableArray<WeatherRegion> _regions;
     private protected readonly Xoshiro256StarStar _local;
     private protected readonly WeatherObservation[] _observations;
     private protected WeatherDay[] _today;
     private protected WeatherDay[] _next;
 
-    private protected WeatherEngine(ImmutableArray<WeatherRegion> regions, DateOnly start, ulong seed, bool planetary)
+    private protected WeatherEngine(ImmutableArray<WeatherRegion> regions, DateOnly start, ulong seed)
     {
         if (regions.IsDefaultOrEmpty)
         {
@@ -62,7 +63,7 @@ public abstract class WeatherEngine : IWeatherEngine
 
         foreach (var region in regions)
         {
-            if (region.Months.IsDefault || region.Months.Length != 12 && !(planetary && region.Months.IsEmpty) ||
+            if (region.Months.IsDefault || region.Months.Length != 12 ||
                 region.Months.Any(m => m.PrecipitationMm10 is < 0 or > 100_000 ||
                     m.TemperatureC10 is < -1_000 or > 600) ||
                 region.LongitudeE6 is < -180_000_000 or > 180_000_000 || region.LatitudeE6 is < -90_000_000 or > 90_000_000 ||
@@ -94,8 +95,6 @@ public abstract class WeatherEngine : IWeatherEngine
 
     internal virtual WeatherSnapshot Capture(BodyMap body) => new(body.Id, StreamPosition.Capture(_local), [.. body.Cells.Select((c, i) => new CellSnapshot(c.CellId, _today[i], _observations[i]))]);
 
-    private protected virtual int SoilLimit(int i) => 1500;
-
     internal virtual void Restore(BodyMap body, WeatherSnapshot saved, DateOnly date)
     {
         if (saved.BodyId != body.Id || saved.Cells.Length != _today.Length)
@@ -103,16 +102,12 @@ public abstract class WeatherEngine : IWeatherEngine
         for (var i = 0; i < _today.Length; i++)
         {
             var (id, day, observation) = saved.Cells[i];
-            var soilLimit = SoilLimit(i);
-            if (!body.Materials.IsEmpty && observation.NormalC10 !=
-                (_regions[i].Months.IsEmpty ? null : _regions[i].Months[date.Month - 1].TemperatureC10))
-                throw new InvalidDataException($"Invalid planetary observation {id}.");
-            if (id != body.Cells[i].CellId || day.SoilMm10 < 0 || day.SoilMm10 > soilLimit || day.RainMm10 < 0 ||
+            if (id != body.Cells[i].CellId || day.SoilMm10 < 0 || day.SoilMm10 > SoilLimit || day.RainMm10 < 0 ||
                 day.SnowfallMm10 < 0 || (_regions[i].Surface == ThermalSurface.Ocean
                     ? day.SnowpackMm10 != 0 || day.SoilMm10 != 0 || day.RunoffMm10 != 0 || day.DrySoilDays != 0
-                    : day.SnowpackMm10 < (body.Planet == null ? day.SnowfallMm10 : 0)) ||
+                    : day.SnowpackMm10 < day.SnowfallMm10) ||
                 (day.TemperatureC10 <= 0 ? day.RainMm10 != 0 : day.SnowfallMm10 != 0) ||
-                (body.Planet == null && day.TemperatureC10 is < -2500 or > 2500) || day.AnomalyC10 is < -700 or > 700 ||
+                day.TemperatureC10 is < -2500 or > 2500 || day.AnomalyC10 is < -700 or > 700 ||
                 day.RunoffMm10 < 0 || day.EvaporationMm10 < 0 || day.DrySoilDays < 0 ||
                 observation.WetChanceE6 is < 0 or > Climate.One || observation.RollE6 is < 0 or >= Climate.One)
                 throw new InvalidDataException($"Invalid saved weather cell {id}.");
@@ -142,17 +137,16 @@ public abstract class WeatherEngine : IWeatherEngine
     private protected abstract void CalculateDay(DateOnly date, WeatherFactors global, ReadOnlySpan<WeatherFactors> local);
 
     internal static WeatherDay SettleWater(in WeatherDay prior, int temperature, int anomaly, int precipitation,
-        bool exposed, int extremeThreshold, int evaporationE6 = Climate.One, int soilCapacity = 1500,
-        int? potentialEvaporation = null, int meltLimit = int.MaxValue)
+        bool exposed, int extremeThreshold, int evaporationE6 = Climate.One)
     {
         var snow = temperature <= 0 ? precipitation : 0;
         var rain = precipitation - snow;
-        var melt = Math.Min(meltLimit, Math.Min(prior.SnowpackMm10, 2 * Math.Max(0, temperature)));
+        var melt = Math.Min(prior.SnowpackMm10, 2 * Math.Max(0, temperature));
         var available = prior.SoilMm10 + rain + melt;
-        var evaporation = Math.Min(available, potentialEvaporation ??
+        var evaporation = Math.Min(available,
             WeatherFactors.Adjust(Math.Max(0, 10 + temperature / 10), evaporationE6));
         var remaining = available - evaporation;
-        var soil = Math.Min(soilCapacity, remaining);
+        var soil = Math.Min(SoilLimit, remaining);
         var extremes = anomaly >= extremeThreshold ? Math.Max(0, prior.ExtremeDays) + 1 :
             anomaly <= -extremeThreshold ? Math.Min(0, prior.ExtremeDays) - 1 : 0;
         return new WeatherDay(temperature, anomaly, rain, snow, checked(prior.SnowpackMm10 + snow - melt),

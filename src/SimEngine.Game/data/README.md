@@ -53,7 +53,6 @@ mods/realms/
   ownership.json               province → country
   rules.json                   only what differs from core
   events/*.json
-  materials.json
   localization/en/*.json
 ```
 
@@ -143,7 +142,7 @@ simulated weather, and both use the grid:
 
 | File | Contents |
 | --- | --- |
-| `cells.json` | Weather grid, or a planet with its own physics. A mod replaces it whole, by naming it in `climate` in `body.json` |
+| `cells.json` | Weather grid. A mod replaces it whole, by naming it in `climate` in `body.json` |
 | `regional/normals.json` | Average temperature and rain for the weather grid. A mod changes single ones by ID |
 | `regional/climateZones.json` | Kinds of climate, such as hot and cold desert: temperature, rain and colour. A mod changes single fields |
 | `simulated/simulation.json` | Values of the [simulated weather](../../../docs/world-weather-model.md). A mod changes single fields |
@@ -376,10 +375,6 @@ There is no additional greenhouse or glacial shift in this pack.
 - The offline builder uses the native 192 × 94 Gaussian grid. It converts
   kelvin to tenths of a degree Celsius, and kg/m²/s to tenths of a millimetre
   per month using the mean calendar month lengths for those 30 years.
-- [NOAA surface height](https://psl.noaa.gov/thredds/fileServer/Datasets/ncep.reanalysis/surface_gauss/hgt.sfc.gauss.nc)
-  supplies coarse relief on that grid. Adjacent heights differing by at least
-  500 m generate a crossing unless both cells are ocean. Blocking increases by
-  one percentage point per 40 m, capped at 70%. Existing crossings take precedence.
 - Cell edges are midpoints between samples. The builder intersects the
   Natural Earth polygons with those cells in a spherical equal-area projection,
   joining both halves of the date-line cell. All 4,596 land provinces overlap
@@ -462,7 +457,7 @@ attributes, not assignments of exclusive ownership in the game.
 ## Feature `terrain` property (planned)
 
 The current loader creates land provinces. A `terrain` property for sea
-provinces and land-sea adjacency is [proposed](../docs/ocean-geometry-plan.md),
+provinces and land-sea adjacency is [proposed](../../../docs/ocean-geometry-plan.md),
 not implemented by the EEZ overlay.
 
 ## Optional Western Europe subset (not shipped)

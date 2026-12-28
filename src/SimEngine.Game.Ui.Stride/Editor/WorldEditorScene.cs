@@ -61,7 +61,6 @@ internal sealed partial class WorldEditorScene : IDisposable
     private int _elevation = 1000, _ground;
     private enum SurfaceBrush { Elevation, Ground, Reset }
     private SurfaceBrush _surfaceBrush;
-    private bool _physicsView;
     private bool _precipitationView;
     private Scenario Current => _world.Scenarios[_scenario];
     private EnvironmentProfile Profile => Current.Environment ?? throw new InvalidDataException("Create a grid first.");
@@ -158,11 +157,6 @@ internal sealed partial class WorldEditorScene : IDisposable
         else _index?.Refresh(_world, _edits.LastChange);
         _state = Math.Min(_state, _world.States.Length - 1);
         _scenario = Math.Min(_scenario, _world.Scenarios.Length - 1);
-        if (Current.Environment?.Simulation.PhysicsFirst != true)
-        {
-            _physicsView = false;
-            if (_wind >= Winds.Length) _wind = 0;
-        }
         _country = Math.Min(_country, Current.Countries.Length - 1);
         _normal = Math.Max(0, Math.Min(_normal, (Current.Environment?.Normals.Length ?? 1) - 1));
         _layer = Math.Max(0, Math.Min(_layer, (Current.Environment?.Layers.Length ?? 0) - 1));
@@ -307,7 +301,7 @@ internal sealed partial class WorldEditorScene : IDisposable
         if (_dirty)
         {
             var display = _world.Planetary && _compiled != null ? Current with { Environment = _compiled } : Current;
-            _atlas.Redraw(_world, display, _tool, _state, _layer, _preview, _flat, _edits.LastChange, _physicsView,
+            _atlas.Redraw(_world, display, _tool, _state, _layer, _preview, _flat, _edits.LastChange,
                 _precipitationView);
             UpdateBorders(scene);
             _buildTiles ??= _atlas.RedrawnTiles;
@@ -342,10 +336,8 @@ internal sealed partial class WorldEditorScene : IDisposable
                 if (_preview != null)
                 {
                     var report = _preview.Inspect(c.CellId);
-                    var compare = _physicsView && _preview.HasComparison;
-                    var day = compare ? _preview.ComparisonWeather(c.CellId) : report.Day;
-                    var model = compare || !Profile.Simulation.ClimateBaseline ? "Physics" : _world.Planetary ? "Simulated" : "Predefined";
-                    _inspect.Text += $"\n{model} {report.Date:yyyy-MM-dd}   {day.TemperatureC10 / 10m:F1} C";
+                    var day = report.Day;
+                    _inspect.Text += $"\n{(_world.Planetary ? "Simulated" : "Regional")} {report.Date:yyyy-MM-dd}   {day.TemperatureC10 / 10m:F1} C";
                     _inspect.Text += _world.Planetary
                         ? $"   {(day.RainMm10 + day.SnowfallMm10) / 10m:F1} mm precip   soil {day.SoilMm10 / 10m:F1} mm"
                         : $"   {day.RainMm10 / 10m:F1} mm rain   {day.SnowfallMm10 / 10m:F1} mm snow   effects {report.Applied.ShiftMC / 1000m:F2} C";
@@ -519,7 +511,7 @@ internal sealed partial class WorldEditorScene : IDisposable
                 _surfaceBrush == SurfaceBrush.Ground ? _world.Planet!.Grounds[_ground].Name : null,
                 _surfaceBrush == SurfaceBrush.Elevation ? _elevation : null),
             PaintTool.Climate => _world.PaintClimate(_scenario, _cells, _normal),
-            PaintTool.Weather => _world.PaintWeather(_scenario, _cells, (WindInput)_wind, _edgeBlock, _edgeLift),
+            PaintTool.Weather => _world.PaintWeather(_scenario, _cells, (WindInput)_wind),
             PaintTool.Effects => _world.PaintEffect(_scenario, _cells, _layer, _mask, _erase),
             _ => throw new InvalidDataException("Choose a paint tool."),
         });

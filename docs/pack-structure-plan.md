@@ -52,7 +52,6 @@ packs/earth/
   ownership.json          province → country
   rules.json              only what differs from core
   events/*.json
-  materials.json
   localization/en/*.json
 ```
 
@@ -306,7 +305,7 @@ comes from the pack, in `bodies/<body>/climate/simulated/`. No mods with code.
    - Built: simulate some years with [StartWeather.cs](../tools/StartWeather.cs) and save the result as `start.state`. One file, whatever the date of the game.
 5. **The world editor** (built): it makes planets with simulated weather, and Divide is one of them. It paints heights and the
    ground types above, draws mountains, and makes the starting weather. Such a planet has no averages, so it cannot have regional weather.
-6. **Remove the engine in `Weather/Physics`.** No pack uses it any more.
+6. **Remove the engine in `Weather/Physics`** (built). Weather grids made for it (version 2) are refused with a message.
 
 **Done when** a pack can describe another planet with its own terrain and starting
 weather, without a change to the code, and Earth's weather is the same as before.

@@ -16,7 +16,7 @@ builder.AddDotnetProject("server", "../SimEngine.Game.Ui.Console/SimEngine.Game.
 var probe = builder.AddDotnetProject("weather-probe", "../SimEngine.Game.Ui.Console/SimEngine.Game.Ui.Console.csproj")
     .WithArgs("--weather-probe")
     .WithExplicitStart();
-foreach (var key in new[] { "Cells", "Profile", "Seed", "Start", "DailyFrom", "DailyThrough", "GlobalHeat", "SeaIce", "AirFlow" })
+foreach (var key in new[] { "Cells", "Profile", "Seed", "Start", "DailyFrom", "DailyThrough" })
     if (builder.Configuration[$"WeatherProbe:{key}"] is { } value)
         probe.WithEnvironment($"WeatherProbe__{key}", value);
 

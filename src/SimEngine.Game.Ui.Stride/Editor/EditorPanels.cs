@@ -17,8 +17,6 @@ internal sealed partial class WorldEditorScene
     private static readonly Color Gold = new(247, 202, 110);
     private static readonly Color Ink = new(12, 26, 43, 247);
     private static readonly string[] Winds = ["From west", "From east", "Monsoon", "Rain shadow"];
-    private static readonly string[] WindsWithEdges = [.. Winds, "East edge", "North edge"];
-    private int _edgeBlock = 50, _edgeLift = 1500;
     private static readonly string[] EffectTypes = ["Local field", "100-year cycle", "Lagged stock"];
     private int _effectType;
     private string _output = "exports";
@@ -130,17 +128,8 @@ internal sealed partial class WorldEditorScene
                 else if (_tool == PaintTool.Weather && _world.Planetary) MountainsPanel(right);
                 else if (_tool == PaintTool.Weather)
                 {
-                    var winds = Profile.Simulation.PhysicsFirst ? WindsWithEdges : Winds;
-                    Dropdown(right, "Weather preset", winds.Length, _wind, i => winds[i], i => _wind = i);
-                    if ((WindInput)_wind is WindInput.EastEdge or WindInput.NorthEdge)
-                    {
-                        var block = Field(right, "Cross-flow blocking %", _edgeBlock.ToString(CultureInfo.InvariantCulture));
-                        var lift = Field(right, "Lift (metres)", _edgeLift.ToString(CultureInfo.InvariantCulture));
-                        Button(right, "Set edge brush", () =>
-                            (_edgeBlock, _edgeLift) = (Number(block, 0, 100), Number(lift, 0, 9000)));
-                        Label(right, "Physics only. Paint the chosen edge of each cell. Set both to 0 to erase. Gold marks edge owners.");
-                    }
-                    else Label(right, "Paint prevailing wind, monsoon or rain shadow. This changes weather patterns, not monthly averages.");
+                    Dropdown(right, "Weather preset", Winds.Length, _wind, i => Winds[i], i => _wind = i);
+                    Label(right, "Paint prevailing wind, monsoon or rain shadow. This changes weather patterns, not monthly averages.");
                     Button(right, "Mark report cells", () => SelectTool(PaintTool.Reports));
                 }
                 else if (_tool == PaintTool.Reports)
@@ -604,12 +593,7 @@ internal sealed partial class WorldEditorScene
             GroundPanel(p);
             return;
         }
-        if (Profile.Simulation.PhysicsFirst)
-        {
-            Label(p, Profile.Simulation.ClimateBaseline ? "Physics comparison enabled." : "Physics only. Presets are reference values.");
-            Button(p, "Use predefined only", () => Edit(_world.UsePredefinedWeather(_scenario)));
-        }
-        else Label(p, "Predefined climate", 18);
+        Label(p, "Climate from averages", 18);
 
         var normal = Profile.Normals[_normal];
         var value = normal.Months[_month];
@@ -714,13 +698,6 @@ internal sealed partial class WorldEditorScene
         {
             _precipitationView = false;
             _dirty = _refresh = true;
-        }
-        if (Profile.Simulation is { ClimateBaseline: true, PhysicsFirst: true })
-            Pair(p, "Predefined", () => SelectView(false), "Physics", () => SelectView(true));
-        void SelectView(bool physics)
-        {
-            _physicsView = physics;
-            _dirty = true;
         }
         var seed = Field(p, "Seed", (_options?.Seed ?? (_world.Planetary ? 42UL : 7UL)).ToString(CultureInfo.InvariantCulture));
         var days = Field(p, "Days after start", (_options?.Days ?? (_world.Planetary ? 10 : 365)).ToString(CultureInfo.InvariantCulture));
