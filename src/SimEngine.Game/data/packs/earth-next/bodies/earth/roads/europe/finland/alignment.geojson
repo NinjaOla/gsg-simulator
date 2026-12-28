@@ -1,0 +1,7 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"fi-join-kilpisjarvi","properties":{"route":"E8","type":"paved","structure":"normal"},"geometry":{"type":"LineString","coordinates":[[20.749739,69.111719],[20.749601,69.111753]]}},
+{"type":"Feature","id":"fi-join-kivilompolo","properties":{"route":"E45","type":"paved","structure":"normal"},"geometry":{"type":"LineString","coordinates":[[23.320721,68.665043],[23.320718,68.664962]]}},
+{"type":"Feature","id":"fi-join-karigasniemi","properties":{"route":"92","type":"paved","structure":"bridge"},"geometry":{"type":"LineString","coordinates":[[25.843611,69.398279],[25.843579,69.398329]]}},
+{"type":"Feature","id":"fi-join-utsjoki","properties":{"route":"E75","type":"paved","structure":"bridge"},"geometry":{"type":"LineString","coordinates":[[27.031671,69.910801],[27.031724,69.910764]]}},
+{"type":"Feature","id":"fi-join-naatamo","properties":{"route":"92","type":"paved","structure":"normal"},"geometry":{"type":"LineString","coordinates":[[29.146122,69.676801],[29.146126,69.67658]]}}
+]}

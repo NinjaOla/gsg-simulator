@@ -1,0 +1,16 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"fi-ports-vuosaari","properties":{"name":"Helsinki–Vuosaari","role":"industrial"},"geometry":{"type":"Point","coordinates":[25.18,60.215]}},
+{"type":"Feature","id":"fi-ports-kotka","properties":{"name":"Kotka","role":"industrial"},"geometry":{"type":"Point","coordinates":[26.942692,60.457434]}},
+{"type":"Feature","id":"fi-ports-hamina","properties":{"name":"Hamina","role":"industrial"},"geometry":{"type":"Point","coordinates":[27.15,60.537]}},
+{"type":"Feature","id":"fi-ports-hanko","properties":{"name":"Hanko","role":"industrial"},"geometry":{"type":"Point","coordinates":[22.97,59.828]}},
+{"type":"Feature","id":"fi-ports-turku","properties":{"name":"Turku","role":"industrial"},"geometry":{"type":"Point","coordinates":[22.216,60.44]}},
+{"type":"Feature","id":"fi-ports-naantali","properties":{"name":"Naantali","role":"industrial"},"geometry":{"type":"Point","coordinates":[22.046,60.456]}},
+{"type":"Feature","id":"fi-ports-rauma","properties":{"name":"Rauma","role":"industrial"},"geometry":{"type":"Point","coordinates":[21.46,61.13]}},
+{"type":"Feature","id":"fi-ports-pori","properties":{"name":"Pori","role":"industrial"},"geometry":{"type":"Point","coordinates":[21.491898,61.619733]}},
+{"type":"Feature","id":"fi-ports-vaasa","properties":{"name":"Vaasa","role":"industrial"},"geometry":{"type":"Point","coordinates":[21.573434,63.088209]}},
+{"type":"Feature","id":"fi-ports-kokkola","properties":{"name":"Kokkola","role":"industrial"},"geometry":{"type":"Point","coordinates":[23.059137,63.848696]}},
+{"type":"Feature","id":"fi-ports-oulu","properties":{"name":"Oulu","role":"industrial"},"geometry":{"type":"Point","coordinates":[25.433996,64.983415]}},
+{"type":"Feature","id":"fi-ports-kemi","properties":{"name":"Kemi","role":"industrial"},"geometry":{"type":"Point","coordinates":[24.597736,65.709721]}},
+{"type":"Feature","id":"fi-ports-tornio","properties":{"name":"Tornio","role":"industrial"},"geometry":{"type":"Point","coordinates":[24.207443,65.779305]}},
+{"type":"Feature","id":"fi-ports-raahe","properties":{"name":"Raahe","role":"industrial"},"geometry":{"type":"Point","coordinates":[24.42,64.65]}}
+]}
