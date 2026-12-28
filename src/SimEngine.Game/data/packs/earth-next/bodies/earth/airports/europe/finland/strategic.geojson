@@ -1,0 +1,15 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"fi-airports-efhk","properties":{"name":"Helsinki-Vantaa","role":"international"},"geometry":{"type":"Point","coordinates":[24.96,60.32]}},
+{"type":"Feature","id":"fi-airports-eftu","properties":{"name":"Turku","role":"international"},"geometry":{"type":"Point","coordinates":[22.26,60.515]}},
+{"type":"Feature","id":"fi-airports-eftp","properties":{"name":"Tampere-Pirkkala","role":"international"},"geometry":{"type":"Point","coordinates":[23.61,61.415]}},
+{"type":"Feature","id":"fi-airports-efva","properties":{"name":"Vaasa","role":"international"},"geometry":{"type":"Point","coordinates":[21.76,63.05]}},
+{"type":"Feature","id":"fi-airports-efkk","properties":{"name":"Kokkola-Pietarsaari","role":"international"},"geometry":{"type":"Point","coordinates":[23.14,63.72]}},
+{"type":"Feature","id":"fi-airports-efou","properties":{"name":"Oulu","role":"international"},"geometry":{"type":"Point","coordinates":[25.36,64.93]}},
+{"type":"Feature","id":"fi-airports-efro","properties":{"name":"Rovaniemi","role":"international"},"geometry":{"type":"Point","coordinates":[25.83,66.56]}},
+{"type":"Feature","id":"fi-airports-efki","properties":{"name":"Kajaani","role":"international"},"geometry":{"type":"Point","coordinates":[27.69,64.285]}},
+{"type":"Feature","id":"fi-airports-efku","properties":{"name":"Kuopio","role":"international"},"geometry":{"type":"Point","coordinates":[27.765564,63.020198]}},
+{"type":"Feature","id":"fi-airports-efkt","properties":{"name":"Kittilä","role":"international"},"geometry":{"type":"Point","coordinates":[24.85,67.7]}},
+{"type":"Feature","id":"fi-airports-efiv","properties":{"name":"Ivalo","role":"international"},"geometry":{"type":"Point","coordinates":[27.41,68.61]}},
+{"type":"Feature","id":"fi-airports-efks","properties":{"name":"Kuusamo","role":"international"},"geometry":{"type":"Point","coordinates":[29.24,66.0]}},
+{"type":"Feature","id":"fi-airports-efma","properties":{"name":"Mariehamn","role":"international"},"geometry":{"type":"Point","coordinates":[19.9,60.12]}}
+]}

@@ -28,3 +28,15 @@ geometry. Torne, Kemi, Ii and Kokemäki reach physical water. The mapped
 Oulu, Vantaa and Porvoo mouths stop on simplified land. Vuoksi ends at
 the edge of coverage. Kymijoki and Teno are deferred. These lines alone
 do not create movement barriers.
+
+## Hub access
+
+```sh
+python tools/finland/hubs.py "$earth/land.geojson"
+```
+
+Thirteen international airport and fourteen industrial port points are
+hand-placed gameplay approximations, not a survey of docks, runways or
+current services. Move offshore seeds to the closest land inset by 80 m
+in EPSG:3067. The simplified coast pushes Kemi and Tornio several kilometres
+inland. Do this before network generation to preserve hub connections.
