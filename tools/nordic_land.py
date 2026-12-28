@@ -96,6 +96,15 @@ def restore_links(ids):
     path.write_text("".join(text), encoding="utf-8")
 
 
+def align_lake_edge(x, y):
+    # At the Østfold seam rounding two lake cuts to six places leaves a
+    # sliver. Terminate both banks on existing N250 vertices instead.
+    return {
+        (11.820547, 59.303992): (11.820423, 59.304938),
+        (11.818440, 59.328080): (11.816245, 59.344745),
+    }.get((round(x, 6), round(y, 6)), (x, y))
+
+
 def build(archive):
     owners = read(pack / "ownership.json")
     if set(owners.values()) - {"NOR", "SWE", "FIN"}:
@@ -121,12 +130,15 @@ def build(archive):
         owners[str(pid)] = "SWE" if country == "SWE" else "FIN"
         area = join_norway(pid, shape(f["geometry"]), coast)
         dry = geo.difference(area, water, grid_size=0.000001)
+        if pid == 188:
+            dry = geo.remove_repeated_points(geo.transform(
+                dry, lambda points: [align_lake_edge(*p) for p in points]))
         assert dry.is_valid and not dry.is_empty, pid
         shapes.append(dry)
         features.append({"type": "Feature", "properties": {"province_id": pid, "name": props["name"]},
                          "geometry": mapping(dry)})
     land = geo.union_all(shapes)
-    assert land.is_valid and abs(land.area - sum(p.area for p in shapes)) < 1e-9
+    assert land.is_valid and geo.coverage_is_valid(shapes)
     (body / "land.geojson").write_text(compact(mapping(land)) + "\n")
     (body / "provinces.geojson").write_text(compact(provinces) + "\n", encoding="utf-8")
     (pack / "ownership.json").write_text(json.dumps(dict(sorted(owners.items(), key=lambda p: int(p[0]))), indent=2) + "\n")

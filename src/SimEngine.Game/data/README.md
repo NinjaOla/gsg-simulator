@@ -547,7 +547,8 @@ python tools/nordic_land.py ne_10m_lakes.zip
 
 The importer keeps Earth's Natural Earth 1:10m coastline, islands and province
 IDs (including `ALD` under `FIN`), without further coastal simplification.
-It replaces the entire shared border with Norway's N250 vertices. It dissolves
+It replaces the entire shared border with Norway's N250 vertices and snaps
+two Østfold lake cuts to them for edge-matched coverage. It dissolves
 touching Natural Earth lake polygons, keeps at least 50 km² in ETRS89 / LAEA
 Europe (EPSG:3035), simplifies at 250 m and subtracts them at six decimal
 places. Central Stockholm has a hand-shaped bank and outlet where the coarse
