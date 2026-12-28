@@ -162,9 +162,12 @@ simulation movement edges.
 
 ### Settlement markers
 
-Each settlement needs a stable string `id`, `Point` geometry `[longitude, latitude]`
-and properties `name`, `type`, `population` (non-negative integer) and optionally
-`populationYear`. [Settlement types](packs/core/settlements/types.json) set
+Each settlement needs a stable string `id` and properties `name`, `type`,
+`population` (non-negative integer) and optionally `populationYear`. Use a
+`Point` or a `Polygon`/`MultiPolygon` with `properties.anchor` in
+`[longitude, latitude]` order. For a named centre counted in another settlement,
+replace both population fields with `populationIncludedIn` referencing its ID.
+[Settlement types](packs/core/settlements/types.json) set
 `size` in UI units, `color` (`#RRGGBB`) and `minZoom`. Override individual
 fields in an add-on's `settlements/types.json`. Type is an explicit choice:
 a small strategic port can be visible before a larger inland town.
@@ -524,7 +527,8 @@ on an otherwise empty Earth-sized globe. Oslo is the capital. County numbers
 are local to this pack, not the IDs from `earth`. Province populations remain
 placeholders. The pilot has no weather or unit routing. Water is cut out
 of both land and counties. Press **J** for roads and **C** for settlement
-markers. Hover a marker for its urban area name and population.
+markers and footprints. Hover for details or click to select. Point markers
+take priority over the urban area underneath.
 
 Settlement figures are static, not additional people seeded into provinces.
 [SSB Tettsteder](https://kart.ssb.no/api/ogc/v1/tettsted_ogc_api/collections/tettsted_2026)
@@ -532,10 +536,15 @@ and [table 04859](https://www.ssb.no/statbank/table/04859/) describe urban areas
 on 1 January 2026, not municipal populations. The pilot uses all 247 with
 at least 2,000 residents and ten smaller strategic exceptions. The cutoffs
 for town, city and metropolis are 10,000, 50,000 and 200,000 respectively.
-Even Oslo is a single point. The `no-ssb-` IDs use `tett_nr`. Intersect the
+Oslo uses the main urban footprint: close gaps with a 450 m outward and
+inward buffer in UTM 33N, simplify at 350 m, clip to pilot land and retain
+the largest component. This is not a municipal boundary. Sandvika in Bærum
+uses the [SSR ©Kartverket](https://ws.geonorge.no/stedsnavn/v1/) city point
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and is already
+counted in Oslo. The `no-ssb-` IDs use `tett_nr`. For point markers and anchors, intersect the
 urban footprint with pilot land inset by 80 m in UTM 33N; use the largest
 remaining part's centroid or an interior point if the centroid falls outside.
-Data selected, classified and converted to points from [SSB](https://www.ssb.no/),
+Data selected, classified and simplified from [SSB](https://www.ssb.no/),
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 Source: [©Kartverket](https://www.kartverket.no/), [N250 Kartdata](https://kartkatalog.geonorge.no/no/metadata/442cae64-b447-478d-b384-545bc1d9ab48),

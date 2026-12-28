@@ -20,9 +20,11 @@ internal sealed class GlobeLand : IDisposable
     private readonly ModelComponent _land;
 
     public GlobeLand(GraphicsDevice device, Entity globe, string path, float radius)
+        : this(device, globe, new GeoJsonReader().Read<Geometry>(File.ReadAllText(path)), radius, null) { }
+
+    internal GlobeLand(GraphicsDevice device, Entity globe, Geometry geometry, float radius, Color? fill)
     {
         _surface = globe.Get<ModelComponent>();
-        var geometry = new GeoJsonReader().Read<Geometry>(File.ReadAllText(path));
         var vertices = Tessellate(geometry, radius);
         _vertices = Buffer.New(device, vertices, BufferFlags.VertexBuffer);
         var draw = new MeshDraw
@@ -33,25 +35,26 @@ internal sealed class GlobeLand : IDisposable
         };
 
         // One reusable strip of terrain tiles, one row per degree of latitude.
-        const int size = 32;
-        var pixels = new Color[size * size * 180];
-        for (var y = 0; y < size * 180; y++)
+        var size = fill.HasValue ? 1 : 32;
+        var height = fill.HasValue ? 1 : size * 180;
+        var pixels = new Color[size * height];
+        for (var y = 0; y < height; y++)
         {
-            var tint = GlobeSurface.LandTint(MathF.Abs(90 - (y + 0.5f) / size));
+            var tint = fill ?? GlobeSurface.LandTint(MathF.Abs(90 - (y + 0.5f) / size));
             pixels.AsSpan(y * size, size).Fill(tint);
         }
-        _texture = Texture.New2D(device, size, size * 180, PixelFormat.R8G8B8A8_UNorm_SRgb, pixels);
+        _texture = Texture.New2D(device, size, height, PixelFormat.R8G8B8A8_UNorm_SRgb, pixels);
         var sphere = new BoundingSphere(Vector3.Zero, radius);
         var box = BoundingBox.FromSphere(sphere);
         var model = new Model { BoundingSphere = sphere, BoundingBox = box };
         model.Add(new MaterialInstance { Material = GlobeSurface.CreateMaterial(device, _texture) });
         model.Add(new Mesh { Draw = draw, MaterialIndex = 0, BoundingSphere = sphere, BoundingBox = box });
         _land = new ModelComponent(model);
-        globe.AddChild(new Entity("PhysicalLand") { _land });
+        globe.AddChild(new Entity(fill.HasValue ? "UrbanArea" : "PhysicalLand") { _land });
     }
 
     // Climate and weather maps replace the entire globe material.
-    public void Update() => _land.Enabled = !_surface.Materials.ContainsKey(0);
+    public void Update(bool visible = true) => _land.Enabled = visible && !_surface.Materials.ContainsKey(0);
 
     internal static VertexPositionNormalTexture[] Tessellate(Geometry geometry, float radius)
     {

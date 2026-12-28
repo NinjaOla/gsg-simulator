@@ -63,6 +63,26 @@ public sealed class ContentPackTests : IDisposable
         Assert.Equal(5, world.PopulationOf(1));
     }
 
+    [Fact]
+    public void NamedCentreSharesItsUrbanAreasPopulation()
+    {
+        Write("packs/core/settlements/types.json", """{"town":{"size":7,"color":"#AABBCC","minZoom":5}}""");
+        Write("mods/two/bodies/globe/cities/area.geojson", """
+            {"type":"FeatureCollection","features":[
+              {"type":"Feature","id":"port","properties":{"name":"Port","type":"town","populationIncludedIn":"area"},
+               "geometry":{"type":"Point","coordinates":[1,1]}},
+              {"type":"Feature","id":"area","properties":{"name":"Area","type":"town","population":4200,"anchor":[2,2]},
+               "geometry":{"type":"Polygon","coordinates":[[[0,0],[3,0],[3,3],[0,3],[0,0]]]}}
+            ]}
+            """);
+        var places = Catalog.Find("a", ["two"])!.ReadSettlements();
+        var area = places.Single(p => p.Footprint != null);
+        Assert.Equal(2, area.Longitude);
+        var port = places.Single(p => p.PopulationIncludedIn == area.Id);
+        Assert.Null(port.Population);
+        Assert.Equal(4200L, places.Sum(p => p.Population));
+    }
+
     [Theory]
     [InlineData("unknown", 60, "unknown type")]
     [InlineData("town", 91, "coordinates")]

@@ -54,7 +54,15 @@ public sealed record WorldAssetInfo
     public GeoJsonLayer Rivers => Content.Rivers;
     public GeoJsonLayer Roads => Content.Roads;
     public GeoJsonLayer Cities => Content.Cities;
-    public IReadOnlyList<Settlement> ReadSettlements() => [.. Cities.ReadFeatures().Select(f => Settlement.Read(f, Content.SettlementTypes))];
+    public IReadOnlyList<Settlement> ReadSettlements()
+    {
+        var places = Cities.ReadFeatures().Select(f => Settlement.Read(f, Content.SettlementTypes)).ToArray();
+        var counted = places.Where(p => p.Population != null).Select(p => p.Id).ToHashSet();
+        foreach (var place in places)
+            if (place.PopulationIncludedIn is { } parent && !counted.Contains(parent))
+                throw new InvalidDataException($"Settlement '{place.Id}' references missing or uncounted population '{parent}'.");
+        return places;
+    }
     public IReadOnlyList<RoadSegment> ReadRoads() => [.. Roads.ReadFeatures().Select(Content.Infrastructure.Resolve)];
     public string? EnvironmentPath { get; }
     public string? MarinePath { get; }

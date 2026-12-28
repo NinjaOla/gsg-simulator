@@ -14,6 +14,8 @@ internal sealed class GlobePickScript : SyncScript
     public GeoJsonProvinceIndex? PhysicalLand { get; init; }
     public float? LandRadius { get; init; }
     public required GlobeOrbitCameraController Orbit { get; init; }
+    public SettlementOverlay? Settlements { get; init; }
+    public string? SelectedSettlement { get; private set; }
     /// <summary>A click on one of these is not a click on the globe behind it.</summary>
     public IReadOnlyList<UIElement> Panels { get; set; } = [];
     public bool OverPanel => Panels.Any(p => p.IsVisible && p.MouseOverState != MouseOverState.MouseOverNone);
@@ -23,7 +25,10 @@ internal sealed class GlobePickScript : SyncScript
 
     public override void Update()
     {
-        if (Input is null || !Input.IsMouseButtonPressed(MouseButton.Left) || OverPanel)
+        if (Input is null) return;
+        var overPanel = OverPanel;
+        var hovered = Settlements?.Update(Orbit, Input, overPanel);
+        if (!Input.IsMouseButtonPressed(MouseButton.Left) || overPanel)
         {
             return;
         }
@@ -50,12 +55,16 @@ internal sealed class GlobePickScript : SyncScript
         }
         var target = Orbit.Target;
         var radius = target.IsHome ? LandRadius ?? target.Radius : target.Radius;
-        if (!TryIntersectSphere(ray, target.Center, radius, out var hitPoint))
+        var hitSurface = TryIntersectSphere(ray, target.Center, radius, out var hitPoint);
+        if (!hitSurface && hovered == null)
         {
             return;
         }
 
         var (lon, lat) = GeoProjection.ToLonLat(hitPoint - target.Center);
+        if (hovered is { Footprint: null })
+            (lon, lat) = ((float)hovered.Longitude, (float)hovered.Latitude);
+        SelectedSettlement = hovered?.Name;
         if (target.Body is { IsHome: false } body)
         {
             Console.WriteLine($"Pick lon/lat=({lon:F4},{lat:F4}) province={body.Name} [{body.Gateway.Value}]");

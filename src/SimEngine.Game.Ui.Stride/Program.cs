@@ -91,6 +91,7 @@ finally
     physicalLand?.Dispose();
     rivers?.Dispose();
     roads?.Dispose();
+    settlements?.Dispose();
     foreach (var globe in globes)
         globe.Texture.Dispose();
     starfield?.Dispose();
@@ -273,6 +274,7 @@ void Update(Scene _, GameTime gameTime)
             rivers = null;
             roads?.Dispose();
             roads = null;
+            settlements?.Dispose();
             settlements = null;
             settlementMarkers.Children.Clear();
             if (weather is not null)
@@ -362,7 +364,6 @@ void Update(Scene _, GameTime gameTime)
     {
         rivers?.Update(game.GraphicsContext.CommandList, orbit);
         roads?.Update(game.GraphicsContext.CommandList, orbit);
-        settlements?.Update(orbit, game.Input);
     }
 }
 
@@ -379,6 +380,8 @@ string MapSelection()
         return mapHelp;
 
     var place = pick.SelectedProvince?.Name ?? (pick.OnLand ? "Land" : "Water");
+    if (settlements?.Visible == true && pick.SelectedSettlement is { } town && town != place)
+        place = $"{town}, {place}";
     var scale = orbit.Target.Body is { } body
         ? $"   ~{orbit.UnitsPerPixel * body.RadiusKm * 1000 / orbit.Target.Radius:F0} m/pixel at centre" : "";
     return $"{mapHelp}\n{place}   Lat {point.Latitude:F4}   Lon {point.Longitude:F4}{scale}";
@@ -567,7 +570,7 @@ void StartGameScene(string geoJsonPath, Universe? universe)
     if (connection.Roads.Count > 0)
         roads = GlobeLines.Roads(game, home, connection.Roads, surfaceRadius);
     if (connection.Settlements.Count > 0)
-        settlements = new SettlementOverlay(connection.Settlements, settlementMarkers, status!.Font, surfaceRadius, home.Get<ModelComponent>());
+        settlements = new SettlementOverlay(connection.Settlements, settlementMarkers, status!.Font, surfaceRadius, home, game.GraphicsDevice);
     if (connection.PhysicalLandPath is { } landPath)
         physicalLand = new GlobeLand(game.GraphicsDevice, home, landPath, landRadius);
     home.Add(new BackgroundComponent { Texture = starfield, Is2D = false, Intensity = 1f });
@@ -621,6 +624,8 @@ void StartGameScene(string geoJsonPath, Universe? universe)
         activeCameraEntity.Add(orbit);
         var picker = new GlobePickScript
         {
+            Priority = orbit.Priority + 1,
+            Settlements = settlements,
             Camera = cameraComponent,
             ProvinceIndex = provinceIndex,
             PhysicalLand = land,

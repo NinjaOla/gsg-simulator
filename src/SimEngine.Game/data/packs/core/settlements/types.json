@@ -2,6 +2,7 @@
   "metropolis": { "size": 13, "color": "#FF9274", "minZoom": 3 },
   "city": { "size": 10, "color": "#FFC9A3", "minZoom": 5 },
   "town": { "size": 8, "color": "#FFF3CF", "minZoom": 8 },
+  "local-centre": { "size": 8, "color": "#FFF3CF", "minZoom": 30 },
   "small-town": { "size": 6, "color": "#FFFFFF", "minZoom": 15 },
   "strategic": { "size": 7, "color": "#DCC5FF", "minZoom": 8 }
 }

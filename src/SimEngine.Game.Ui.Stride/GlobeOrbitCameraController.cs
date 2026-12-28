@@ -124,6 +124,9 @@ internal sealed class GlobeOrbitCameraController : SyncScript
         var world = Matrix.Invert(view);
         Entity.Transform.Rotation = Quaternion.RotationMatrix(world);
         Camera.FarClipPlane = Math.Max(200f, distance + 100f);
+        // Picking and HUD projection run before Stride's render-time camera update.
+        Entity.Transform.UpdateWorldMatrix();
+        Camera.Update(aspect);
         foreach (var body in Targets)
         {
             if (body.Label is not { } label)

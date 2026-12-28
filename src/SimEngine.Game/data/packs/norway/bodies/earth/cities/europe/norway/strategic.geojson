@@ -1,4 +1,5 @@
 {"type":"FeatureCollection","features":[
+{"type":"Feature","id":"no-baerum-sandvika","properties":{"name":"Sandvika","type":"local-centre","populationIncludedIn":"no-ssb-0801"},"geometry":{"type":"Point","coordinates":[10.52517,59.89181]}},
 {"type":"Feature","id":"no-ssb-0081","properties":{"name":"Ørje","type":"strategic","population":1842,"populationYear":2026},"geometry":{"type":"Point","coordinates":[11.663105,59.477728]}},
 {"type":"Feature","id":"no-ssb-1151","properties":{"name":"Koppang","type":"strategic","population":1008,"populationYear":2026},"geometry":{"type":"Point","coordinates":[11.043302,61.573852]}},
 {"type":"Feature","id":"no-ssb-1522","properties":{"name":"Dombås","type":"strategic","population":1173,"populationYear":2026},"geometry":{"type":"Point","coordinates":[9.127675,62.077286]}},
