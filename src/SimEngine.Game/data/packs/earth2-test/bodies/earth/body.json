@@ -1,4 +1,5 @@
 {
   "name": "Earth", "radiusKm": 6371, "gateway": 921,
-  "physicalLand": "land.geojson", "provinces": "provinces.geojson"
+  "physicalLand": "land.geojson", "provinces": "provinces.geojson",
+  "roads": "roads/", "railways": "railways/"
 }
