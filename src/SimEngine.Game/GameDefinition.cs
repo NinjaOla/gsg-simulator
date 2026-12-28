@@ -1,5 +1,6 @@
 using SimEngine.Game.Narrative;
 using SimEngine.Game.Serialization;
+using SimEngine.Game.Units;
 using SimEngine.Game.Systems;
 using SimEngine.Game.Worlds;
 using SimEngine.Game.Weather;
@@ -145,8 +146,14 @@ public sealed class GameDefinition
         if (manifest.EnabledFeatures.Contains(GameFeatures.GroundUnits))
         {
             if (asset?.GroundUnits != true) throw new InvalidDataException($"{scenarioId}: ground units are not enabled.");
-            systems.Add(new GroundUnitSystem(asset.LoadGroundRouter()));
-            return new GameDefinition(manifest, systems, [.. GameCodecs.All, new GroundUnitCodec()], codecs);
+            var router = asset.LoadGroundRouter();
+            codecs.Add(new InfrastructureCodec(router));
+            systems.Add(new GroundUnitSystem(router));
+            systems.Add(new GroundSupplySystem(router, asset.RadiusKm, asset.UnitTypes));
+            systems.Add(new GroundControlSystem(router.Map, asset.RadiusKm, asset.ReadSettlements(), asset.ReadHubs()));
+            systems.Add(new GroundCombatSystem(asset.UnitTypes));
+            codecs.Add(new GroundCombatCodec());
+            return new GameDefinition(manifest, systems, [.. GameCodecs.All, new GroundUnitCodec(router)], codecs);
         }
         return new GameDefinition(manifest, systems, GameCodecs.All, codecs);
     }

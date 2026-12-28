@@ -6,7 +6,9 @@ using SimEngine.Game.Worlds;
 namespace SimEngine.Game.Packs;
 
 /// <summary>The contents of <c>countries/&lt;tag&gt;.json</c>.</summary>
-internal sealed record CountrySpec(string Name, uint Capital, long? TreasuryE2 = null);
+internal sealed record CountrySpec(string Name, uint Capital, long? TreasuryE2 = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? GuardSettlement = null);
 
 /// <summary>One entry of <c>bodies/&lt;id&gt;/provinces.json</c>, which lists every province of the map.</summary>
 internal sealed record ProvinceSpec(long Population);
@@ -27,6 +29,7 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
     public required MapLayers Layers { get; init; }
     public required RoadDefinitions Infrastructure { get; init; }
     public required IReadOnlyDictionary<string, SettlementType> SettlementTypes { get; init; }
+    public required IReadOnlyDictionary<string, GroundUnitType> UnitTypes { get; init; }
 
     /// <summary>The simulated weather of the home body, or null if it is not offered.</summary>
     public SimulatedWeatherFiles? SimulatedWeather { get; init; }
@@ -38,7 +41,7 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
     public OrderedDictionary<string, WeatherLayer> WeatherLayers { get; init; } = [];
 
     private static readonly string[] KnownFiles = ["pack.json", "universe.json", "rules.json", "ownership.json"];
-    private static readonly string[] KnownFolders = ["bodies", "countries", "events", "infrastructure", "localization", "settlements"];
+    private static readonly string[] KnownFolders = ["bodies", "countries", "events", "infrastructure", "localization", "settlements", "units"];
 
     public static PackContent Load(IReadOnlyList<InstalledPack> stack)
     {
@@ -52,6 +55,7 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
         var climates = new SortedDictionary<string, ClimateLayers>(StringComparer.Ordinal); // by body
         var overlays = new Dictionary<string, MapLayers>(StringComparer.Ordinal);
         var settlementTypes = new LayeredRecord();
+        var unitTypes = new LayeredRecord();
         // The pack that added each province, and the last file to mention it.
         var knownProvinces = new Dictionary<uint, (string Pack, string File)>();
         foreach (var pack in stack)
@@ -87,6 +91,7 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
 
             MergeFile(rules, "rules.json");
             MergeFile(settlementTypes, Path.Combine("settlements", "types.json"));
+            MergeFile(unitTypes, Path.Combine("units", "types.json"));
             if (Optional("universe.json") is { } universeFile)
             {
                 var changes = LayeredRecord.ReadObject(universeFile);
@@ -157,6 +162,7 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
             Layers = overlays[home],
             Infrastructure = RoadDefinitions.Load(stack),
             SettlementTypes = SettlementType.Build(settlementTypes),
+            UnitTypes = files.Bodies[home].GroundUnits ? GroundUnitType.Build(unitTypes) : new Dictionary<string, GroundUnitType>(),
             ClimateZones = climates.GetValueOrDefault(home)?.BuildZones() ?? [],
             WeatherLayers = climates.GetValueOrDefault(home)?.BuildLayers() ?? [],
             NormalFiles = climates.GetValueOrDefault(home)?.Normals ?? [],

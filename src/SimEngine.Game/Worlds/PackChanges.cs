@@ -52,6 +52,7 @@ internal static class PackChanges
         if (!before.Ports.Files.SequenceEqual(after.Ports.Files)) lines.Add("new port overlay");
         if (!before.Impassable.Files.SequenceEqual(after.Impassable.Files)) lines.Add("changed movement barriers");
         Records("settlement type", "settlement types", Json(old.SettlementTypes, t => t.ToString()), Json(now.SettlementTypes, t => t.ToString()));
+        Records("unit type", "unit types", Json(old.UnitTypes, t => t.ToString()), Json(now.UnitTypes, t => t.ToString()));
         Records("road type", "road types", Json(old.Infrastructure.Types, t => t.ToString()), Json(now.Infrastructure.Types, t => t.ToString()));
         Records("structure", "structures", Json(old.Infrastructure.Structures, s => s.ToString()), Json(now.Infrastructure.Structures, s => s.ToString()));
         if (!before.LocalizationRoots.SequenceEqual(after.LocalizationRoots)) lines.Add("texts changed");

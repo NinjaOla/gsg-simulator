@@ -1,0 +1,5 @@
+{
+  "infantry":  { "roadSpeed": 1,    "offRoadSpeed": 1,    "attack": 4, "defense": 6, "supplyDemand": 1 },
+  "motorized": { "roadSpeed": 1.75, "offRoadSpeed": 0.75, "attack": 5, "defense": 5, "supplyDemand": 2 },
+  "armored":   { "roadSpeed": 1.25, "offRoadSpeed": 1.5,  "attack": 8, "defense": 7, "supplyDemand": 4 }
+}

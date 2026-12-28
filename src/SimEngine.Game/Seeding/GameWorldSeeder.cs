@@ -5,6 +5,7 @@ using SimEngine.Ids;
 using SimEngine.State;
 using SimEngine.State.Components;
 using SimEngine.State.Loading;
+using SimEngine.State.Movement;
 
 namespace SimEngine.Game.Seeding;
 
@@ -19,6 +20,19 @@ public static class GameWorldSeeder
     {
         ArgumentNullException.ThrowIfNull(asset);
         Seed(state, world, asset.Countries, asset.Content.Rules);
+        if (!asset.GroundUnits || asset.Content.Countries.Values.All(c => c.GuardSettlement == null)) return;
+        var places = asset.ReadSettlements().ToDictionary(p => p.Id);
+        using var provinces = File.OpenRead(asset.MapPath);
+        var map = asset.LoadGround(provinces) ?? throw new InvalidDataException("Garrisons need a ground map.");
+        foreach (var (country, tag) in state.Entities.Query<CountryComponent>().ToArray())
+        {
+            if (asset.Content.Countries[tag.Tag].GuardSettlement is not { } id) continue;
+            if (!places.TryGetValue(id, out var place)) throw new InvalidDataException($"Missing garrison settlement '{id}'.");
+            var point = new GroundPoint(place.Longitude, place.Latitude);
+            if (!map.CanStand(point) || !map.ProvincesAt(point).Any(p => state.Relationships.Contains(country, RelationshipLabel.Owns, p.AsEntity())))
+                throw new InvalidDataException($"Garrison '{id}' must be on owned passable land.");
+            state.Entities.Attach(state.Entities.Create(), new GroundUnit(country, point, []));
+        }
     }
 
     internal static void Seed(SimulationState state, WorldLoadResult world, IReadOnlyList<CountryDefinition> definitions, GameRules setup)

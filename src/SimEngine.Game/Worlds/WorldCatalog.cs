@@ -66,15 +66,40 @@ public sealed record WorldAssetInfo
     {
         using var provinces = File.OpenRead(MapPath);
         var map = LoadGround(provinces) ?? throw new InvalidDataException("Ground units require physicalLand.");
-        return new GroundRouter(map, ReadRoads().Select(road =>
+        var roads = ReadRoads();
+        var links = ReadTransportLinks(roads, Railways.ReadFeatures(), ReadHubs());
+        var paths = roads.Select((road, i) => new GroundRoad(links[i].Points, 32m * road.Type.SpeedMultiplier, links[i].Id));
+        return new GroundRouter(map, paths, RadiusKm,
+            UnitTypes.ToDictionary(t => t.Key, t => new GroundSpeed(t.Value.RoadSpeed, t.Value.OffRoadSpeed)), links);
+    }
+
+    public static IReadOnlyList<TransportLink> ReadTransportLinks(IReadOnlyList<RoadSegment> roads,
+        IReadOnlyList<GeoJsonFeature> rails, IReadOnlyList<TransportHub> hubs)
+    {
+        var links = new List<TransportLink>();
+        foreach (var road in roads)
         {
-            var geometry = road.Source.Feature.GetProperty("geometry");
-            if (geometry.GetProperty("type").GetString() != "LineString")
-                throw new InvalidDataException($"{road.Source.File}: expected a road LineString.");
+            var props = road.Source.Feature.GetProperty("properties");
+            var type = props.TryGetProperty("structure", out var value) ? value.GetString() : null;
+            Add(road.Source, "road", type ?? "normal", road.Type.Capacity, road.Structure.Destructible || road.Structure.RequiresTransport);
+        }
+        foreach (var rail in rails) Add(rail, "rail", "rail", 150, true);
+        foreach (var hub in hubs)
+            links.Add(new($"hub:{hub.Id}", hub.Airport ? "airport" : "port", [new(hub.Longitude, hub.Latitude)], hub.Airport ? 10 : 50, true));
+        return links;
+
+        void Add(GeoJsonFeature source, string layer, string kind, int capacity, bool canDisable)
+        {
+            var geometry = source.Feature.GetProperty("geometry");
+            var id = source.Feature.TryGetProperty("id", out var key) ? key.GetString() : null;
+            if (geometry.GetProperty("type").GetString() != "LineString" || string.IsNullOrWhiteSpace(id))
+                throw new InvalidDataException($"{source.File}: ground transport needs a LineString and stable id.");
             var points = geometry.GetProperty("coordinates").EnumerateArray()
                 .Select(p => new GroundPoint(p[0].GetDouble(), p[1].GetDouble())).ToArray();
-            return new GroundRoad(points, 32m * road.Type.SpeedMultiplier);
-        }), RadiusKm);
+            if (points.Length < 2 || points.Any(p => !p.IsValid))
+                throw new InvalidDataException($"{source.File}: invalid coordinates for {id}.");
+            links.Add(new($"{layer}:{id}", kind, points, capacity, canDisable));
+        }
     }
     public IReadOnlyList<TransportHub> ReadHubs() =>
         [.. Airports.ReadFeatures().Select(f => TransportHub.Read(f, true)), .. Ports.ReadFeatures().Select(f => TransportHub.Read(f, false))];
@@ -102,6 +127,7 @@ public sealed record WorldAssetInfo
     public IReadOnlyList<string> LocalizationRoots { get; }
     internal IReadOnlyList<string> EventFiles { get; }
     public bool GroundUnits => Content.Universe.Bodies[Universe.Home.Id].GroundUnits;
+    public IReadOnlyDictionary<string, GroundUnitType> UnitTypes => Content.UnitTypes;
     internal IReadOnlyList<string> DefaultFeatures
     {
         get
@@ -130,7 +156,7 @@ public sealed record WorldAssetInfo
 
     /// <summary>
     /// A hash for each kind of content. Saves keep them, so that a later version can tell what changed in the packs.
-    /// Labels, looks, road and river overlays and marine borders are visual only.
+    /// Labels, looks, river overlays and marine borders are visual only. Roads affect ground units.
     /// </summary>
     internal IReadOnlyDictionary<string, string> Parts => _parts ??= new SortedDictionary<string, string>(StringComparer.Ordinal)
     {
@@ -148,8 +174,14 @@ public sealed record WorldAssetInfo
             }),
         ["events"] = Hash(EventFiles),
         ["map"] = Hash([MapPath, .. new[] { PhysicalLandPath }.OfType<string>(), .. Impassable.Files,
-            .. GroundUnits ? Roads.Files : []], GroundUnits ? Content.Infrastructure.Types.OrderBy(t => t.Key, StringComparer.Ordinal)
-                .Select(t => new { t.Key, t.Value.SpeedMultiplier }) : null),
+            .. GroundUnits ? Roads.Files.Concat(Railways.Files).Concat(Airports.Files).Concat(Ports.Files).Concat(Cities.Files) : []], GroundUnits ? new
+            {
+                Roads = Content.Infrastructure.Types.OrderBy(t => t.Key, StringComparer.Ordinal)
+                    .Select(t => new { t.Key, t.Value.SpeedMultiplier, t.Value.Capacity }),
+                Structures = Content.Infrastructure.Structures.OrderBy(s => s.Key, StringComparer.Ordinal)
+                    .Select(s => new { s.Key, s.Value.Destructible, s.Value.RequiresTransport }),
+                Units = UnitTypes.OrderBy(t => t.Key, StringComparer.Ordinal),
+            } : null),
         ["start"] = Hash([], new { Content.Rules, Content.Countries, Content.Owners, Content.Provinces }),
     };
     private SortedDictionary<string, string>? _parts;

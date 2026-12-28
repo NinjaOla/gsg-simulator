@@ -28,6 +28,7 @@ internal sealed record InstalledPack(string Root, PackManifest Manifest)
 [JsonSerializable(typeof(OrderedDictionary<string, RoadType>))]
 [JsonSerializable(typeof(OrderedDictionary<string, RoadStructure>))]
 [JsonSerializable(typeof(OrderedDictionary<string, SettlementType>))]
+[JsonSerializable(typeof(OrderedDictionary<string, GroundUnitType>))]
 [JsonSerializable(typeof(SimulatedWeatherSettings))]
 [JsonSerializable(typeof(OrderedDictionary<string, ClimateZone>))]
 [JsonSerializable(typeof(OrderedDictionary<string, WeatherLayer>))]

@@ -44,6 +44,25 @@ public sealed class ContentPackTests : IDisposable
 
     private GameCatalog Catalog => new(_root.FullName);
 
+    [Fact]
+    public void UnitOverridesAffectOnlyWorldsWithGroundUnits()
+    {
+        Write("packs/core/units/types.json", """
+            {"infantry":{"roadSpeed":1,"offRoadSpeed":1,"attack":3,"defense":4,"supplyDemand":1}}
+            """);
+        Write("packs/a/bodies/globe/body.json", """{"groundUnits":true}""");
+        string Hash(string id) => WorldCatalog.ComputeContentHash(Catalog.Find(id, ["two"])!);
+        var enabled = Hash("a");
+        var disabled = Hash("b");
+        Write("mods/two/units/types.json", """{"infantry":{"supplyDemand":2}}""");
+        var infantry = Catalog.Find("a", ["two"])!.UnitTypes["infantry"];
+        Assert.Equal((3, 2), (infantry.Attack, infantry.SupplyDemand));
+        Assert.NotEqual(enabled, Hash("a"));
+        Assert.Equal(disabled, Hash("b"));
+        Write("mods/two/units/types.json", """{"infantry":{"offRoadSpeed":0}}""");
+        Assert.Throws<InvalidDataException>(() => Catalog.Find("a", ["two"]));
+    }
+
     [Theory]
     [InlineData("ports", "industrial", true)]
     [InlineData("airports", "dual", true)]

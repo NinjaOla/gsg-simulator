@@ -611,25 +611,83 @@ road's actual shoreline.
 ### Ground units in the Norway pilot
 
 The home body's `groundUnits: true` enables point-based ground orders alongside
-province movement. Select Norway in the lobby (Right, Enter), then start with
-**S**. Click owned dry land and press **P** to deploy. Click a unit or press
-**N** to cycle your units. Click a destination and press **M** to move an
-idle unit. The yellow border marks the selection. Spectators see units but
+province movement. Choose Norway or Finnmark (`XFM`, county 56) in the lobby
+with Left/Right and Enter, then start with
+**S**. Press **T** to cycle deployment types (default: infantry), then
+click owned dry land and press **P** to deploy. Click a unit or press
+**N** to cycle your units. Click a destination and press **M** to move or
+redirect, **Shift+M** to append a waypoint, or **X** to stop. On a mapped
+crossing over impassable terrain the unit continues to the next safe road
+point before stopping or redirecting. The yellow border marks the selection;
+breadcrumbs and ETA show its committed route. Spectators see units but
 cannot issue orders. Orders take effect at the next simulation tick, so
 resume with Space before expecting changes. **F5** saves the host's current
 simulation state, including routes already in progress.
 
-The engine compares direct walking at 3 km/h with travelling via mapped
-roads at 32 km/h times the road type's speed multiplier. Each end can
+The engine compares direct travel at 3 km/h × `offRoadSpeed` with travelling
+via mapped roads at 32 km/h × the road type's speed multiplier × `roadSpeed`.
+Each end can
 walk to up to 16 visible vertices among the nearest 128. Only shared
 endpoints join roads. Authored links, including ferries, bridges and tunnels,
 remain usable across the simplified ground mask. Walking never crosses water
 or ice. There is no automatic off-road detour around obstacles: if no
 direct or road route exists, order shorter legs around the obstacle.
 Railways and hubs don't carry units yet. Deployment is free in this pilot;
-there is no recruitment or combat model.
+there is no recruitment cost.
 Click a bank to see the county, coordinates and approximate centre-screen
 scale. A narrow river drawn over land may still pick as land.
+
+Click near a bridge, tunnel, ferry, rail segment, port or airport and press
+**I** to close or reopen it in your territory. A red X marks closures.
+Affected units replan their remaining waypoints at the tick boundary, or stop
+at the last reachable waypoint. A crossing already underway over water ends
+on safe ground. Closures affect supply too; they do not transfer ownership.
+
+The red line follows the initial country border. `guardSettlement` in each
+country file starts an infantry unit at Tromsø or Alta. Units deny enemy
+deployment within 10 km over clear land; orange marks show contacts between
+opposing units up to 20 km apart. A stationary unit automatically defends
+an urban footprint, a settlement within 3 km, or a port or airport within
+2 km. No province or infrastructure changes hands.
+
+[Core unit types](packs/core/units/types.json) define infantry, motorized
+and armored units. In a mod's `units/types.json`, override individual fields
+or add a complete type under a new ID. For example:
+
+```json
+{
+  "motorized": { "roadSpeed": 2 },
+  "scouts": { "roadSpeed": 1, "offRoadSpeed": 1.4, "attack": 2, "defense": 3, "supplyDemand": 1 }
+}
+```
+
+Keep `infantry` as the default. Speed factors must be 0.01–100; `attack`,
+`defense` and `supplyDemand` are non-negative integers. The unit ID in
+the type table is the label shown in Stride. Only
+ground-unit worlds include the merged definitions in the content hash.
+
+### Ground supply
+
+Stride shows the selected unit's supply status. Units in their owned capital
+province or with zero demand are supplied directly. Otherwise they must be
+within 20 km of a reachable open link or owned open port or airport. Roads
+and railways start supply at endpoints in the owned capital province, join
+at shared endpoints, and interchange between modes or with hubs at endpoints
+up to 3 km apart. Closed links drop out. Each link on a route, including
+its source hub, must have capacity at least equal to the unit's `supplyDemand`.
+
+This first pass checks each unit independently, without sharing capacity,
+stockpiles, border restrictions on transit, or terrain checks for local
+delivery. Distances are approximate. Supply is recalculated after movement
+and on load and does not affect movement.
+
+### Pilot combat
+
+Opposing countries are treated as hostile. Every simulation hour, each
+unit attacks one front contact in stable entity order. Damage is simultaneous.
+Attack is halved without supply; defense and holding a city or hub reduce
+incoming damage. Units begin at 100% strength and are removed at zero.
+There is no retreat, reinforcement, AI commander or automatic capture.
 
 ## Marine regions (EEZ overlay)
 
