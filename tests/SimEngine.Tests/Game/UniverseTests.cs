@@ -118,6 +118,12 @@ public sealed class UniverseTests : IDisposable
         Assert.Contains(border, leg => leg.LinkId == "road:fi-join-kivilompolo");
 
         GroundPoint kemi = new(24.57, 65.736), tornio = new(24.178, 65.848);
+        GroundPoint haparanda = new(24.118801, 65.841416);
+        var crossing = router.Route(haparanda, tornio);
+        Assert.NotNull(crossing);
+        Assert.Contains(crossing, leg => leg.LinkId?.StartsWith("road:se-", StringComparison.Ordinal) == true);
+        Assert.Contains(crossing, leg => leg.LinkId?.StartsWith("road:fi-", StringComparison.Ordinal) == true);
+
         Assert.False(router.Map.CanWalk(kemi, tornio));
         var direct = router.Route(kemi, tornio);
         Assert.NotNull(direct);
@@ -130,10 +136,11 @@ public sealed class UniverseTests : IDisposable
         var supply = new SupplyNetwork(router, next.RadiusKm);
         var port = router.Links["hub:fi-ports-vuosaari"];
         var sources = new SupplySources(new HashSet<EntityId>(), [port]);
-        var onlyRail = router.Links.Keys.Where(id => id.StartsWith("road:", StringComparison.Ordinal)).ToHashSet();
-        Assert.True(supply.Coverage(sources, onlyRail, 1)(kemi));
-        onlyRail.Add(port.Id);
-        Assert.False(supply.Coverage(sources, onlyRail, 1)(kemi));
+        var closed = router.Links.Keys.Where(id => id.StartsWith("road:", StringComparison.Ordinal)).ToHashSet();
+        GroundPoint lulea = new(22.15, 65.58);
+        Assert.True(supply.Coverage(sources, closed, 1)(lulea));
+        closed.Add(port.Id);
+        Assert.False(supply.Coverage(sources, closed, 1)(lulea));
     }
 
     [Theory]

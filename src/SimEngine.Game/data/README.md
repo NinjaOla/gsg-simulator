@@ -557,6 +557,24 @@ smaller skerries, lakes absent from the source and narrow channels are not
 resolved at N250 scale. Weather links are copied by ID, not recalculated from
 the adjusted coast.
 
+For the transport, river and settlement imports see
+[Sweden](../../../docs/sweden-overlays.md) and
+[Finland](../../../tools/finland/README.md). The countries meet at four
+road endpoints and one rail endpoint. Sweden connects to Norway at ten
+road and four rail endpoints; Finland connects to Norway at five road
+endpoints. Each capital starts with a guard. Settlement populations
+are descriptive only. Mapped river lines do not stop off-road movement:
+closing a bridge removes that road link, not every possible ford.
+
+Compared with Norway alone, 1.1.0 grows from 15.6 to 24.7 MB, 258 to
+895 settlement markers and 2,045 to 37,449 transport links including hubs.
+In a local .NET 10 sample loading core plus Earth Next (catalog, world,
+regional weather, settlements, ground router and transport network),
+median time after one warm-up rose from 0.88 to 2.26 seconds across three
+runs. Managed allocations rose from about 235 to 469 MiB per load, not
+retained memory. Review load cost and interchange density before expanding
+the same road selection worldwide.
+
 ## Norway map pilot
 
 Choose **Norway (map pilot)** to inspect mainland Norway and coastal islands
