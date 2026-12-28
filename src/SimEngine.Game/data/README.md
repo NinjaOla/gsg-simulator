@@ -12,6 +12,7 @@ The [marine overlay](#marine-regions-eez-overlay) is a separate dataset.
 | --- | ---: | ---: |
 | [World](packs/earth/pack.json) (`earth`) | 4,596 | 251 |
 | [Earth Next](packs/earth-next/pack.json) (`earth-next`) | 65 | 3 |
+| [Earth 2 physical map test](packs/earth2-test/pack.json) (`earth2-test`) | 1 | 1 |
 | [Norway map pilot](packs/norway/pack.json) (`norway`) | 15 | 2 |
 | [Grid 4](packs/grid4/pack.json) (`grid4`) | 4 | 2 |
 | [Divide](mods/divide/pack.json) (`divide`), made with the world editor | 1 | 1 |
@@ -512,6 +513,14 @@ in the public-domain Natural Earth v5.x dataset. Used by
 `GeoJsonWorldLoaderIntegrationTests` to exercise the loader on real-world
 polygon data with non-watertight borders, MultiPolygon islands, and the
 typical coordinate density of admin_1 features.
+
+## Earth 2 physical map test
+
+`earth2-test` uses Natural Earth 1:10m land minus lakes at six decimal
+places, without further simplification. The coast is the ocean-facing edge
+of `land.geojson`, not a separate line layer. Oslo (921) is the only
+province, clipped to dry land. The rest of the globe is unassigned.
+There are no weather, transport or ground unit layers.
 
 ## Earth Next
 
