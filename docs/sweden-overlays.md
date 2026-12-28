@@ -88,3 +88,28 @@ four existing Norway lines and Finland's rail endpoint at Gränsbron.
 The road and rail networks have 47,425 endpoint pairs within 3 km
 (SWEREF 99 TM), not necessarily distinct stations. Finland's four
 road endpoints and the rail endpoint were compared for exact equality.
+
+## Settlements
+
+```sh
+curl -fSL 'https://geodata.scb.se/geoserver/stat/wfs?service=WFS&REQUEST=GetFeature&version=1.1.0&TYPENAMES=stat:Tatorter_2025&outputFormat=geopackage' -o inputs/se.gpkg
+python tools/sweden_cities.py inputs/se.gpkg "$world/land.geojson"
+```
+
+Statistics Sweden's 2025 statistical localities (CC0) supply urban
+populations, not municipality totals. Use `kod` as the stable key. Of
+445 localities at or above 2,000, 439 intersect dry land inset 80 m.
+Stenhamra, Resarö, Abborrberget, Hönö och Öckerö, Styrsö och Donsö
+and Vi lack a suitable anchor and are omitted rather than relocated.
+The same applies to Arjeplog among smaller strategic candidates. Keep
+Övertorneå, Töcksfors, Tärnaby, Överkalix and Karesuando for border
+and inland route coverage. Halmstad in Halland and the Norwegian
+Halmstad are different localities and retain separate identities.
+
+Use Norway's settlement thresholds. Place points at the largest dry
+urban component's centroid or an interior point. Stockholm spans the
+Mälaren outlet: use the whole locality's centroid if dry. Buffer the
+built-up area out and in by 450 m, simplify at 350 m, clip to inset
+land and keep components at least 1 km². Rinkeby (Wikidata Q2575195,
+CC0, rounded to six decimals) is checked inside both the source area
+and the playable footprint; it references Stockholm's population.
