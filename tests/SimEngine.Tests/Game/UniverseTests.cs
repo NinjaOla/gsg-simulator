@@ -2,12 +2,14 @@ using System.Text.Json.Nodes;
 using SimEngine.Game;
 using SimEngine.Game.Packs;
 using SimEngine.Game.Seeding;
+using SimEngine.Game.Units;
 using SimEngine.Game.Weather;
 using SimEngine.Game.Worlds;
 using SimEngine.Ids;
 using SimEngine.State.Components;
 using SimEngine.State;
 using SimEngine.State.Loading;
+using SimEngine.State.Movement;
 using SimEngine.WorldEditor;
 using Xunit;
 
@@ -104,6 +106,34 @@ public sealed class UniverseTests : IDisposable
         var world = WorldCatalog.LoadWorld(Asset);
         Assert.Equal([1u, 2u, 3u, 4u], world.Provinces.Select(p => p.ProvinceId.Value).Where(id => id < Universe.ProvincesPerBody));
         Assert.All(world.Provinces, p => Assert.Equal(0, p.InitialPopulation));
+    }
+
+    [Fact]
+    public void EarthNextConnectsNordicCorridorsAndAllowsBridgeDetours()
+    {
+        var next = WorldCatalog.Find("earth-next")!;
+        var router = next.LoadGroundRouter();
+        var border = router.Route(new(23.3, 68.72), new(23.43, 68.58));
+        Assert.NotNull(border);
+        Assert.Contains(border, leg => leg.LinkId == "road:fi-join-kivilompolo");
+
+        GroundPoint kemi = new(24.57, 65.736), tornio = new(24.178, 65.848);
+        Assert.False(router.Map.CanWalk(kemi, tornio));
+        var direct = router.Route(kemi, tornio);
+        Assert.NotNull(direct);
+        var bridge = direct.First(leg => leg.LinkId != null && router.Links[leg.LinkId].Kind == "bridge").LinkId!;
+        var detour = router.Route(kemi, tornio, closed: new HashSet<string> { bridge });
+        Assert.NotNull(detour);
+        Assert.DoesNotContain(detour, leg => leg.LinkId == bridge);
+        Assert.True(detour.Sum(leg => leg.DurationTicks) > direct.Sum(leg => leg.DurationTicks));
+
+        var supply = new SupplyNetwork(router, next.RadiusKm);
+        var port = router.Links["hub:fi-ports-vuosaari"];
+        var sources = new SupplySources(new HashSet<EntityId>(), [port]);
+        var onlyRail = router.Links.Keys.Where(id => id.StartsWith("road:", StringComparison.Ordinal)).ToHashSet();
+        Assert.True(supply.Coverage(sources, onlyRail, 1)(kemi));
+        onlyRail.Add(port.Id);
+        Assert.False(supply.Coverage(sources, onlyRail, 1)(kemi));
     }
 
     [Theory]
