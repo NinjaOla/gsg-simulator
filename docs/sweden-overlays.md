@@ -71,3 +71,20 @@ The resulting 9,721 road links form one endpoint component across all
 Mapped structures are not inferred from the coarser water or river
 geometry; shore discrepancies are possible. These are data checks,
 not an engine routing or render test.
+
+### Railways
+
+The same run selects `railway=rail` with main, branch or unspecified
+usage and no service tag, allowing crossovers as connectors. Skip
+private, prohibited, preserved and disused ways. This is a proxy for
+operational lines on the extract date, not a service timetable. Do not
+assume track counts or electrification. Sampling uses line names where
+available. Of 1,245 candidate samples, 1,182 are in the connected
+mainland component; isolated networks, industrial spurs and yards are
+outside this pass.
+
+The 6,142 links have endpoints in all 20 mainland counties. They meet
+four existing Norway lines and Finland's rail endpoint at Gränsbron.
+The road and rail networks have 47,425 endpoint pairs within 3 km
+(SWEREF 99 TM), not necessarily distinct stations. Finland's four
+road endpoints and the rail endpoint were compared for exact equality.
