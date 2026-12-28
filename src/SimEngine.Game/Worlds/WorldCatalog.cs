@@ -51,9 +51,14 @@ public sealed record WorldAssetInfo
     /// <summary>GeoJSON with the provinces of the home body.</summary>
     public string MapPath { get; init; }
     public string? PhysicalLandPath { get; }
-    public GeoJsonLayer Rivers => Content.Rivers;
-    public GeoJsonLayer Roads => Content.Roads;
-    public GeoJsonLayer Cities => Content.Cities;
+    public GeoJsonLayer Rivers => Content.Layers.Rivers;
+    public GeoJsonLayer Roads => Content.Layers.Roads;
+    public GeoJsonLayer Cities => Content.Layers.Cities;
+    public GeoJsonLayer Railways => Content.Layers.Railways;
+    public GeoJsonLayer Airports => Content.Layers.Airports;
+    public GeoJsonLayer Ports => Content.Layers.Ports;
+    public IReadOnlyList<TransportHub> ReadHubs() =>
+        [.. Airports.ReadFeatures().Select(f => TransportHub.Read(f, true)), .. Ports.ReadFeatures().Select(f => TransportHub.Read(f, false))];
     public IReadOnlyList<Settlement> ReadSettlements()
     {
         var places = Cities.ReadFeatures().Select(f => Settlement.Read(f, Content.SettlementTypes)).ToArray();

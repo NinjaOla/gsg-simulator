@@ -23,6 +23,9 @@ public sealed record BodySpec(string Name, int RadiusKm, uint? Gateway = null, B
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Rivers { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Roads { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Cities { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Railways { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Airports { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Ports { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Climate { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Marine { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool SimulatedWeather { get; init; }
@@ -97,7 +100,8 @@ public sealed class Universe
                 throw new InvalidDataException(
                     $"{bodyFile(id)}: every body except home needs a look with a position of three numbers and #RRGGBB colours.");
             if (id == spec.Home ? body.Provinces is null
-                : body is not { Provinces: null, PhysicalLand: null, Rivers: null, Roads: null, Cities: null, Climate: null, Marine: null, SimulatedWeather: false })
+                : body is not { Provinces: null, PhysicalLand: null, Rivers: null, Roads: null, Cities: null,
+                    Railways: null, Airports: null, Ports: null, Climate: null, Marine: null, SimulatedWeather: false })
                 throw new InvalidDataException($"{bodyFile(id)}: " + (id == spec.Home ? "the home body needs provinces." :
                     "only the home body can have a map, climate or weather so far."));
             if (body is { SimulatedWeather: true, Climate: null })

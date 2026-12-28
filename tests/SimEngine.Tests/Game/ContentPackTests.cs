@@ -44,6 +44,24 @@ public sealed class ContentPackTests : IDisposable
 
     private GameCatalog Catalog => new(_root.FullName);
 
+    [Theory]
+    [InlineData("ports", "industrial", true)]
+    [InlineData("airports", "dual", true)]
+    [InlineData("airports", "domestic", false)]
+    [InlineData("ports", "passenger", false)]
+    public void TransportHubsCheckRoleByLayer(string layer, string role, bool allowed)
+    {
+        Write($"mods/two/bodies/globe/{layer}/region/test.geojson", $$$"""
+            {"type":"FeatureCollection","features":[
+              {"type":"Feature","id":"hub","properties":{"name":"Hub","role":"{{{role}}}"},
+               "geometry":{"type":"Point","coordinates":[10,60]}}
+            ]}
+            """);
+        var world = Catalog.Find("a", ["two"])!;
+        if (allowed) Assert.Equal(layer == "airports", Assert.Single(world.ReadHubs()).Airport);
+        else Assert.Throws<InvalidDataException>(() => world.ReadHubs());
+    }
+
     [Fact]
     public void SettlementMarkersUseLayeredTypesWithoutChangingProvincePopulation()
     {

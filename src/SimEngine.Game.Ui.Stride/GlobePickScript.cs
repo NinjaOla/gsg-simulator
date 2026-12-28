@@ -15,7 +15,7 @@ internal sealed class GlobePickScript : SyncScript
     public float? LandRadius { get; init; }
     public required GlobeOrbitCameraController Orbit { get; init; }
     public SettlementOverlay? Settlements { get; init; }
-    public string? SelectedSettlement { get; private set; }
+    public SettlementOverlay.Place? SelectedPlace { get; private set; }
     /// <summary>A click on one of these is not a click on the globe behind it.</summary>
     public IReadOnlyList<UIElement> Panels { get; set; } = [];
     public bool OverPanel => Panels.Any(p => p.IsVisible && p.MouseOverState != MouseOverState.MouseOverNone);
@@ -62,9 +62,9 @@ internal sealed class GlobePickScript : SyncScript
         }
 
         var (lon, lat) = GeoProjection.ToLonLat(hitPoint - target.Center);
-        if (hovered is { Footprint: null })
+        if (hovered is { Area: false })
             (lon, lat) = ((float)hovered.Longitude, (float)hovered.Latitude);
-        SelectedSettlement = hovered?.Name;
+        SelectedPlace = hovered;
         if (target.Body is { IsHome: false } body)
         {
             Console.WriteLine($"Pick lon/lat=({lon:F4},{lat:F4}) province={body.Name} [{body.Gateway.Value}]");

@@ -116,7 +116,8 @@ with a `body.json`, such as [Earth](packs/earth/bodies/earth/body.json) and
 
 ### Road, river and settlement files
 
-Organise by feature first. Everything below `roads/`, `rivers/` or `cities/` is for
+Organise by feature first. Everything below `roads/`, `rivers/`, `cities/`,
+`railways/`, `airports/` or `ports/` is for
 authors: the loader does not interpret regions, country names or ownership.
 For example, [Norway](packs/norway/bodies/earth/body.json) declares
 `"roads": "roads/", "rivers": "rivers/", "cities": "cities/"` and uses:
@@ -575,6 +576,16 @@ downloaded 28 December 2026. Processing in EUREF89 / UTM zone 33N:
    shortest existing county/municipal roads (13.3 km total). Merge through
    degree-two nodes only where route and structure match. Simplify normal
    roads at 100 m, other links at 35 m, preserving endpoints.
+
+**K** toggles railways and transport hubs. N250 operational rail (`Bane`,
+`anleggstype=J`, `banestatus=I`) is simplified at 100 m with original
+endpoints. Airports (A) use N250 land airports with international traffic
+or defence ownership, plus Banak. The pilot treats Evenes, Værnes, Gardermoen,
+Sola and Bodø as dual use. Ports (P) are hand-placed, approximate regional
+industrial and naval hubs, not a complete list of docks. Hub `Point` features
+require `id`, `properties.name` and `properties.role`: `military` for either,
+`international` or `dual` for airports, `industrial` for ports. Railway
+features use `LineString`. These are map symbols, not freight capacity.
 
 Stride draws rivers in blue. For each river,
 `segment` numbers run downstream. Consecutive segments share an endpoint.

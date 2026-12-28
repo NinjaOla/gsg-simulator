@@ -38,6 +38,8 @@ internal sealed class StrideSession(ILoggerFactory? loggerFactory) : IAsyncDispo
     public IReadOnlyList<GeoJsonFeature> Rivers { get; private set; } = [];
     public IReadOnlyList<RoadSegment> Roads { get; private set; } = [];
     public IReadOnlyList<Settlement> Settlements { get; private set; } = [];
+    public IReadOnlyList<TransportHub> Hubs { get; private set; } = [];
+    public IReadOnlyList<GeoJsonFeature> Railways { get; private set; } = [];
     public Universe? Universe { get; private set; }
     public Weather.EnvironmentMap? ClimateMap { get; private set; }
     public int? HostPort => _server?.Port;
@@ -130,6 +132,8 @@ internal sealed class StrideSession(ILoggerFactory? loggerFactory) : IAsyncDispo
             var rivers = asset.Rivers.ReadFeatures();
             var roads = asset.ReadRoads();
             var settlements = asset.ReadSettlements();
+            var hubs = asset.ReadHubs();
+            var railways = asset.Railways.ReadFeatures();
             listing ??= await client.CreateGameAsync(new CreateGameRequest
             {
                 Name = $"{setup.PlayerName}'s game",
@@ -147,6 +151,8 @@ internal sealed class StrideSession(ILoggerFactory? loggerFactory) : IAsyncDispo
             Rivers = rivers;
             Roads = roads;
             Settlements = settlements;
+            Hubs = hubs;
+            Railways = railways;
             Universe = world.Universe;
             ClimateMap = world.Environment;
         }

@@ -49,7 +49,7 @@ public sealed class PackLayerTests : IDisposable
         AddOn("pass");
         Write($"mods/pass/{body}/roads/new.geojson", Collection(Line("edit"), Line("new"),
             """{"type":"Feature","id":"gone","properties":{"remove":true},"geometry":null}"""));
-        var game = Load("pass");
+        var game = Load("pass").Layers;
         var roads = game.Roads.ReadFeatures();
         Assert.Equal(["edit", "keep", "new"], roads.Select(r => r.Feature.GetProperty("id").GetString()));
         Assert.Equal(PathOf($"mods/pass/{body}/roads/new.geojson"), roads[0].File);
@@ -58,7 +58,7 @@ public sealed class PackLayerTests : IDisposable
         AddOn("reset");
         Write($"mods/reset/{body}/body.json", """{"roads":"historical.geojson","rivers":null}""");
         Write($"mods/reset/{body}/historical.geojson", Collection(Line("old")));
-        var reset = Load("pass", "reset");
+        var reset = Load("pass", "reset").Layers;
         Assert.Equal("old", Assert.Single(reset.Roads.ReadFeatures()).Feature.GetProperty("id").GetString());
         Assert.Empty(reset.Rivers.ReadFeatures());
     }
@@ -68,7 +68,7 @@ public sealed class PackLayerTests : IDisposable
     {
         Write("packs/earth/bodies/earth/roads/a.geojson", Collection(Line("pass")));
         Write("packs/earth/bodies/earth/roads/region/b.geojson", Collection(Line("pass")));
-        var error = Assert.Throws<InvalidDataException>(() => Load().Roads.ReadFeatures());
+        var error = Assert.Throws<InvalidDataException>(() => Load().Layers.Roads.ReadFeatures());
         Assert.Contains("a.geojson", error.Message);
         Assert.Contains("b.geojson", error.Message);
         Assert.Contains("pass", error.Message);

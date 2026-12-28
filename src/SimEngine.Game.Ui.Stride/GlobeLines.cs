@@ -25,6 +25,9 @@ internal sealed class GlobeLines : IDisposable
             || !water.GetBoolean()).Select(f => (f, style)), radius);
     }
 
+    public static GlobeLines Railways(global::Stride.Engine.Game game, Entity globe, IReadOnlyList<GeoJsonFeature> rails, float radius) =>
+        new(game, globe, rails.Select(f => (f, new Style("Railways", new Color(35, 42, 60), 0.0012f, 2, 6))), radius);
+
     public static GlobeLines Roads(global::Stride.Engine.Game game, Entity globe, IReadOnlyList<RoadSegment> roads, float radius) =>
         new(game, globe, roads.Select(road =>
         {

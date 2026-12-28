@@ -5,6 +5,26 @@ namespace SimEngine.Game.Packs;
 
 public readonly record struct GeoJsonFeature(string File, JsonElement Feature);
 
+internal sealed class MapLayers
+{
+    public GeoJsonLayer Roads { get; } = new();
+    public GeoJsonLayer Rivers { get; } = new();
+    public GeoJsonLayer Cities { get; } = new();
+    public GeoJsonLayer Railways { get; } = new();
+    public GeoJsonLayer Airports { get; } = new();
+    public GeoJsonLayer Ports { get; } = new();
+
+    public void Merge(string folder, JsonObject changes)
+    {
+        Roads.Merge(folder, "roads", changes);
+        Rivers.Merge(folder, "rivers", changes);
+        Cities.Merge(folder, "cities", changes);
+        Railways.Merge(folder, "railways", changes);
+        Airports.Merge(folder, "airports", changes);
+        Ports.Merge(folder, "ports", changes);
+    }
+}
+
 /// <summary>One set of files per contributing pack. Only clients drawing the layer read the geometry.</summary>
 public sealed class GeoJsonLayer
 {
