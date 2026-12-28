@@ -66,6 +66,8 @@ Entity? borderEntity = null;
 GlobeLand? physicalLand = null;
 GlobeLines? rivers = null;
 GlobeLines? roads = null;
+SettlementOverlay? settlements = null;
+var settlementMarkers = new Canvas();
 StackPanel? overlay = null;
 var globeLabels = new Canvas();
 var stationMarkers = new Canvas();
@@ -123,6 +125,7 @@ void Start(Scene rootScene)
         Margin = new Thickness(0, 20, 20, 0), Visibility = Visibility.Collapsed,
     };
     overlay.Children.Add(status);
+    gameHud.Children.Add(settlementMarkers);
     gameHud.Children.Add(overlay);
     gameHud.Children.Add(date);
     gameHud.Children.Add(globeLabels);
@@ -270,6 +273,8 @@ void Update(Scene _, GameTime gameTime)
             rivers = null;
             roads?.Dispose();
             roads = null;
+            settlements = null;
+            settlementMarkers.Children.Clear();
             if (weather is not null)
             {
                 gameHud.Children.Remove(weather.Panel);
@@ -316,6 +321,8 @@ void Update(Scene _, GameTime gameTime)
         showUiText = !showUiText;
     if (roads != null && game.Input.IsKeyPressed(Keys.J))
         roads.Visible = !roads.Visible;
+    if (settlements != null && game.Input.IsKeyPressed(Keys.C))
+        settlements.Visible = !settlements.Visible;
     globeLabels.Visibility = showUiText ? Visibility.Visible : Visibility.Collapsed;
     overlay!.Visibility = Visibility.Visible;
 
@@ -355,6 +362,7 @@ void Update(Scene _, GameTime gameTime)
     {
         rivers?.Update(game.GraphicsContext.CommandList, orbit);
         roads?.Update(game.GraphicsContext.CommandList, orbit);
+        settlements?.Update(orbit, game.Input);
     }
 }
 
@@ -364,15 +372,16 @@ static bool IsSessionError(Exception ex) => ex is IOException or SocketException
 
 string MapSelection()
 {
-    var roadHelp = roads == null ? "" : roads.Visible ? "   J: hide roads" : "   J: show roads";
+    var mapHelp = roads == null ? "" : roads.Visible ? "   J: hide roads" : "   J: show roads";
+    if (settlements != null) mapHelp += settlements.Visible ? "   C: hide towns" : "   C: show towns";
     if (physicalLand == null || orbit is not { InOverview: false, Target.IsHome: true } ||
         activeCameraEntity?.Get<GlobePickScript>() is not { SelectedLocation: { } point } pick)
-        return roadHelp;
+        return mapHelp;
 
     var place = pick.SelectedProvince?.Name ?? (pick.OnLand ? "Land" : "Water");
     var scale = orbit.Target.Body is { } body
         ? $"   ~{orbit.UnitsPerPixel * body.RadiusKm * 1000 / orbit.Target.Radius:F0} m/pixel at centre" : "";
-    return $"{roadHelp}\n{place}   Lat {point.Latitude:F4}   Lon {point.Longitude:F4}{scale}";
+    return $"{mapHelp}\n{place}   Lat {point.Latitude:F4}   Lon {point.Longitude:F4}{scale}";
 }
 
 void UpdateSession(TextBlock text, SessionSetup options)
@@ -554,9 +563,11 @@ void StartGameScene(string geoJsonPath, Universe? universe)
     const float landRadius = GlobeRadius + 0.002f;
     var surfaceRadius = land != null ? landRadius : GlobeRadius;
     if (connection.Rivers.Count > 0)
-        rivers = new GlobeLines(game, home, connection.Rivers, surfaceRadius, roads: false);
+        rivers = GlobeLines.Rivers(game, home, connection.Rivers, surfaceRadius);
     if (connection.Roads.Count > 0)
-        roads = new GlobeLines(game, home, connection.Roads, surfaceRadius, roads: true);
+        roads = GlobeLines.Roads(game, home, connection.Roads, surfaceRadius);
+    if (connection.Settlements.Count > 0)
+        settlements = new SettlementOverlay(connection.Settlements, settlementMarkers, status!.Font, surfaceRadius, home.Get<ModelComponent>());
     if (connection.PhysicalLandPath is { } landPath)
         physicalLand = new GlobeLand(game.GraphicsDevice, home, landPath, landRadius);
     home.Add(new BackgroundComponent { Texture = starfield, Is2D = false, Intensity = 1f });

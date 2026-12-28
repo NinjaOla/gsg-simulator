@@ -17,30 +17,34 @@ internal sealed class GlobeLines : IDisposable
     private readonly ModelComponent _surface;
     public bool Visible { get; set; } = true;
 
-    public GlobeLines(global::Stride.Engine.Game game, Entity globe, IReadOnlyList<GeoJsonFeature> features, float radius, bool roads)
+    public static GlobeLines Rivers(global::Stride.Engine.Game game, Entity globe, IReadOnlyList<GeoJsonFeature> features, float radius)
+    {
+        var style = new Style("Rivers", new Color(18, 94, 190), 0.0004f, 3, 4);
+        // Keep the downstream path connected in the data without painting over open water.
+        return new(game, globe, features.Where(f => !f.Feature.GetProperty("properties").TryGetProperty("waterPolygon", out var water)
+            || !water.GetBoolean()).Select(f => (f, style)), radius);
+    }
+
+    public static GlobeLines Roads(global::Stride.Engine.Game game, Entity globe, IReadOnlyList<RoadSegment> roads, float radius) =>
+        new(game, globe, roads.Select(road =>
+        {
+            var color = GlobeSurface.ParseColor(road.Structure.Color ?? road.Type.Color);
+            var lift = road.Structure.Color == null ? 0.0007f : 0.001f;
+            return (road.Source, new Style("Roads", color, lift, road.Structure.Width, 6));
+        }), radius);
+
+    private GlobeLines(global::Stride.Engine.Game game, Entity globe, IEnumerable<(GeoJsonFeature Source, Style Style)> features, float radius)
     {
         _surface = globe.Get<ModelComponent>();
         var groups = new Dictionary<Style, List<(Vector3, Vector3)>>();
-        foreach (var (path, feature) in features)
+        foreach (var (source, style) in features)
         {
+            var (path, feature) = source;
             var geometry = feature.GetProperty("geometry");
-            var properties = feature.GetProperty("properties");
             var points = geometry.GetProperty("coordinates");
             if (geometry.GetProperty("type").GetString() != "LineString" || points.GetArrayLength() < 2)
                 throw new InvalidDataException($"{path}: expected a LineString with at least two points.");
 
-            // Keep the downstream path connected in the data without painting over open water.
-            if (!roads && properties.TryGetProperty("waterPolygon", out var water) && water.GetBoolean())
-                continue;
-
-            var style = roads ? properties.GetProperty("structure").GetString() switch
-            {
-                "normal" => new Style("Roads", new Color(248, 185, 82), 0.0007f, 2, 6),
-                "bridge" => new Style("Bridges", new Color(255, 247, 208), 0.001f, 3, 6),
-                "tunnel" => new Style("Tunnels", new Color(89, 62, 73), 0.0009f, 2, 6),
-                "ferry" => new Style("CarFerries", new Color(99, 218, 233), 0.0008f, 2, 6),
-                _ => throw new InvalidDataException($"{path}: unknown road structure."),
-            } : new Style("Rivers", new Color(18, 94, 190), 0.0004f, 3, 4);
             if (!groups.TryGetValue(style, out var segments))
                 groups.Add(style, segments = []);
             var start = Project(points[0]);

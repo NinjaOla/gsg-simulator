@@ -1,0 +1,6 @@
+{
+  "normal": {},
+  "bridge": { "crossesWater": true, "destructible": true, "color": "#FFF7D0", "width": 3 },
+  "tunnel": { "crossesImpassableLand": true, "destructible": true, "color": "#593E49" },
+  "ferry": { "crossesWater": true, "requiresTransport": true, "color": "#63DAE9" }
+}

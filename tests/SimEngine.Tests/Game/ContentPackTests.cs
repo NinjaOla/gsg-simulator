@@ -45,6 +45,87 @@ public sealed class ContentPackTests : IDisposable
     private GameCatalog Catalog => new(_root.FullName);
 
     [Fact]
+    public void SettlementMarkersUseLayeredTypesWithoutChangingProvincePopulation()
+    {
+        Write("packs/core/settlements/types.json", """{"town":{"size":7,"color":"#AABBCC","minZoom":5}}""");
+        Write("mods/two/settlements/types.json", """{"town":{"size":9}}""");
+        Write("mods/two/bodies/globe/cities/region/towns.geojson", """
+            {"type":"FeatureCollection","features":[
+              {"type":"Feature","id":"port","properties":{"name":"Harbour","type":"town","population":4200},
+               "geometry":{"type":"Point","coordinates":[13.2,68.5]}}
+            ]}
+            """);
+        var world = Catalog.Find("a", ["two"])!;
+        var marker = Assert.Single(world.ReadSettlements());
+        Assert.Equal(("port", "Harbour", 4200L, 13.2, 68.5),
+            (marker.Id, marker.Name, marker.Population, marker.Longitude, marker.Latitude));
+        Assert.Equal((9, "#AABBCC", 5f), (marker.Style.Size, marker.Style.Color, marker.Style.MinZoom));
+        Assert.Equal(5, world.PopulationOf(1));
+    }
+
+    [Theory]
+    [InlineData("unknown", 60, "unknown type")]
+    [InlineData("town", 91, "coordinates")]
+    public void InvalidSettlementMarkersIdentifyTheirSource(string type, int latitude, string problem)
+    {
+        Write("packs/core/settlements/types.json", """{"town":{"size":7,"color":"#AABBCC","minZoom":5}}""");
+        Write("mods/two/bodies/globe/cities/towns.geojson", $$$"""
+            {"type":"FeatureCollection","features":[
+              {"type":"Feature","id":"port","properties":{"name":"Harbour","type":"{{{type}}}","population":4200},
+               "geometry":{"type":"Point","coordinates":[13,{{{latitude}}}]}}
+            ]}
+            """);
+        var error = Assert.Throws<InvalidDataException>(() => Catalog.Find("a", ["two"])!.ReadSettlements());
+        Assert.Contains("towns.geojson", error.Message);
+        Assert.Contains(problem, error.Message);
+    }
+
+    [Fact]
+    public void RoadDefinitionsMergeByFieldAndRoutesAreOptional()
+    {
+        Write("packs/core/infrastructure/road-types.json",
+            """{"paved":{"speedMultiplier":0.8,"capacity":60,"color":"#F8B952"}}""");
+        Write("packs/core/infrastructure/structures.json", """{"normal":{}}""");
+        Write("mods/two/infrastructure/road-types.json",
+            """{"paved":{"capacity":75},"trail":{"speedMultiplier":0.3,"capacity":5,"color":"#765432"}}""");
+        Write("mods/two/infrastructure/structures.json",
+            """{"pontoon":{"crossesWater":true,"destructible":true,"color":"#ABCDEF","width":4}}""");
+        Write("mods/two/bodies/globe/roads/pass.geojson", """
+            {"type":"FeatureCollection","features":[
+              {"type":"Feature","id":"a","properties":{},"geometry":{"type":"LineString","coordinates":[[0,0],[1,1]]}},
+              {"type":"Feature","id":"b","properties":{"route":"E6","type":"trail","structure":"pontoon"},
+               "geometry":{"type":"LineString","coordinates":[[1,1],[2,2]]}}
+            ]}
+            """);
+        var roads = Catalog.Find("a", ["two"])!.ReadRoads();
+        Assert.Null(roads[0].Route);
+        Assert.Equal((0.8m, 75, "#F8B952"), (roads[0].Type.SpeedMultiplier, roads[0].Type.Capacity, roads[0].Type.Color));
+        Assert.Null(roads[0].Structure.Color);
+        Assert.Equal("E6", roads[1].Route);
+        Assert.Equal(5, roads[1].Type.Capacity);
+        Assert.True(roads[1].Structure.CrossesWater);
+        Assert.Equal(("#ABCDEF", 4), (roads[1].Structure.Color, roads[1].Structure.Width));
+    }
+
+    [Theory]
+    [InlineData("type")]
+    [InlineData("structure")]
+    public void UnknownRoadDefinitionsIdentifyTheSource(string field)
+    {
+        Write("packs/core/infrastructure/road-types.json",
+            """{"paved":{"speedMultiplier":0.8,"capacity":60,"color":"#F8B952"}}""");
+        Write("packs/core/infrastructure/structures.json", """{"normal":{}}""");
+        Write("mods/two/bodies/globe/roads/pass.geojson", $$$"""
+            {"type":"FeatureCollection","features":[
+              {"type":"Feature","properties":{"{{{field}}}":"missing"},"geometry":{"type":"LineString","coordinates":[[0,0],[1,1]]}}
+            ]}
+            """);
+        var error = Assert.Throws<InvalidDataException>(() => Catalog.Find("a", ["two"])!.ReadRoads());
+        Assert.Contains("pass.geojson", error.Message);
+        Assert.Contains($"unknown road {field} 'missing'", error.Message);
+    }
+
+    [Fact]
     public void AddOnsBelongToOneGame()
     {
         var catalog = Catalog;

@@ -1,0 +1,5 @@
+{
+  "highway": { "speedMultiplier": 1.0, "capacity": 100, "color": "#FFD68A" },
+  "paved": { "speedMultiplier": 0.8, "capacity": 60, "color": "#F8B952" },
+  "dirt": { "speedMultiplier": 0.5, "capacity": 20, "color": "#A88D65" }
+}

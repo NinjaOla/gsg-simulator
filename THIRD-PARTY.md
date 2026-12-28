@@ -15,6 +15,7 @@ Put these lines in the credits screen of anything we release that uses the data.
 - Plate boundaries: Peter Bird (2003), Hugo Ahlenius, Nordpil, ODC-By
 - Weather data: NOAA Physical Sciences Laboratory, Boulder, Colorado, USA
 - Norway map: [©Kartverket](https://www.kartverket.no/), N250 Kartdata, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Filtered, simplified and reprojected.
+- Norway settlements: [Statistisk sentralbyrå (SSB)](https://www.ssb.no/), Tettsteder 2026 and table 04859, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Selected, classified and reduced to map points.
 - *If the `proto/frontline` data is used:* © OpenStreetMap contributors, ODbL 1.0
 - *If the `proto/frontline` data is used:* GeoNames, geonames.org, CC BY 4.0
 
@@ -24,6 +25,7 @@ Put these lines in the credits screen of anything we release that uses the data.
 | --- | --- | --- | --- | --- |
 | Country and state borders, and the province IDs taken from its `adm1_code` | `src/SimEngine.Game/data/packs/earth/`, `tests/Fixtures/` | [Natural Earth](https://www.naturalearthdata.com/) | Public domain | Nothing |
 | Norway land, inland waters, derived river traces, roads, inferred bridges and tunnels, car ferries, county boundaries, names and numbers | [Norway pack](src/SimEngine.Game/data/packs/norway/bodies/earth/) including `roads/` and `rivers/` ([processing notes](src/SimEngine.Game/data/README.md#norway-map-pilot)) | [Kartverket N250 Kartdata](https://kartkatalog.geonorge.no/no/metadata/442cae64-b447-478d-b384-545bc1d9ab48), fetched 28 December 2026 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Credit [©Kartverket](https://www.kartverket.no/en/api-and-data/terms-of-use), link the licence and note modifications |
+| Settlement names, IDs, population and points derived from urban boundaries | [Norway cities](src/SimEngine.Game/data/packs/norway/bodies/earth/cities/europe/norway/) | SSB [Tettsteder 2026](https://kart.ssb.no/api/ogc/v1/tettsted_ogc_api/collections/tettsted_2026) and [table 04859](https://www.ssb.no/statbank/table/04859/), 1 January 2026, fetched 28 December 2026 | [CC BY 4.0](https://www.ssb.no/diverse/lisens) | Credit Statistisk sentralbyrå or SSB, link the licence and note modifications |
 | Sea zones (EEZ) | `.../packs/earth/bodies/earth/marine.geojson` | [Marine Regions](https://www.marineregions.org/disclaimer.php) | CC BY from version 11 (2019). **Check:** our version is not recorded | Credit. Not for legal or navigational use |
 | Climate normals | `.../packs/earth/bodies/earth/climate/regional/normals.json`, `climateZones.json` (means of the normals), `.../climate/cells.json` | [NOAA PSL](https://psl.noaa.gov/), NCEP/NCAR Reanalysis 1 | **Check** | Credit, as they ask |
 | Hurricane chances per month | `.../packs/earth/bodies/earth/climate/regional/layers.json` (counted from the tracks) | [NOAA NHC, HURDAT2 1851–2025](https://www.nhc.noaa.gov/data/#hurdat) | **Check** | |

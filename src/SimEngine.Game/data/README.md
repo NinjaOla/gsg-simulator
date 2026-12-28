@@ -103,7 +103,7 @@ with a `body.json`, such as [Earth](packs/earth/bodies/earth/body.json) and
 - `{ "bodies": ["earth"] }` in an add-on removes the Moon and Mars.
   `{ "addBodies": ["venus"] }` adds one to whatever is there.
 - `home` is the body with the province map. Only it can have `provinces`, `physicalLand`,
-  `climate`, `marine`, `roads`, `rivers` and `simulatedWeather` so far. The first four name files beside `body.json`.
+  `climate`, `marine`, `roads`, `rivers`, `cities` and `simulatedWeather` so far. The first four name files beside `body.json`.
 - `yearDays` is the length of the year in days of 24 hours, 30 to 5000. Without it the year follows Earth's calendar.
   See [Climate](#climate).
 - `simulatedWeather` offers the simulated weather. See [Climate](#climate).
@@ -114,12 +114,12 @@ with a `body.json`, such as [Earth](packs/earth/bodies/earth/body.json) and
   It is not in the content hash. Globe size follows `radiusKm`.
 - A lane to a body that is defined but not listed is left out.
 
-### Road and river files
+### Road, river and settlement files
 
-Organise by feature first. Everything below `roads/` or `rivers/` is for
+Organise by feature first. Everything below `roads/`, `rivers/` or `cities/` is for
 authors: the loader does not interpret regions, country names or ownership.
 For example, [Norway](packs/norway/bodies/earth/body.json) declares
-`"roads": "roads/", "rivers": "rivers/"` and uses:
+`"roads": "roads/", "rivers": "rivers/", "cities": "cities/"` and uses:
 
 ```text
 bodies/earth/
@@ -129,6 +129,9 @@ bodies/earth/
   rivers/europe/norway/glomma.geojson
   rivers/europe/norway/gudbrandsdalslagen.geojson
   rivers/europe/norway/numedalslagen.geojson
+  cities/europe/norway/cities.geojson
+  cities/europe/norway/towns.geojson
+  cities/europe/norway/strategic.geojson
 ```
 
 To extend the network, an enabled add-on needs only its `pack.json` and
@@ -156,6 +159,48 @@ remove one inherited road, supply a FeatureCollection like this:
 Use matching endpoints for links across files. See the [Norway pilot](#norway-map-pilot)
 for road structures and river attributes. These are display layers, not
 simulation movement edges.
+
+### Settlement markers
+
+Each settlement needs a stable string `id`, `Point` geometry `[longitude, latitude]`
+and properties `name`, `type`, `population` (non-negative integer) and optionally
+`populationYear`. [Settlement types](packs/core/settlements/types.json) set
+`size` in UI units, `color` (`#RRGGBB`) and `minZoom`. Override individual
+fields in an add-on's `settlements/types.json`. Type is an explicit choice:
+a small strategic port can be visible before a larger inland town.
+
+### Road types and structures
+
+`properties.route` is an optional label, not a classification. A single
+route can contain different road types and structures. For example:
+
+```json
+{ "route": "E6", "type": "highway", "structure": "bridge", "lengthM": 850 }
+```
+
+- `type` defaults to `paved`. [Road types](packs/core/infrastructure/road-types.json)
+  define a positive `speedMultiplier`, positive integer `capacity` and `color`
+  (`#RRGGBB`). Norway uses the default rather than guessing the road standard
+  from an E or R number.
+- `structure` defaults to `normal`. [Structures](packs/core/infrastructure/structures.json)
+  may set `crossesWater`, `crossesImpassableLand`, `destructible` and
+  `requiresTransport` (all default false). A structure's optional `color`
+  overrides the road type's color. `width` is a positive integer in screen
+  pixels, default 2.
+
+Definitions merge by ID and field. For example, an add-on can change just
+the bridge color and add a new crossing in `infrastructure/structures.json`:
+
+```json
+{
+  "bridge": { "color": "#FFFFAA" },
+  "pontoon": { "crossesWater": true, "destructible": true, "color": "#CC8844" }
+}
+```
+
+Stride uses the resolved styles. Capacity, relative speed and crossing
+capabilities are design data only; they do not yet affect movement.
+Damage and repairs are not part of these definitions.
 
 ### Provinces
 
@@ -476,9 +521,22 @@ typical coordinate density of admin_1 features.
 
 Choose **Norway (map pilot)** to inspect mainland Norway and coastal islands
 on an otherwise empty Earth-sized globe. Oslo is the capital. County numbers
-are local to this pack, not the IDs from `earth`. Populations are placeholders
-as in Earth. The pilot has no weather or unit routing. Water is cut out
-of both land and counties. Press **J** to toggle the road network in Stride.
+are local to this pack, not the IDs from `earth`. Province populations remain
+placeholders. The pilot has no weather or unit routing. Water is cut out
+of both land and counties. Press **J** for roads and **C** for settlement
+markers. Hover a marker for its urban area name and population.
+
+Settlement figures are static, not additional people seeded into provinces.
+[SSB Tettsteder](https://kart.ssb.no/api/ogc/v1/tettsted_ogc_api/collections/tettsted_2026)
+and [table 04859](https://www.ssb.no/statbank/table/04859/) describe urban areas
+on 1 January 2026, not municipal populations. The pilot uses all 247 with
+at least 2,000 residents and ten smaller strategic exceptions. The cutoffs
+for town, city and metropolis are 10,000, 50,000 and 200,000 respectively.
+Even Oslo is a single point. The `no-ssb-` IDs use `tett_nr`. Intersect the
+urban footprint with pilot land inset by 80 m in UTM 33N; use the largest
+remaining part's centroid or an interior point if the centroid falls outside.
+Data selected, classified and converted to points from [SSB](https://www.ssb.no/),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 Source: [©Kartverket](https://www.kartverket.no/), [N250 Kartdata](https://kartkatalog.geonorge.no/no/metadata/442cae64-b447-478d-b384-545bc1d9ab48),
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), filtered, simplified

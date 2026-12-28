@@ -1,0 +1,13 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"no-ssb-0022","properties":{"name":"Fredrikstad/Sarpsborg","type":"city","population":123608,"populationYear":2026},"geometry":{"type":"Point","coordinates":[11.175578,59.256713]}},
+{"type":"Feature","id":"no-ssb-0031","properties":{"name":"Moss","type":"city","population":51004,"populationYear":2026},"geometry":{"type":"Point","coordinates":[10.683821,59.431326]}},
+{"type":"Feature","id":"no-ssb-0801","properties":{"name":"Oslo","type":"metropolis","population":1119478,"populationYear":2026},"geometry":{"type":"Point","coordinates":[10.745346,59.913128]}},
+{"type":"Feature","id":"no-ssb-2003","properties":{"name":"Drammen","type":"city","population":126230,"populationYear":2026},"geometry":{"type":"Point","coordinates":[10.137757,59.754894]}},
+{"type":"Feature","id":"no-ssb-2521","properties":{"name":"Tønsberg","type":"city","population":57011,"populationYear":2026},"geometry":{"type":"Point","coordinates":[10.449395,59.27859]}},
+{"type":"Feature","id":"no-ssb-3005","properties":{"name":"Porsgrunn/Skien","type":"city","population":97240,"populationYear":2026},"geometry":{"type":"Point","coordinates":[9.60727,59.190371]}},
+{"type":"Feature","id":"no-ssb-4002","properties":{"name":"Kristiansand","type":"city","population":68300,"populationYear":2026},"geometry":{"type":"Point","coordinates":[7.956536,58.140725]}},
+{"type":"Feature","id":"no-ssb-4522","properties":{"name":"Stavanger/Sandnes","type":"metropolis","population":244378,"populationYear":2026},"geometry":{"type":"Point","coordinates":[5.725497,58.914447]}},
+{"type":"Feature","id":"no-ssb-5001","properties":{"name":"Bergen","type":"metropolis","population":274589,"populationYear":2026},"geometry":{"type":"Point","coordinates":[5.352969,60.349281]}},
+{"type":"Feature","id":"no-ssb-6025","properties":{"name":"Ålesund","type":"city","population":56763,"populationYear":2026},"geometry":{"type":"Point","coordinates":[6.359473,62.449378]}},
+{"type":"Feature","id":"no-ssb-6501","properties":{"name":"Trondheim","type":"metropolis","population":202397,"populationYear":2026},"geometry":{"type":"Point","coordinates":[10.443754,63.419252]}}
+]}

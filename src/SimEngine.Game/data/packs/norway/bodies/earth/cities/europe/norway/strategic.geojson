@@ -1,0 +1,12 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"no-ssb-0081","properties":{"name":"Ørje","type":"strategic","population":1842,"populationYear":2026},"geometry":{"type":"Point","coordinates":[11.663105,59.477728]}},
+{"type":"Feature","id":"no-ssb-1151","properties":{"name":"Koppang","type":"strategic","population":1008,"populationYear":2026},"geometry":{"type":"Point","coordinates":[11.043302,61.573852]}},
+{"type":"Feature","id":"no-ssb-1522","properties":{"name":"Dombås","type":"strategic","population":1173,"populationYear":2026},"geometry":{"type":"Point","coordinates":[9.127675,62.077286]}},
+{"type":"Feature","id":"no-ssb-5581","properties":{"name":"Lærdalsøyri","type":"strategic","population":1249,"populationYear":2026},"geometry":{"type":"Point","coordinates":[7.49281,61.099664]}},
+{"type":"Feature","id":"no-ssb-7511","properties":{"name":"Bjerkvik","type":"strategic","population":1096,"populationYear":2026},"geometry":{"type":"Point","coordinates":[17.556482,68.554406]}},
+{"type":"Feature","id":"no-ssb-8251","properties":{"name":"Skibotn","type":"strategic","population":548,"populationYear":2026},"geometry":{"type":"Point","coordinates":[20.279484,69.387923]}},
+{"type":"Feature","id":"no-ssb-8531","properties":{"name":"Kautokeino","type":"strategic","population":1521,"populationYear":2026},"geometry":{"type":"Point","coordinates":[23.047791,69.01746]}},
+{"type":"Feature","id":"no-ssb-8621","properties":{"name":"Karasjok","type":"strategic","population":1781,"populationYear":2026},"geometry":{"type":"Point","coordinates":[25.518203,69.471999]}},
+{"type":"Feature","id":"no-ssb-8631","properties":{"name":"Kjøllefjord","type":"strategic","population":855,"populationYear":2026},"geometry":{"type":"Point","coordinates":[27.340305,70.945431]}},
+{"type":"Feature","id":"no-ssb-8661","properties":{"name":"Tana bru","type":"strategic","population":735,"populationYear":2026},"geometry":{"type":"Point","coordinates":[28.17469,70.19977]}}
+]}

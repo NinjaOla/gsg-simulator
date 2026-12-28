@@ -295,6 +295,8 @@ public sealed class PackLayerTests : IDisposable
     [InlineData("bodies/moon/body.json", """{"look":{"low":"red"}}""", "#RRGGBB")]
     [InlineData("bodies/earth/body.json", """{"provinces":"../map.geojson"}""", "map.geojson")]
     [InlineData("bodies/earth/body.json", """{"roads":"../roads/"}""", "roads")]
+    [InlineData("infrastructure/road-types.json", """{"dirt":{"speedMultiplier":0,"capacity":1,"color":"#AAAABB"}}""", "dirt.speedMultiplier")]
+    [InlineData("infrastructure/structures.json", """{"bridge":{"color":"bad"}}""", "bridge.color")]
     [InlineData("rule.json", "{}", "rules.json")]
     [InlineData("country/ARG.json", "{}", "countries")]
     [InlineData("countries/ARG.json", "[]", "object")]

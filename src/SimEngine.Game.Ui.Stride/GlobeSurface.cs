@@ -178,7 +178,7 @@ internal static class GlobeSurface
         return Texture.New2D(device, width, height, PixelFormat.R8G8B8A8_UNorm_SRgb, pixels);
     }
 
-    private static Color ParseColor(string hex)
+    internal static Color ParseColor(string hex)
     {
         var rgb = Convert.FromHexString(hex.AsSpan(1));
         return new Color(rgb[0], rgb[1], rgb[2]);

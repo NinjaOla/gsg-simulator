@@ -53,6 +53,9 @@ public sealed record WorldAssetInfo
     public string? PhysicalLandPath { get; }
     public GeoJsonLayer Rivers => Content.Rivers;
     public GeoJsonLayer Roads => Content.Roads;
+    public GeoJsonLayer Cities => Content.Cities;
+    public IReadOnlyList<Settlement> ReadSettlements() => [.. Cities.ReadFeatures().Select(f => Settlement.Read(f, Content.SettlementTypes))];
+    public IReadOnlyList<RoadSegment> ReadRoads() => [.. Roads.ReadFeatures().Select(Content.Infrastructure.Resolve)];
     public string? EnvironmentPath { get; }
     public string? MarinePath { get; }
 
