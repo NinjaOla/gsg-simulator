@@ -15,6 +15,8 @@ WORLD = Path("src/SimEngine.Game/data/packs/earth-next/bodies/earth")
 FERRIES = {18644208: ("Nynäshamn–Visby", 9481063401, 2045331782),
            18675535: ("Oskarshamn–Visby", 12089081039, 2045331795)}
 AIRPORTS = {"ARN", "GOT", "MMX", "NYO", "KRN", "VST", "SCR", "UME", "VBY", "RNB"}
+# Road access for Malmö, Sälen and Skavsta airports; Göteborg, Oxelösund and Gävle ports.
+HUB_ACCESS = {246825921, 7105478442, 2846041686, 2395498117, 9908265645, 244824662}
 INCLUDE = {52252951, 52252952, 168622123, 18785241, 125361530}
 EXCLUDE = {1281764046, 1281764047, 46932355, 30067649, 53184762}
 NORWAY = {
@@ -128,6 +130,8 @@ def select(layer, ways, metres):
                     seeds.add(n)
     seams = NORWAY[layer] + FINLAND[layer]
     seeds.update(seams)
+    if layer == "roads":
+        seeds.update(HUB_ACCESS)
     seeds.update(n for _, n in cells.values())
     queue = []
     for n in seeds:
@@ -177,6 +181,8 @@ def select(layer, ways, metres):
                     seen.add(other)
                     queue.append(other)
     assert set(seams) <= seen
+    if layer == "roads":
+        assert HUB_ACCESS <= seen
     print(layer, "retained samples", len(seen & seeds), "of", len(seeds))
     return [(links[i][0], links[i][1]) for i in sorted(main)], seeds & seen
 

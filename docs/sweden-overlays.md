@@ -65,7 +65,7 @@ degree-two nodes, checking vertex and endpoint degrees, then simplify
 normal links at 100 m and structures at 35 m. IDs use source node IDs.
 Highways are mapped motorways; other surfaces default to paved.
 
-The resulting 9,721 road links form one endpoint component across all
+The resulting 9,768 road links form one endpoint component across all
 21 counties. In an undirected endpoint check, removing the E4 bridge
 `se-roads-5352830353-241832-241832` left a detour between its ends.
 Mapped structures are not inferred from the coarser water or river
@@ -85,9 +85,24 @@ outside this pass.
 
 The 6,142 links have endpoints in all 20 mainland counties. They meet
 four existing Norway lines and Finland's rail endpoint at Gränsbron.
-The road and rail networks have 47,425 endpoint pairs within 3 km
+The road and rail networks have 47,757 endpoint pairs within 3 km
 (SWEREF 99 TM), not necessarily distinct stations. Finland's four
 road endpoints and the rail endpoint were compared for exact equality.
+
+### Hubs
+
+The transport script takes interior points of ten selected OSM
+`aeroway=aerodrome` ways by IATA code, treating Ronneby as dual use
+and the others as international gateways (including seasonal traffic).
+The eleven separate port markers are hand-placed gameplay locations,
+not a dock inventory. They approximate industrial ports and Karlskrona
+naval base; where necessary move inland to the nearest dry surface inset
+150 m in EPSG:3006, rounding to four decimals. Keep both regional and
+military game roles separate from the underlying source geometry.
+
+Six explicit road access samples cover Malmö, Sälen and Skavsta airports
+and Göteborg, Oxelösund and Gävle ports. All 21 hubs are on dry land
+within 3 km of at least one retained transport endpoint (maximum 2.944 km).
 
 ## Settlements
 
