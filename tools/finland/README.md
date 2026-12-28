@@ -84,3 +84,30 @@ Finnish network per mode and four shared road nodes and one shared rail
 node with Sweden. Removing `fi-roads-30067649-0` leaves a roughly 143 km
 road detour via another crossing. These are endpoint graph checks, not
 engine, rendering or live supply tests.
+
+## Urban areas
+
+```sh
+curl -fL https://naturalearth.s3.amazonaws.com/10m_cultural/ne_10m_urban_areas.zip -o "$W/ne.zip"
+python tools/finland/settlements.py "$W" "$earth/land.geojson"
+```
+
+Source: [Statistics Finland](https://stat.fi/en/statistics/vaerak), Population
+structure, 15k6 (31 December 2025), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The importer downloads the total-age, total-sex slice to `$W/pop` unless
+cached. Sum only `KUxxxTAyyyy` rows by urban code `yyyy` across municipalities;
+discard municipality totals. Helsinki's 1,414,745 includes Tikkurila,
+which has no second population. Include all 183 urban areas from 2,000
+residents plus eight Arctic and border exceptions. Thresholds are 10k/50k/200k
+for town/city/metropolis. Labels omit statistical suffixes; `anchors.txt`
+lists hand-placed approximate centres and occasional display name overrides.
+Move centres that miss simplified land to the closest 80 m inset (maximum
+adjustment 1.9 km). The main Natural Earth built-up area containing Helsinki
+is a gameplay footprint, not the 2025 statistical boundary: simplify at
+150 m in EPSG:3067, intersect with pack land, keep the largest part.
+All 192 markers including Tikkurila passed dry-land and Finnish province
+checks with the Nordic mask. No population is copied to provinces.
+
+Downloaded SHA-256:
+`6d3b083699ce003287b8e457d833682a5d776d25badfe8a9379903856ded5572` (`pop`),
+`2c593114e954ce1adb297ddee5465f05d9e81fa0a26deb13f8500d58a00d7051` (`ne.zip`).
