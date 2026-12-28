@@ -2,8 +2,8 @@
 
 Content lives in `src/SimEngine.Game/data/` under the game project.
 [`WorldCatalog`](../Worlds/WorldCatalog.cs) lists the
-playable worlds. Land geometry comes from Natural Earth or the synthetic
-test grid. Country ownership, capitals and starting values are game data.
+playable worlds. Land geometry comes from Natural Earth, Kartverket or
+authored maps. Country ownership, capitals and starting values are game data.
 The [marine overlay](#marine-regions-eez-overlay) is a separate dataset.
 
 ## Layout
@@ -11,6 +11,7 @@ The [marine overlay](#marine-regions-eez-overlay) is a separate dataset.
 | Pack | Provinces | Countries |
 | --- | ---: | ---: |
 | [World](packs/earth/pack.json) (`earth`) | 4,596 | 251 |
+| [Norway map pilot](packs/norway/pack.json) (`norway`) | 15 | 1 |
 | [Grid 4](packs/grid4/pack.json) (`grid4`) | 4 | 2 |
 | [Divide](mods/divide/pack.json) (`divide`), made with the world editor | 1 | 1 |
 
@@ -427,6 +428,30 @@ in the public-domain Natural Earth v5.x dataset. Used by
 `GeoJsonWorldLoaderIntegrationTests` to exercise the loader on real-world
 polygon data with non-watertight borders, MultiPolygon islands, and the
 typical coordinate density of admin_1 features.
+
+## Norway map pilot
+
+Choose **Norway (map pilot)** to inspect mainland Norway and coastal islands
+on an otherwise empty Earth-sized globe. Oslo is the capital. County numbers
+are local to this pack, not the IDs from `earth`. Populations are placeholders
+as in Earth. The pilot has no weather or transport network. Water is cut out
+of both land and counties; this does not add routing within a county.
+
+Source: [©Kartverket](https://www.kartverket.no/), [N250 Kartdata](https://kartkatalog.geonorge.no/no/metadata/442cae64-b447-478d-b384-545bc1d9ab48),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), filtered, simplified
+and reprojected. The pilot used the [national FGDB](https://nedlasting.geonorge.no/geonorge/Basisdata/N250Kartdata/FGDB/Basisdata_0000_Norge_25833_N250Kartdata_FGDB.zip)
+downloaded 28 December 2026. Processing in EUREF89 / UTM zone 33N:
+
+1. Dissolve municipalities by county and subtract `Havflate` from national
+   coverage. Omit islands under 1 km². Simplify the coast at 500 m.
+2. Combine touching `Innsjø` and `InnsjøRegulert` polygons before filtering.
+   Keep lakes of at least 25 km² (56). Keep connected `Elv` stretches of
+   at least 5 km² with estimated width `2 × area / perimeter` of at least
+   100 m (12). Omit streams. Simplify lakes at 250 m and rivers at 50 m
+   to preserve bends, then subtract both from land.
+3. Remove fragments and holes below 1 km². Simplify shared county borders
+   together at 250 m, clip to dry land and export longitude/latitude to
+   six decimals. Dissolve the result for the separate `land.geojson` mask.
 
 ## Marine regions (EEZ overlay)
 

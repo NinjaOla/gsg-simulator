@@ -29,7 +29,7 @@ order. These are checks of the files, not results from a future route solver.
 | Point | Province polygon today | Required physical result |
 | --- | --- | --- |
 | Alta (23.27, 69.97) | Finnmark, 1062 | Land in Finnmark |
-| Altafjord (23.25, 70.05) | None | Ocean, connected to open sea |
+| Altafjord (23.20, 70.05) | None | Ocean, connected to open sea |
 | Lake Superior (-87.5, 47.5) | Michigan, 3562 | Lake, also inside the weather outline |
 | Lake Baikal (108, 53.5) | Irkutsk, 2602 | Lake, also inside the weather outline |
 
@@ -66,9 +66,11 @@ island, and a province border through the lake. Put both banks of the fjord
 in **one** province. Add an unassigned patch of dry land. This catches errors
 that a full world can hide.
 
-Then make a separate Norway pilot around **Altafjord and Porsangerfjord**,
-including an inland lake such as **Iešjávri**. Keep the shipped Earth pack
-unchanged. Use the existing [Finnmark comparison](gameplay/map-and-territory.md#where-the-map-comes-from)
+The separate [Norway pilot](../src/SimEngine.Game/data/README.md#norway-map-pilot)
+uses Kartverket N250 for all 15 mainland counties. Inspect **Altafjord,
+Porsangerfjord and Iešjávri** first. The old Altafjord probe (23.25, 70.05)
+is on land in N250; the revised probe is in water on both maps.
+Keep the shipped Earth pack unchanged. Use the existing [Finnmark comparison](gameplay/map-and-territory.md#where-the-map-comes-from)
 as a starting point, not proof that the new shoreline is accurate.
 
 - Compare the current outline with more detailed coastline and inland-water
@@ -79,10 +81,13 @@ as a starting point, not proof that the new shoreline is accurate.
   their own files, separate from other data. Record source, date, processing
   and required credit in [THIRD-PARTY.md](../THIRD-PARTY.md) when added.
 - In `SimEngine.WorldGen`, simplify shared shorelines together in metres,
-  not degrees. Compare several tolerances against the unsimplified pilot.
-  Record shoreline error, file size, load time, lost islands, closed channels
-  and misplaced ports. Protect narrow mouths and crossings explicitly.
-  Generate cheaper outlines for distant views only.
+  not degrees. Compare 250 m, 500 m and 1 km tolerances side by side at
+  the same regional play zoom. These are trial settings, not accuracy
+  requirements. Choose the simplest outline that keeps the fjords
+  recognisable and the routes intact. Keep extra points locally at narrow
+  mouths, ports and crossings rather than increasing detail worldwide.
+- Record vertex count, file size, load time, lost islands, closed channels
+  and misplaced ports. Use simpler outlines for distant views only.
 
 **Pass:** a continuous water path runs from each fjord head to the sea,
 the lake is not connected to the ocean, and test points on both banks and

@@ -298,6 +298,12 @@ sectors. No street map is required.
 
 ## Where the map comes from
 
+**Aim for a coastline you recognise at normal play zoom.** EU5 is a useful
+reference for how much detail to show. Keep the long arms of a fjord, the
+headlands that frame its mouth and the islands that shape a route. Smooth
+away small bends and coves where they add clutter. We don't need every
+hundred metres of shore to match the source.
+
 **OpenStreetMap is a data source, not something the game shows.** It is converted
 once, outside the game, into our own small files. The engine never loads or draws
 OpenStreetMap maps. A web map or 3D viewer in the browser is an idea for later, and

@@ -14,6 +14,7 @@ Put these lines in the credits screen of anything we release that uses the data.
 - Maritime boundaries: Flanders Marine Institute, marineregions.org, CC BY 4.0
 - Plate boundaries: Peter Bird (2003), Hugo Ahlenius, Nordpil, ODC-By
 - Weather data: NOAA Physical Sciences Laboratory, Boulder, Colorado, USA
+- Norway map: [©Kartverket](https://www.kartverket.no/), N250 Kartdata, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Filtered, simplified and reprojected.
 - *If the `proto/frontline` data is used:* © OpenStreetMap contributors, ODbL 1.0
 - *If the `proto/frontline` data is used:* GeoNames, geonames.org, CC BY 4.0
 
@@ -22,6 +23,7 @@ Put these lines in the credits screen of anything we release that uses the data.
 | What | Where in the repository | Source | Licence | We must |
 | --- | --- | --- | --- | --- |
 | Country and state borders, and the province IDs taken from its `adm1_code` | `src/SimEngine.Game/data/packs/earth/`, `tests/Fixtures/` | [Natural Earth](https://www.naturalearthdata.com/) | Public domain | Nothing |
+| Norway land, inland waters, county boundaries, names and numbers | `src/SimEngine.Game/data/packs/norway/` | [Kartverket N250 Kartdata](https://kartkatalog.geonorge.no/no/metadata/442cae64-b447-478d-b384-545bc1d9ab48), fetched 28 December 2026 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Credit [©Kartverket](https://www.kartverket.no/en/api-and-data/terms-of-use), link the licence and note modifications |
 | Sea zones (EEZ) | `.../packs/earth/bodies/earth/marine.geojson` | [Marine Regions](https://www.marineregions.org/disclaimer.php) | CC BY from version 11 (2019). **Check:** our version is not recorded | Credit. Not for legal or navigational use |
 | Climate normals | `.../packs/earth/bodies/earth/climate/regional/normals.json`, `climateZones.json` (means of the normals), `.../climate/cells.json` | [NOAA PSL](https://psl.noaa.gov/), NCEP/NCAR Reanalysis 1 | **Check** | Credit, as they ask |
 | Hurricane chances per month | `.../packs/earth/bodies/earth/climate/regional/layers.json` (counted from the tracks) | [NOAA NHC, HURDAT2 1851–2025](https://www.nhc.noaa.gov/data/#hurdat) | **Check** | |
