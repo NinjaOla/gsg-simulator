@@ -11,7 +11,7 @@ The [marine overlay](#marine-regions-eez-overlay) is a separate dataset.
 | Pack | Provinces | Countries |
 | --- | ---: | ---: |
 | [World](packs/earth/pack.json) (`earth`) | 4,596 | 251 |
-| [Earth Next](packs/earth-next/pack.json) (`earth-next`) | 15 | 1 |
+| [Earth Next](packs/earth-next/pack.json) (`earth-next`) | 65 | 3 |
 | [Norway map pilot](packs/norway/pack.json) (`norway`) | 15 | 2 |
 | [Grid 4](packs/grid4/pack.json) (`grid4`) | 4 | 2 |
 | [Divide](mods/divide/pack.json) (`divide`), made with the world editor | 1 | 1 |
@@ -515,9 +515,10 @@ typical coordinate density of admin_1 features.
 
 ## Earth Next
 
-`earth-next` is playable with core alone. Only mainland Norway and its coastal
-islands are mapped so far. Oslo is the capital and gateway; Norway owns all
-15 counties. Land, barriers, transport and settlements are local copies of
+`earth-next` is playable with core alone. Oslo is the gateway. Norway owns
+15 counties, Sweden 21 (capital Stockholm, 194) and Finland 18 mainland regions
+plus the 11 Åland provinces in Earth (capital Helsinki in Uusimaa, 3193).
+Norwegian land, barriers, transport and settlements are local copies of
 the [Norway pilot](#norway-map-pilot), not dependencies.
 
 Both regional and simulated weather use a local copy of Earth's global grid,
@@ -534,6 +535,26 @@ counties; for merged counties the links sum the predecessors' areas per cell:
 
 When adding countries, restore or review their links without rebuilding the grid.
 The edge of the current extract is not a surveyed coast.
+
+To reproduce the Nordic land, administration and weather links from the Norway
+baseline or refresh this stage, run from the repository root with Python 3.12,
+Shapely 2.2.0, pyproj 3.8.0 and pyshp 3.2.0:
+
+```sh
+curl -fLO https://naturalearth.s3.amazonaws.com/10m_physical/ne_10m_lakes.zip
+python tools/nordic_land.py ne_10m_lakes.zip
+```
+
+The importer keeps Earth's Natural Earth 1:10m coastline, islands and province
+IDs (including `ALD` under `FIN`), without further coastal simplification.
+It replaces the entire shared border with Norway's N250 vertices. It dissolves
+touching Natural Earth lake polygons, keeps at least 50 km² in ETRS89 / LAEA
+Europe (EPSG:3035), simplifies at 250 m and subtracts them at six decimal
+places. Central Stockholm has a hand-shaped bank and outlet where the coarse
+Mälaren outline would flood the centre. This is a generalized first pass:
+smaller skerries, lakes absent from the source and narrow channels are not
+resolved at N250 scale. Weather links are copied by ID, not recalculated from
+the adjusted coast.
 
 ## Norway map pilot
 

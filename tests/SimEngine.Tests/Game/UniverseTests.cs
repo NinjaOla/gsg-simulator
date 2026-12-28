@@ -106,15 +106,29 @@ public sealed class UniverseTests : IDisposable
         Assert.All(world.Provinces, p => Assert.Equal(0, p.InitialPopulation));
     }
 
-    [Fact]
-    public void EarthNextHasNorwegianLandAndItsOwnGlobalWeather()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EarthNextHasNordicLandAndItsOwnGlobalWeather(bool simulated)
     {
         var next = WorldCatalog.Find("earth-next")!;
         Assert.DoesNotContain(next.PackVersions, p => p.StartsWith("earth@", StringComparison.Ordinal));
         var world = WorldCatalog.LoadWorld(next);
-        Assert.Equal(15, world.Provinces.Count);
-        Assert.Equal("NOR", Assert.Single(next.Countries).Tag);
-        Assert.NotNull(next.LoadGround());
+        Assert.Equal(65, world.Provinces.Count);
+        Assert.All(world.Provinces, p => Assert.Equal(0, p.InitialPopulation));
+        var countries = next.Countries.ToDictionary(c => c.Tag);
+        Assert.Equal(15, countries["NOR"].OwnedProvinceIds.Count);
+        Assert.Equal(21, countries["SWE"].OwnedProvinceIds.Count);
+        Assert.Equal(29, countries["FIN"].OwnedProvinceIds.Count);
+        var ground = next.LoadGroundRouter().Map;
+        Assert.Contains(countries["SWE"].CapitalProvinceId, ground.ProvincesAt(new(18.0686, 59.3293)));
+        Assert.Contains(countries["FIN"].CapitalProvinceId, ground.ProvincesAt(new(24.9384, 60.1699)));
+        Assert.Contains(new ProvinceId(193), ground.ProvincesAt(new(18.5, 57.5))); // Gotland
+        Assert.Contains(new ProvinceId(4817), ground.ProvincesAt(new(19.93, 60.1))); // Mariehamn
+        Assert.False(ground.CanStand(new(27.8, 69.0))); // Inari
+        Assert.True(ground.CanStand(new(12.4, 58.8)));
+        Assert.True(ground.CanStand(new(14.1, 58.8)));
+        Assert.False(ground.CanWalk(new(12.4, 58.8), new(14.1, 58.8))); // Vänern
         var climate = next.LoadEnvironment()!;
         Assert.Equal(world.Provinces.Select(p => p.ProvinceId.Value).Order(), climate.Provinces.Keys.Order());
         var earth = WorldCatalog.Find("earth")!;
@@ -122,7 +136,7 @@ public sealed class UniverseTests : IDisposable
         Assert.Contains("earth-next", next.SimulatedWeather!.Start);
         Assert.Equal(File.ReadAllBytes(earth.SimulatedWeather!.Start!), File.ReadAllBytes(next.SimulatedWeather.Start!));
         var definition = GameDefinition.CreateDefault(next.WorldId, "test",
-            WorldCatalog.ComputeContentHash(next), next.FeaturesFor(simulatedWeather: true));
+            WorldCatalog.ComputeContentHash(next), next.FeaturesFor(simulatedWeather: simulated));
         var state = WorldLoaders.LoadIntoState(world);
         GameWorldSeeder.Seed(state, world, next);
         var engine = new SimulationEngine(new SimulationEngineOptions
@@ -131,7 +145,8 @@ public sealed class UniverseTests : IDisposable
             DefaultTickDelta = GameDefinition.DefaultTickDelta,
         }, definition.Systems);
         engine.Step();
-        Assert.NotNull(LiveWeather.For(engine.State));
+        if (simulated) Assert.NotNull(LiveWeather.For(engine.State));
+        else Assert.NotNull(engine.State.GetOrCreateExtension<EnvironmentState>().Current);
     }
 
     [Theory]
