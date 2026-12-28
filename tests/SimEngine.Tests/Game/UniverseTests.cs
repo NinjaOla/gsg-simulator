@@ -132,7 +132,10 @@ public sealed class UniverseTests : IDisposable
         var climate = next.LoadEnvironment()!;
         Assert.Equal(world.Provinces.Select(p => p.ProvinceId.Value).Order(), climate.Provinces.Keys.Order());
         var earth = WorldCatalog.Find("earth")!;
-        Assert.Equal(earth.ReadEnvironment()!.Cells.Length, climate.Cells.Count);
+        var original = earth.LoadEnvironment()!;
+        Assert.Equal(original.Cells.Count, climate.Cells.Count);
+        foreach (var province in countries["SWE"].OwnedProvinceIds.Concat(countries["FIN"].OwnedProvinceIds))
+            Assert.Equal(original.Provinces[province.Value].AsSpan(), climate.Provinces[province.Value].AsSpan());
         Assert.Contains("earth-next", next.SimulatedWeather!.Start);
         Assert.Equal(File.ReadAllBytes(earth.SimulatedWeather!.Start!), File.ReadAllBytes(next.SimulatedWeather.Start!));
         var definition = GameDefinition.CreateDefault(next.WorldId, "test",
@@ -146,7 +149,11 @@ public sealed class UniverseTests : IDisposable
         }, definition.Systems);
         engine.Step();
         if (simulated) Assert.NotNull(LiveWeather.For(engine.State));
-        else Assert.NotNull(engine.State.GetOrCreateExtension<EnvironmentState>().Current);
+        else
+        {
+            Assert.Null(LiveWeather.For(engine.State));
+            Assert.NotNull(EnvironmentState.For(engine.State));
+        }
     }
 
     [Theory]
