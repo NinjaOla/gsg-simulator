@@ -137,7 +137,8 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
     /// the zone in <c>region</c>; and in the areas of a zone always the zone's.
     /// </summary>
     /// <param name="zones">Zones from the packs. They change the ones with the same name in this profile.</param>
-    internal EnvironmentProfile WithAverages(IReadOnlyList<string> files, OrderedDictionary<string, ClimateZone> zones, string path)
+    /// <param name="place">False leaves the areas for later, for an editor.</param>
+    internal EnvironmentProfile WithAverages(IReadOnlyList<string> files, OrderedDictionary<string, ClimateZone> zones, string path, bool place = true)
     {
         if (files.Count + zones.Count == 0 && ClimateZones == null) return this;
         var all = new OrderedDictionary<string, ClimateZone>(ClimateZones ?? [], StringComparer.Ordinal);
@@ -160,7 +161,7 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
                 normals[normal.Id] = normal;
             }
 
-        var placed = all.Where(z => z.Value.Areas != null).ToArray();
+        var placed = all.Where(z => place && z.Value.Areas != null).ToArray();
         var found = new HashSet<string>();
         var cells = Cells.Select(Settle).ToImmutableArray();
         if (placed.FirstOrDefault(z => !found.Contains(z.Key)).Key is { } nowhere)
@@ -218,6 +219,77 @@ public sealed record EnvironmentProfile(int Version, string WorldId, ImmutableAr
             Region = name, Monsoon = all[name].Monsoon ?? false,
             Surface = cell.Surface is ThermalSurface.Coast or ThermalSurface.Ocean ? cell.Surface : all[name].Surface ?? cell.Surface,
         };
+    }
+
+    /// <summary>The weather grid of a game: with the areas of its climate zones and with these layers.</summary>
+    public EnvironmentProfile WithRegional(OrderedDictionary<string, WeatherLayer>? layers, int radiusKm) =>
+        WithAverages([], [], WorldId).WithLayers(layers ?? [], radiusKm, WorldId);
+
+    /// <summary>These cells in a zone, wherever its areas are. Cells that the zone is not for stay as they were: land for a zone of the sea, and the other way round.</summary>
+    public EnvironmentProfile WithZone(string name, IReadOnlySet<int> indices)
+    {
+        ArgumentNullException.ThrowIfNull(indices);
+        if (ClimateZones?.GetValueOrDefault(name) is not { } zone) throw new InvalidDataException($"Unknown climate zone: {name}.");
+        int[] fit = [.. indices.Where(i => zone.Fits(Cells[i])).Order()];
+        if (fit.Length == 0) throw new InvalidDataException($"{name} is for {(zone.Surface == ThermalSurface.Ocean ? "the sea" : "land")}.");
+        var zones = new OrderedDictionary<string, ClimateZone>(ClimateZones.Select(z => KeyValuePair.Create(z.Key, z.Value with
+        {
+            Areas = z.Key == name ? [[[-90, -180], [-90, 180], [90, 180], [90, -180]]] : null,
+        })), StringComparer.Ordinal);
+        var settled = (this with { Cells = [.. fit.Select(i => Cells[i])], ClimateZones = zones }).WithAverages([], [], WorldId);
+        var cells = Cells.ToBuilder();
+        for (var i = 0; i < fit.Length; i++) cells[fit[i]] = settled.Cells[i];
+        return this with { Cells = cells.MoveToImmutable(), Normals = settled.Normals };
+    }
+
+    /// <summary>
+    /// This profile with another version of a zone. Cells with exactly the averages of the zone follow it; those with their own keep them.
+    /// Its averages are saved as <c>zone:NAME</c>, and shifted by half a year for the south as <c>zone:NAME:south</c>.
+    /// </summary>
+    /// <param name="old">Null for a new zone, which comes last.</param>
+    public EnvironmentProfile ChangeZone(string? old, string name, ClimateZone zone)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+        var before = old == null ? null : ClimateZones?.GetValueOrDefault(old) ?? throw new InvalidDataException($"Unknown climate zone: {old}.");
+        if (name != old && ClimateZones?.ContainsKey(name) == true) throw new InvalidDataException($"There already is a climate zone {name}.");
+        var zones = new OrderedDictionary<string, ClimateZone>((ClimateZones ?? []).Select(z => z.Key == old ? KeyValuePair.Create(name, zone) : z), StringComparer.Ordinal);
+        zones[name] = zone;
+        if (before == null) return this with { ClimateZones = zones };
+
+        var normals = Normals.ToDictionary(n => n.Id, n => n.Months, StringComparer.Ordinal);
+        var follow = new HashSet<string>(StringComparer.Ordinal);
+        if (before.IsWhole)
+            foreach (var (id, south) in new[] { (old!, false), ($"zone:{old}", false), ($"zone:{old}:south", true) })
+                if (normals.TryGetValue(id, out var months) && months.SequenceEqual(before.Over([], south))) follow.Add(id);
+        HashSet<int> cells = [.. Enumerable.Range(0, Cells.Length).Where(i => Cells[i].Region == old && Cells[i].Normal is { } id && follow.Contains(id))];
+        var kept = Cells.ToBuilder();
+        for (var i = 0; i < kept.Count; i++)
+            if (kept[i].Region == old) kept[i] = kept[i] with { Region = name };
+        var result = this with
+        {
+            ClimateZones = zones, Cells = kept.MoveToImmutable(),
+            Layers = [.. Layers.Select(l => l.Region == old ? l with { Region = name } : l)],
+        };
+        if (!zone.IsWhole) return result;
+        // Not by surface: a grid that was not laid on the land yet does not know its sea.
+        foreach (var south in new[] { false, true })
+        {
+            var id = $"zone:{name}{(south ? ":south" : "")}";
+            int[] here = [.. cells.Where(i => Cells[i].LatitudeE6 < 0 == south)];
+            if (here.Length == 0) continue;
+            var next = result.Cells.ToBuilder();
+            foreach (var i in here)
+                next[i] = next[i] with
+                {
+                    Normal = id, Monsoon = zone.Monsoon ?? false,
+                    Surface = next[i].Surface is ThermalSurface.Coast or ThermalSurface.Ocean ? next[i].Surface : zone.Surface ?? next[i].Surface,
+                };
+            result = result with { Cells = next.MoveToImmutable(), Normals = result.Normals.RemoveAll(n => n.Id == id).Add(new(id, zone.Over([], south))) };
+        }
+        // For painting, a zone of a new world is also offered as averages.
+        var used = result.Cells.Select(c => c.Normal).ToHashSet();
+        var series = result.Normals.RemoveAll(n => follow.Contains(n.Id) && !used.Contains(n.Id));
+        return result with { Normals = follow.Contains(old!) && !series.Any(n => n.Id == name) ? series.Add(new(name, zone.Over([], false))) : series };
     }
 
     /// <summary>Adds the layers of <c>layers.json</c>. They change the ones with the same name in this profile.</summary>

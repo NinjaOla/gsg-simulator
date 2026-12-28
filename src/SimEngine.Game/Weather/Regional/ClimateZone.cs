@@ -29,7 +29,7 @@ public sealed record ClimateZone
     internal sealed class SurfaceName() : JsonStringEnumConverter<ThermalSurface>(JsonNamingPolicy.CamelCase, false);
 
     /// <summary>The field with a mistake and what it must be, or null.</summary>
-    internal (string Field, string Problem)? Invalid() =>
+    public (string Field, string Problem)? Invalid() =>
         Color != null && !(Color.Length == 7 && Color[0] == '#' && Color.Skip(1).All(char.IsAsciiHexDigit)) ? ("color", "must look like #E39550.") :
         TemperatureC is { } t && !(t.Length == 12 && t.All(v => v is >= -100 and <= 60)) ? ("temperatureC", "must be 12 values from -100 to 60.") :
         RainMm is { } r && !(r.Length == 12 && r.All(v => v is >= 0 and <= 10_000)) ? ("rainMm", "must be 12 values from 0 to 10000.") :

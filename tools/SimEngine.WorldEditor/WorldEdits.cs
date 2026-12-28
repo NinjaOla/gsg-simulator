@@ -19,6 +19,8 @@ public readonly record struct EditLayer(LayerKind Kind, string? Scenario = null,
         yield return new(LayerKind.Stations, scenario.Id);
         foreach (var rule in scenario.Environment?.Layers ?? [])
             yield return new(LayerKind.Effect, scenario.Id, rule.Id);
+        foreach (var (name, _) in scenario.WeatherLayers ?? [])
+            yield return new(LayerKind.Effect, scenario.Id, name);
     }
 
     public override string ToString() => $"{Scenario ?? "World"} / {Effect ?? Kind.ToString()}";
@@ -171,6 +173,9 @@ public sealed record EditChanges(ImmutableArray<EditLayer> Authored, ImmutableAr
             }
             var x = a?.Environment;
             var y = b?.Environment;
+            if (a?.WeatherLayers != b?.WeatherLayers)
+                foreach (var name in (a?.WeatherLayers ?? []).Concat(b?.WeatherLayers ?? []).Select(l => l.Key).Distinct())
+                    if (a?.WeatherLayers?.GetValueOrDefault(name) != b?.WeatherLayers?.GetValueOrDefault(name)) layers.Add(new(LayerKind.Effect, id, name));
             if (ReferenceEquals(x, y) && a?.GridRevision == b?.GridRevision) continue;
             if (x == null || y == null || a?.GridRevision != b?.GridRevision || !SameLayout(x, y))
             {
@@ -185,6 +190,7 @@ public sealed record EditChanges(ImmutableArray<EditLayer> Authored, ImmutableAr
                 var presets = y.Normals.Except(x.Normals).Select(n => n.Id).ToHashSet();
                 cells.UnionWith(y.Cells.Where(c => c.Normal != null && presets.Contains(c.Normal)).Select(c => c.CellId));
             }
+            if (x.ClimateZones != y.ClimateZones) layers.Add(new(LayerKind.Climate, id));
             if (x.Stations != y.Stations)
             {
                 layers.Add(new(LayerKind.Stations, id));

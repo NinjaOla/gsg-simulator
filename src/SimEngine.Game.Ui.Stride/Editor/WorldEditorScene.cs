@@ -159,7 +159,7 @@ internal sealed partial class WorldEditorScene : IDisposable
         _normal = Math.Max(0, Math.Min(_normal, (Current.Environment?.Normals.Length ?? 1) - 1));
         _layer = Math.Max(0, Math.Min(_layer, (Current.Environment?.Layers.Length ?? 0) - 1));
         if (rebuild || _requested?.Id != Current.Id || _requested.StartDate != Current.StartDate ||
-            !ReferenceEquals(_requested.Environment, Current.Environment) ||
+            !ReferenceEquals(_requested.Environment, Current.Environment) || _requested.WeatherLayers != Current.WeatherLayers ||
             _edits.LastChange is { RadiusChanged: true } or { Geometry.IsEmpty: false } ||
             _world.Simulated && _edits.LastChange?.Authored.Contains(new(LayerKind.Land)) == true ||
             _builtPlanet != _world.Planet && (_world.Planetary || _options != null && PreviewIsSimulated))
@@ -250,7 +250,7 @@ internal sealed partial class WorldEditorScene : IDisposable
                         _refresh = true;
                     }
                     _compiled = result.Profile;
-                    _dirty |= _preview != null || _world.Simulated;
+                    _dirty = true;
                     var elapsed = Stopwatch.GetElapsedTime(_buildStart).TotalMilliseconds;
                     _progress.Text = $"{(_preview == null ? "Ready" : $"Preview {_preview.LastSettledDate:yyyy-MM-dd}")}" +
                         $" / cells: {result.RebuiltCells:N0} / tiles: {_buildTiles ?? 0} / {elapsed:N0} ms";
@@ -301,9 +301,9 @@ internal sealed partial class WorldEditorScene : IDisposable
         var upload = _dirty;
         if (_dirty)
         {
-            var display = _world.Simulated && _compiled != null ? Current with { Environment = _compiled } : Current;
+            var display = _compiled != null ? Current with { Environment = _compiled } : Current;
             _atlas.LineWidth = LineWidth;
-            _atlas.Redraw(_world, display, _tool, _state, _layer, _preview, _flat, _edits.LastChange,
+            _atlas.Redraw(_world, display, _tool, _state, ShownLayer(display), _preview, _flat, _edits.LastChange,
                 _precipitationView, PlanetShapes());
             UpdateBorders(scene);
             _buildTiles ??= _atlas.RedrawnTiles;
@@ -357,7 +357,8 @@ internal sealed partial class WorldEditorScene : IDisposable
                 else if (input.IsKeyDown(Keys.LeftShift))
                 {
                     if (state >= 0) _state = state;
-                    if (cell >= 0)
+                    if (cell >= 0 && ZonesOpen) PickZone(cell);
+                    else if (cell >= 0)
                     {
                         var series = Profile.Cells[cell].Normal;
                         for (var i = 0; i < Profile.Normals.Length; i++)
@@ -514,6 +515,7 @@ internal sealed partial class WorldEditorScene : IDisposable
         {
             PaintTool.Planet => _world.PaintSurface(_cells,
                 _part == GroundPart && !_resetGround ? GroundName() : null, _part == HeightPart && !_resetGround ? _elevation : null),
+            PaintTool.Climate when ZonesOpen => _world.PaintZone(_scenario, _cells, ZoneName ?? throw new InvalidDataException("Add a zone first.")),
             PaintTool.Climate => _world.PaintClimate(_scenario, _cells, _normal),
             PaintTool.Weather => _world.PaintWeather(_scenario, _cells, (WindInput)_wind),
             PaintTool.Effects => _world.PaintEffect(_scenario, _cells, _layer, _mask, _erase),

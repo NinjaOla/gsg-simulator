@@ -58,8 +58,8 @@ click a line to add a point, press Delete to remove one. Shift-click the map to 
 All of this is the same in all scenarios of a project.
 
 **A copy of Earth.** Open a scenario of Earth and use **Create editable copy**. The copy has the ground, lakes, plates and
-both kinds of weather of the original. **Climate**, **Weather** and **Effects** then change the regional weather, **Planet**
-the simulated one. After a change of land, heights or lakes the starting weather no longer fits. Without a new one,
+both kinds of weather of the original. **Climate** (zones and averages), **Weather** and **Effects** (weather layers) then change
+the regional weather, **Planet** the simulated one. After a change of land, heights or lakes the starting weather no longer fits. Without a new one,
 **Export** writes regional weather only, and says so.
 
 **Starting weather.** A game needs weather to begin with, and making it means simulating some years. That takes about a

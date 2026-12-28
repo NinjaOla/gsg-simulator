@@ -503,8 +503,13 @@ internal sealed partial class WorldEditorScene
 
     private void ClimatePanel(StackPanel p)
     {
-        Label(p, "Climate from averages", 18);
         if (_world.Simulated) Label(p, "Only for regional weather. The simulated weather follows from Planet.");
+        RegionalParts(p, "Zones", "Averages");
+        if (_regional)
+        {
+            ZonesPanel(p);
+            return;
+        }
 
         var normal = Profile.Normals[_normal];
         var value = normal.Months[_month];
@@ -535,8 +540,14 @@ internal sealed partial class WorldEditorScene
 
     private void EffectsPanel(StackPanel p)
     {
+        RegionalParts(p, "Layers", "Painted");
+        if (_regional)
+        {
+            WeatherLayersPanel(p);
+            return;
+        }
         var effect = Profile.Layers.ElementAtOrDefault(_layer);
-        if (effect == null) Label(p, "No effects yet. Choose a template below.");
+        if (effect == null) Label(p, "No painted effects yet. Choose a template below. Most effects are easier as Layers.");
         if (effect != null)
         {
             Dropdown(p, "Effect", Profile.Layers.Length, _layer, i => Profile.Layers[i].Id, i => _layer = i);
@@ -551,7 +562,7 @@ internal sealed partial class WorldEditorScene
         var shift = Field(p, "New effect (milli-C)", "-3000");
         int Amount() => Number(shift, -30000, 30000);
         var id = $"layer-{Profile.Layers.Length + 1}";
-        while (Profile.Layers.Any(l => l.Id == id)) id += "-new";
+        while (Profile.Layers.Any(l => l.Id == id) || WeatherLayers.ContainsKey(id)) id += "-new";
         Button(p, "Add effect", () => Add(_effectType switch
         {
             0 => new DecayingField
@@ -671,6 +682,8 @@ internal sealed partial class WorldEditorScene
         {
             Name = label, Text = value, Font = _font, TextSize = 17, TextColor = Color.White, CaretColor = Gold,
             BackgroundColor = new Color(5, 15, 26), MaxLines = 1, Height = 28, MaxLength = 240,
+            // Otherwise a long text makes the field wider than the panel.
+            Width = panel.Name == HalfRow ? 116 : 238, ClipToBounds = true,
         };
         _fields.Add(field);
         panel.Children.Add(field);

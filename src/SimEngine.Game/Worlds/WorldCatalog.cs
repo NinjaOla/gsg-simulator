@@ -117,6 +117,16 @@ public sealed record WorldAssetInfo
         return Convert.ToHexStringLower(hash.GetHashAndReset());
     }
 
+    /// <summary>What pushes the regional weather away from its averages.</summary>
+    public OrderedDictionary<string, WeatherLayer> WeatherLayers => Content.WeatherLayers;
+
+    /// <summary>The weather grid before its climate zones are placed in their areas and without <see cref="WeatherLayers"/>, for an editor.</summary>
+    public EnvironmentProfile? ReadUnplacedEnvironment() => EnvironmentPath == null ? null :
+        EnvironmentProfile.Read(EnvironmentPath) is var profile && (profile with
+        {
+            Layers = profile.Layers.RemoveAll(l => WeatherLayers.ContainsKey(l.Id)), Bindings = profile.Bindings.RemoveAll(b => WeatherLayers.ContainsKey(b.LayerId)),
+        }).WithAverages(Content.NormalFiles, Content.ClimateZones, EnvironmentPath, place: false).WithoutProvinces(Content.RemovedProvinces) is var read ? read with { WorldId = WorldId } : null;
+
     public EnvironmentProfile? ReadEnvironment()
     {
         if (EnvironmentPath == null) return null;

@@ -27,11 +27,13 @@ internal sealed partial class WorldEditorScene
     private bool _simulate = true;
 
     private FeatureType? Drawn => _tool == PaintTool.Planet && _part >= FirstFeature ? FeatureType.All[_part - FirstFeature] : null;
-    private bool Drawing => _tool == PaintTool.Planet && _part >= MountainPart;
+    private bool Drawing => DrawsAreas || _tool == PaintTool.Planet && _part >= MountainPart;
     private bool PaintsCells => _tool == PaintTool.Planet && _part is HeightPart or GroundPart;
     private bool PreviewIsSimulated => _world.Planetary || _world.Simulated && _simulate;
 
     private int LineWidth => !_flat ? 1 : _mapZoom < 2 ? 2 : _mapZoom < 4 ? 1 : 0;
+
+    private FeatureShape DrawnShape => DrawsAreas ? FeatureShape.Area : Drawn?.Shape ?? FeatureShape.Line;
 
     private IEnumerable<PaintTool> Tools() => Enum.GetValues<PaintTool>().Where(t => t switch
     {
@@ -267,6 +269,11 @@ internal sealed partial class WorldEditorScene
     /// <summary>Apply on the left: adds what was clicked, or gives the chosen item its new shape.</summary>
     private void FinishShape()
     {
+        if (DrawsAreas)
+        {
+            FinishArea();
+            return;
+        }
         var planet = _world.Planet!;
         if (Drawn is not { } type)
         {
@@ -312,8 +319,9 @@ internal sealed partial class WorldEditorScene
             ChooseNearest(at);
             return;
         }
-        WorldEdits.Require(_world, new(LayerKind.Weather, Current.Id), "draw");
-        var (most, shape) = Drawn is { } type ? (type.Most, type.Shape) : (500, FeatureShape.Line);
+        if (DrawsAreas) DrawCheck();
+        else WorldEdits.Require(_world, new(LayerKind.Weather, Current.Id), "draw");
+        var (most, shape) = (Drawn?.Most ?? 500, DrawnShape);
         var best = 9f;
         _point = -1;
         for (var i = 0; i < _vertices.Count; i++)
@@ -339,7 +347,7 @@ internal sealed partial class WorldEditorScene
         }
         _movePoint = true;
         _dirty = true;
-        if (_redrawn == null) _message.Text = _vertices.Count >= (Drawn?.Least ?? 2) ? "Apply to keep it. Drag a point to move it, Esc cancels." : "Click the next point.";
+        if (_redrawn == null) _message.Text = _vertices.Count >= (DrawsAreas ? 3 : Drawn?.Least ?? 2) ? "Apply to keep it. Drag a point to move it, Esc cancels." : "Click the next point.";
     }
 
     /// <summary>How far a place is from the mouse on the screen, or null if it is out of sight.</summary>
@@ -375,8 +383,8 @@ internal sealed partial class WorldEditorScene
 
     private void ChooseNearest(Coordinate at)
     {
-        var planet = _world.Planet!;
-        var shapes = Drawn is { } type ? planet.Of(type.Kind).Select(f => Outline(f, Color.Gold)) : planet.Mountains.Select(m => Line(m, Color.Gold));
+        var shapes = DrawsAreas ? AreaShapes().Select(a => a.Shape) : Drawn is { } type
+            ? _world.Planet!.Of(type.Kind).Select(f => Outline(f, Color.Gold)) : _world.Planet!.Mountains.Select(m => Line(m, Color.Gold));
         var (best, chosen) = (double.MaxValue, -1);
         foreach (var (shape, i) in shapes.Select((s, i) => (s, i)))
             for (var k = 0; k < shape.Points.Count; k++)
@@ -391,7 +399,8 @@ internal sealed partial class WorldEditorScene
             }
         if (chosen < 0) return;
         CancelGesture();
-        _item = chosen;
+        if (DrawsAreas) ChooseArea(chosen);
+        else _item = chosen;
         _refresh = true;
     }
 
@@ -409,6 +418,7 @@ internal sealed partial class WorldEditorScene
     /// <summary>What the chosen part of the planet draws over the map. The selected item comes last, on top.</summary>
     private List<MapShape> PlanetShapes()
     {
+        if (ZonesOpen || LayersOpen) return [.. AreaShapes().Select(a => a.Shape).Where(s => _redrawn == null || s.Color != Chosen).OrderBy(s => s.Color == Faint ? 0 : s.Color == Chosen ? 2 : 1)];
         if (_tool != PaintTool.Planet || _world.Planet is not { } planet) return [];
         var shapes = new List<MapShape>();
         var kind = Drawn?.Kind;
@@ -433,7 +443,7 @@ internal sealed partial class WorldEditorScene
     private void DrawVertices()
     {
         if (_vertices.Count == 0) return;
-        var shape = Drawn?.Shape ?? FeatureShape.Line;
+        var shape = DrawnShape;
         var clicked = new MapShape([.. _vertices], shape == FeatureShape.Area && _vertices.Count > 2, shape == FeatureShape.Area, true, Color.White);
         if (shape == FeatureShape.Points)
             foreach (var dot in Dots(clicked)) _atlas.Draw(dot, _flat);
@@ -459,12 +469,15 @@ internal sealed partial class WorldEditorScene
 
     private static string Text(double value) => value.ToString(CultureInfo.InvariantCulture);
 
+    private const string HalfRow = "half row";
+
     private static StackPanel[] Row(StackPanel p)
     {
         StackPanel[] columns = [new() { Orientation = Orientation.Vertical }, new() { Orientation = Orientation.Vertical }];
         var row = new UniformGrid { Columns = 2, Rows = 1 };
         foreach (var column in columns)
         {
+            column.Name = HalfRow;
             column.Margin = new Thickness(0, 0, 4, 0);
             row.Children.Add(column);
         }

@@ -195,7 +195,7 @@ internal sealed class Atlas : IDisposable
                     new Color(195, 141, 104) : c.Upwind > c.CellId ? new Color(123, 116, 202) : new Color(82, 139, 186),
                 PaintTool.Reports => stations.Contains(c.CellId) ? Color.Gold : Water,
                 PaintTool.Effects => deposits.Contains(c.CellId) ? new Color(201, 125, 228) :
-                    mask?.Contains(c.CellId) == true ? new Color(98, 190, 193) : Water,
+                    mask?.Contains(c.CellId) == true || effect is { RegionalOnly: true } && mask == null ? new Color(98, 190, 193) : Water,
                 PaintTool.Preview when precipitationView && preview != null => Rain(preview.Weather(c.CellId)),
                 PaintTool.Preview when preview != null => Color.Lerp(new(72, 142, 212), new(234, 115, 70),
                     Math.Clamp((preview.Weather(c.CellId).TemperatureC10 + 200) / 550f, 0, 1)),

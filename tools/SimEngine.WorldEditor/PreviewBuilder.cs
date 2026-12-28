@@ -79,6 +79,7 @@ public sealed class PreviewBuilder : IDisposable
         if (options == null && scenario.Environment?.GridColumns != null)
             project = project with { RebuildGrid = true };
         var profile = cache.Resolve(project, scenario, edit, token);
+        if (!project.Planetary) profile = profile?.WithRegional(scenario.WeatherLayers, project.RadiusKm);
         _grid = new(revision, null, cache.RebuiltCells, profile);
         EnvironmentModel? model = null;
         if (profile != null && options != null && project.Simulated && (project.Planetary || options.Simulated))

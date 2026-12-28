@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using SimEngine.Game.Weather;
 using SimEngine.Game.Worlds;
 
@@ -111,7 +112,7 @@ public static class PackExporter
             ("requires", new[] { project.Id }), ("playable", true), ("clear", ScenarioClears)));
         WriteStart(scenario, pack);
         var folder = Path.Combine(pack, "bodies", HomeId(project));
-        if (WriteClimate(project, scenario, folder))
+        if (WriteClimate(project, scenario, folder, project.Scenarios.FirstOrDefault(s => s.Id == project.Id)))
             Write(folder, "body.json", new { climate = "climate/cells.json" });
         else if (project.Scenarios.Any(s => s.Id == project.Id && s.Environment != null))
             Write(folder, "body.json", new { climate = (string?)null });
@@ -130,21 +131,60 @@ public static class PackExporter
             scenario.Countries.SelectMany(n => n.Owns.Select(id => (id, n.Tag))).ToDictionary(o => o.id, o => o.Tag)));
     }
 
-    private static bool WriteClimate(WorldProject project, Scenario scenario, string folder)
+    /// <param name="below">The scenario of the pack below, whose zones and layers would otherwise stay.</param>
+    private static bool WriteClimate(WorldProject project, Scenario scenario, string folder, Scenario? below = null)
     {
         if (ClimateGrid.Resolve(project, scenario) is not { } profile) return false;
+        var regional = Path.Combine(folder, "climate", "regional");
+        if (!project.Planetary && Changes(scenario.WeatherLayers, below?.WeatherLayers) is { Count: > 0 } layers) Write(regional, "layers.json", layers);
         if (project.Simulated && !project.Planetary)
         {
+            // On top of another pack the order of overlapping areas could change, so they are placed here.
+            if (below != null) profile = profile.WithRegional(null, project.RadiusKm);
             // Averages in files of their own tell the game that this planet has both kinds of weather.
             var used = profile.Cells.Select(c => c.Normal).ToHashSet();
-            var regional = Path.Combine(folder, "climate", "regional");
             Write(regional, "normals.json", profile.Normals.Where(n => used.Contains(n.Id))
                 .ToDictionary(n => n.Id, n => n.Months.Select(m => new[] { m.TemperatureC10 / 10m, m.PrecipitationMm10 / 10m })));
-            if (profile.ClimateZones is { Count: > 0 } zones) Write(regional, "climateZones.json", zones);
+            if (Changes(profile.ClimateZones, below?.Environment?.ClimateZones) is { Count: > 0 } zones) Write(regional, "climateZones.json", zones);
             profile = profile with { Normals = [], ClimateZones = null };
         }
         Write(Path.Combine(folder, "climate"), "cells.json", profile);
         return true;
+    }
+
+    /// <summary>What a pack must say to get these records on top of those of a pack below: only what differs, and null for what is gone.</summary>
+    private static JsonObject Changes<T>(OrderedDictionary<string, T>? records, OrderedDictionary<string, T>? below)
+    {
+        return Difference(Compact(records), Compact(below));
+
+        static JsonObject Compact(OrderedDictionary<string, T>? from)
+        {
+            var json = JsonSerializer.SerializeToNode(from ?? [], WorldProject.Json)!.AsObject();
+            foreach (var (_, record) in json) Drop(record!.AsObject());
+            return json;
+        }
+
+        // Empty fields and usual values say nothing. Two amounts have no usual value and must stay.
+        static void Drop(JsonObject json)
+        {
+            foreach (var (key, value) in json.ToArray())
+                if (value is JsonObject nested) Drop(nested);
+                else if (value == null || value is JsonValue number && number.TryGetValue(out decimal amount) && amount == 0 && key is not ("fadePerDay" or "full")) json.Remove(key);
+        }
+
+        static JsonObject Difference(JsonObject now, JsonObject before)
+        {
+            var result = new JsonObject();
+            foreach (var (key, _) in before)
+                if (!now.ContainsKey(key)) result.Add(key, null);
+            foreach (var (key, value) in now)
+                if (value is JsonObject nested && before[key] is JsonObject old)
+                {
+                    if (Difference(nested, old) is { Count: > 0 } changes) result.Add(key, changes);
+                }
+                else if (!JsonNode.DeepEquals(value, before[key])) result.Add(key, value?.DeepClone());
+            return result;
+        }
     }
 
     /// <summary>Leaves out empty fields: in a pack, null removes what a lower pack set.</summary>

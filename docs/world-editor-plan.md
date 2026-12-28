@@ -42,11 +42,16 @@ captures the flat editor without keeping a container running.
    picks a state. **Countries** assigns whole states; enter a unique tag and
    name to add a country. Its first assignment becomes its capital. Repair
    any capitals displaced by reassignment before exporting.
-4. **Climate** paints monthly presets. Land colours stop at the shoreline;
-   blue water in the same cell shares its preset. Shift-click samples a cell. Duplicate
-   before changing a shared preset. **Weather** paints prevailing wind,
-   monsoon or rain shadow independently of monthly averages. **Effects** adds a cycle, stock or field; paint
-   masks to constrain effects and deposits to initialize a field.
+4. **Climate → Zones** edits climate zones: name, colour, ground, and temperature and rain for each
+   part of the year. Paint a zone on cells, which then follow its later changes, or draw its areas as
+   outlines. Shift-click picks the zone of a cell. **Climate → Averages** paints monthly presets instead,
+   also for a single cell. Land colours stop at the shoreline; blue water in the same cell shares its
+   preset. Duplicate before changing a shared preset. **Weather** paints prevailing wind,
+   monsoon or rain shadow independently of monthly averages.
+   **Effects → Layers** edits weather layers such as monsoons, hurricanes, ice ages, CO2 and ash: where (draw areas),
+   when and with what force. **Effects → Painted** has the older effects on painted cells.
+   Zones and layers are exported as `climateZones.json` and `layers.json`
+   ([fields](../src/SimEngine.Game/data/README.md)).
    **Weather → Mark report cells** lets you click cells to include them in
    weather reports. Gold cells are included; click again to remove one.
    This edits the scenario's existing `stations` list without changing weather.

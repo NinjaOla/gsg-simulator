@@ -11,12 +11,12 @@ namespace SimEngine.Game.Weather;
 /// <param name="Areas">Outlines of [latitude, longitude]. Without any the layer is global.</param>
 /// <param name="FadeKm">The force fades away over this distance outside the outlines.</param>
 /// <param name="When">Always, if left out.</param>
-internal sealed record WeatherLayer(LayerForce Force, float[][][]? Areas = null, double FadeKm = 0, LayerTiming? When = null)
+public sealed record WeatherLayer(LayerForce Force, float[][][]? Areas = null, double FadeKm = 0, LayerTiming? When = null)
 {
     private const decimal MostTonnes = 1e17m;
 
     /// <summary>The field with a mistake and what it must be, or null.</summary>
-    internal (string Field, string Problem)? Invalid()
+    public (string Field, string Problem)? Invalid()
     {
         static bool Shares(decimal[]? values) => values == null || values.Length == 12 && values.All(v => v is >= 0 and <= 1);
         var f = Force;
@@ -144,7 +144,7 @@ internal sealed record WeatherLayer(LayerForce Force, float[][][]? Areas = null,
 /// <param name="Variation">Swings of the temperature from day to day.</param>
 /// <param name="StormRainMm">Cells have a storm, with at least this much rain a day.</param>
 /// <param name="StormChance">Storms of the other layers here.</param>
-internal sealed record LayerForce(decimal TemperatureC = 0, decimal RainChance = 0, decimal RainAmount = 0, decimal Evaporation = 0,
+public sealed record LayerForce(decimal TemperatureC = 0, decimal RainChance = 0, decimal RainAmount = 0, decimal Evaporation = 0,
     decimal Variation = 0, decimal StormRainMm = 0, decimal StormChance = 0)
 {
     internal static int E6(decimal share) => (int)Math.Round(share * Climate.One, MidpointRounding.AwayFromZero);
@@ -161,7 +161,7 @@ internal sealed record LayerForce(decimal TemperatureC = 0, decimal RainChance =
 /// <param name="ChancePerMonth">Storms, one at a time, with a centre anywhere in the areas.</param>
 /// <param name="Days">The shortest and the longest storm.</param>
 /// <param name="RadiusKm">Size of a storm.</param>
-internal sealed record LayerTiming(decimal[]? Months = null, int? CycleYears = null, decimal[]? Curve = null, int StartYear = 0, int? SwingDays = null,
+public sealed record LayerTiming(decimal[]? Months = null, int? CycleYears = null, decimal[]? Curve = null, int StartYear = 0, int? SwingDays = null,
     decimal[]? ChancePerMonth = null, int[]? Days = null, double? RadiusKm = null, Co2Timing? Co2 = null, DepositTiming? Deposit = null)
 {
     [JsonIgnore] internal bool Fed => Co2 != null || Deposit != null;
@@ -169,10 +169,10 @@ internal sealed record LayerTiming(decimal[]? Months = null, int? CycleYears = n
 
 /// <summary>A gas in the air. Each doubling of the normal amount adds the force once more, slowly.</summary>
 /// <param name="From">Who in the game emits and removes it.</param>
-internal sealed record Co2Timing(decimal NormalTonnes, decimal StartTonnes, decimal UptakePerMonth = 0, int ResponseMonths = 120, string? From = null);
+public sealed record Co2Timing(decimal NormalTonnes, decimal StartTonnes, decimal UptakePerMonth = 0, int ResponseMonths = 120, string? From = null);
 
 /// <summary>Something lying on the ground or hanging in the air, such as ash. A cell with the full amount feels the full force.</summary>
-internal sealed record DepositTiming(long Full, decimal FadePerDay, decimal SpreadPerDay = 0, string? From = null);
+public sealed record DepositTiming(long Full, decimal FadePerDay, decimal SpreadPerDay = 0, string? From = null);
 
 /// <summary>A <see cref="WeatherLayer"/> on a weather grid, unless something feeds it.</summary>
 public sealed record TimedForce : EnvironmentLayer

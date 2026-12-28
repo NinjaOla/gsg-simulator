@@ -23,6 +23,9 @@ public sealed record Nation(string Tag, string Name, uint Capital, ImmutableArra
 public sealed record Scenario(string Id, string Name, DateOnly StartDate, ImmutableArray<Nation> Countries,
     EnvironmentProfile? Environment)
 {
+    /// <summary>What pushes the regional weather away from its averages, such as monsoons. By name, and never changed in place.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public OrderedDictionary<string, WeatherLayer>? WeatherLayers { get; init; }
     public bool RebuildGrid { get; init; }
     [JsonIgnore] internal int GridRevision { get; init; }
     /// <summary>Always empty. Older project files still name it.</summary>
@@ -94,7 +97,7 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
         var states = ReadStates(asset);
         var countries = asset.Countries.Select(c => new Nation(c.Tag, c.DisplayName, c.CapitalProvinceId.Value,
             [.. c.OwnedProvinceIds.Select(p => p.Value)], c.TreasuryE2)).ToImmutableArray();
-        var profile = asset.ReadEnvironment() is not { } original ? null : original with
+        var profile = asset.ReadUnplacedEnvironment() is not { } original ? null : original with
         {
             WorldId = id,
         };
@@ -102,7 +105,7 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
         // Add-ons target the original and cannot be required by a new ID.
         var project = new WorldProject(1, id, asset.RadiusKm, checked(last + 1), states,
             [new(id, $"{asset.DisplayName} - {id}", asset.StartDate,
-                countries, profile)])
+                countries, profile) { WeatherLayers = asset.WeatherLayers.Count == 0 || profile == null || asset.OnlySimulatedWeather ? null : asset.WeatherLayers }])
         {
             Source = source,
             PhysicalLand = asset.PhysicalLandPath == null ? null : Read<Geometry>(asset.PhysicalLandPath),
@@ -283,6 +286,7 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
             if (normals.Count != profile.Normals.Length || profile.GridColumns != null &&
                 profile.Cells.Any(c => c.Normal == null || !normals.Contains(c.Normal)))
                 throw new InvalidDataException($"{path}: duplicate or missing climate preset.");
+            CheckRegional(path, profile, scenario.WeatherLayers);
         }
         return project;
     }
@@ -351,7 +355,7 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
         var profile = columns == 0 ? null : ClimateGrid.Create(current.Id, columns);
         return SetScenario(index, current with
         {
-            Environment = profile, RebuildGrid = true, GridRevision = current.GridRevision + 1,
+            Environment = profile, WeatherLayers = profile == null ? null : current.WeatherLayers, RebuildGrid = true, GridRevision = current.GridRevision + 1,
         });
     }
 
