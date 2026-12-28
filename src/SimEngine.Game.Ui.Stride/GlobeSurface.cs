@@ -16,19 +16,21 @@ internal static class GlobeSurface
     internal readonly record struct BackdropPixel(Color Tint, ThermalSurface Surface);
 
     public static Texture CreateTexture(GraphicsDevice device, GeoJsonProvinceIndex index, out BackdropPixel[] backdrop,
-        EnvironmentMap? climate = null)
+        EnvironmentMap? climate = null, bool oceanOnly = false)
     {
         const int stride = Width / WeatherOverlay.Width;
         backdrop = new BackdropPixel[WeatherOverlay.Width * WeatherOverlay.Height];
-        var pixels = new Color[Width * Height];
-        // Draw the water beneath every cell, then clip land colours to province polygons.
+        // With a separate land mesh, only the weather backdrop needs rasterized
+        // land. The open ocean colour varies with latitude alone.
+        var textureWidth = oceanOnly && climate == null ? 1 : Width;
+        var pixels = new Color[textureWidth * Height];
         var oceanTints = climate?.WeatherCells.Select(id =>
             ClimateTint(climate.Cell(id).ClimateAt(false, climate.Region(id).Months.AsSpan()), climate.ClimateZones)).ToArray();
         for (var y = 0; y < Height; y++)
         {
             var polar = MathF.Abs(2f * y / Height - 1f);
             var water = Color.Lerp(new Color(20, 91, 137), new Color(13, 45, 83), polar);
-            pixels.AsSpan(y * Width, Width).Fill(water);
+            pixels.AsSpan(y * textureWidth, textureWidth).Fill(water);
             if (climate != null)
             {
                 var lat = 90 - (y + 0.5) * 180 / Height;
@@ -58,11 +60,14 @@ internal static class GlobeSurface
             foreach (var y in touched)
             {
                 var crossings = rows[y];
+                if (oceanOnly && y % stride != stride / 2)
+                {
+                    crossings.Clear();
+                    continue;
+                }
                 crossings.Sort();
                 var latitude = MathF.Abs(90f - (y + 0.5f) * 180f / Height);
-                var land = Color.Lerp(new Color(65, 137, 99), new Color(187, 179, 121),
-                    Math.Clamp(1f - MathF.Abs(latitude - 28f) / 23f, 0f, 1f));
-                land = Color.Lerp(land, new Color(210, 227, 222), Math.Clamp((latitude - 55f) / 22f, 0f, 1f));
+                var land = LandTint(latitude);
                 // The preview has a land mask, not actual land-cover data. Mirror the illustrative latitude bands.
                 var surface = latitude switch
                 {
@@ -78,7 +83,8 @@ internal static class GlobeSurface
                     {
                         // Stride's sphere starts U at Greenwich, increasing eastward.
                         var wrapped = (x % Width + Width) % Width;
-                        pixels[y * Width + wrapped] = tint ?? land;
+                        if (!oceanOnly)
+                            pixels[y * Width + wrapped] = tint ?? land;
                         if (y % stride == stride / 2 && wrapped % stride == stride / 2)
                             backdrop[y / stride * WeatherOverlay.Width + wrapped / stride] = new(land, surface);
                     }
@@ -90,7 +96,7 @@ internal static class GlobeSurface
             touched.Clear();
         }
 
-        return Texture.New2D(device, Width, Height, PixelFormat.R8G8B8A8_UNorm_SRgb, pixels);
+        return Texture.New2D(device, textureWidth, Height, PixelFormat.R8G8B8A8_UNorm_SRgb, pixels);
 
         void AddRing(Vector2[] ring)
         {
@@ -116,6 +122,13 @@ internal static class GlobeSurface
                 previous = point;
             }
         }
+    }
+
+    internal static Color LandTint(float latitude)
+    {
+        var land = Color.Lerp(new Color(65, 137, 99), new Color(187, 179, 121),
+            Math.Clamp(1f - MathF.Abs(latitude - 28f) / 23f, 0f, 1f));
+        return Color.Lerp(land, new Color(210, 227, 222), Math.Clamp((latitude - 55f) / 22f, 0f, 1f));
     }
 
     public static Texture CreateRockyTexture(GraphicsDevice device, BodyLook look)

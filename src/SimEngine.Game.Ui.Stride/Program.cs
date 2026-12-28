@@ -63,6 +63,7 @@ WeatherOverlay? weather = null;
 SimulatedWeatherOverlay? simulatedWeather = null;
 ClimateOverlay? climate = null;
 Entity? borderEntity = null;
+GlobeLand? physicalLand = null;
 StackPanel? overlay = null;
 var globeLabels = new Canvas();
 var stationMarkers = new Canvas();
@@ -83,6 +84,7 @@ finally
     weather?.Dispose();
     simulatedWeather?.Dispose();
     climate?.Dispose();
+    physicalLand?.Dispose();
     foreach (var globe in globes)
         globe.Texture.Dispose();
     starfield?.Dispose();
@@ -258,6 +260,8 @@ void Update(Scene _, GameTime gameTime)
         {
             climate?.Dispose();
             climate = null;
+            physicalLand?.Dispose();
+            physicalLand = null;
             if (weather is not null)
             {
                 gameHud.Children.Remove(weather.Panel);
@@ -336,6 +340,7 @@ void Update(Scene _, GameTime gameTime)
         simulatedWeather.Update(game.Input, game.GraphicsContext.CommandList, orbit, world.CurrentDate, showUiText,
             (float)gameTime.Elapsed.TotalSeconds);
     }
+    physicalLand?.Update();
 }
 
 static bool IsSessionError(Exception ex) => ex is IOException or SocketException or TimeoutException or InvalidDataException
@@ -517,7 +522,10 @@ void StartGameScene(string geoJsonPath, Universe? universe)
 
     var targets = new List<GlobeTarget>();
     var home = AddGlobe(new GlobeTarget(Vector3.Zero, GlobeRadius, universe?.Home),
-        GlobeSurface.CreateTexture(game.GraphicsDevice, land ?? provinceIndex, out var backdrop));
+        GlobeSurface.CreateTexture(game.GraphicsDevice, land ?? provinceIndex, out var backdrop, oceanOnly: land != null));
+    const float landRadius = GlobeRadius + 0.002f;
+    if (connection.PhysicalLandPath is { } landPath)
+        physicalLand = new GlobeLand(game.GraphicsDevice, home, landPath, landRadius);
     home.Add(new BackgroundComponent { Texture = starfield, Is2D = false, Intensity = 1f });
     foreach (var body in universe?.Bodies.Where(b => !b.IsHome) ?? [])
     {
@@ -555,9 +563,10 @@ void StartGameScene(string geoJsonPath, Universe? universe)
     borderEntity = GeoJsonBorderLines.CreateEntity(
         game,
         geoJsonPath,
-        GlobeRadius,
+        land != null ? landRadius + 0.00015f : GlobeRadius + 0.01f,
         borderColor: new Color(154, 173, 183),
-        maxSegments: 2_000_000);
+        maxSegments: 2_000_000,
+        followSurface: land != null);
     borderEntity.Transform.Position = Vector3.Zero;
     activeScene.Entities.Add(borderEntity);
 

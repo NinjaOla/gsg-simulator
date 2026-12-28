@@ -13,9 +13,10 @@ internal static class GeoJsonBorderLines
     public static Entity CreateEntity(
         global::Stride.Engine.Game game,
         string geoJsonPath,
-        float globeRadius,
+        float borderRadius,
         Color borderColor,
-        int maxSegments)
+        int maxSegments,
+        bool followSurface = false)
     {
         ArgumentNullException.ThrowIfNull(game);
         ArgumentException.ThrowIfNullOrWhiteSpace(geoJsonPath);
@@ -30,7 +31,7 @@ internal static class GeoJsonBorderLines
         var model = new Model
         {
             new MaterialInstance { Material = game.CreateFlatMaterial(borderColor) },
-            new Mesh { Draw = CreateLines(game.GraphicsDevice, segments, globeRadius + 0.01f), MaterialIndex = 0 },
+            new Mesh { Draw = CreateLines(game.GraphicsDevice, segments, borderRadius, followSurface), MaterialIndex = 0 },
         };
 
         return new Entity("GeoJsonBorders")
@@ -39,7 +40,8 @@ internal static class GeoJsonBorderLines
         };
     }
 
-    internal static MeshDraw CreateLines(GraphicsDevice device, IEnumerable<Segment> segments, float borderRadius)
+    internal static MeshDraw CreateLines(GraphicsDevice device, IEnumerable<Segment> segments, float borderRadius,
+        bool followSurface = false)
     {
         using var meshBuilder = new MeshBuilder();
         meshBuilder.WithPrimitiveType(PrimitiveType.LineList);
@@ -48,16 +50,20 @@ internal static class GeoJsonBorderLines
 
         foreach (var segment in segments)
         {
-            var start = GeoProjection.ToUnitSphere(segment.StartLon, segment.StartLat) * borderRadius;
-            var end = GeoProjection.ToUnitSphere(segment.EndLon, segment.EndLat) * borderRadius;
-
-            var v0 = meshBuilder.AddVertex();
-            meshBuilder.SetElement(v0, positionElement, start);
-            meshBuilder.AddIndex(v0);
-
-            var v1 = meshBuilder.AddVertex();
-            meshBuilder.SetElement(v1, positionElement, end);
-            meshBuilder.AddIndex(v1);
+            var start = new Vector2(segment.StartLon, segment.StartLat);
+            var end = new Vector2(segment.EndLon, segment.EndLat);
+            if (followSurface && Math.Abs(end.X - start.X) > 180)
+                end.X += end.X < start.X ? 360 : -360;
+            // Keep long chords above the surface without lifting the entire outline.
+            var steps = followSurface ? Math.Max(1, (int)MathF.Ceiling(Vector2.Distance(start, end) / 0.5f)) : 1;
+            for (var i = 0; i <= steps; i++)
+            {
+                var point = Vector2.Lerp(start, end, (float)i / steps);
+                var vertex = meshBuilder.AddVertex();
+                meshBuilder.SetElement(vertex, positionElement, GeoProjection.ToUnitSphere(point.X, point.Y) * borderRadius);
+                meshBuilder.AddIndex(vertex);
+                if (i > 0 && i < steps) meshBuilder.AddIndex(vertex);
+            }
         }
 
         return meshBuilder.ToMeshDraw(device);
