@@ -179,7 +179,7 @@ a small strategic port can be visible before a larger inland town.
 route can contain different road types and structures. For example:
 
 ```json
-{ "route": "E6", "type": "highway", "structure": "bridge", "lengthM": 850 }
+{ "route": "E6", "type": "highway", "structure": "bridge" }
 ```
 
 - `type` defaults to `paved`. [Road types](packs/core/infrastructure/road-types.json)
@@ -578,14 +578,20 @@ downloaded 28 December 2026. Processing in EUREF89 / UTM zone 33N:
    roads at 100 m, other links at 35 m, preserving endpoints.
 
 **K** toggles railways and transport hubs. N250 operational rail (`Bane`,
-`anleggstype=J`, `banestatus=I`) is simplified at 100 m with original
-endpoints. Airports (A) use N250 land airports with international traffic
+`anleggstype=J`, `banestatus=I`) is simplified at 100 m, then joined at
+degree-two endpoints where rail properties match and both links' endpoints
+are in the same county. Keep splits near road endpoints and hubs for the
+3 km supply interchange rule. Joined lines retain every original vertex.
+
+Airports (A) use N250 land airports with international traffic
 or defence ownership, plus Banak. The pilot treats Evenes, Værnes, Gardermoen,
 Sola and Bodø as dual use. Ports (P) are hand-placed, approximate regional
 industrial and naval hubs, not a complete list of docks. Hub `Point` features
 require `id`, `properties.name` and `properties.role`: `military` for either,
 `international` or `dual` for airports, `industrial` for ports. Railway
-features use `LineString`. These are map symbols, not freight capacity.
+features use `LineString` with optional `route`, `structure`, `tracks` and
+`electrified` metadata. Norway sets `tracks` to 2 on every segment as a
+gameplay assumption, not a surveyed count. It does not affect capacity.
 
 `impassable/` contains Polygon or MultiPolygon exclusions. Norway uses
 N250 `SnøIsbre` areas of at least 1 km² simplified at 150 m, clipped to
@@ -598,8 +604,9 @@ Stride draws rivers in blue. For each river,
 Where `waterPolygon` is true, the path continues through physical water
 without drawing a blue line over it.
 
-Each road `LineString` carries `route` (category plus number where available),
-`lengthM` before simplification and `structure`. Shared endpoints join links;
+Road and railway lengths are derived from the mapped geometry. Each road
+`LineString` carries `route` (category plus number where available) and
+`structure`. Shared endpoints join links;
 crossing lines do not create junctions. The pilot maps Kartverket's
 [medium](https://register.geonorge.no/sosi-kodelister/kartdata/mediumsamferdsel)
 to `normal` (ground, gold), `bridge` (elevated, cream) or `tunnel` (underground,
