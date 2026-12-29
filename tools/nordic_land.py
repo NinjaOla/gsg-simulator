@@ -1,4 +1,4 @@
-"""Rebuild the Sweden/Finland addition from Earth and Earth Next's unchanged Norway."""
+"""Rebuild the Sweden/Finland addition from Earth and Earth Demo's unchanged Norway."""
 import json
 import sys
 from pathlib import Path
@@ -9,8 +9,8 @@ from pyproj import Transformer
 from shapely.geometry import mapping, shape
 
 packs = Path("src/SimEngine.Game/data/packs")
-source = packs / "earth/bodies/earth"
-pack = packs / "earth-next"
+source = packs / "earth-old/bodies/earth"
+pack = packs / "earth-demo"
 body = pack / "bodies/earth"
 
 

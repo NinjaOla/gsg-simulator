@@ -5,7 +5,7 @@ ln -s /usr/lib/x86_64-linux-gnu/libSDL2-2.0.so.0 /tmp/libSDL2.so
 ln -s /usr/lib/x86_64-linux-gnu/libvulkan.so.1 /tmp/libvulkan.so
 ln -s /usr/lib/x86_64-linux-gnu/libfreetype.so.6 /tmp/libfreetype.so
 export STRIDE_UI_TREE=/output/ui-tree.json
-map=--grid
+map=--small
 if [[ ${1:-} == --editor ]]; then
     map=--editor
     shift

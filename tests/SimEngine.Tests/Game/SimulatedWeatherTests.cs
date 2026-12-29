@@ -19,7 +19,7 @@ namespace SimEngine.Tests.Game;
 public sealed class SimulatedWeatherTests
 {
     private static readonly DateTimeOffset Start = new(2024, 7, 1, 0, 0, 0, TimeSpan.Zero);
-    private static readonly WorldAssetInfo Earth = WorldCatalog.Find("earth")!;
+    private static readonly WorldAssetInfo Earth = WorldCatalog.Find("earth-old")!;
 
     private static GameDefinition Define(bool physical) => GameDefinition.CreateDefault(Earth.WorldId, "test",
         WorldCatalog.ComputeContentHash(Earth), Earth.FeaturesFor(physical));
@@ -54,7 +54,7 @@ public sealed class SimulatedWeatherTests
         Assert.DoesNotContain(GameFeatures.SimulatedWeather, Define(false).Manifest.EnabledFeatures);
         var engine = Create(physical: false);
         Assert.Null(LiveWeather.For(engine.State));
-        Assert.Throws<ArgumentException>(() => WorldCatalog.Find("grid4")!.FeaturesFor(simulatedWeather: true));
+        Assert.Throws<ArgumentException>(() => WorldCatalog.Find("test-square")!.FeaturesFor(simulatedWeather: true));
     }
 
     [Fact]
@@ -220,27 +220,27 @@ public sealed class SimulatedWeatherTests
         {
             CopyPacks(Path.Combine(AppContext.BaseDirectory, "Worlds", "packs"), Path.Combine(root, "packs"));
             var climate = Directory.CreateDirectory(Path.Combine(root, "mods", "rock", "bodies", "earth", "climate", "simulated")).FullName;
-            File.WriteAllText(Path.Combine(root, "mods", "rock", "pack.json"), """{"id":"rock","version":"1.0","targets":["earth"]}""");
+            File.WriteAllText(Path.Combine(root, "mods", "rock", "pack.json"), """{"id":"rock","version":"1.0","targets":["earth-old"]}""");
             File.WriteAllText(Path.Combine(climate, "geography.json"),
                 """{"groundTypes":{"Rock":{"soilWaterMm":20,"areas":[[[-8,14],[-8,28],[5,28],[5,14]]]}}}""");
             var small = Directory.CreateDirectory(Path.Combine(root, "mods", "small", "bodies", "earth", "climate", "simulated")).FullName;
-            File.WriteAllText(Path.Combine(root, "mods", "small", "pack.json"), """{"id":"small","version":"1.0","targets":["earth"]}""");
+            File.WriteAllText(Path.Combine(root, "mods", "small", "pack.json"), """{"id":"small","version":"1.0","targets":["earth-old"]}""");
             File.WriteAllText(Path.Combine(root, "mods", "small", "bodies", "earth", "body.json"), """{"radiusKm":5000,"yearDays":500}""");
             File.WriteAllText(Path.Combine(small, "simulation.json"), """{"gravity":8,"dayHours":30}""");
             var catalog = new GameCatalog(root);
-            var planet = catalog.Find("earth", ["small"])!.LoadEnvironment()!.SimulatedWeather!.Options(1, Start.UtcDateTime);
+            var planet = catalog.Find("earth-old", ["small"])!.LoadEnvironment()!.SimulatedWeather!.Options(1, Start.UtcDateTime);
             Assert.Equal((5000f, 8f, 30f, 500, 23.44f), (planet.RadiusKm, planet.Gravity, planet.DayHours, planet.YearDays, planet.AxialTilt));
-            Assert.Equal(500, catalog.Find("earth", ["small"])!.LoadEnvironment()!.YearDays);
+            Assert.Equal(500, catalog.Find("earth-old", ["small"])!.LoadEnvironment()!.YearDays);
 
             var averages = Directory.CreateDirectory(Path.Combine(root, "mods", "averages", "bodies", "earth", "climate", "regional")).FullName;
-            File.WriteAllText(Path.Combine(root, "mods", "averages", "pack.json"), """{"id":"averages","version":"1.0","targets":["earth"]}""");
+            File.WriteAllText(Path.Combine(root, "mods", "averages", "pack.json"), """{"id":"averages","version":"1.0","targets":["earth-old"]}""");
             void Averages(string id, int months) => File.WriteAllText(Path.Combine(averages, "normals.json"),
                 $$"""{"{{id}}":[{{string.Join(",", Enumerable.Repeat("[-1.5,20]", months))}}]}""");
             Averages("100000", 12);
-            var earth = catalog.Find("earth")!;
-            var changed = new GameCatalog(root).Find("earth", ["averages"])!;
+            var earth = catalog.Find("earth-old")!;
+            var changed = new GameCatalog(root).Find("earth-old", ["averages"])!;
             Assert.NotEqual(WorldCatalog.ComputeContentHash(earth), WorldCatalog.ComputeContentHash(changed));
-            Assert.Contains("1 climate average changed", new GameCatalog(root).ChangesBy("earth", [], "averages"));
+            Assert.Contains("1 climate average changed", new GameCatalog(root).ChangesBy("earth-old", [], "averages"));
             var normals = earth.ReadEnvironment()!.Normals;
             var mixed = changed.ReadEnvironment()!.Normals;
             Assert.Equal(new MonthlyNormal(-15, 200), mixed[0].Months[11]);
@@ -251,8 +251,8 @@ public sealed class SimulatedWeatherTests
             Averages("5", 12);
             Assert.Contains("uses '5'", Assert.Throws<InvalidDataException>(changed.ReadEnvironment).Message);
 
-            var game = catalog.Find("earth", ["rock"])!;
-            Assert.NotEqual(WorldCatalog.ComputeContentHash(catalog.Find("earth")!), WorldCatalog.ComputeContentHash(game));
+            var game = catalog.Find("earth-old", ["rock"])!;
+            Assert.NotEqual(WorldCatalog.ComputeContentHash(catalog.Find("earth-old")!), WorldCatalog.ComputeContentHash(game));
 
             var map = game.LoadEnvironment()!;
             var date = new DateOnly(2024, 7, 1);

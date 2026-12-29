@@ -1,6 +1,6 @@
 # Environmental layers: climate, weather and feedback
 
-**Status: enabled for Earth in the `earth` pack and two Grid 4 test fixtures.**
+**Status: enabled for Earth in the `earth-old` pack and two synthetic square test fixtures.**
 The [Earth grid](../src/SimEngine.Game/data/README.md#earth-climate) uses 1981–2010 monthly normals
 without extra forcing. Moon and Mars are explicitly excluded. Numerical
 tuning values are examples unless identified as data.

@@ -79,7 +79,7 @@ Deleting a backup leaves the main project untouched. Later edits can create
 a fresh backup. Installed scenarios cannot be deleted here.
 
 For installed content choose **World → Browse installed scenarios**. Search
-by name or ID, or use **Previous / Next** to select `grid4` or `earth`.
+by name or ID, or use **Previous / Next** to select `minimal-demo` or `earth-demo`.
 Choose an unused ID and **Create editable copy** to save and open a new project
 beside the current one. Installed files are unchanged, and mods targeting only
 the original scenario are not required by the copy. **Save as** and CLI `fork`
@@ -93,7 +93,7 @@ the last map click in either view; Esc or switching tools clears it. Polygon
 and vertex tools use their own handles instead. The CLI equivalent is:
 
 ```sh
-dotnet run --project tools/SimEngine.WorldEditor -- fork grid4 islands islands.world.json
+dotnet run --project tools/SimEngine.WorldEditor -- fork minimal-demo islands islands.world.json
 dotnet run --project tools/SimEngine.WorldEditor -- export islands.world.json exports
 dotnet run --project tools/SimEngine.WorldEditor -- new terra 5000 72 terra.world.json
 ```
@@ -125,9 +125,8 @@ respect current locks and don't change these settings.
 Choose **Vertices** and zoom in. Hover to see the incident state IDs,
 click an edge to insert, drag a point to move it or select it and press
 Delete. Hold left Alt to bypass snapping. Esc cancels a drag. Lock **Land**
-to refine an inland border without moving the coast. On a `grid4` fork,
-try the edge between A and B and then the junction of all four states.
-In the flat view, zoom near 1° E, 1° N. Handles and the proposed outline
+to refine an inland border without moving the coast. On a `minimal-demo` fork,
+try the border between Oslo and Akershus. Handles and the proposed outline
 come from the polygons, so they can show detail smaller than an atlas pixel.
 
 The status line reports pending work, rebuilt cells, redrawn tiles and
@@ -274,9 +273,9 @@ multiple independent storm basins need model support, not just new labels.
 
 | Starting point | Use in the editor |
 | --- | --- |
-| [Grid 4](../src/SimEngine.Game/data/packs/grid4/) | First import/export fixture. Preserve the four province IDs, shared edges and scenario ownership, including unowned land. |
+| [synthetic square](../tests/Fixtures/packs/test-square/) | First import/export fixture. Preserve the four province IDs, shared edges and scenario ownership, including unowned land. |
 | [Climate and Valleys fixtures](../tests/Fixtures/packs/) | Small worked examples for normals, stations, carbon, glaciation and local spreading effects. Keep these as fixtures, not new shipped scenarios. |
-| [Modern World](../src/SimEngine.Game/data/README.md#earth-climate) | Fork 4,596 provinces and the 192 by 94 Gaussian grid, including ocean cells, monthly normals, stations and existing IDs. Preserve the original grid spacing, data credits and source precision. |
+| [Earth Old](../src/SimEngine.Game/data/README.md#earth-climate) | Fork 4,596 provinces and the 192 by 94 Gaussian grid, including ocean cells, monthly normals, stations and existing IDs. Preserve the original grid spacing, data credits and source precision. |
 | [WorldGen](../tools/SimEngine.WorldGen/Program.cs) and [world_climate.py](../tools/world_climate.py) | Keep as offline Earth importers. Use the checked-in outputs without downloads. Reuse the equal-area intersection, date-line, classification and wind rules as reference cases for the general compiler. |
 | [Stride globe](../src/SimEngine.Game.Ui.Stride/) | Extract projection, orbit, picking, borders and overlay drawing into shared presentation code. Keep game menus, session connections and commands out of the editor. |
 
@@ -356,7 +355,7 @@ the last good export on failure.
 
 | Milestone | Exit condition |
 | --- | --- |
-| 1. Prove the round trip | Headless importer and exporter fork Grid 4 into a new mod, load it through production loaders, and reproduce adjacency, populations, ownership and capitals. Two identical exports produce identical bytes. |
+| 1. Prove the round trip | Headless importer and exporter fork synthetic square into a new mod, load it through production loaders, and reproduce adjacency, populations, ownership and capitals. Two identical exports produce identical bytes. |
 | 2. Make a playable island | In the standalone scene create an ocean globe, paint an island and lake, split two states, assign countries, undo, reopen and publish. Start it from the normal game menu. Include physical radius support: doubling radius doubles unrounded distances and quadruples areas. |
 | 3. Paint a working climate | Generate a small global grid, paint wet and dry zones across a border, add wind and stations, inspect mixed cells, then preview a seeded year. Verify custom-world picking and weather in the game, not just the editor. |
 | 4. Edit environmental rules | Reproduce the Climate and Valleys examples, compare with rules disabled and explain a selected cell's changes. Add independent effect masks only with runtime validation and save/reload coverage. |
@@ -448,7 +447,7 @@ settings alone produces byte-identical exports.
    stay unchanged, with no cracks. Unwrap locally at the date line and
    restore matching seam vertices on export. Reject invalid edits visibly.
 
-**Done when:** in Grid 4, insert and move a point on a shared border and
+**Done when:** in synthetic square, insert and move a point on a shared border and
 move the central junction. Confirm unchanged land area, correct adjacency
 through the production loader and exact undo/redo. Repeat on a lake, an
 island and a date-line crossing. Both views must edit the same geometry.
@@ -470,7 +469,7 @@ data and rendering separately; optimizing just one still leaves a slow editor.
 | Grid replacement | Entire affected scenario grid, links and cell references after lock checks | Other scenarios and province geometry |
 
 1. **Measure first.** Record full-build time, drag frame time, release-to-ready
-   latency, touched cells/tiles and peak memory on Grid 4 and Earth (4,596
+   latency, touched cells/tiles and peak memory on synthetic square and Earth (4,596
    provinces, 18,048 cells). Use a repeatable edit near Norway, a date-line
    island and a global resize. Track work counts in tests, not wall-clock
    thresholds that depend on the machine.
@@ -503,25 +502,25 @@ machine and retain **Rebuild all** as a diagnostic action.
 
 Single Debug runs on the same Linux machine, milliseconds, including the
 edit and grid resolution but excluding file loading, rendering and weather.
-Grid 4 used a new 72-column grid; Earth used its 192 × 94 layout. Start with
+synthetic square used a new 72-column grid; Earth used its 192 × 94 layout. Start with
 a clean resolution, cut a 0.15° ocean brush at (5.3, 60.4) on Earth or
-(0, 1.5) on Grid 4, add a 0.2° island to state 1 at (180, -25), then set
+(0, 1.5) on synthetic square, add a 0.2° island to state 1 at (180, -25), then set
 the radius to 7,000 km. Each row builds on the previous one.
 
-| Operation | Grid 4 before → after | Earth before → after | Cells rebuilt, Grid 4 / Earth |
+| Operation | synthetic square before → after | Earth before → after | Cells rebuilt, synthetic square / Earth |
 | --- | ---: | ---: | ---: |
 | Cold full grid | 51 → 62 | 35,950 → 37,057 | 2,592 / 18,048 |
 | Cut coast | 11 → 18 | 35,239 → 74 | 2 / 1 |
 | Date-line island | 10 → 7 | 35,158 → 19 | 4 / 1 |
 | Resize | 5 → 6 | 35,218 → 35,618 | 2,592 / 18,048 |
 
-Peak process working set was 65 → 66 MiB for Grid 4 and 469 → 480 MiB for
+Peak process working set was 65 → 66 MiB for synthetic square and 469 → 480 MiB for
 Earth. The cache trades some cold-build cost for local edits. The Norway
 and island edits each reprojected one state. After both, all 18,048 Earth
 cells matched a clean resolve, including links, areas, surfaces and weather
 after three days at seed 7.
 
-Separate 1280 × 720 Linux/Vulkan devbox samples: a flat Grid 4 junction drag
+Separate 1280 × 720 Linux/Vulkan devbox samples: a flat synthetic square junction drag
 without climate averaged 3.7 ms/frame, 14 ms release-to-ready and four of
 648 atlas tiles. A short ocean stroke near Bergen with a warm grid averaged
 4.3 ms/frame, 85 ms release-to-ready, one cell and one tile. These are

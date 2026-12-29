@@ -226,8 +226,8 @@ public sealed partial record WorldProject(int Version, string Id, int RadiusKm, 
         // Projects from before packs replaced scenarios and worlds.
         project = project with
         {
-            Source = project.Source == "world_admin1" ? "earth" : project.Source,
-            Requires = [.. project.Requires.Select(id => id == "test-worlds" ? "grid4" : id).Distinct()],
+            Source = project.Source is "world_admin1" or "earth" ? "earth-old" : project.Source,
+            Requires = [.. project.Requires.Select(id => id == "earth" ? "earth-old" : id).Distinct()],
         };
         if (project.Space is { ValueKind: not JsonValueKind.Null })
         {

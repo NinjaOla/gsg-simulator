@@ -4,11 +4,11 @@
 GeoJSON over it. A fjord must still be there with borders hidden, and a lake
 must still block a land route with weather switched off.
 
-The [Earth Next pack](../src/SimEngine.Game/data/README.md#earth-next)
+The [Earth Demo pack](../src/SimEngine.Game/data/README.md#earth-demo)
 tests connected ground movement in Norway, Sweden and Finland with its own
-copy of Earth's global climate. [Earth 2](../src/SimEngine.Game/data/README.md#earth-2-physical-map-test)
+copy of Earth's global climate. [Earth Real](../src/SimEngine.Game/data/README.md#earth-real)
 tests the opposite extreme: global physical land with only Oslo administered.
-It is a separate map test, not a replacement for Earth Next or World.
+It is the full-world datapack. Test features in Earth Demo or Minimal Demo.
 
 This replaces the earlier proposal to make water out of sea provinces in
 `world_admin1_ocean`. We can add navigation regions later, but neither a
@@ -16,23 +16,23 @@ coastline nor a lake needs a province ID, an owner or a weather cell of its own.
 
 ## What we have today
 
-- [Norway](../src/SimEngine.Game/data/README.md#norway-map-pilot) and Earth
-  Next cut physical water out of land. Ground units can walk a clear direct
+- [Minimal Demo](../src/SimEngine.Game/data/README.md#norway-map-pilot) and Earth
+  Demo cut physical water out of land. Ground units can walk a clear direct
   leg or follow mapped roads, bridges, tunnels and ferries. They can reroute
   after a closure, but cannot automatically find an off-road path around a
   lake. Rail and hubs contribute to supply, not unit transport.
-- Earth 2 uses Natural Earth land and lake cutouts. Stride can pick dry land
+- Earth Real uses Natural Earth land and lake cutouts. Stride can pick dry land
   without a province, show urban footprints and point markers, and display
   roads, railways, airports and ports. These links are not a routing graph.
 - The [Stride map panel](../src/SimEngine.Game.Ui.Stride/README.md#map-modes-and-layers)
-  can show a separate population grid on Earth 2 and Earth Next. It follows
+  can show a separate population grid on Earth Real and Earth Demo. It follows
   the land silhouette, not province ownership or weather cells. It neither
   supplies a land mask nor changes where units can move.
-- [Earth](../src/SimEngine.Game/data/packs/earth/bodies/earth/body.json) has
+- [Earth](../src/SimEngine.Game/data/packs/earth-old/bodies/earth/body.json) has
   provinces but no independent land outline. [Divide](../src/SimEngine.Game/data/mods/divide/bodies/globe/body.json)
   already names a `physicalLand` geometry. The editor exports it, the map
   hash includes it and Stride can draw it.
-- Earth's [simulated geography](../src/SimEngine.Game/data/packs/earth/bodies/earth/climate/simulated/geography.json)
+- Earth's [simulated geography](../src/SimEngine.Game/data/packs/earth-old/bodies/earth/climate/simulated/geography.json)
   has 16 lake outlines with depth and surface height. They affect weather,
   not [world loading](../src/SimEngine/State/Loading/GeoJson/GeoJsonWorldLoader.cs).
   `marine.geojson` contains maritime claims, not a water mask.

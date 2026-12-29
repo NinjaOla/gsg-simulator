@@ -19,19 +19,19 @@ Install the [.NET 10 SDK](global.json) (10.0.400 feature band or later in
 dotnet run --project src/SimEngine.Game.Ui.Console
 ```
 
-Choose **Single player → Grid 4**, accept the date and seed prompts, then
-choose **Quick start** and select Alpha or spectate. For the full lobby,
+Choose **Single player → Minimal Demo**, accept the date and seed prompts, then
+choose **Quick start** and select Norway or spectate. For the full lobby,
 choose **Open lobby** instead. Press **C** to select a country, **E** to
 edit host settings and **S** to start as host.
 
 In the running console, **Space** toggles pause, **+ / -** changes speed and
 **Esc** opens the menu. Start typing a command or press **Enter** first.
 
-| Try on Grid 4 | Result |
+| Try on Minimal Demo | Result |
 | --- | --- |
 | `help` | List commands and aliases. |
-| `countries` or `country ALP` | Inspect ownership counts and treasury balances without changing control. |
-| `province 1`, `adjacency 1`, `path 1 4` | Inspect the local map and find a route between provinces. |
+| `countries` or `country NOR` | Inspect ownership counts and treasury balances without changing control. |
+| `province 3`, `adjacency 3`, `path 3 32` | Inspect the local map and find a route between provinces. |
 | `step 24` or `step day` | Advance one day in a new game while paused, if debug commands are enabled. |
 | `events` | Read recent simulation events, including income collection. |
 | `map 1600` | Render and open a PNG (requires PNG rendering enabled). |
@@ -45,7 +45,7 @@ before building. The renderer and its tests (`dotnet test tests/SimEngine.Render
 still require the license, including when building the full solution.
 
 For the graphical client on Windows, run
-`dotnet run --project src/SimEngine.Game.Ui.Stride -- --grid`.
+`dotnet run --project src/SimEngine.Game.Ui.Stride -- --small`.
 To explore a different map, choose **Single player**, click **World** to
 cycle the packs, then **Open lobby**. Stay a spectator to inspect the map,
 or claim a country with **Left/Right** and **Enter**. Press **S** to start.
@@ -54,12 +54,15 @@ for layer switches, zoom levels and orders.
 
 ### Which Earth should I open?
 
+Use **Minimal Demo** and **Earth Demo** for feature testing. Build the
+full-world datapack in **Earth Real**. **Earth Old** is the legacy reference.
+
 | Choose | What to try |
 | --- | --- |
-| [Earth 2 (physical map test)](src/SimEngine.Game/data/README.md#earth-2-physical-map-test) | Explore global coastlines, lakes, cities and transport. Enable **Layers → Population** and follow the Nile. Only Oslo has a province; roads are for display, with no ground units or weather. |
-| [Earth Next](src/SimEngine.Game/data/README.md#earth-next) | Play Norway, Sweden or Finland across 65 provinces. Compare cross-border routes, rail supply and capital guards against the Nordic population grid. Choose regional or simulated weather. |
-| [Norway (map pilot)](src/SimEngine.Game/data/README.md#norway-map-pilot) | Try deployment, bridge closures and combat as Norway or Finnmark, without weather or a population grid. |
-| [World (Earth, Moon, Mars)](src/SimEngine.Game/data/README.md#earth-climate) | Use the global administrative map, climate, weather and interplanetary travel. This is a different pack from Earth 2. |
+| [Earth Real](src/SimEngine.Game/data/README.md#earth-real) | Explore global coastlines, lakes, cities and transport. Enable **Layers → Population** and follow the Nile. Only Oslo has a province; roads are for display, with no ground units or weather. |
+| [Earth Demo](src/SimEngine.Game/data/README.md#earth-demo) | Play Norway, Sweden or Finland across 65 provinces. Compare cross-border routes, rail supply and capital guards against the Nordic population grid. Choose regional or simulated weather. |
+| [Minimal Demo (Norway)](src/SimEngine.Game/data/README.md#norway-map-pilot) | Try deployment, bridge closures and combat as Norway or Finnmark, without weather or a population grid. |
+| [Earth Old (Earth, Moon, Mars)](src/SimEngine.Game/data/README.md#earth-climate) | Use the global administrative map, climate, weather and interplanetary travel. This is a different pack from Earth Real. |
 
 The population colours are dated observations or estimates, not live
 province totals. Changing the start date does not change the grid.
@@ -67,7 +70,7 @@ province totals. Changing the start date does not change the grid.
 ### Weather
 
 New games start on **January 1, 2000** unless the host chooses another date.
-On **World (Earth, Moon, Mars)**, Earth uses [1981–2010 climate normals](src/SimEngine.Game/data/README.md#earth-climate)
+On **Earth Old (Earth, Moon, Mars)**, Earth uses [1981–2010 climate normals](src/SimEngine.Game/data/README.md#earth-climate)
 with seeded daily variation. See [how the weather works](docs/world-weather-model.md).
 Use `weather` for simulated station readings or `weather province Oslo` for
 the province's climate zone and monthly averages. In Stride, press **W** to
@@ -156,7 +159,7 @@ In another terminal on Windows, open Stride, confirm **Join multiplayer**
 and **Connect**, then choose **Create game**:
 
 ```sh
-dotnet run --project src/SimEngine.Game.Ui.Stride -- --connect=127.0.0.1:8110 --name=Alice --grid
+dotnet run --project src/SimEngine.Game.Ui.Stride -- --connect=127.0.0.1:8110 --name=Alice --small
 ```
 
 Other clients can now join that lobby. The console join screen lists existing

@@ -764,7 +764,7 @@ void StartGameScene(string geoJsonPath, Universe? universe)
             gameHud.Children.Add(simulatedWeather.Details);
             gameHud.Children.Add(simulatedWeather.Choices);
         }
-        else if (connection.ClimateMap != null || selection.IsPreview || connection.State?.WorldId == "grid4")
+        else if (connection.ClimateMap != null || selection.IsPreview)
         {
             weather = new WeatherOverlay(game.GraphicsDevice, home.Get<ModelComponent>(), backdrop, status!.Font,
                 stationMarkers, climate, connection.ClimateMap);
@@ -783,21 +783,20 @@ void StartGameScene(string geoJsonPath, Universe? universe)
 internal sealed class GeoJsonSelection
 {
     public bool IsPreview => !string.IsNullOrWhiteSpace(customPath);
-    public string WorldId => useFullWorld ? "earth" : "grid4";
+    public string WorldId { get; }
 
     private readonly string? customPath;
-    private readonly bool useFullWorld;
 
-    private GeoJsonSelection(string? customPath, bool useFullWorld)
+    private GeoJsonSelection(string? customPath, string worldId)
     {
         this.customPath = customPath;
-        this.useFullWorld = useFullWorld;
+        WorldId = worldId;
     }
 
     public static GeoJsonSelection Parse(string[] args)
     {
         string? customPath = null;
-        var useFullWorld = true;
+        var worldId = "earth-demo";
 
         for (var i = 0; i < args.Length; i++)
         {
@@ -805,14 +804,13 @@ internal sealed class GeoJsonSelection
 
             if (arg.Equals("--full-world", StringComparison.OrdinalIgnoreCase))
             {
-                useFullWorld = true;
+                worldId = "earth-real";
                 continue;
             }
 
-            if (arg.Equals("--grid", StringComparison.OrdinalIgnoreCase)
-                || arg.Equals("--small", StringComparison.OrdinalIgnoreCase))
+            if (arg.Equals("--small", StringComparison.OrdinalIgnoreCase))
             {
-                useFullWorld = false;
+                worldId = "minimal-demo";
                 continue;
             }
 
@@ -829,7 +827,7 @@ internal sealed class GeoJsonSelection
             }
         }
 
-        return new GeoJsonSelection(customPath, useFullWorld);
+        return new GeoJsonSelection(customPath, worldId);
     }
 
     public string ResolvePath()

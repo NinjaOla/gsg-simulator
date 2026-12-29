@@ -26,7 +26,7 @@ internal static partial class WeatherProbe
             from == null && start > new DateOnly(2023, 12, 31))
             throw new InvalidDataException("Start must precede the first report day; DailyThrough must be >= DailyFrom and before 9999-12-31.");
         var path = config["Profile"];
-        var map = new EnvironmentMap(path != null ? EnvironmentProfile.Read(path) : WorldCatalog.Find("earth")!.ReadEnvironment()!);
+        var map = new EnvironmentMap(path != null ? EnvironmentProfile.Read(path) : WorldCatalog.Find("earth-old")!.ReadEnvironment()!);
         ProbeRun(logger, map.WorldId, seed, Iso(start), Iso(from ?? new DateOnly(calibrate ? 2025 : 2024, 1, 1)),
             Iso(through ?? new DateOnly(calibrate ? 2034 : 2024, 12, 31)));
         if (calibrate)

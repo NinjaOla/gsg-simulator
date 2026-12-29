@@ -7,7 +7,7 @@ tick, session stage and speed from the server's updates.
 
 ## Run from the repository root
 
-Pass `--editor` instead of `--grid` to launch the separate authoring scene
+Pass `--editor` instead of `--small` to launch the separate authoring scene
 without starting a session. See [creating and publishing a globe](../../docs/world-editor-plan.md#run-and-make-a-first-island)
 for Windows, Linux/Vulkan and headless usage.
 
@@ -15,12 +15,12 @@ For headless Linux UI debugging with Docker, see the
 [Stride devbox guide](../../setup-stride-devbox.md).
 
 Use the [.NET 10 SDK](../../global.json) on Windows. Single-player starts
-an in-process server. The default is the full world; use `--grid` for the
-small test map. New sessions use the date in
-the pack, such as [Earth's](../SimEngine.Game/data/packs/earth/rules.json).
+an in-process server. The default is Earth Demo; use `--small` for Minimal
+Demo or `--full-world` for Earth Real. Select Earth Old in the menu for
+the legacy scenario. New sessions use the date in the pack.
 
 ```powershell
-dotnet run --project src/SimEngine.Game.Ui.Stride -- --grid
+dotnet run --project src/SimEngine.Game.Ui.Stride -- --small
 ```
 
 ## Main menu
@@ -122,8 +122,8 @@ disappearing as you zoom out does not remove the settlement.
 
 ### Inspect population
 
-Choose **Earth 2 (physical map test)** for worldwide WorldPop 2025 estimates
-or **Earth Next** for Eurostat's 2021 census grid in Norway, Sweden and
+Choose **Earth Real** for worldwide WorldPop 2025 estimates
+or **Earth Demo** for Eurostat's 2021 census grid in Norway, Sweden and
 Finland. Enable **Layers → Population**. Press **C** to hide both types of
 settlement if they obscure the colours. Click dry land to read the cell
 count in the HUD, even outside a province. Press **U** if the text is hidden.
@@ -136,7 +136,7 @@ added to simulation population.
 
 ### Ground orders
 
-Select **Earth Next** or **Norway (map pilot)** and claim a country before
+Select **Earth Demo** or **Minimal Demo (Norway)** and claim a country before
 starting. Spectators can inspect but not command. Use a base map for orders.
 
 1. Press **N** to cycle your units or click one. To deploy, cycle types with
@@ -155,7 +155,7 @@ supply and combat](../SimEngine.Game/data/README.md#ground-units-in-the-norway-p
 
 ## Climate and weather
 
-With **Regional** weather on World or Earth Next, select **Temperature** for
+With **Regional** weather on Earth Old or Earth Demo, select **Temperature** for
 Celsius or **Weather** for daily precipitation (rain plus snow in millimetres
 of water). Both use the regional grid over land and ocean. Click the active
 mode again to return to the previous base map.
@@ -229,5 +229,5 @@ An explicit GeoJSON file adds **Preview map** to the main menu. It opens
 the map without creating or joining a session.
 
 ```powershell
-dotnet run --project src/SimEngine.Game.Ui.Stride -- --geojson src\SimEngine.Game\data\packs\earth\bodies\earth\provinces.geojson
+dotnet run --project src/SimEngine.Game.Ui.Stride -- --geojson src\SimEngine.Game\data\packs\earth-old\bodies\earth\provinces.geojson
 ```

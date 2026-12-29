@@ -16,7 +16,7 @@ namespace SimEngine.Server.Tests;
 /// </summary>
 public sealed class SessionLifecycleTests : IAsyncLifetime
 {
-    private const string WorldId = "grid4";
+    private const string WorldId = "test-square";
     private const string Host = "host";
     private const string Guest = "guest";
     private const int MaxUnacked = 3;

@@ -1,4 +1,4 @@
 {
-  "id": "valleys", "name": "Grid 4  (enchanted valleys sandbox)", "version": "2.0.0",
-  "requires": ["grid4"], "playable": true, "order": 5
+  "id": "valleys", "name": "Synthetic square  (enchanted valleys sandbox)", "version": "2.0.0",
+  "requires": ["test-square"], "playable": true, "order": 5
 }

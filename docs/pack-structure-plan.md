@@ -18,7 +18,7 @@ the packs below it define.
 
 ## What the player selects
 
-1. **One playable pack**, such as Modern World. Its dependencies load by themselves.
+1. **One playable pack**, such as Earth Old. Its dependencies load by themselves.
 2. **Any add-ons** that fit it, in order.
 3. **Options:** start date, seed and weather.
 
@@ -35,7 +35,7 @@ the menu from opening.
 ## Layout
 
 ```text
-packs/earth/
+packs/earth-old/
   pack.json               the only required file
   universe.json           which bodies exist, and the travel lanes between them
   bodies/earth/body.json
@@ -61,7 +61,7 @@ Built-in packs live in `packs/` and installed ones in `mods/`. The format is the
 ```json
 {
   "id": "cold-war", "name": "Cold War", "version": "1.0.0",
-  "requires": ["earth"], "playable": true, "clear": ["countries"]
+  "requires": ["earth-old"], "playable": true, "clear": ["countries"]
 }
 ```
 
@@ -69,7 +69,7 @@ Built-in packs live in `packs/` and installed ones in `mods/`. The format is the
 | --- | --- |
 | `requires` | Packs that load below this one |
 | `playable` | Can be started. Default `false` |
-| `targets` | Makes this an add-on, offered when **any** listed pack is in the stack. A mod for `earth` therefore also fits `cold-war` |
+| `targets` | Makes this an add-on, offered when **any** listed pack is in the stack. A mod for `earth-old` therefore also fits `cold-war` |
 | `clear` | Drops everything inherited of a kind before this pack's own files load: `countries` (and all ownership), only `ownership`, or `universe` (and all bodies) |
 | `disable` | Drops single records: `{ "countries": ["ARG"] }`. Its provinces become unowned. Bodies and lanes are removed in `universe.json` instead |
 | `order` | Menu position |
@@ -179,10 +179,10 @@ Two kinds keep their own rules:
 
 | Today | Becomes |
 | --- | --- |
-| `earth` + scenario `world_admin1` | `earth`, playable |
-| `test-worlds` + `grid4` | `grid4`, playable |
+| `earth` + scenario `world_admin1` | `earth-old`, playable |
+| `test-worlds` + `grid4` | `test-square`, tests only |
 | `olympics` | Unchanged, still required by both |
-| `mods/quiet-summer` | Add-on with `targets: ["earth", "grid4"]` |
+| `mods/quiet-summer` | Add-on with `targets: ["olympics"]` |
 | `mods/divide` | `divide`, playable |
 | Fixtures `germany`, `climate`, `valleys` | One small test pack each |
 | World editor project with several scenarios | One shared map pack, plus one playable pack per scenario |

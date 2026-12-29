@@ -12,7 +12,7 @@ namespace SimEngine.Server.Tests;
 /// </summary>
 public sealed class GameSessionStreamTests : IAsyncLifetime
 {
-    private const string WorldId = "grid4";
+    private const string WorldId = "test-square";
     // Cross month-end without overflowing the delta backlog into a snapshot resync.
     private static readonly DateTimeOffset StartDate = new(2000, 1, 31, 0, 0, 0, TimeSpan.Zero);
 

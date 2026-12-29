@@ -6,7 +6,7 @@ namespace SimEngine.Server.Tests;
 
 public sealed class LobbyActorTests : IAsyncLifetime
 {
-    private const string WorldId = "grid4";
+    private const string WorldId = "test-square";
     private static readonly DateTimeOffset StartDate = new(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     private ServerTestHarness _harness = null!;
@@ -155,7 +155,7 @@ public sealed class LobbyActorTests : IAsyncLifetime
     {
         var worlds = await _harness.Client.ListWorldsAsync(TestContext.Current.CancellationToken);
 
-        Assert.Contains(worlds, w => w.WorldId == "grid4");
-        Assert.Contains(worlds, w => w.WorldId == "earth");
+        Assert.Contains(worlds, w => w.WorldId == "test-square");
+        Assert.Contains(worlds, w => w.WorldId == "earth-old");
     }
 }

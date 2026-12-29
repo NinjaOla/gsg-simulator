@@ -9,7 +9,7 @@ namespace SimEngine.Server.Tests;
 
 public sealed class GameSessionActorTests : IAsyncLifetime
 {
-    private const string WorldId = "grid4";
+    private const string WorldId = "test-square";
     private static readonly DateTimeOffset StartDate = new(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     private ServerTestHarness _harness = null!;

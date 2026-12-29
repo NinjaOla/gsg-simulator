@@ -10,7 +10,7 @@ from shapely.geometry import shape
 from shapely.ops import nearest_points, split
 
 
-WORLD = Path("src/SimEngine.Game/data/packs/earth-next/bodies/earth")
+WORLD = Path("src/SimEngine.Game/data/packs/earth-demo/bodies/earth")
 # Shapefile row numbers are zero-based. Signed, one-based part numbers
 # refer to the merged lines; negative means reverse to follow the flow.
 REACHES = [

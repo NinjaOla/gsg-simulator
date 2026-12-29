@@ -3,4 +3,4 @@ src/SimEngine.Game/data/**/*.json text eol=lf
 src/SimEngine.Game/data/**/*.geojson text eol=lf
 src/SimEngine.Game/data/**/*.csv text eol=lf
 
-src/SimEngine.Game/data/packs/earth/bodies/earth/marine.geojson filter=lfs diff=lfs merge=lfs -text
+src/SimEngine.Game/data/packs/earth-old/bodies/earth/marine.geojson filter=lfs diff=lfs merge=lfs -text

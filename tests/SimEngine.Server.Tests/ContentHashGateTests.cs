@@ -14,7 +14,7 @@ namespace SimEngine.Server.Tests;
 /// </summary>
 public sealed class ContentHashGateTests : IAsyncLifetime
 {
-    private const string WorldId = "grid4";
+    private const string WorldId = "test-square";
     private static readonly DateTimeOffset StartDate = new(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(1);
 

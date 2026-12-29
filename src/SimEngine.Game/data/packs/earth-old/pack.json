@@ -1,0 +1,4 @@
+{
+  "id": "earth-old", "name": "Earth Old (Earth, Moon, Mars)", "version": "2.0.0",
+  "requires": ["olympics"], "playable": true, "order": 3
+}

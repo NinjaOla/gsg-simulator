@@ -75,7 +75,7 @@ public sealed class MovementTests
     [Fact]
     public void FullWorldSeedsUnownedBodiesAndInstallsSeparateNetworks()
     {
-        var asset = Assert.IsType<WorldAssetInfo>(WorldCatalog.Find("earth"));
+        var asset = Assert.IsType<WorldAssetInfo>(WorldCatalog.Find("earth-old"));
         var result = WorldCatalog.LoadWorld(asset);
         var space = asset.Universe;
         var state = WorldLoaders.LoadIntoState(result);
@@ -102,7 +102,7 @@ public sealed class MovementTests
     [Fact]
     public void FullWorldHasIsolatedSurfacesAndBidirectionalSpaceRoutes()
     {
-        var world = StaticWorld.Load("earth");
+        var world = StaticWorld.Load("earth-old");
         var space = Assert.IsType<Universe>(world.Universe);
         var earth = space.Gateway("earth");
         var moon = space.Gateway("moon");

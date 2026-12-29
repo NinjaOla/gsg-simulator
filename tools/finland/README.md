@@ -1,12 +1,12 @@
-# Earth Next: Finland
+# Earth Demo: Finland
 
 Run from the repository root with a working directory `$W` outside the pack.
 Use Python 3, osmium 4.4.0, NetworkX 3.7, Shapely 2.2.0, pyproj 3.8.0 and
-pyshp 3.2.0. `earth` below is Earth Next's **updated Nordic** mask, not the
+pyshp 3.2.0. `earth` below is Earth Demo's **updated Nordic** mask, not the
 previous Norway-only pack.
 
 ```sh
-earth=src/SimEngine.Game/data/packs/earth-next/bodies/earth
+earth=src/SimEngine.Game/data/packs/earth-demo/bodies/earth
 curl -fL https://download.geofabrik.de/europe/finland/finland-261227.osm.pbf -o "$W/fi.pbf"
 python tools/finland/extract.py "$W"
 python tools/finland/rivers.py "$W" "$earth/land.geojson"

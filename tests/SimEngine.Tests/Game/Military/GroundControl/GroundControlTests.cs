@@ -39,7 +39,7 @@ public sealed class GroundControlTests
     [Fact]
     public void PilotHubsSupportDefendersAndHaveAProvince()
     {
-        var world = WorldCatalog.Find("norway")!;
+        var world = WorldCatalog.Find("minimal-demo")!;
         var map = world.LoadGroundRouter().Map;
         foreach (var hub in world.ReadHubs())
         {

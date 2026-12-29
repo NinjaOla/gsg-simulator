@@ -23,7 +23,7 @@ public sealed class UniverseTests : IDisposable
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory();
     public void Dispose() => _root.Delete(true);
 
-    // Grid 4's real map with a universe that no code knows about.
+    // Synthetic square's real map with a universe that no code knows about.
     public UniverseTests()
     {
         Write("packs/core/pack.json", """{"id":"core","version":"1.0"}""");
@@ -31,7 +31,7 @@ public sealed class UniverseTests : IDisposable
         Write("packs/test/pack.json", """{"id":"test","version":"1.0","playable":true}""");
         Write("packs/test/countries/ONE.json", """{"name":"One","capital":1}""");
         Write("packs/test/ownership.json", """{"1":"ONE"}""");
-        var map = WorldCatalog.Find("grid4")!.MapPath;
+        var map = WorldCatalog.Find("test-square")!.MapPath;
         Write("packs/test/bodies/earth/map.geojson", File.ReadAllText(map));
         Write("packs/test/universe.json", """
             {"home":"earth","bodies":["venus","earth"],
@@ -59,16 +59,16 @@ public sealed class UniverseTests : IDisposable
     public void AddingAProvinceMovesNothingElse()
     {
         const string body = "staged/bigger/bodies/earth/";
-        var old = WorldCatalog.Find("earth")!;
+        var old = WorldCatalog.Find("earth-old")!;
         var map = File.ReadAllText(old.MapPath);
-        Write("staged/bigger/pack.json", """{"id":"bigger","version":"1.0","targets":["earth"]}""");
+        Write("staged/bigger/pack.json", """{"id":"bigger","version":"1.0","targets":["earth-old"]}""");
         Write(body + "body.json", """{"provinces":"map.geojson"}""");
         // In the South Atlantic, off Angola.
         Write(body + "map.geojson", map[..map.LastIndexOf(']')] + """
             ,{"type":"Feature","properties":{"province_id":500000,"name":"New"},"geometry":{"type":"Polygon","coordinates":[[[8,-12],[9,-12],[9,-11],[8,-12]]]}}]}
             """);
         var library = PackLibrary.Scan(Path.Combine(AppContext.BaseDirectory, "Worlds"), Path.Combine(_root.FullName, "staged", "bigger"));
-        var now = new WorldAssetInfo(library.Packs["earth"], library.Resolve("earth", "bigger"));
+        var now = new WorldAssetInfo(library.Packs["earth-old"], library.Resolve("earth-old", "bigger"));
         Assert.Equal(["1 province added", "new map"], PackChanges.Between(old, now));
 
         var (before, after) = (WorldCatalog.LoadWorld(old), WorldCatalog.LoadWorld(now));
@@ -111,7 +111,7 @@ public sealed class UniverseTests : IDisposable
     [Fact]
     public void NordicCensusCountsSharedCellsOnceWithoutAddingSettlementLabels()
     {
-        var grid = WorldCatalog.Find("earth-next")!.ReadPopulationGrid()!;
+        var grid = WorldCatalog.Find("earth-demo")!.ReadPopulationGrid()!;
         Assert.Equal(2021, grid.Year);
         Assert.Equal(244905, grid.Cells.Count);
         Assert.Equal(21285597, grid.Cells.Values.Sum());
@@ -124,9 +124,9 @@ public sealed class UniverseTests : IDisposable
     }
 
     [Fact]
-    public void Earth2PopulationPreservesWorldwideTotalsAndPicksBothSidesOfTheDateLine()
+    public void EarthRealPopulationPreservesWorldwideTotalsAndPicksBothSidesOfTheDateLine()
     {
-        var grid = WorldCatalog.Find("earth2-test")!.ReadPopulationGrid()!;
+        var grid = WorldCatalog.Find("earth-real")!.ReadPopulationGrid()!;
         Assert.Equal(2025, grid.Year);
         Assert.Equal(5735, grid.ResidentsAt(139.7, 35.68));
         Assert.Equal(13653, grid.ResidentsAt(151.2, -33.87));
@@ -150,9 +150,9 @@ public sealed class UniverseTests : IDisposable
     }
 
     [Fact]
-    public void EarthNextConnectsNordicCorridorsAndAllowsBridgeDetours()
+    public void EarthDemoConnectsNordicCorridorsAndAllowsBridgeDetours()
     {
-        var next = WorldCatalog.Find("earth-next")!;
+        var next = WorldCatalog.Find("earth-demo")!;
         var router = next.LoadGroundRouter();
         var border = router.Route(new(23.3, 68.72), new(23.43, 68.58));
         Assert.NotNull(border);
@@ -187,10 +187,10 @@ public sealed class UniverseTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void EarthNextHasNordicLandAndItsOwnGlobalWeather(bool simulated)
+    public void EarthDemoHasNordicLandAndItsOwnGlobalWeather(bool simulated)
     {
-        var next = WorldCatalog.Find("earth-next")!;
-        Assert.DoesNotContain(next.PackVersions, p => p.StartsWith("earth@", StringComparison.Ordinal));
+        var next = WorldCatalog.Find("earth-demo")!;
+        Assert.DoesNotContain(next.PackVersions, p => p.StartsWith("earth-old@", StringComparison.Ordinal));
         var world = WorldCatalog.LoadWorld(next);
         Assert.Equal(65, world.Provinces.Count);
         Assert.All(world.Provinces, p => Assert.Equal(0, p.InitialPopulation));
@@ -209,12 +209,12 @@ public sealed class UniverseTests : IDisposable
         Assert.False(ground.CanWalk(new(12.4, 58.8), new(14.1, 58.8))); // Vänern
         var climate = next.LoadEnvironment()!;
         Assert.Equal(world.Provinces.Select(p => p.ProvinceId.Value).Order(), climate.Provinces.Keys.Order());
-        var earth = WorldCatalog.Find("earth")!;
+        var earth = WorldCatalog.Find("earth-old")!;
         var original = earth.LoadEnvironment()!;
         Assert.Equal(original.Cells.Count, climate.Cells.Count);
         foreach (var province in countries["SWE"].OwnedProvinceIds.Concat(countries["FIN"].OwnedProvinceIds))
             Assert.Equal(original.Provinces[province.Value].AsSpan(), climate.Provinces[province.Value].AsSpan());
-        Assert.Contains("earth-next", next.SimulatedWeather!.Start);
+        Assert.Contains("earth-demo", next.SimulatedWeather!.Start);
         Assert.Equal(File.ReadAllBytes(earth.SimulatedWeather!.Start!), File.ReadAllBytes(next.SimulatedWeather.Start!));
         var definition = GameDefinition.CreateDefault(next.WorldId, "test",
             WorldCatalog.ComputeContentHash(next), next.FeaturesFor(simulatedWeather: simulated));
@@ -239,11 +239,11 @@ public sealed class UniverseTests : IDisposable
     [InlineData("""{"bodies":["earth","venus"]}""", 4597)]
     public void EarthsClimateIgnoresOtherBodies(string json, int provinces)
     {
-        Write("staged/planets/pack.json", """{"id":"planets","version":"1.0","targets":["earth"]}""");
+        Write("staged/planets/pack.json", """{"id":"planets","version":"1.0","targets":["earth-old"]}""");
         Write("staged/planets/universe.json", json);
         Write("staged/planets/bodies/venus/body.json", Venus);
         var library = PackLibrary.Scan(Path.Combine(AppContext.BaseDirectory, "Worlds"), Path.Combine(_root.FullName, "staged", "planets"));
-        var asset = new WorldAssetInfo(library.Packs["earth"], library.Resolve("earth", "planets"));
+        var asset = new WorldAssetInfo(library.Packs["earth-old"], library.Resolve("earth-old", "planets"));
         var world = WorldCatalog.LoadWorld(asset);
         Assert.Equal(provinces, world.Provinces.Count);
         _ = Start(world);
@@ -312,11 +312,11 @@ public sealed class UniverseTests : IDisposable
 
     [Theory]
     [InlineData("world_admin1", """{"bodies":[],"lanes":[]}""", 3)]
-    [InlineData("grid4", "null", null)]
+    [InlineData("test-square", "null", null)]
     public void OlderEditorProjectsStillOpen(string source, string space, int? bodies)
     {
         var path = Path.Combine(_root.FullName, "old.world.json");
-        WorldProject.Fork("grid4", "old").Save(path);
+        WorldProject.Fork("test-square", "old").Save(path);
         var json = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
         json.Remove("universe");
         json["source"] = source;

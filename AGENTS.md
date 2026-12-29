@@ -6,6 +6,16 @@ through [CLAUDE.md](CLAUDE.md), GitHub Copilot through
 holds the architecture rules.
 
 
+## Which world to change
+
+- Develop and test features in `minimal-demo` (small Norway scenario) or
+  `earth-demo` (Nordic borders, weather, transport and population). Use
+  the smallest demo that exercises the feature.
+- Put full-world data and geographic expansion in `earth-real`. Validate
+  imports and world-scale performance there, not in the demo packs.
+- `earth-old` is the legacy reference, not the expansion target. Keep the
+  packs independent. Pack IDs are not body IDs: Earth remains `bodies/earth/`.
+
 ## tools and helper scripts:
 ### .NET 10+ File-Based Apps (Project-Less C#)
 

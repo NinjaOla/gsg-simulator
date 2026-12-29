@@ -122,7 +122,6 @@ internal sealed partial class WorldEditorScene : IDisposable
         if (string.IsNullOrEmpty(_message.Text)) _message.Text = WorldProject.IsAutosave(_path)
             ? "Opened a recovery backup. Use Save as to keep a separate project."
             : "Start with Land. Drag to paint; right drag to orbit; wheel to zoom.";
-        if (_world.Source == "grid4") _orbit.FocusLocation(1, 1);
         ScheduleBuild();
         scene.Entities.Add(new Entity("Editor") { new UIComponent
         {

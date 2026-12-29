@@ -4,7 +4,7 @@
 // Simulates some years with the values, terrain and lakes of a game, and saves the weather at the end
 // as start.state. Put it in bodies/<body>/climate/simulated of the pack. Every game starts from it, whatever its date.
 //
-// dotnet run tools/StartWeather.cs -- earth --add ice-age --years 3 --out my-pack/bodies/earth/climate/simulated
+// dotnet run tools/StartWeather.cs -- earth-old --add ice-age --years 3 --out my-pack/bodies/earth/climate/simulated
 //   --add ID    an add-on, can be repeated     --cold   start from still air, not from the weather the game has now
 //   --years N   1 to 100, default 3            --gpu    calculate on a graphics card
 //   --date D    yyyy-MM-dd, the day it is made for, default 2000-01-01, when games start

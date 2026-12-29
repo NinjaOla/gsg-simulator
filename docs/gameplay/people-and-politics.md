@@ -5,17 +5,18 @@ country feel alive.
 
 ## Age and population
 
-**Design decision:** track age only, once per administrative state (a
-province in the current engine). Use 101 whole-person counts: ages 0
+**Design decision:** track age only. Start with one demographic group per
+populated province. [Split and merge groups](dynamic-demographics.md)
+when control or administration changes. Use 101 whole-person counts: ages 0
 through 99 and a final 100+ group. No split by sex, no age arrays on the
 1 km map and no separate simulation for each settlement. Sum the counts
 across states for national statistics. The social groups below are a
 different breakdown of the same people, not another set of residents.
 
-Update demographics monthly, not on every tick. Use birth rates per
+Settle births and deaths monthly, not on every tick. Use birth rates per
 1,000 residents, not births per woman. Births enter age zero; deaths
-depend on age. Age people into the next group over the year, carrying
-fractional remainders so small cohorts do not stop ageing. Keep survivors
+depend on age. Carry fractional remainders for vital rates and age
+survivors on an annual boundary in the first version. Keep survivors
 in 100+ once they reach it.
 
 **Laws set eligibility ages.** Apply the governing country's current
@@ -35,8 +36,9 @@ births minus deaths replace that rule rather than adding to it.
 
 Use the [population grid](map-and-territory.md#places-and-cities) to work
 out **how many** residents change administration, and the source state's
-age shares to estimate **which ages** move. Occupation alone does not
-change administrative totals.
+age shares to estimate **which ages** transfer. Occupation can split a
+group without changing administrative totals. Use the group's current
+cohorts on liberation or annexation, not a fresh sample of its province.
 
 If Finland gains territory with 10,000 residents and 18% of Finnmark is
 under 15, about 1,800 of the transferred residents are children. Allocate
@@ -44,8 +46,8 @@ the 10,000 across all ages proportionally. Round down, then give remaining
 people to the largest fractional remainders, breaking ties by age. Subtract
 and add the exact same counts. The receiving state's new shares follow
 from its totals, not an average of two percentages. This preserves every
-age group globally but cannot distinguish a local baby boom from the
-rest of Finnmark.
+age group globally. A local baby boom before the split is averaged across
+Finnmark; one after the split is tracked in the new group.
 
 ## Who lives in a state
 

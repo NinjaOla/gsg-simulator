@@ -102,7 +102,7 @@ public sealed class RegionalEditorTests : IDisposable
     [Fact]
     public void CopyOfEarthKeepsItsZonesAndLayers()
     {
-        var earth = WorldCatalog.Find("earth")!;
+        var earth = WorldCatalog.Find("earth-old")!;
         var project = WorldProject.Fork(earth, "copy");
         Assert.Equal(earth.WeatherLayers.Keys, project.Scenarios[0].WeatherLayers!.Keys);
         project = project.RemoveWeatherLayer(0, "Gulf hurricanes");

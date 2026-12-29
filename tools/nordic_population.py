@@ -29,7 +29,7 @@ if __name__ == "__main__":
     cells = extract(Path(sys.argv[1]))
     if (len(cells), sum(cells.values())) != (244905, 21285597):
         raise ValueError("Expected the complete 2021 V3 Nordic extract")
-    folder = Path(__file__).resolve().parents[1] / "src/SimEngine.Game/data/packs/earth-next/bodies/earth/population/europe"
+    folder = Path(__file__).resolve().parents[1] / "src/SimEngine.Game/data/packs/earth-demo/bodies/earth/population/europe"
     folder.mkdir(parents=True, exist_ok=True)
     with (folder / "nordic.csv.gz").open("wb") as output:
         with gzip.GzipFile(filename="", mode="wb", fileobj=output, mtime=0) as grid:

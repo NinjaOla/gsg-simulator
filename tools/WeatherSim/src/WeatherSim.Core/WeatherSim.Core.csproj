@@ -10,10 +10,10 @@
   </ItemGroup>
   <ItemGroup>
     <!-- The game's Earth pack is the only copy. tools/build_quake_data.py makes plates.csv and volcanoes.csv; the rest is edited by hand. -->
-    <EmbeddedResource Include="../../../../src/SimEngine.Game/data/packs/earth/bodies/earth/climate/simulated/terrain.bin.gz" LogicalName="terrain.bin.gz" WithCulture="false" />
-    <EmbeddedResource Include="../../../../src/SimEngine.Game/data/packs/earth/bodies/earth/climate/simulated/geography.json" LogicalName="geography.json" WithCulture="false" />
-    <EmbeddedResource Include="../../../../src/SimEngine.Game/data/packs/earth/bodies/earth/climate/simulated/quake-zones.csv" LogicalName="quake-zones.csv" WithCulture="false" />
-    <EmbeddedResource Include="../../../../src/SimEngine.Game/data/packs/earth/bodies/earth/climate/simulated/plates.csv" LogicalName="plates.csv" WithCulture="false" />
-    <EmbeddedResource Include="../../../../src/SimEngine.Game/data/packs/earth/bodies/earth/climate/simulated/volcanoes.csv" LogicalName="volcanoes.csv" WithCulture="false" />
+    <EmbeddedResource Include="../../../../src/SimEngine.Game/data/packs/earth-old/bodies/earth/climate/simulated/terrain.bin.gz" LogicalName="terrain.bin.gz" WithCulture="false" />
+    <EmbeddedResource Include="../../../../src/SimEngine.Game/data/packs/earth-old/bodies/earth/climate/simulated/geography.json" LogicalName="geography.json" WithCulture="false" />
+    <EmbeddedResource Include="../../../../src/SimEngine.Game/data/packs/earth-old/bodies/earth/climate/simulated/quake-zones.csv" LogicalName="quake-zones.csv" WithCulture="false" />
+    <EmbeddedResource Include="../../../../src/SimEngine.Game/data/packs/earth-old/bodies/earth/climate/simulated/plates.csv" LogicalName="plates.csv" WithCulture="false" />
+    <EmbeddedResource Include="../../../../src/SimEngine.Game/data/packs/earth-old/bodies/earth/climate/simulated/volcanoes.csv" LogicalName="volcanoes.csv" WithCulture="false" />
   </ItemGroup>
 </Project>

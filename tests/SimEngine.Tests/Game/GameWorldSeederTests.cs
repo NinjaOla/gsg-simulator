@@ -11,14 +11,14 @@ namespace SimEngine.Tests.Game;
 
 public sealed class GameWorldSeederTests
 {
-    private static readonly WorldAssetInfo Grid4 = WorldCatalog.Find("grid4")!;
+    private static readonly WorldAssetInfo TestSquare = WorldCatalog.Find("test-square")!;
 
     [Fact]
     public void Seed_UsesGrowthRulesWithZeroStartingPopulation()
     {
-        var world = WorldCatalog.LoadWorld(Grid4);
+        var world = WorldCatalog.LoadWorld(TestSquare);
         var state = WorldLoaders.LoadIntoState(world);
-        GameWorldSeeder.Seed(state, world, [.. Grid4.Countries.Select(c => c with { TreasuryE2 = c.Tag == "BET" ? 7 : null })],
+        GameWorldSeeder.Seed(state, world, [.. TestSquare.Countries.Select(c => c with { TreasuryE2 = c.Tag == "BET" ? 7 : null })],
             new GameRules(new DateOnly(1900, 1, 1), 1250, 375, 50000));
 
         var province = new ProvinceId(1).AsEntity();
@@ -31,10 +31,10 @@ public sealed class GameWorldSeederTests
     [Fact]
     public void Seed_FromWorldAndCountries_AppliesPopulationAndOwnership()
     {
-        var world = WorldCatalog.LoadWorld(Grid4);
+        var world = WorldCatalog.LoadWorld(TestSquare);
         var state = WorldLoaders.LoadIntoState(world);
 
-        GameWorldSeeder.Seed(state, world, Grid4);
+        GameWorldSeeder.Seed(state, world, TestSquare);
 
         Assert.True(state.Entities.TryGet<PopulationComponent>(new ProvinceId(1).AsEntity(), out var p1));
         Assert.True(state.Entities.TryGet<PopulationComponent>(new ProvinceId(2).AsEntity(), out var p2));

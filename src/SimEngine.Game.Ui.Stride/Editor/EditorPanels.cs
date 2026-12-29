@@ -422,8 +422,7 @@ internal sealed partial class WorldEditorScene
             _path = path;
             SetWorld(true);
             _backedUp = File.Exists(path) ? project : null;
-            if (project.Source == "grid4") _orbit.FocusLocation(1, 1);
-            else _orbit.Focus(0);
+            _orbit.Focus(0);
             _message.Text = WorldProject.IsAutosave(path)
                 ? "Opened a recovery backup. Use Save as to keep a separate project."
                 : $"Editing {path}";

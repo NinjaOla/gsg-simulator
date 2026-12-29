@@ -1,0 +1,4 @@
+{
+  "id": "test-square", "name": "Synthetic 2x2 test fixture", "version": "2.0.0",
+  "requires": ["olympics"], "playable": true, "order": 0
+}

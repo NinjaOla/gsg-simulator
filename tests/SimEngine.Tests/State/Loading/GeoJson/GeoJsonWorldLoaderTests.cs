@@ -8,14 +8,14 @@ namespace SimEngine.Tests.State.Loading.GeoJson;
 
 public sealed class GeoJsonWorldLoaderTests
 {
-    private static string Grid4Path =>
-        Path.Combine(AppContext.BaseDirectory, "TestAssets", "grid4.geojson");
+    private static string TestSquarePath =>
+        Path.Combine(AppContext.BaseDirectory, "Worlds", "packs", "test-square", "bodies", "grid", "provinces.geojson");
 
     [Fact]
-    public void Load_Grid4_ProducesFourSeedsInFileOrder()
+    public void Load_TestSquare_ProducesFourSeedsInFileOrder()
     {
         var loader = new GeoJsonWorldLoader();
-        using var stream = File.OpenRead(Grid4Path);
+        using var stream = File.OpenRead(TestSquarePath);
         var result = loader.Load(stream);
 
         Assert.Equal(4, result.Provinces.Count);
@@ -30,10 +30,10 @@ public sealed class GeoJsonWorldLoaderTests
     }
 
     [Fact]
-    public void Load_Grid4_AllSeedsAreLandTerrain()
+    public void Load_TestSquare_AllSeedsAreLandTerrain()
     {
         var loader = new GeoJsonWorldLoader();
-        using var stream = File.OpenRead(Grid4Path);
+        using var stream = File.OpenRead(TestSquarePath);
         var result = loader.Load(stream);
 
         foreach (var seed in result.Provinces)
@@ -43,10 +43,10 @@ public sealed class GeoJsonWorldLoaderTests
     }
 
     [Fact]
-    public void Load_Grid4_CentroidsMatchHandComputedMicrodegrees()
+    public void Load_TestSquare_CentroidsMatchHandComputedMicrodegrees()
     {
         var loader = new GeoJsonWorldLoader();
-        using var stream = File.OpenRead(Grid4Path);
+        using var stream = File.OpenRead(TestSquarePath);
         var result = loader.Load(stream);
 
         // A: top-left  square lon[0,1] lat[1,2] → centroid (lat=1.5, lon=0.5)
@@ -64,10 +64,10 @@ public sealed class GeoJsonWorldLoaderTests
     }
 
     [Fact]
-    public void Load_Grid4_ProducesFourEdgeAdjacencyGraph()
+    public void Load_TestSquare_ProducesFourEdgeAdjacencyGraph()
     {
         var loader = new GeoJsonWorldLoader();
-        using var stream = File.OpenRead(Grid4Path);
+        using var stream = File.OpenRead(TestSquarePath);
         var result = loader.Load(stream);
 
         Assert.Equal(4, result.Adjacency.EdgeCount);
@@ -89,7 +89,7 @@ public sealed class GeoJsonWorldLoaderTests
     public void Load_CalledTwice_ProducesIdenticalSeeds()
     {
         var loader = new GeoJsonWorldLoader();
-        var bytes = File.ReadAllBytes(Grid4Path);
+        var bytes = File.ReadAllBytes(TestSquarePath);
 
         using var stream1 = new MemoryStream(bytes);
         using var stream2 = new MemoryStream(bytes);

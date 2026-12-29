@@ -30,10 +30,8 @@
     <Content Include="..\Fixtures\packs\climate\**\*.json" TargetPath="Worlds\packs\climate\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\Fixtures\packs\valleys\**\*.json"
              TargetPath="Worlds\packs\valleys\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\src\SimEngine.Game\data\packs\grid4\bodies\grid\provinces.geojson">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <Link>TestAssets\grid4.geojson</Link>
-    </Content>
+    <Content Include="..\Fixtures\packs\test-square\**\*"
+             TargetPath="Worlds\packs\test-square\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\Fixtures\packs\germany_admin1\bodies\germany\provinces.geojson">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <Link>TestAssets\germany_admin1.geojson</Link>

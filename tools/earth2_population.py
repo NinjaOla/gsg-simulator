@@ -1,4 +1,4 @@
-"""Build Earth 2's independent WorldPop 2025 ODbL database from the global GeoTIFF."""
+"""Build Earth Real's independent WorldPop 2025 ODbL database from the global GeoTIFF."""
 
 import math
 import struct
@@ -44,7 +44,7 @@ def tiles(source):
 
 
 if __name__ == "__main__":
-    folder = Path(__file__).resolve().parents[1] / "src/SimEngine.Game/data/packs/earth2-test/bodies/earth/population"
+    folder = Path(__file__).resolve().parents[1] / "src/SimEngine.Game/data/packs/earth-real/bodies/earth/population"
     folder.mkdir(exist_ok=True)
     total = occupied = 0
     with rasterio.open(sys.argv[1]) as source, (folder / "worldpop-2025.state").open("wb") as output:

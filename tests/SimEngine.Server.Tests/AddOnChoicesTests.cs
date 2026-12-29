@@ -13,11 +13,11 @@ public sealed class AddOnChoicesTests
         {
             var path = Path.Combine(folder.FullName, "gsg", "add-ons.json");
             Assert.Empty(AddOnChoices.Load(path));
-            AddOnChoices.Remember(path, "earth", ["b", "a"]);
-            AddOnChoices.Remember(path, "grid4", ["c"]);
-            AddOnChoices.Remember(path, "grid4", []);
-            Assert.Equal(["b", "a"], AddOnChoices.Load(path)["earth"]);
-            Assert.Empty(AddOnChoices.Load(path)["grid4"]);
+            AddOnChoices.Remember(path, "earth-old", ["b", "a"]);
+            AddOnChoices.Remember(path, "test-square", ["c"]);
+            AddOnChoices.Remember(path, "test-square", []);
+            Assert.Equal(["b", "a"], AddOnChoices.Load(path)["earth-old"]);
+            Assert.Empty(AddOnChoices.Load(path)["test-square"]);
             File.WriteAllText(path, "{ broken");
             Assert.Empty(AddOnChoices.Load(path));
         }

@@ -10,14 +10,17 @@ The [marine overlay](#marine-regions-eez-overlay) is a separate dataset.
 
 | Pack | Provinces | Countries |
 | --- | ---: | ---: |
-| [World](packs/earth/pack.json) (`earth`) | 4,596 | 251 |
-| [Earth Next](packs/earth-next/pack.json) (`earth-next`) | 65 | 3 |
-| [Earth 2 physical map test](packs/earth2-test/pack.json) (`earth2-test`) | 1 | 1 |
-| [Norway map pilot](packs/norway/pack.json) (`norway`) | 15 | 2 |
-| [Grid 4](packs/grid4/pack.json) (`grid4`) | 4 | 2 |
+| [Minimal Demo](packs/minimal-demo/pack.json) (`minimal-demo`) | 15 | 2 |
+| [Earth Demo](packs/earth-demo/pack.json) (`earth-demo`) | 65 | 3 |
+| [Earth Real](packs/earth-real/pack.json) (`earth-real`) | 1 | 1 |
+| [Earth Old](packs/earth-old/pack.json) (`earth-old`) | 4,596 | 251 |
 | [Divide](mods/divide/pack.json) (`divide`), made with the world editor | 1 | 1 |
 
-Germany, Climate and Valleys live in [test fixtures](../../../tests/Fixtures/packs/)
+Test features in **Minimal Demo** or **Earth Demo**. Expand the full-world
+datapack in **Earth Real** (currently only Oslo has a province). **Earth Old**
+is the legacy reference. All four use `earth` as the home body ID.
+
+The synthetic square, Germany, Climate and Valleys live in [test fixtures](../../../tests/Fixtures/packs/)
 and are not included in the game.
 
 **A pack is a layer, and a game is a stack of packs:**
@@ -32,7 +35,7 @@ Each pack can add to, change or remove what the packs below it define. The last 
 ## Making a mod
 
 Built-in packs and mods use the same format. To try the included
-[quiet-summer](mods/quiet-summer/pack.json) add-on, choose **Add-ons** when you start a game.
+[quiet-summer](mods/quiet-summer/pack.json) add-on, choose **Add-ons** in Earth Old.
 It disables just the summer Olympics. For an installed game, put mods in `Worlds/mods/`
 beside the executable. Clean stale output after deleting or renaming content.
 
@@ -65,7 +68,7 @@ mods/realms/
 ```
 
 ```json
-{ "id": "rich-start", "version": "1.0.0", "targets": ["earth"] }
+{ "id": "rich-start", "version": "1.0.0", "targets": ["earth-demo"] }
 ```
 
 | Field | Meaning |
@@ -97,17 +100,17 @@ Repeat only what changes. This `countries/ARG.json` moves a capital and keeps th
 <a id="bodies"></a>
 ### Universe and bodies
 
-[universe.json](packs/earth/universe.json) lists the bodies and lanes. Each body is a folder
-with a `body.json`, such as [Earth](packs/earth/bodies/earth/body.json) and
-[Mars](packs/earth/bodies/mars/body.json).
+[universe.json](packs/earth-old/universe.json) lists the bodies and lanes. Each body is a folder
+with a `body.json`, such as [Earth](packs/earth-old/bodies/earth/body.json) and
+[Mars](packs/earth-old/bodies/mars/body.json).
 
 - `{ "bodies": ["earth"] }` in an add-on removes the Moon and Mars.
   `{ "addBodies": ["venus"] }` adds one to whatever is there.
 - `home` is the only body with a province map, overlays, ground units and weather.
   `provinces`, `physicalLand`, `populationGrid`, `climate` and `marine` name
   files relative to the `body.json` that declares each path.
-- `populationGrid` requires `physicalLand`. Use the [regional gzip CSV](#earth-next)
-  or [tiled world database](#earth-2-physical-map-test). A higher pack can
+- `populationGrid` requires `physicalLand`. Use the [regional gzip CSV](#earth-demo)
+  or [tiled world database](#earth-real). A higher pack can
   replace the file or set the field to `null`; grids do not merge.
 - `groundUnits: true` enables [ground orders](#ground-units-in-the-norway-pilot).
   A pack with road files alone does not enable movement along those roads.
@@ -126,7 +129,7 @@ with a `body.json`, such as [Earth](packs/earth/bodies/earth/body.json) and
 Organise by feature first. Everything below `roads/`, `rivers/`, `cities/`,
 `railways/`, `airports/`, `ports/` or `impassable/` is for
 authors: the loader does not interpret regions, country names or ownership.
-For example, [Norway](packs/norway/bodies/earth/body.json) declares
+For example, [Norway](packs/minimal-demo/bodies/earth/body.json) declares
 `"roads": "roads/", "rivers": "rivers/", "cities": "cities/"` and uses:
 
 ```text
@@ -168,7 +171,7 @@ Use matching endpoints for links across files. See the [Norway pilot](#norway-ma
 for road structures and river attributes. In ground-unit packs, roads also
 feed the engine's ground router. Roads, railways and hubs form the
 [supply network](#ground-supply); settlements and hubs can be defended.
-In Earth 2 the same files are display layers only.
+In Earth Real the same files are display layers only.
 
 ### Settlement markers
 
@@ -368,7 +371,7 @@ from there, over months and years. After a change of terrain or lakes the old st
 no longer fits, and the game says so. Make new files with:
 
 ```sh
-dotnet run tools/StartWeather.cs -- earth --add ice-age --years 3 --out my-pack/bodies/earth/climate/simulated
+dotnet run tools/StartWeather.cs -- earth-old --add ice-age --years 3 --out my-pack/bodies/earth/climate/simulated
 ```
 
 It takes several minutes per simulated year. The Earth pack's file is also the one
@@ -427,10 +430,10 @@ northwards: height in metres (int16), land from 0 to 255 (byte) and highest poin
 
 ### Countries
 
-[ownership.json](packs/grid4/ownership.json) gives provinces to countries:
+[ownership.json](packs/minimal-demo/ownership.json) gives provinces to countries:
 
 ```json
-{ "1": "ALP", "2": "ALP", "3": "BET" }
+{ "3": "NOR", "55": "NOR", "56": "XFM" }
 ```
 
 A province that is not listed, or is `null` in a higher pack, is unowned. A country must own its
@@ -465,7 +468,7 @@ Projects copy the packs into their build output (`Worlds/`) via `<Content Includ
 
 ## Earth climate
 
-[Earth's climate averages](packs/earth/bodies/earth/climate/regional/normals.json) are 1981–2010
+[Earth's climate averages](packs/earth-old/bodies/earth/climate/regional/normals.json) are 1981–2010
 monthly means from the NCEP/NCAR Reanalysis 1. Data provided by the
 [NOAA Physical Sciences Laboratory, Boulder, Colorado, USA](https://psl.noaa.gov/):
 [2 m air temperature](https://psl.noaa.gov/thredds/fileServer/Datasets/ncep.reanalysis.derived/surface_gauss/air.2m.mon.ltm.1981-2010.nc)
@@ -512,7 +515,7 @@ python tools/world_climate.py /path/to/noaa-cache
 The builder downloads the three NetCDF files if absent and verifies their
 SHA-256 checksums. Rebuild the game after regeneration.
 
-## Grid 4 map
+## Synthetic square test fixture
 
 Handcrafted 2x2 grid of unit squares, four features (`A`, `B`, `C`, `D`).
 Drives most loader unit tests: it has hand-computable centroids, four
@@ -530,9 +533,9 @@ in the public-domain Natural Earth v5.x dataset. Used by
 polygon data with non-watertight borders, MultiPolygon islands, and the
 typical coordinate density of admin_1 features.
 
-## Earth 2 physical map test
+## Earth Real
 
-`earth2-test` uses Natural Earth 1:10m land minus lakes at six decimal
+`earth-real` uses Natural Earth 1:10m land minus lakes at six decimal
 places, without further simplification. The coast is the ocean-facing edge
 of `land.geojson`, not a separate line layer. Oslo (921) is the only
 province, clipped to dry land. The rest of the globe is unassigned.
@@ -607,9 +610,9 @@ copy of identical lines in either direction. Major Highway maps to `highway`,
 Track to `dirt`, and other roads to `paved` by default. Preserve route labels
 where supplied and mark road and rail ferries with `structure: ferry`.
 
-## Earth Next
+## Earth Demo
 
-`earth-next` is playable with core alone. Oslo is the gateway. Norway owns
+`earth-demo` is playable with core alone. Oslo is the gateway. Norway owns
 15 counties, Sweden 21 (capital Stockholm, 194) and Finland 18 mainland regions
 plus the 11 Åland provinces in Earth (capital Helsinki in Uusimaa, 3193).
 Norwegian land, barriers, transport and settlements are local copies of
@@ -682,10 +685,10 @@ endpoints. Each capital starts with a guard. Settlement populations
 are descriptive only. Mapped river lines do not stop off-road movement:
 closing a bridge removes that road link, not every possible ford.
 
-Before the population grid was added in 1.2.0, Earth Next 1.1.0 grew
+Before the population grid was added in 1.2.0, Earth Demo 1.1.0 grew
 from the Norway baseline of 15.6 to 24.7 MB, 258 to
 895 settlement markers and 2,045 to 37,449 transport links including hubs.
-In a local .NET 10 sample loading core plus Earth Next (catalog, world,
+In a local .NET 10 sample loading core plus Earth Demo (catalog, world,
 regional weather, settlements, ground router and transport network),
 median time after one warm-up rose from 0.88 to 2.26 seconds across three
 runs. Managed allocations rose from about 235 to 469 MiB per load, not
@@ -694,9 +697,9 @@ the same road selection worldwide.
 
 ## Norway map pilot
 
-Choose **Norway (map pilot)** to inspect mainland Norway and coastal islands
+Choose **Minimal Demo (Norway)** to inspect mainland Norway and coastal islands
 on an otherwise empty Earth-sized globe. Oslo is the capital. County numbers
-are local to this pack, not the IDs from `earth`. The pilot has ground units
+are local to this pack, not the IDs from `earth-old`. The pilot has ground units
 and a separate Finnmark faction, but no weather. Water is cut out
 of both land and counties. Press **J** for roads and **C** for settlement
 markers and footprints. Hover for details or click to select. Point markers
@@ -871,14 +874,14 @@ There is no retreat, reinforcement, AI commander or automatic capture.
 
 ## Marine regions (EEZ overlay)
 
-`packs/earth/bodies/earth/marine.geojson` is a **271,896,521-byte Git LFS
+`packs/earth-old/bodies/earth/marine.geojson` is a **271,896,521-byte Git LFS
 object**. If the file begins with `version https://git-lfs.github.com/spec/v1`,
 you have the pointer, not the geometry. Install [Git LFS](https://git-lfs.com/)
 and run from the repository root:
 
 ```sh
 git lfs install --local
-git lfs pull --include="src/SimEngine.Game/data/packs/earth/bodies/earth/marine.geojson"
+git lfs pull --include="src/SimEngine.Game/data/packs/earth-old/bodies/earth/marine.geojson"
 dotnet build src/SimEngine.Game.Ui.Console -p:EnablePngRendering=true
 ```
 
@@ -896,12 +899,12 @@ attributes, not assignments of exclusive ownership in the game.
 
 ## Physical shores and lakes
 
-[Norway](#norway-map-pilot), [Earth Next](#earth-next), [Earth 2](#earth-2-physical-map-test)
+[Norway](#norway-map-pilot), [Earth Demo](#earth-demo), [Earth Real](#earth-real)
 and [Divide](mods/divide/bodies/globe/body.json) supply `physicalLand`
 independently of province geometry. Cut lake holes out of the dry-land
 polygons. On ground maps, off-road travel cannot cross those holes, the sea
 or `impassable` polygons. Mapped crossings can carry units across them.
-The original World pack still uses province geometry. Neither EEZ borders
+Earth Old still uses province geometry. Neither EEZ borders
 nor lakes in `climate/simulated/geography.json` define movement barriers.
 See the [physical map plan](../../../docs/ocean-geometry-plan.md) for
 remaining editor, routing and water-body work.
@@ -939,7 +942,7 @@ edit `curatedCountryNames` in `tools/SimEngine.WorldGen/Program.cs`.
 ### Reproduction (Earth)
 
 Generate the files in a staging directory, then review them before copying
-`provinces.geojson` to `packs/earth/bodies/earth/`, and `ownership.json` and `countries/` to `packs/earth/`:
+`provinces.geojson` to `packs/earth-old/bodies/earth/`, and `ownership.json` and `countries/` to `packs/earth-old/`:
 
 ```sh
 dotnet run --project tools/SimEngine.WorldGen -- --all world-staging

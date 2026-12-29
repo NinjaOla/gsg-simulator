@@ -5,7 +5,7 @@ from pyproj import Transformer
 from shapely import from_geojson
 from shapely.geometry import mapping, shape
 
-root = Path("src/SimEngine.Game/data/packs/earth-next/bodies/earth")
+root = Path("src/SimEngine.Game/data/packs/earth-demo/bodies/earth")
 project = Transformer.from_crs(4326, 3067, always_xy=True).transform
 inverse = Transformer.from_crs(3067, 4326, always_xy=True).transform
 

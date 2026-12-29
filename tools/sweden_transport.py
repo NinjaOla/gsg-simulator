@@ -11,7 +11,7 @@ from pyproj import Transformer
 import shapely as geo
 
 
-WORLD = Path("src/SimEngine.Game/data/packs/earth-next/bodies/earth")
+WORLD = Path("src/SimEngine.Game/data/packs/earth-demo/bodies/earth")
 FERRIES = {18644208: ("Nynäshamn–Visby", 9481063401, 2045331782),
            18675535: ("Oskarshamn–Visby", 12089081039, 2045331795)}
 AIRPORTS = {"ARN", "GOT", "MMX", "NYO", "KRN", "VST", "SCR", "UME", "VBY", "RNB"}

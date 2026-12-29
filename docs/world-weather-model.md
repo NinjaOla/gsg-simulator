@@ -23,7 +23,7 @@ carry yesterday's weather into today. See [Climate baseline](#climate-baseline).
 ### Optional: the WeatherSim engine
 
 The feature `weathersim` in a game's definition replaces the normals model on
-the `earth` pack. It is chosen in `CreateGameRequest.SimulatedWeather` and kept in saves.
+the `earth-old` pack. It is chosen in `CreateGameRequest.SimulatedWeather` and kept in saves.
 
 - [LiveWeather](../src/SimEngine.Game/Weather/WeatherSim/LiveWeather.cs) owns the running
   simulation. `LiveWeatherSystem` advances it every hour. It starts from the shipped
@@ -52,7 +52,7 @@ or run a forecast ahead of the game clock.
 
 The [World campaign](../src/SimEngine.Game/data/README.md#earth-climate) uses 1981–2010 monthly
 normals for Earth's land provinces. The [environmental layers specification](environmental-layers-spec.md)
-describes how two Grid 4 sandboxes change those inputs over time.
+describes how two synthetic square sandboxes change those inputs over time.
 
 The standalone [weather model](../src/SimEngine.Game/Weather/Regional/EarthWeather.cs)
 demo uses five real station profiles, not a full Earth dataset.

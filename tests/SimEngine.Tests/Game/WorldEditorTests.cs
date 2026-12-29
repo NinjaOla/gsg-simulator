@@ -45,7 +45,7 @@ public sealed class WorldEditorTests : IDisposable
         Write("packs/first/pack.json", """{"id":"first","version":"1.0","playable":true}""");
         Write("packs/first/universe.json", """{"home":"globe","bodies":["globe"]}""");
         Write("packs/first/bodies/globe/body.json", """{"name":"Globe","radiusKm":6371,"provinces":"map.geojson"}""");
-        var map = WorldCatalog.Find("grid4")!.MapPath;
+        var map = WorldCatalog.Find("test-square")!.MapPath;
         Write("packs/first/bodies/globe/map.geojson", File.ReadAllText(map));
         Write("packs/first/countries/ALP.json", """{"name":"Alpha","capital":1,"treasuryE2":5}""");
         Write("packs/first/countries/BET.json", """{"name":"Beta","capital":3}""");
@@ -87,7 +87,7 @@ public sealed class WorldEditorTests : IDisposable
     {
         var path = Path.Combine(_temp.FullName, "invalid.geojson");
         File.WriteAllText(path, """{"features":[{"properties":{}}]}""");
-        var asset = WorldCatalog.Find("grid4")! with { MapPath = path };
+        var asset = WorldCatalog.Find("test-square")! with { MapPath = path };
         var error = Assert.Throws<InvalidDataException>(() => WorldProject.Fork(asset, "copy"));
         Assert.Contains(path, error.Message, StringComparison.Ordinal);
     }
@@ -191,7 +191,7 @@ public sealed class WorldEditorTests : IDisposable
     [Fact]
     public void ClonedScenariosKeepIndependentWeatherAndOwnershipAfterReload()
     {
-        var project = WorldProject.Fork("grid4", "first").ReplaceGrid(0, 8);
+        var project = WorldProject.Fork("test-square", "first").ReplaceGrid(0, 8);
         Assert.Throws<InvalidDataException>(() => project.CloneScenario(0, "FIRST"));
         var edits = new WorldEdits(project);
         edits.Apply(project.CloneScenario(0, "second"));
@@ -212,7 +212,7 @@ public sealed class WorldEditorTests : IDisposable
     }
 
     [Theory]
-    [InlineData("grid4")]
+    [InlineData("test-square")]
     [InlineData("climate")]
     [InlineData("valleys")]
     public void ForkRetainsSeedsBordersAndAuthoredWeather(string source)
@@ -375,10 +375,10 @@ public sealed class WorldEditorTests : IDisposable
     [Fact]
     public void BrokenCapitalOrScenarioCollisionCannotPublish()
     {
-        var fork = WorldProject.Fork("grid4", "broken");
+        var fork = WorldProject.Fork("test-square", "broken");
         Assert.Throws<InvalidDataException>(() => PackExporter.Export(fork.Assign(0, 1, 1, false), _temp.FullName));
         Assert.Throws<InvalidDataException>(() => PackExporter.Export(fork.SetScenario(0,
-            fork.Scenarios[0] with { Id = "grid4" }), _temp.FullName));
+            fork.Scenarios[0] with { Id = "test-square" }), _temp.FullName));
         Assert.Empty(_temp.EnumerateFileSystemInfos());
     }
 
@@ -404,7 +404,7 @@ public sealed class WorldEditorTests : IDisposable
     [Fact]
     public void LayerSettingsAreLocalAndRejectedHistoryIsAtomic()
     {
-        var original = WorldProject.Fork("grid4", "locks").ReplaceGrid(0, 12);
+        var original = WorldProject.Fork("test-square", "locks").ReplaceGrid(0, 12);
         var edits = new WorldEdits(original);
         var stations = new EditLayer(LayerKind.Stations, "locks");
         edits.Apply(original.ReplaceGrid(0, 24));
@@ -434,7 +434,7 @@ public sealed class WorldEditorTests : IDisposable
     [Fact]
     public void SharedVertexAndJunctionKeepLandAndLoaderAdjacency()
     {
-        var initial = WorldProject.Fork("grid4", "borders");
+        var initial = WorldProject.Fork("test-square", "borders");
         var edits = new WorldEdits(initial);
         edits.SetDisplay(new(new(LayerKind.Land), Locked: true));
         var index = new VertexIndex(initial);
@@ -458,7 +458,7 @@ public sealed class WorldEditorTests : IDisposable
         Assert.Equal(4, before.States.Sum(s => s.Shape!.Area), 9);
         var world = WorldCatalog.LoadWorld(WorldCatalog.ValidateStagedPack(
             PackExporter.Export(before, _temp.FullName), before.Id));
-        var original = StaticWorld.Load("grid4");
+        var original = StaticWorld.Load("test-square");
         foreach (var state in world.Provinces)
             Assert.Equal<ProvinceId>(original.Adjacency.NeighborsOf(state.ProvinceId), world.Adjacency.NeighborsOf(state.ProvinceId));
     }
@@ -466,7 +466,7 @@ public sealed class WorldEditorTests : IDisposable
     [Fact]
     public void UnequalSegmentsAreSplitAtTheThreeStateJunction()
     {
-        var project = WorldProject.Fork("grid4", "tee");
+        var project = WorldProject.Fork("test-square", "tee");
         var states = project.States;
         var left = ClimateGrid.Outline([new(0, 0), new(1, 0), new(1, 2), new(0, 2)]);
         project = project with { States = [states[0] with { Shape = left }, states[1], states[3]] };

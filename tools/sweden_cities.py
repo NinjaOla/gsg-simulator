@@ -1,4 +1,4 @@
-"""Build Swedish locality markers for Earth Next from SCB's 2025 GeoPackage."""
+"""Build Swedish locality markers for Earth Demo from SCB's 2025 GeoPackage."""
 import json
 import sqlite3
 import sys
@@ -9,7 +9,7 @@ from pyproj import Transformer
 from shapely.geometry import mapping
 
 
-WORLD = Path("src/SimEngine.Game/data/packs/earth-next/bodies/earth")
+WORLD = Path("src/SimEngine.Game/data/packs/earth-demo/bodies/earth")
 PROJECT = Transformer.from_crs(4326, 3006, always_xy=True)
 INVERSE = Transformer.from_crs(3006, 4326, always_xy=True)
 EXCEPTIONS = {"Övertorneå", "Töcksfors", "Arjeplog", "Tärnaby", "Överkalix", "Karesuando"}

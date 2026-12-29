@@ -1,6 +1,6 @@
 # War and peace
 
-**Playable now:** [Norway and Earth Next](../../src/SimEngine.Game.Ui.Stride/README.md#ground-orders)
+**Playable now:** [Minimal Demo and Earth Demo](../../src/SimEngine.Game.Ui.Stride/README.md#ground-orders)
 support direct ground orders, waypoint routes, transport closures, supply,
 local defence and hourly combat. Front contacts do not transfer territory
 or population. The army orders, occupation and peace deals below are design

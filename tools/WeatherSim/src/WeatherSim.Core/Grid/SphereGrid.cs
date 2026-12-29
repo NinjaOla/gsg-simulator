@@ -27,7 +27,7 @@ public static class SphereGrid
     /// <summary>File name of the saved world for this grid. A world saved on one grid does not load on another.</summary>
     public static readonly string StateName = Finer == 1 ? "earth.state" : $"earth-x{Finer}.state";
     /// <summary>Where that file is, from tools/WeatherSim. The normal grid uses the one of the game's Earth.</summary>
-    public static readonly string StatePath = Finer == 1 ? "../../src/SimEngine.Game/data/packs/earth/bodies/earth/climate/simulated/start.state" : "src/WeatherSim.Web/data/" + StateName;
+    public static readonly string StatePath = Finer == 1 ? "../../src/SimEngine.Game/data/packs/earth-old/bodies/earth/climate/simulated/start.state" : "src/WeatherSim.Web/data/" + StateName;
 
     public const float DLon = 2 * MathF.PI / NX, DLat = MathF.PI / NY;
     /// <summary>North-south size of a cell in metres.</summary>

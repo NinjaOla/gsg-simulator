@@ -17,7 +17,7 @@ namespace SimEngine.Server.Tests;
 /// </summary>
 public abstract class GatewayTests : IAsyncLifetime
 {
-    private const string WorldId = "grid4";
+    private const string WorldId = "test-square";
     private static readonly DateTimeOffset StartDate = new(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(20);
 
@@ -52,7 +52,7 @@ public abstract class GatewayTests : IAsyncLifetime
     [Fact]
     public async Task NorwayUnitsAreControlledReplicatedAndResumeTheirJourneyAfterLoad()
     {
-        var world = StaticWorld.Load("norway");
+        var world = StaticWorld.Load("minimal-demo");
         var host = await _harness.ConnectAsync("Host", Ct);
         var listing = await host.CreateGameAsync(new CreateGameRequest
         {
@@ -162,7 +162,7 @@ public abstract class GatewayTests : IAsyncLifetime
     [Fact]
     public async Task SimulatedWeatherIsChosenAtCreation_AndSendsMapsOnRequest()
     {
-        var world = StaticWorld.Load("earth");
+        var world = StaticWorld.Load("earth-old");
         var host = await _harness.ConnectAsync("Host", Ct);
         var worlds = await host.ListWorldsAsync(Ct);
         Assert.True(worlds.Single(w => w.WorldId == world.WorldId).SupportsSimulatedWeather);
@@ -197,7 +197,7 @@ public abstract class GatewayTests : IAsyncLifetime
     public async Task GpuOption_RunsSimulatedWeather_WithOrWithoutACard()
     {
         await using var server = await ServerTestHarness.StartAsync(new SessionRuntimeOptions { UseGpu = true }, Ct);
-        var world = StaticWorld.Load("earth");
+        var world = StaticWorld.Load("earth-old");
         var host = await server.ConnectAsync("Host", Ct);
         var listing = await host.CreateGameAsync(new CreateGameRequest
         {
@@ -223,8 +223,8 @@ public abstract class GatewayTests : IAsyncLifetime
         // Not asked for by the client.
         async Task<GameListing> Create(string world) => await client.CreateGameAsync(
             new CreateGameRequest { Name = world, WorldId = world, StartDate = StartDate, Seed = 9 }, Ct);
-        Assert.True((await Create("earth")).SimulatedWeather);
-        Assert.False((await Create("grid4")).SimulatedWeather);
+        Assert.True((await Create("earth-old")).SimulatedWeather);
+        Assert.False((await Create("test-square")).SimulatedWeather);
 
         var other = await _harness.ConnectAsync("Other", Ct);
         // Without the option only a planet that has no other weather.
@@ -276,7 +276,7 @@ public abstract class GatewayTests : IAsyncLifetime
         var path = Path.Combine(_harness.SaveDirectory, "changed.json");
         var json = await File.ReadAllTextAsync(path, Ct);
         Assert.Contains("content.climate", json, StringComparison.Ordinal); // what changing packs of a save will need
-        await File.WriteAllTextAsync(path, json.Replace("grid4@", "winter@1.0,grid4@", StringComparison.Ordinal), Ct);
+        await File.WriteAllTextAsync(path, json.Replace("test-square@", "winter@1.0,test-square@", StringComparison.Ordinal), Ct);
         var error = await Assert.ThrowsAnyAsync<Exception>(() => client.LoadGameAsync("changed", "changed", Ct));
         Assert.Contains("winter 1.0 (not installed)", error.Message, StringComparison.Ordinal);
 

@@ -1,29 +1,29 @@
 ---
-description: Expand Earth Next's strategic geography and infrastructure at the Norway pilot's scale.
+description: Expand earth-real's strategic geography and infrastructure at the Norway pilot's scale.
 ---
 
-**Target `src/SimEngine.Game/data/packs/earth-next/` for all world expansion.**
-Earth Next is an independent playable pack. Keep `packs/earth/` and
-`packs/norway/` unchanged as references. Do not make Earth Next depend on
-either pack or create an override pack for each region.
+**Target `src/SimEngine.Game/data/packs/earth-real/` for all world expansion.**
+Test features in `minimal-demo` and `earth-demo`. Use `earth-old` as a
+legacy reference. Do not make `earth-real` depend on the demos or create
+an override pack for each region.
 
-Build out Earth Next at the Norway pilot's gameplay scale. The goal
+Build out Earth Real at the Norway pilot's gameplay scale. The goal
 is a connected world where players can move between settlements, defend
 crossings and distinguish dry land from water, not a street atlas. Work one
-verified region at a time. Norway is already integrated. If no region is
-specified, start with the first missing neighbour: Sweden, then Finland.
+verified region at a time. Global display layers are not evidence of
+playable provinces or connected transport. Check existing coverage first.
 Verify connections to existing coverage before expanding further.
 
 Read `AGENTS.md`, `THIRD-PARTY.md`, `docs/ocean-geometry-plan.md` and the
 pack guide in `src/SimEngine.Game/data/README.md` first, especially **Earth
-Next** and **Norway map pilot**. Inspect Earth Next's `bodies/earth/body.json`,
+Real**, **Earth Demo** and **Minimal Demo**. Inspect Earth Real's `bodies/earth/body.json`,
 existing data, loader, renderer, routing and supply code. Treat the
 pilot as a reference, not a pack to copy wholesale: its province IDs,
 Finnmark scenario, garrisons and assumed track counts are local choices.
 
 ## Before importing
 
-1.  what already exists before adding a country. Extend the existing landmass, match shared borders and connect infrastructure across countries. Keep existing data intact and organise new files by feature, region and country.
+1. Check what already exists before adding a country. Extend the existing landmass, match shared borders and connect infrastructure across countries. Keep existing data intact and organise new files by feature, region and country.
 2. Check original source licences before downloading or deriving data.
    Follow the approval, attribution and separation rules in `AGENTS.md`.
    Record source versions, selection rules, projections, tolerances and
@@ -45,9 +45,9 @@ Finnmark scenario, garrisons and assumed track counts are local choices.
    check both packs for collisions and document the ID mapping. Update
    `countries/` and `ownership.json`. Never create `provinces.json` or seed
    province populations from settlements. New games start at zero.
-3. **Weather links.** Earth Next already has global weather. Restore or
-   review the new provinces' links in its local `climate/cells.json` using
-   Earth's links as a reference. Sum predecessor areas per cell for mergers.
+3. **Weather links.** Check whether the pack has weather before editing
+   `climate/cells.json`. When enabled, review new province links using
+   `earth-old` as a reference. Sum predecessor areas per cell for mergers.
    Preserve unrelated links, grid, normals, simulated terrain and `start.state`.
 4. **Rivers.** Connect major rivers from upstream to downstream across files
    and borders. Distinguish visible traces from physical water. Check lake
@@ -67,7 +67,8 @@ Finnmark scenario, garrisons and assumed track counts are local choices.
 
 ## Acceptance for each region
 
-- Load `earth-next` in the game with regional and simulated weather. Check
+- Load `earth-real` in the game. Exercise weather and routing in `earth-demo`
+  if those features are not enabled in `earth-real`. Check
   valid geometries, unique IDs, dry-land anchors, province coverage,
   ownership, capitals, weather links and unchanged neighbouring regions.
   Compare network connectivity before and after merging, not just file size.

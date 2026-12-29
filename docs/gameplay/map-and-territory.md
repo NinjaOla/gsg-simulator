@@ -230,6 +230,9 @@ does. It is never saved and owns nothing.
 ## Occupation
 
 Occupying a place gives control of its people, factories and lines, not ownership.
+The [dynamic demographics plan](dynamic-demographics.md) describes how a
+temporary group follows the occupied residents through liberation or annexation
+without moving them on the map.
 So **what** you take matters more than how much. Tested on Bayern (with the old
 tiles), taking 20% of the land:
 
@@ -326,9 +329,9 @@ OpenStreetMap-derived data stays in separate files. See the
 
 | Pack | Land and places | Networks and population |
 | --- | --- | --- |
-| [Norway](../../src/SimEngine.Game/data/README.md#norway-map-pilot) | Kartverket N250, SSB urban areas and selected smaller places | Strategic routes, hubs and barriers; no resident grid |
-| [Earth Next](../../src/SimEngine.Game/data/README.md#earth-next) | Norway plus aligned Swedish and Finnish land, national settlement data and capital footprints | Connected Nordic crossings and supply links; Eurostat 2021 census cells |
-| [Earth 2](../../src/SimEngine.Game/data/README.md#earth-2-physical-map-test) | Natural Earth land, lake cutouts, populated places and built-up areas | Natural Earth transport for display; WorldPop 2025 estimates |
+| [Minimal Demo](../../src/SimEngine.Game/data/README.md#norway-map-pilot) | Kartverket N250, SSB urban areas and selected smaller places | Strategic routes, hubs and barriers; no resident grid |
+| [Earth Demo](../../src/SimEngine.Game/data/README.md#earth-demo) | Norway plus aligned Swedish and Finnish land, national settlement data and capital footprints | Connected Nordic crossings and supply links; Eurostat 2021 census cells |
+| [Earth Real](../../src/SimEngine.Game/data/README.md#earth-real) | Natural Earth land, lake cutouts, populated places and built-up areas | Natural Earth transport for display; WorldPop 2025 estimates |
 
 ### Earlier Finnmark comparison
 
@@ -345,7 +348,7 @@ Simplifying cut Finnmark from 490,000 points to 14,700, and the five states fill
 also stores its own country, so rules hold even where a drawn border is a bit off.
 
 These numbers describe the five-state prototype, not the shipped Norway
-coastline or the accuracy of Earth 2's global markers.
+coastline or the accuracy of Earth Real's global markers.
 
 ## Not solved yet
 

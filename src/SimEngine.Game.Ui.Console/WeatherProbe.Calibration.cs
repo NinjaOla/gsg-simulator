@@ -46,7 +46,7 @@ internal static partial class WeatherProbe
         }
         ReportCost(logger, map, model, start, seed, samples, bytes);
         ReportErrors(logger, map, heat, precipitation);
-        if (map.WorldId == "earth" && cells.Contains(137038) && cells.IndexOf(131045) is >= 0 and var himalaya)
+        if (map.WorldId == "earth-old" && cells.Contains(137038) && cells.IndexOf(131045) is >= 0 and var himalaya)
             Controls(logger, heat[himalaya * 12], dryJuly);
     }
 

@@ -12,7 +12,7 @@ public sealed class WireCodecTests
     [Fact]
     public void FullWorldStreamsWeatherBeyondNamedStations()
     {
-        var map = Assert.IsType<EnvironmentMap>(StaticWorld.Load("earth").Environment);
+        var map = Assert.IsType<EnvironmentMap>(StaticWorld.Load("earth-old").Environment);
         var model = new EnvironmentModel(map, new DateOnly(2024, 7, 1), 42);
         var update = new SessionStreamUpdate { Weather = WeatherProjection.Project(model) };
         var encoded = WireCodec.Encode(new ServerMessages.StreamUpdatePush(update));
@@ -83,7 +83,7 @@ public sealed class WireCodecTests
         ClientMessage[] messages =
         [
             new ClientMessages.Hello(1, WireProtocol.Version, "alice"),
-            new ClientMessages.CreateGame(2, new CreateGameRequest { Name = "g", WorldId = "grid4", StartDate = DateTimeOffset.UnixEpoch, Seed = ulong.MaxValue }),
+            new ClientMessages.CreateGame(2, new CreateGameRequest { Name = "g", WorldId = "test-square", StartDate = DateTimeOffset.UnixEpoch, Seed = ulong.MaxValue }),
             new ClientMessages.SendCommands(3, "s", [new PausePlayerCommand(), new ResumePlayerCommand(), new SetSpeedPlayerCommand(4)]),
             new ClientMessages.UpdateSettings(4, "s", new GameSettings { PauseControl = ControlAccess.Anyone, InitialSpeed = 2 }),
             new ClientMessages.AckUpdate("s", 99),
@@ -106,7 +106,7 @@ public sealed class WireCodecTests
         var snapshot = new SessionSnapshot
         {
             SessionId = "s",
-            WorldId = "grid4",
+            WorldId = "test-square",
             CurrentDate = new DateTimeOffset(1836, 1, 1, 0, 0, 0, TimeSpan.Zero),
             Countries = [new CountryState { Tag = "ALP", DisplayName = "Alpha", FundsE2 = 12345, ProvinceCount = 2 }],
             Stage = SessionStage.Paused,

@@ -14,7 +14,7 @@ from shapely.geometry import shape
 
 
 ROOT = Path(__file__).resolve().parents[1] / "src" / "SimEngine.Game" / "data"
-WORLD = ROOT / "packs/earth/bodies/earth"
+WORLD = ROOT / "packs/earth-old/bodies/earth"
 SOURCE = "https://psl.noaa.gov/thredds/fileServer/Datasets/ncep.reanalysis.derived/surface_gauss/"
 RADIUS_M = 6_371_000
 MONTH_DAYS = [31, 28 + 7 / 30, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]

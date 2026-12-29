@@ -205,7 +205,7 @@ public sealed class PlanetEditorTests : IDisposable
     [Fact]
     public void CopyOfEarthKeepsItsGround()
     {
-        var earth = WorldCatalog.Find("earth")!;
+        var earth = WorldCatalog.Find("earth-old")!;
         var file = Path.Combine(_temp.FullName, "copy.world.json");
         WorldProject.Fork(earth, "copy").Save(file);
         var project = WorldProject.Load(file);
@@ -365,7 +365,7 @@ public sealed class EarthCopyWeatherTests : IDisposable
     [Fact]
     public async Task CopyOfEarthHasTheSameWeatherOfBothKinds()
     {
-        var earth = WorldCatalog.Find("earth")!;
+        var earth = WorldCatalog.Find("earth-old")!;
         var copy = WorldCatalog.ValidateStagedPack(PackExporter.Export(WorldProject.Fork(earth, "copy"), _temp.FullName, startingWeather: earth.SimulatedWeather!.Start), "copy");
         var date = new DateOnly(2000, 1, 1);
         EnvironmentModel[] models = await Task.WhenAll(new[] { earth, copy }.SelectMany(a => new Func<EnvironmentModel>[]

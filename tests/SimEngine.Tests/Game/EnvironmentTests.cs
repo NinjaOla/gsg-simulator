@@ -40,7 +40,7 @@ public sealed class EnvironmentTests
         };
         var log = new ProbeLog();
         WeatherProbe.Run(log, config, false);
-        var reference = new EnvironmentModel(new(WorldCatalog.Find("earth")!.ReadEnvironment()!), new(2023, 12, 1), 43);
+        var reference = new EnvironmentModel(new(WorldCatalog.Find("earth-old")!.ReadEnvironment()!), new(2023, 12, 1), 43);
         Assert.Equal(3, log.Rows.Count);
         foreach (var date in new[] { new DateOnly(2024, 2, 29), new DateOnly(2024, 3, 1) })
         {
@@ -101,7 +101,7 @@ public sealed class EnvironmentTests
     public void ShippedEarthUsesOnlySeededMonthlyNormals()
     {
         // Without its layers, which have tests of their own.
-        var map = new EnvironmentMap(WorldCatalog.Find("earth")!.ReadEnvironment()! with { Layers = [], Bindings = [] });
+        var map = new EnvironmentMap(WorldCatalog.Find("earth-old")!.ReadEnvironment()! with { Layers = [], Bindings = [] });
         var model = new EnvironmentModel(map, Start, 42);
         var body = Assert.Single(map.Bodies);
         var reference = new EarthWeather(body.Regions, Start, 42);
@@ -139,7 +139,7 @@ public sealed class EnvironmentTests
     [Fact]
     public void IcelandCoastShowsSeparateLandAndWaterWithoutReplacingItsNormals()
     {
-        var map = WorldCatalog.Find("earth")!.LoadEnvironment()!;
+        var map = WorldCatalog.Find("earth-old")!.LoadEnvironment()!;
         var id = map.WeatherCells[map.WeatherCellIndex(-21.94, 64.15)];
         var cell = map.Cell(id);
         var months = map.Region(id).Months;
@@ -165,7 +165,7 @@ public sealed class EnvironmentTests
     [Fact]
     public void WorldRegionsCoverLandButNotSpaceAndFollowLocalSeasons()
     {
-        var world = StaticWorld.Load("earth");
+        var world = StaticWorld.Load("earth-old");
         var map = Assert.IsType<EnvironmentMap>(world.Environment);
         var universe = Assert.IsType<Universe>(world.Universe);
         foreach (var province in world.Provinces)
@@ -181,7 +181,7 @@ public sealed class EnvironmentTests
         Assert.True(map.ProvinceNormal(592, 1).PrecipitationMm10 > 1_000);
 
         var definition = GameDefinition.CreateDefault(world.WorldId, GameContentDefaults.ContentVersion, world.ContentHash);
-        var start = WorldCatalog.Find("earth")!.StartDate;
+        var start = WorldCatalog.Find("earth-old")!.StartDate;
         var engine = new SimulationEngine(new SimulationEngineOptions
         {
             StartDate = new DateTimeOffset(start.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
@@ -203,7 +203,7 @@ public sealed class EnvironmentTests
     [Fact]
     public void DisabledWorldAndNeutralSequenceStayUnchanged()
     {
-        var game = Definition("grid4");
+        var game = Definition("test-square");
         Assert.DoesNotContain(game.Systems, s => s is EnvironmentSystem);
         Assert.DoesNotContain(game.StateSectionCodecs, c => c is EnvironmentCodec);
         var weather = new EarthWeather(EarthExamples.Regions, Start, 52);

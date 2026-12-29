@@ -10,7 +10,7 @@ public sealed class ClimateZoneTests : IDisposable
 {
     private const string Body = "bodies/earth/", Zones = Body + "climate/regional/climateZones.json";
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("zones-");
-    private static readonly WorldAssetInfo Earth = WorldCatalog.Find("earth")!;
+    private static readonly WorldAssetInfo Earth = WorldCatalog.Find("earth-old")!;
 
     [Fact]
     public void EveryCellOfEarthIsInAZoneAndKeepsItsOwnAverages()
@@ -122,9 +122,9 @@ public sealed class ClimateZoneTests : IDisposable
 
     private WorldAssetInfo Mod()
     {
-        Write("pack.json", """{"id":"mod","version":"1.0","targets":["earth"]}""");
+        Write("pack.json", """{"id":"mod","version":"1.0","targets":["earth-old"]}""");
         var library = PackLibrary.Scan(Path.Combine(AppContext.BaseDirectory, "Worlds"), Path.Combine(_root.FullName, "mod"));
-        return new WorldAssetInfo(library.Packs["earth"], library.Resolve("earth", "mod"));
+        return new WorldAssetInfo(library.Packs["earth-old"], library.Resolve("earth-old", "mod"));
     }
 
     private void Write(string name, string text)

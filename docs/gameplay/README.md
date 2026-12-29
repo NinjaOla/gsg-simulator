@@ -10,13 +10,14 @@ These are design targets, not a feature list. Some experiments live in
 
 For the current implementation, [choose a map](../../README.md#which-earth-should-i-open)
 and follow the [Stride controls](../../src/SimEngine.Game.Ui.Stride/README.md#map-modes-and-layers).
-Earth 2 tests world-scale geography and overlays. Earth Next and Norway
+Earth Real contains world-scale geography and overlays. Earth Demo and Minimal Demo
 also support direct unit orders, supply, closures and combat. Occupation,
 population displacement and orders drawn for generals are still proposals.
 
 | Document | About |
 | --- | --- |
 | [Map and territory](map-and-territory.md) | Places, roads, front lines, border layers, resources |
+| [Dynamic demographic states](dynamic-demographics.md) | Age cohorts, temporary occupation groups, integration, migration and save deltas |
 | [People and politics](people-and-politics.md) | Groups, opinions, stability, elections, dictators, the Olympics |
 | [Economy and money](economy-and-money.md) | Goods, trade, budget, currency, debt |
 | [Power, telecoms and transport](power-telecoms-transport.md) | The networks everything depends on |

@@ -8,7 +8,7 @@ namespace SimEngine.Tests.Game;
 public sealed class WeatherLayerTests : IDisposable
 {
     private const string Layers = "bodies/earth/climate/regional/layers.json";
-    private static readonly WorldAssetInfo Earth = WorldCatalog.Find("earth")!;
+    private static readonly WorldAssetInfo Earth = WorldCatalog.Find("earth-old")!;
     private static readonly DateOnly Start = new(2024, 1, 1);
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("layers-");
 
@@ -199,10 +199,10 @@ public sealed class WeatherLayerTests : IDisposable
     {
         var mod = Path.Combine(_root.FullName, "mod");
         Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(mod, Layers))!);
-        File.WriteAllText(Path.Combine(mod, "pack.json"), """{"id":"mod","version":"1.0","targets":["earth"]}""");
+        File.WriteAllText(Path.Combine(mod, "pack.json"), """{"id":"mod","version":"1.0","targets":["earth-old"]}""");
         File.WriteAllText(Path.Combine(mod, Layers), $"{{ {layers} }}");
         var library = PackLibrary.Scan(Path.Combine(AppContext.BaseDirectory, "Worlds"), mod);
-        return new WorldAssetInfo(library.Packs["earth"], library.Resolve("earth", "mod"));
+        return new WorldAssetInfo(library.Packs["earth-old"], library.Resolve("earth-old", "mod"));
     }
 
     public void Dispose() => _root.Delete(true);

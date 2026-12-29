@@ -9,14 +9,14 @@ namespace SimEngine.Tests.State.Loading;
 
 public sealed class WorldLoadersTests
 {
-    private static string Grid4Path =>
-        Path.Combine(AppContext.BaseDirectory, "TestAssets", "grid4.geojson");
+    private static string TestSquarePath =>
+        Path.Combine(AppContext.BaseDirectory, "Worlds", "packs", "test-square", "bodies", "grid", "provinces.geojson");
 
     [Fact]
-    public void LoadIntoState_Grid4Stream_ProducesStateWithFourEntities()
+    public void LoadIntoState_TestSquareStream_ProducesStateWithFourEntities()
     {
         var loader = new GeoJsonWorldLoader();
-        using var stream = File.OpenRead(Grid4Path);
+        using var stream = File.OpenRead(TestSquarePath);
         var state = WorldLoaders.LoadIntoState(loader, stream);
 
         Assert.Equal(4, state.Entities.Count);
@@ -24,10 +24,10 @@ public sealed class WorldLoadersTests
     }
 
     [Fact]
-    public void LoadIntoState_Grid4Path_OverloadOpensFile()
+    public void LoadIntoState_TestSquarePath_OverloadOpensFile()
     {
         var loader = new GeoJsonWorldLoader();
-        var state = WorldLoaders.LoadIntoState(loader, Grid4Path);
+        var state = WorldLoaders.LoadIntoState(loader, TestSquarePath);
 
         Assert.Equal(4, state.Entities.Count);
     }
@@ -36,7 +36,7 @@ public sealed class WorldLoadersTests
     public void LoadIntoState_PostBuild_EntityIdMatchesProvinceId()
     {
         var loader = new GeoJsonWorldLoader();
-        using var stream = File.OpenRead(Grid4Path);
+        using var stream = File.OpenRead(TestSquarePath);
         var state = WorldLoaders.LoadIntoState(loader, stream);
 
         for (uint i = 1; i <= 4; i++)
@@ -62,11 +62,11 @@ public sealed class WorldLoadersTests
             new(new ProvinceId(4), "D", Terrain.Land, 500_000, 1_500_000, 100_000),
         };
 
-        var graph1 = BuildGrid4Graph(addOrder: new[]
+        var graph1 = BuildTestSquareGraph(addOrder: new[]
         {
             (1u, 2u), (1u, 3u), (2u, 4u), (3u, 4u),
         });
-        var graph2 = BuildGrid4Graph(addOrder: new[]
+        var graph2 = BuildTestSquareGraph(addOrder: new[]
         {
             (4u, 3u), (3u, 1u), (4u, 2u), (2u, 1u),
         });
@@ -99,7 +99,7 @@ public sealed class WorldLoadersTests
             () => WorldLoaders.LoadIntoState((WorldLoadResult)null!));
     }
 
-    private static AdjacencyGraph BuildGrid4Graph((uint A, uint B)[] addOrder)
+    private static AdjacencyGraph BuildTestSquareGraph((uint A, uint B)[] addOrder)
     {
         var builder = new AdjacencyGraph.Builder();
         for (uint i = 1; i <= 4; i++)
