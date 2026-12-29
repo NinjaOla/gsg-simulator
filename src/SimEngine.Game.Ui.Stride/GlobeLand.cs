@@ -20,13 +20,14 @@ internal sealed class GlobeLand : IDisposable
     private readonly ModelComponent _land;
     public MaterialInstance SurfaceMaterial => _land.Model.Materials[0];
 
-    public GlobeLand(GraphicsDevice device, Entity globe, string path, float radius)
-        : this(device, globe, new GeoJsonReader().Read<Geometry>(File.ReadAllText(path)), radius, null) { }
+    public GlobeLand(GraphicsDevice device, Entity globe, string path, float radius, PopulationSurface? population = null)
+        : this(device, globe, new GeoJsonReader().Read<Geometry>(File.ReadAllText(path)), radius, null, population) { }
 
-    internal GlobeLand(GraphicsDevice device, Entity globe, Geometry geometry, float radius, Color? fill)
+    internal GlobeLand(GraphicsDevice device, Entity globe, Geometry geometry, float radius, Color? fill,
+        PopulationSurface? population = null)
     {
         _surface = globe.Get<ModelComponent>();
-        var vertices = Tessellate(geometry, radius);
+        var vertices = Tessellate(geometry, radius, population);
         _vertices = Buffer.New(device, vertices, BufferFlags.VertexBuffer);
         var draw = new MeshDraw
         {
@@ -35,14 +36,15 @@ internal sealed class GlobeLand : IDisposable
             DrawCount = vertices.Length,
         };
 
-        _texture = Texture.New2D(device, 1, 1, PixelFormat.R8G8B8A8_UNorm_SRgb, new[] { fill ?? GlobeSurface.PlainLand });
+        _texture = population?.CreateTexture(device) ??
+            Texture.New2D(device, 1, 1, PixelFormat.R8G8B8A8_UNorm_SRgb, new[] { fill ?? GlobeSurface.PlainLand });
         var sphere = new BoundingSphere(Vector3.Zero, radius);
         var box = BoundingBox.FromSphere(sphere);
         var model = new Model { BoundingSphere = sphere, BoundingBox = box };
-        model.Add(new MaterialInstance { Material = GlobeSurface.CreateMaterial(device, _texture, lit: false) });
+        model.Add(new MaterialInstance { Material = GlobeSurface.CreateMaterial(device, _texture, lit: false, cells: population != null) });
         model.Add(new Mesh { Draw = draw, MaterialIndex = 0, BoundingSphere = sphere, BoundingBox = box });
         _land = new ModelComponent(model);
-        globe.AddChild(new Entity(fill.HasValue ? "UrbanArea" : "PhysicalLand") { _land });
+        globe.AddChild(new Entity(population != null ? "Population" : fill.HasValue ? "UrbanArea" : "PhysicalLand") { _land });
     }
 
     public static Texture CreateShadedTexture(GraphicsDevice device)
@@ -57,7 +59,7 @@ internal sealed class GlobeLand : IDisposable
     // Climate and weather maps replace the entire globe material.
     public void Update(bool visible = true) => _land.Enabled = visible && !_surface.Materials.ContainsKey(0);
 
-    internal static VertexPositionNormalTexture[] Tessellate(Geometry geometry, float radius)
+    internal static VertexPositionNormalTexture[] Tessellate(Geometry geometry, float radius, PopulationSurface? population = null)
     {
         var vertices = new List<VertexPositionNormalTexture>();
         Split(geometry);
@@ -101,7 +103,8 @@ internal sealed class GlobeLand : IDisposable
                 {
                     var point = triangle.GetCoordinate(i);
                     var normal = GeoProjection.ToUnitSphere((float)point.X, (float)point.Y);
-                    var uv = new Vector2((float)(point.X - west), (float)((90 - point.Y) / 180));
+                    var uv = population?.Uv(point.X, point.Y) ??
+                        new Vector2((float)(point.X - west), (float)((90 - point.Y) / 180));
                     vertices.Add(new(normal * radius, normal, uv));
                 }
             }

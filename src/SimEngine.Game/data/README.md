@@ -577,6 +577,28 @@ plus the 11 Åland provinces in Earth (capital Helsinki in Uusimaa, 3193).
 Norwegian land, barriers, transport and settlements are local copies of
 the [Norway pilot](#norway-map-pilot), not dependencies.
 
+In Stride, enable **Layers > Population** on a terrain or transport map.
+Click land for the reported residents in the selected 1 km² cell. Teal,
+green, yellow and orange start at 1, 10, 100 and 1,000 residents. Dark
+land means no positive count is mapped, not proof that nobody lives there.
+The heatmap is clipped to physical land; small islands missing from that
+outline cannot display their cells. Turn off Urban areas to see cells
+under footprints. Settlement markers, rural places and their dated labels
+are unchanged. Do not add their figures to the grid or infer a rural
+total by subtracting newer urban estimates. This is a static overlay,
+not province seeding, occupation or demographic simulation.
+
+The optional home-body `populationGrid` path requires `physicalLand`.
+It names a gzip CSV with header `EPSG:3035,1000,2021` (CRS, metres, year)
+and unique `east,north,residents` rows, using southwest corners in km.
+To regenerate, extract `ESTAT_Census_2021_V3.csv` from the
+[Eurostat 2021 Census Grid V3](https://gisco-services.ec.europa.eu/census/2021/Eurostat_Census-GRID_2021_V3.zip)
+([CC BY 4.0](https://ec.europa.eu/eurostat/web/gisco/geodata/population-distribution))
+and run `python3 tools/nordic_population.py ESTAT_Census_2021_V3.csv`.
+Keep positive `T` for Norway, Sweden and Finland, including each shared
+border cell once. This yields 21,285,597 mapped residents in 244,905 cells;
+91,209 unallocated residents have no location and are not redistributed.
+
 Both regional and simulated weather use a local copy of Earth's global grid,
 normals, terrain and `start.state`. Only the province links in `cells.json`
 changed. Unmapped regions still have weather. Keep Earth's IDs for matching

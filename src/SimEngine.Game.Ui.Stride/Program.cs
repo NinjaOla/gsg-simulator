@@ -64,6 +64,7 @@ SimulatedWeatherOverlay? simulatedWeather = null;
 ClimateOverlay? climate = null;
 Entity? borderEntity = null;
 GlobeLand? physicalLand = null;
+Lazy<GlobeLand>? populationLand = null;
 LandShading? landShading = null;
 GlobeLand? barriers = null;
 GlobeLines? rivers = null;
@@ -95,6 +96,7 @@ finally
     simulatedWeather?.Dispose();
     climate?.Dispose();
     physicalLand?.Dispose();
+    if (populationLand is { IsValueCreated: true }) populationLand.Value.Dispose();
     landShading?.Dispose();
     barriers?.Dispose();
     rivers?.Dispose();
@@ -281,6 +283,8 @@ void Update(Scene _, GameTime gameTime)
             climate = null;
             physicalLand?.Dispose();
             physicalLand = null;
+            if (populationLand is { IsValueCreated: true }) populationLand.Value.Dispose();
+            populationLand = null;
             landShading?.Dispose();
             landShading = null;
             barriers?.Dispose();
@@ -381,7 +385,10 @@ void Update(Scene _, GameTime gameTime)
         weather.Update(game.Input, game.GraphicsContext.CommandList, orbit, state?.CurrentDate,
             state?.TickDuration ?? TimeSpan.FromHours(1), state?.Weather, showUiText, mapModes!.Selected);
     }
-    physicalLand?.Update();
+    var showPopulation = mapModes?.VisibleLayers.HasFlag(MapLayers.Population) == true && populationLand != null;
+    physicalLand?.Update(!showPopulation);
+    if (showPopulation || populationLand is { IsValueCreated: true })
+        populationLand!.Value.Update(showPopulation);
     barriers?.Update();
     if (orbit != null)
     {
@@ -419,6 +426,13 @@ string MapSelection()
         if (roads != null) mapHelp += roads.Visible ? "   J: hide roads" : "   J: show roads";
         if (connection.Settlements.Count > 0) mapHelp += (layers & MapLayers.Places) != 0 ? "   C: hide towns" : "   C: show towns";
         if (railways != null || connection.Hubs.Count > 0) mapHelp += (layers & MapLayers.RailAndHubs) != 0 ? "   K: hide rail/hubs" : "   K: show rail/hubs";
+    }
+    if (layers.HasFlag(MapLayers.Population) && connection.Population is { } grid)
+    {
+        mapHelp += $"\nEurostat {grid.Year} residents/km²: teal 1-9, green 10-99, yellow 100-999, orange 1,000+";
+        if (activeCameraEntity?.Get<GlobePickScript>() is { OnLand: true, SelectedLocation: { } location })
+            mapHelp += grid.ResidentsAt(location.Longitude, location.Latitude) is { } count
+                ? $"   Selected cell: {count:N0}" : "   No mapped residents";
     }
     if (physicalLand == null || orbit is not { InOverview: false, Target.IsHome: true } ||
         activeCameraEntity?.Get<GlobePickScript>() is not { SelectedLocation: { } point } pick)
@@ -667,7 +681,11 @@ void StartGameScene(string geoJsonPath, Universe? universe)
     if (connection.Settlements.Count > 0 || connection.Hubs.Count > 0)
         settlements = new SettlementOverlay(connection.Settlements, connection.Hubs, settlementMarkers, status!.Font, surfaceRadius, home, game.GraphicsDevice);
     if (connection.PhysicalLandPath is { } landPath)
+    {
         physicalLand = new GlobeLand(game.GraphicsDevice, home, landPath, landRadius);
+        if (connection.Population is { } grid)
+            populationLand = new(() => new GlobeLand(game.GraphicsDevice, home, landPath, landRadius, new PopulationSurface(grid)));
+    }
     landShading = new LandShading(game.GraphicsDevice,
         physicalLand?.SurfaceMaterial ?? home.Get<ModelComponent>().Model.Materials[0],
         () => land == null ? GlobeSurface.CreateTexture(game.GraphicsDevice, provinceIndex, out _, shaded: true)

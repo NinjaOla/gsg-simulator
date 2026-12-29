@@ -44,6 +44,7 @@ internal sealed class StrideSession(ILoggerFactory? loggerFactory) : IAsyncDispo
     public IReadOnlyList<GeoJsonFeature> Rivers { get; private set; } = [];
     public IReadOnlyList<RoadSegment> Roads { get; private set; } = [];
     public IReadOnlyList<Settlement> Settlements { get; private set; } = [];
+    public PopulationGrid? Population { get; private set; }
     public IReadOnlyList<TransportHub> Hubs { get; private set; } = [];
     public IReadOnlyList<GeoJsonFeature> Railways { get; private set; } = [];
     public Universe? Universe { get; private set; }
@@ -138,6 +139,7 @@ internal sealed class StrideSession(ILoggerFactory? loggerFactory) : IAsyncDispo
             var rivers = asset.Rivers.ReadFeatures();
             var roads = asset.ReadRoads();
             var settlements = asset.ReadSettlements();
+            var population = asset.ReadPopulationGrid();
             var hubs = asset.ReadHubs();
             var railways = asset.Railways.ReadFeatures();
             var ground = asset.LoadGround();
@@ -165,6 +167,7 @@ internal sealed class StrideSession(ILoggerFactory? loggerFactory) : IAsyncDispo
             Rivers = rivers;
             Roads = roads;
             Settlements = settlements;
+            Population = population;
             Hubs = hubs;
             Railways = railways;
             Universe = world.Universe;

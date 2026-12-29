@@ -50,6 +50,8 @@ public sealed record WorldAssetInfo
     /// <summary>GeoJSON with the provinces of the home body.</summary>
     public string MapPath { get; init; }
     public string? PhysicalLandPath { get; }
+    public string? PopulationGridPath => Content.Universe.Bodies[Universe.Home.Id].PopulationGrid;
+    public PopulationGrid? ReadPopulationGrid() => PopulationGridPath is { } path ? PopulationGrid.Load(path) : null;
     public GeoJsonLayer Rivers => Content.Layers.Rivers;
     public GeoJsonLayer Roads => Content.Layers.Roads;
     public GeoJsonLayer Cities => Content.Layers.Cities;

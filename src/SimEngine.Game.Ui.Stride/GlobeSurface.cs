@@ -203,13 +203,19 @@ internal static class GlobeSurface
         return new Color(80 + (int)(hash % 150), 90 + (int)(hash / 151 % 140), 95 + (int)(hash / 21101 % 135));
     }
 
-    public static Material CreateMaterial(GraphicsDevice device, Texture texture, bool lit = true)
+    public static Material CreateMaterial(GraphicsDevice device, Texture texture, bool lit = true, bool cells = false)
     {
+        var map = new ComputeTextureColor(texture);
+        if (cells)
+        {
+            map.Filtering = TextureFilter.Point;
+            map.AddressModeU = map.AddressModeV = TextureAddressMode.Clamp;
+        }
         var descriptor = new MaterialDescriptor
         {
             Attributes =
             {
-                Emissive = new MaterialEmissiveMapFeature { EmissiveMap = new ComputeTextureColor(texture) },
+                Emissive = new MaterialEmissiveMapFeature { EmissiveMap = map },
             },
         };
         if (lit)

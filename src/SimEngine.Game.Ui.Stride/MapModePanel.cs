@@ -14,6 +14,7 @@ internal enum MapLayers
 {
     None = 0, Borders = 1, Rivers = 2, Towns = 4, UrbanAreas = 8,
     Roads = 16, Railways = 32, Airports = 64, Ports = 128,
+    Population = 256,
     Places = Towns | UrbanAreas,
     RailAndHubs = Railways | Airports | Ports,
 }
@@ -60,6 +61,7 @@ internal sealed class MapModePanel
         _terrain &= _available;
         _shaded = _terrain;
         _transport = _available;
+        if (session.Population != null) _available |= MapLayers.Population;
         var stack = new StackPanel { Orientation = Orientation.Vertical };
         Panel = new Border
         {
@@ -84,6 +86,7 @@ internal sealed class MapModePanel
         Layer(MapLayers.Rivers, "Rivers");
         Layer(MapLayers.Towns, "Settlements");
         Layer(MapLayers.UrbanAreas, "Urban areas");
+        Layer(MapLayers.Population, "Population");
         Layer(MapLayers.Roads, "Roads   J");
         Layer(MapLayers.Railways, "Railways");
         Layer(MapLayers.Airports, "Airports");

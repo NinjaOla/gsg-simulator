@@ -109,6 +109,21 @@ public sealed class UniverseTests : IDisposable
     }
 
     [Fact]
+    public void NordicCensusCountsSharedCellsOnceWithoutAddingSettlementLabels()
+    {
+        var grid = WorldCatalog.Find("earth-next")!.ReadPopulationGrid()!;
+        Assert.Equal(2021, grid.Year);
+        Assert.Equal(244905, grid.Cells.Count);
+        Assert.Equal(21285597, grid.Cells.Values.Sum());
+        Assert.Equal(11289, grid.ResidentsAt(10.75, 59.91));
+        Assert.Equal(2028, grid.ResidentsAt(18.0686, 59.3293));
+        Assert.Equal(1404, grid.ResidentsAt(24.9384, 60.1699));
+        Assert.Equal(3, grid.ResidentsAt(25.52, 69.49));
+        Assert.Null(grid.ResidentsAt(25.52, 69.52));
+        Assert.Null(Asset.ReadPopulationGrid());
+    }
+
+    [Fact]
     public void EarthNextConnectsNordicCorridorsAndAllowsBridgeDetours()
     {
         var next = WorldCatalog.Find("earth-next")!;

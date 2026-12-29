@@ -11,6 +11,7 @@ terms at the source yet. Clear those before the game is published or sold.
 
 Put these lines in the credits screen of anything we release that uses the data.
 
+- Population: © European Union, Eurostat, [Census Grid 2021 V3](https://ec.europa.eu/eurostat/web/gisco/geodata/population-distribution/population-grids), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Nordic extract of positive mapped totals, reformatted and coloured. Eurostat is not responsible for these changes.
 - Maritime boundaries: Flanders Marine Institute, marineregions.org, CC BY 4.0
 - Sweden transport: [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Norway border joins also use existing ©Kartverket N250 endpoints (CC BY 4.0).
 - Plate boundaries: Peter Bird (2003), Hugo Ahlenius, Nordpil, ODC-By
@@ -34,6 +35,7 @@ below apply equally to these copies.
 
 | What | Where in the repository | Source | Licence | We must |
 | --- | --- | --- | --- | --- |
+| Nordic 1 km population totals | [Earth Next population](src/SimEngine.Game/data/packs/earth-next/bodies/earth/population/europe/nordic.csv.gz) | [Eurostat Census Grid 2021 V3](https://gisco-services.ec.europa.eu/census/2021/Eurostat_Census-GRID_2021_V3.zip), fetched 29 December 2026 | [CC BY 4.0](https://ec.europa.eu/eurostat/web/gisco/geodata/population-distribution) | Keep credit, licence, changes and disclaimer above |
 | Country and state borders, and the province IDs taken from its `adm1_code` | `src/SimEngine.Game/data/packs/earth/`, `tests/Fixtures/` | [Natural Earth](https://www.naturalearthdata.com/) | Public domain | Nothing |
 | Global dry land and Oslo province | [Earth 2 physical map test](src/SimEngine.Game/data/packs/earth2-test/bodies/earth/) | [Natural Earth 1:10m physical vectors](https://www.naturalearthdata.com/downloads/10m-physical-vectors/) land 5.1.1 minus lakes 5.0.0, 28 December 2026; Oslo from Earth 2.0.0 admin-1 | [Public domain](https://www.naturalearthdata.com/about/terms-of-use/) | Nothing |
 | Worldwide road and rail overlays | [Earth 2 physical map test](src/SimEngine.Game/data/packs/earth2-test/bodies/earth/) | [Natural Earth 1:10m cultural vectors](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/), roads 5.0.0 and railroads 4.1.0, 29 December 2026; Norway and Sweden extracts with admin-0 countries 5.1.1, 28 December 2026 | [Public domain](https://www.naturalearthdata.com/about/terms-of-use/) | Nothing |
