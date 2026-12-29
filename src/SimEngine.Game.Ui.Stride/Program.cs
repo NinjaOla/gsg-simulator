@@ -429,7 +429,8 @@ string MapSelection()
     }
     if (layers.HasFlag(MapLayers.Population) && connection.Population is { } grid)
     {
-        mapHelp += $"\nEurostat {grid.Year} residents/km²: teal 1-9, green 10-99, yellow 100-999, orange 1,000+";
+        var source = grid.Tiles == null ? "Eurostat" : "WorldPop estimate";
+        mapHelp += $"\n{source} {grid.Year} residents/km²: teal 1-9, green 10-99, yellow 100-999, orange 1,000+";
         if (activeCameraEntity?.Get<GlobePickScript>() is { OnLand: true, SelectedLocation: { } location })
             mapHelp += grid.ResidentsAt(location.Longitude, location.Latitude) is { } count
                 ? $"   Selected cell: {count:N0}" : "   No mapped residents";

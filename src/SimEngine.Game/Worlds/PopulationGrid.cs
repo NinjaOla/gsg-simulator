@@ -3,22 +3,34 @@ using System.IO.Compression;
 
 namespace SimEngine.Game.Worlds;
 
-/// <summary>Reported residents per square kilometre, independent of settlement labels and province state.</summary>
+/// <summary>Residents in kilometre cells, independent of settlement labels and province state.</summary>
 public sealed class PopulationGrid
 {
     private readonly Dictionary<(int East, int North), int> _cells = [];
     public int Year { get; }
+    public WorldPopulationTiles? Tiles { get; }
+    /// <summary>Regional EPSG:3035 cells only. World-scale grids use compressed Tiles instead.</summary>
     public IReadOnlyDictionary<(int East, int North), int> Cells { get; }
 
-    private PopulationGrid(int year)
+    private PopulationGrid(int year, WorldPopulationTiles? tiles = null)
     {
         Year = year;
+        Tiles = tiles;
         Cells = _cells.AsReadOnly();
     }
 
     internal static PopulationGrid Load(string path)
     {
         using var file = File.OpenRead(path);
+        if (path.EndsWith(".state", StringComparison.OrdinalIgnoreCase))
+        {
+            using var binary = new BinaryReader(file);
+            var magic = binary.ReadBytes(4);
+            var epoch = binary.ReadUInt16();
+            if (!magic.AsSpan().SequenceEqual("WP1K"u8) || epoch is < 1 or > 9999)
+                throw new InvalidDataException($"{path}: invalid WorldPop header.");
+            return new PopulationGrid(epoch, new WorldPopulationTiles(binary));
+        }
         using var gzip = new GZipStream(file, CompressionMode.Decompress);
         using var reader = new StreamReader(gzip);
         if (reader.ReadLine()?.Split(',') is not ["EPSG:3035", "1000", var date] ||
@@ -41,6 +53,7 @@ public sealed class PopulationGrid
 
     public int? ResidentsAt(double longitude, double latitude)
     {
+        if (Tiles != null) return Tiles.ResidentsAt(longitude, latitude);
         var (east, north) = Project(longitude, latitude);
         return _cells.TryGetValue(((int)Math.Floor(east), (int)Math.Floor(north)), out var count) ? count : null;
     }

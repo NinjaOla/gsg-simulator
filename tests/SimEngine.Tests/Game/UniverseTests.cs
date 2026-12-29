@@ -124,6 +124,32 @@ public sealed class UniverseTests : IDisposable
     }
 
     [Fact]
+    public void Earth2PopulationPreservesWorldwideTotalsAndPicksBothSidesOfTheDateLine()
+    {
+        var grid = WorldCatalog.Find("earth2-test")!.ReadPopulationGrid()!;
+        Assert.Equal(2025, grid.Year);
+        Assert.Equal(5735, grid.ResidentsAt(139.7, 35.68));
+        Assert.Equal(13653, grid.ResidentsAt(151.2, -33.87));
+        Assert.Equal(2616, grid.ResidentsAt(-74, 40.71));
+        Assert.Equal(7079, grid.ResidentsAt(-46.63, -23.55));
+        Assert.Equal(27685, grid.ResidentsAt(31.23, 30.04));
+        Assert.Equal(299, grid.ResidentsAt(179.42, -16.43));
+        Assert.Equal(1388, grid.ResidentsAt(-171.75, -13.83));
+        Assert.Null(grid.ResidentsAt(0, 0));
+        Assert.Null(grid.ResidentsAt(25.52, 69.49));
+
+        long total = 0;
+        var counts = new int[WorldPopulationTiles.Rows * WorldPopulationTiles.Rows];
+        foreach (var tile in grid.Tiles!.All)
+        {
+            tile.Read(counts);
+            for (var i = 0; i < tile.Columns * WorldPopulationTiles.Rows; i++)
+                total += counts[i];
+        }
+        Assert.Equal(8_196_931_816, total);
+    }
+
+    [Fact]
     public void EarthNextConnectsNordicCorridorsAndAllowsBridgeDetours()
     {
         var next = WorldCatalog.Find("earth-next")!;

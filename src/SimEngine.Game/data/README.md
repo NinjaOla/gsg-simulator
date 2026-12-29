@@ -521,6 +521,28 @@ places, without further simplification. The coast is the ocean-facing edge
 of `land.geojson`, not a separate line layer. Oslo (921) is the only
 province, clipped to dry land. The rest of the globe is unassigned.
 
+Enable **Layers > Population** on Terrain, Shaded terrain or Transport.
+Click dry land, even outside any province, to see the estimated residents
+in that cell. Press **C** to hide settlements and footprints. This is a
+static **2025** WorldPop estimate, not the scenario's 2000 population.
+Dark land has no mapped whole residents. The source covers 60°S to 84°N;
+missing data and areas outside the physical shoreline are not redistributed.
+Settlement labels remain independent and are never added to these totals.
+
+To rebuild, download the [WorldPop R2025A v1 global mosaic](https://hub.worldpop.org/geodata/summary?id=80031)
+and run `python3 tools/earth2_population.py global_pop_2025_CN_1km_R2025A_UA_v1.tif`
+with NumPy 2.6.0 and rasterio 1.5.2. Within each degree tile, assign
+30 arc-second pixels by centre to 111 rows and approximately
+`111.195 * cos(mid-latitude)` columns, giving roughly 1 km spacing.
+Round by largest remainder with fractional carry across tiles: 8,196,931,816
+residents in 32,822,095 occupied cells. Keep the [database separate](../../../THIRD-PARTY.md).
+
+The `populationGrid` `.state` format is little-endian: `WP1K`, year (u16),
+then repeated west degree (i16), south degree (i8), column count (u8),
+compressed byte count (u16) and zlib-compressed 32-bit counts, west to
+east starting at the southern row. Empty tiles are omitted. Stride builds
+the texture pages on first use and clips them to the land mesh.
+
 Press **C** for 7,328 Natural Earth 1:10m populated places. Settlement IDs use
 `NE_ID`. The 589 positive `POP2000` values are in thousands, converted to
 residents for the scenario year. Other markers use undated `POP_MAX` urban

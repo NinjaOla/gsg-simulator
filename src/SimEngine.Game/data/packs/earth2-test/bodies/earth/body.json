@@ -1,6 +1,7 @@
 {
   "name": "Earth", "radiusKm": 6371, "gateway": 921,
   "physicalLand": "land.geojson", "provinces": "provinces.geojson",
+  "populationGrid": "population/worldpop-2025.state",
   "roads": "roads/", "railways": "railways/", "cities": "cities/",
   "airports": "airports/", "ports": "ports/"
 }
