@@ -84,7 +84,7 @@ Built-in packs live in `packs/` and installed ones in `mods/`. The format is the
 ```
 
 - The folder name is the body ID.
-- `provinces`, `physicalLand`, `populationGrid`, `climate` and `marine` name
+- `provinces`, `physicalLand`, `populationGrid`, `ageProfiles`, `climate` and `marine` name
   files relative to the declaring `body.json`. The optional population
   overlay needs physical land. See the [current body fields](../src/SimEngine.Game/data/README.md#universe-and-bodies)
   and [modular map layers](../src/SimEngine.Game/data/README.md#road-river-and-settlement-files).
@@ -250,7 +250,8 @@ and one without, and both can be saved and loaded.
   (`ABW-5150` is 5150), and 90001 to 90040 for the 40 without one.
 - The engine uses the same numbers, so saves can match old and new maps in step 6.
 - Read province IDs from the map's GeoJSON features during discovery. Build geometry
-  and adjacency only at load time. New games start with zero province population.
+  and adjacency only at load time. Provinces start at zero unless the pack
+  seeds them from an assigned grid with `ageProfiles`.
 - Two packs that do not build on each other cannot add the same ID. That is a load error naming both.
   The editor refuses a project that uses an ID twice.
 - Removing a province also removes its owner and climate links. A province that the
@@ -317,7 +318,8 @@ weather, without a change to the code, and Earth's weather is the same as before
   changes. No migration is planned while the game is in development.
 - A save records the pack stack with versions, and loads only with the same stack until step 6.
 - The hash covers all files that affect the simulation, in stack order. Labels,
-  `look`, visual population grids and marine borders stay out. Ground-unit
+  `look`, visual population grids and marine borders stay out. Demographic
+  packs hash their assigned grid and age and rate profiles. Ground-unit
   packs hash their settlement and transport data. As `look` shares a file with `radiusKm`,
   hash the combined result without `look` instead of the raw `body.json`.
 

@@ -10,6 +10,39 @@ namespace SimEngine.Server.Tests;
 public sealed class WireCodecTests
 {
     [Fact]
+    public void DemographicDeltasReplaceTilesRemoveGroupsAndRequireResyncOnGaps()
+    {
+        var local = new PopulationGroupState(1, 1062, 1062, "NOR", "NOR", null, [10]);
+        var occupied = new PopulationGroupState(2, null, 1062, "NOR", "FIN", null, [3]);
+        var baseline = new SessionSnapshot { Demographics = new(0, 1, [local], [], []) };
+        var cache = new SessionStateCache(baseline);
+        void Deliver(long sequence, DemographicUpdate delta)
+        {
+            var update = new SessionStreamUpdate
+            {
+                Sequence = sequence, DemographicRevision = delta.Revision, Demographics = delta
+            };
+            var bytes = WireCodec.Encode(new ServerMessages.StreamUpdatePush(update));
+            cache.Apply(Assert.IsType<ServerMessages.StreamUpdatePush>(WireCodec.DecodeServer(bytes)).Update);
+        }
+        Deliver(1, new(1, 2, [local with { Ages = [7] }, occupied], [], [new(0, 0, [new(1, 2, 3)])]));
+        var split = Assert.IsType<DemographicView>(cache.Demographics);
+        Assert.Equal("FIN", split.Groups[2].Controller);
+        Assert.Equal(10, split.Groups.Values.Sum(g => g.Ages.Sum()));
+        Assert.Equal(2, split.Tiles[(0, 0)].Cells[0].Group);
+        Deliver(2, new(2, 3, [local], [2], [new(0, 0, [])]));
+        Assert.Empty(cache.Demographics!.Tiles);
+        Assert.Single(cache.Demographics.Groups);
+        Assert.Equal(2, split.Groups.Count);
+        Deliver(4, new(4, 5, [occupied], [], []));
+        Assert.True(cache.NeedsSnapshot);
+        Assert.Equal(2, cache.Sequence);
+        cache.ApplySnapshot(baseline with { Sequence = 4, Demographics = new(0, 5, [occupied], [], []) });
+        Assert.False(cache.NeedsSnapshot);
+        Assert.Equal(2, Assert.Single(cache.Demographics!.Groups).Key);
+    }
+
+    [Fact]
     public void FullWorldStreamsWeatherBeyondNamedStations()
     {
         var map = Assert.IsType<EnvironmentMap>(StaticWorld.Load("earth-old").Environment);

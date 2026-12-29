@@ -21,6 +21,7 @@ public sealed record BodySpec(string Name, int RadiusKm, uint? Gateway = null, B
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Provinces { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? PhysicalLand { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? PopulationGrid { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? AgeProfiles { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Rivers { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Roads { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Cities { get; init; }
@@ -103,12 +104,14 @@ public sealed class Universe
                 throw new InvalidDataException(
                     $"{bodyFile(id)}: every body except home needs a look with a position of three numbers and #RRGGBB colours.");
             if (id == spec.Home ? body.Provinces is null
-                : body is not { Provinces: null, PhysicalLand: null, PopulationGrid: null, Rivers: null, Roads: null, Cities: null,
+                : body is not { Provinces: null, PhysicalLand: null, PopulationGrid: null, AgeProfiles: null, Rivers: null, Roads: null, Cities: null,
                     Railways: null, Airports: null, Ports: null, Impassable: null, GroundUnits: false, Climate: null, Marine: null, SimulatedWeather: false })
                 throw new InvalidDataException($"{bodyFile(id)}: " + (id == spec.Home ? "the home body needs provinces." :
                     "only the home body can have a map, climate or weather so far."));
             if (body is { PopulationGrid: not null, PhysicalLand: null })
                 throw new InvalidDataException($"{bodyFile(id)}: populationGrid requires physicalLand.");
+            if (body is { AgeProfiles: not null, PopulationGrid: null })
+                throw new InvalidDataException($"{bodyFile(id)}: ageProfiles requires an assigned populationGrid.");
             if (body is { SimulatedWeather: true, Climate: null })
                 throw new InvalidDataException($"{bodyFile(id)}: simulatedWeather requires a climate.");
             if (body.YearDays is < 30 or > 5000)

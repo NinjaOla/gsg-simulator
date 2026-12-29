@@ -112,6 +112,9 @@ with a `body.json`, such as [Earth](packs/earth-old/bodies/earth/body.json) and
 - `populationGrid` requires `physicalLand`. Use the [regional gzip CSV](#earth-demo)
   or [tiled world database](#earth-real). A higher pack can
   replace the file or set the field to `null`; grids do not merge.
+- `ageProfiles` opts the home body into [dynamic demographics](../../../docs/gameplay/dynamic-demographics.md).
+  It requires an assigned regional grid and supplies age weights and vital
+  rates. A grid alone is visual only.
 - `groundUnits: true` enables [ground orders](#ground-units-in-the-norway-pilot).
   A pack with road files alone does not enable movement along those roads.
 - `yearDays` is the length of the year in days of 24 hours, 30 to 5000. Without it the year follows Earth's calendar.
@@ -228,8 +231,9 @@ Every file refers to a province by its **ID**, a whole number from 1 to 999999. 
 Earth uses Natural Earth's own numbers, so `ABW-5150` there is 5150 here. 40 provinces have none there
 and got 90001 to 90040.
 
-The GeoJSON named by `body.json` is the province list. New games start every
-province at zero population. Settlement figures are map information only.
+The GeoJSON named by `body.json` is the province list. Provinces start at
+zero unless seeded from a demographic grid. Settlement figures are map
+information only.
 
 - To replace a map, supply the full geometry. Omitted provinces lose their
   ownership and weather links. Move affected capitals and gateways first.
@@ -448,7 +452,7 @@ sets. Use integers for fixed-point values.
 | Field | Meaning |
 | --- | --- |
 | `startDate` | Default calendar date (`yyyy-MM-dd`). The host can change it for a new game. |
-| `annualGrowthRateE6` | Annual population growth in millionths; `5000` means 0.5%. |
+| `annualGrowthRateE6` | Annual net growth in millionths; `5000` means 0.5%. Packs with `ageProfiles` use births and deaths instead. |
 | `monthlyProductionE2` | Monthly production per province in hundredths; `100` means 1.00. |
 | `initialTreasuryE2` | Starting balance per country in hundredths; `50000` means 500.00. |
 
@@ -459,10 +463,16 @@ countries and ownership, plus the bytes of the map, land, climate, material and 
 The map hash also includes impassable geometry and, with `groundUnits`,
 roads, railways, airports, ports, settlements, unit definitions and the
 gameplay fields of road types and structures. Reformatting hashed files
-changes the hash. Labels, looks,
-marine borders, river overlays and `populationGrid` bytes are not included.
+changes the hash. With `ageProfiles`, the start hash includes the assigned
+grid, profile bytes and demographic rules version. Visual-only grids, labels,
+looks, marine borders and river overlays are excluded.
 A pack version change still matters even for a visual update. Loading a
 save does not start countries over.
+
+Demographic saves require the matching local baseline. The v3 section stores
+groups, fractional carries, integration progress and changes to the grid.
+It does not copy the census or depend on an earlier save. Older demographic
+sections are not migrated.
 
 Projects copy the packs into their build output (`Worlds/`) via `<Content Include>` links.
 
@@ -619,18 +629,19 @@ Norwegian land, barriers, transport and settlements are local copies of
 the [Norway pilot](#norway-map-pilot), not dependencies.
 
 In Stride, enable **Layers > Population** on a terrain or transport map.
-Click land for the reported residents in the selected 1 km² cell. Teal,
+Click land to compare the 2021 baseline and current residents in a 1 km² cell. Teal,
 green, yellow and orange start at 1, 10, 100 and 1,000 residents. Dark
 land means no positive count is mapped, not proof that nobody lives there.
 The heatmap is clipped to physical land; small islands missing from that
 outline cannot display their cells. Turn off Urban areas to see cells
 under footprints. Settlement markers, rural places and their dated labels
 are unchanged. Do not add their figures to the grid or infer a rural
-total by subtracting newer urban estimates. This is a static overlay,
-not province seeding, occupation or demographic simulation.
+total by subtracting newer urban estimates. The layer follows monthly
+settlement. Neither automatic migration nor military control is connected.
 
-The optional home-body `populationGrid` path requires `physicalLand`.
-It names a gzip CSV with header `EPSG:3035,1000,2021` (CRS, metres, year)
+### Rebuild the Nordic grid
+
+The **source extract** is a gzip CSV with header `EPSG:3035,1000,2021` (CRS, metres, year)
 and unique `east,north,residents` rows, using southwest corners in km.
 To regenerate, extract `ESTAT_Census_2021_V3.csv` from the
 [Eurostat 2021 Census Grid V3](https://gisco-services.ec.europa.eu/census/2021/Eurostat_Census-GRID_2021_V3.zip)
@@ -639,6 +650,63 @@ and run `python3 tools/nordic_population.py ESTAT_Census_2021_V3.csv`.
 Keep positive `T` for Norway, Sweden and Finland, including each shared
 border cell once. This yields 21,285,597 mapped residents in 244,905 cells;
 91,209 unallocated residents have no location and are not redistributed.
+
+The extract is already in `tools/nordic-source/`, not the game pack. To
+refit it after a coastline or province edit, run from the repository root:
+
+```sh
+dotnet run -c Release --file tools/NordicAssignment.cs
+```
+
+Open `artifacts/nordic-assignment/review.html` offline to compare source
+and destination squares. Inspect `coverage.csv`, `cells.csv` and `review.csv` there before
+copying the generated `nordic.csv.gz` from that directory into
+`src/SimEngine.Game/data/packs/earth-demo/bodies/earth/population/europe/`.
+The [assignment rules](../../../docs/gameplay/dynamic-demographics.md#initial-assignment)
+favour dry overlap, then allow a fit within 5 km to a single province only.
+Earth Demo assigns the remaining 1,724 cells (48,205 residents) to
+the nearest already-populated land square, without a distance or province
+limit. `review.html` shows those moves. All 21,285,597 mapped residents
+are included, preserving 244,905 source records in 237,286 display squares.
+
+The corrected gzip CSV uses `EPSG:3035,1000,2021,assigned-v1` followed by
+`sourceEast,sourceNorth,residents,provinceId[,anchorEast,anchorNorth]`.
+Anchors are absolute kilometres, defaulting to the source cell centre.
+The loader validates land and province coverage, never relocates residents,
+and sums records sharing a display square only for rendering and picking.
+The original three-column regional format remains supported for display only.
+
+### Age profiles and vital rates
+
+Earth Demo opts into demographic seeding and settlement with `ageProfiles` in
+`body.json`. This requires an assigned grid. The profile file specifies
+`gridYear`, `referenceDate`, `source` and `national` weights by country tag.
+Optional `regional` weights by province ID take priority. Each array contains
+101 non-negative counts (0–99 and 100+) with a positive total. The engine
+scales them to the assigned province total using largest remainders, youngest
+first on ties. Grid and profile bytes are gameplay inputs to the content hash.
+
+Run `dotnet run --file tools/NordicAgeProfiles.cs` to download the national
+profiles and rates and overwrite Earth Demo's `population/age-profiles.json`.
+Age weights come from [Eurostat demo_pjan](https://ec.europa.eu/eurostat/databrowser/view/demo_pjan/default/table?lang=en)
+(both sexes, 1 January 2021, accessed 29 December 2026). These are estimates
+of province age composition, not local observations or a reconstruction of
+the scenario's 2000 start. Eurostat is not responsible for these changes.
+The grid alone determines initial counts. Packs without `ageProfiles` retain
+monthly net growth.
+
+`rates` maps each country tag to `birthsPerThousand` (annual, 0–1,000,
+up to three decimals) and `mortalityE6` (101 annual rates per million,
+each 0–1,000,000). Earth Demo 1.5.0 uses 2021 Eurostat
+[crude birth rates](https://ec.europa.eu/eurostat/databrowser/view/demo_gind/default/table?lang=en)
+and [age-specific death rates](https://ec.europa.eu/eurostat/databrowser/view/demo_mlifetable/default/table?lang=en)
+for both sexes, accessed 29 December 2026. Ages 95 through 100+ use the
+same published 95+ rate. The simulation divides annual rates by 12 and
+carries fractions forward. Eurostat is not responsible for these changes.
+The legal owner's rates apply at month close. Survivors age on January 1
+before the closing month's births enter age zero.
+
+### Nordic weather and geography
 
 Both regional and simulated weather use a local copy of Earth's global grid,
 normals, terrain and `start.state`. Only the province links in `cells.json`

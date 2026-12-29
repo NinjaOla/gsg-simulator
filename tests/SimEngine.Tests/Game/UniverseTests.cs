@@ -109,18 +109,66 @@ public sealed class UniverseTests : IDisposable
     }
 
     [Fact]
+    public void NordicCellCentresRoundTripToHalfKilometreOffsets()
+    {
+        var grid = WorldCatalog.Find("earth-demo")!.ReadPopulationGrid()!;
+        foreach (var cell in grid.Assignments)
+        {
+            var (east, north) = (cell.SourceEast, cell.SourceNorth);
+            var (lon, lat) = PopulationGrid.CellCentre(east, north);
+            var projected = PopulationGrid.Project(lon, lat);
+            Assert.Equal(east + 0.5, projected.East, 7);
+            Assert.Equal(north + 0.5, projected.North, 7);
+        }
+    }
+
+    [Fact]
     public void NordicCensusCountsSharedCellsOnceWithoutAddingSettlementLabels()
     {
         var grid = WorldCatalog.Find("earth-demo")!.ReadPopulationGrid()!;
         Assert.Equal(2021, grid.Year);
-        Assert.Equal(244905, grid.Cells.Count);
+        Assert.Equal(244905, grid.Assignments.Count);
+        Assert.Equal(65, grid.Assignments.Select(c => c.ProvinceId).Distinct().Count());
+        Assert.Equal(21285597, grid.Assignments.Sum(c => c.Residents));
         Assert.Equal(21285597, grid.Cells.Values.Sum());
+        Assert.Equal(237286, grid.Cells.Count);
+        // Ambiguous and distant sources both reuse an existing anchor, without creating a new square.
+        foreach (var (east, north, targetEast, targetNorth) in new[] { (4080, 4349, 4080, 4351), (4859, 4074, 4827, 4069) })
+        {
+            var source = Assert.Single(grid.Assignments, c => (c.SourceEast, c.SourceNorth) == (east, north));
+            Assert.Equal((targetEast, targetNorth), ((int)source.EastKm, (int)source.NorthKm));
+            Assert.Contains(grid.Assignments, c => c != source && c.ProvinceId == source.ProvinceId &&
+                c.EastKm == source.EastKm && c.NorthKm == source.NorthKm);
+        }
+        var moved = Assert.Single(grid.Assignments, c => (c.SourceEast, c.SourceNorth) == (4776, 4052));
+        Assert.Equal(194u, moved.ProvinceId);
+        Assert.Equal(6666, moved.Residents);
+        Assert.False(grid.Cells.ContainsKey((4776, 4052)));
+        var (lon, lat) = PopulationGrid.Unproject(moved.EastKm, moved.NorthKm);
+        Assert.Equal(grid.Assignments.Where(c => (int)c.EastKm == 4777 && (int)c.NorthKm == 4052)
+            .Sum(c => c.Residents), grid.ResidentsAt(lon, lat));
         Assert.Equal(11289, grid.ResidentsAt(10.75, 59.91));
         Assert.Equal(2028, grid.ResidentsAt(18.0686, 59.3293));
         Assert.Equal(1404, grid.ResidentsAt(24.9384, 60.1699));
         Assert.Equal(3, grid.ResidentsAt(25.52, 69.49));
         Assert.Null(grid.ResidentsAt(25.52, 69.52));
         Assert.Null(Asset.ReadPopulationGrid());
+    }
+
+    [Theory]
+    [InlineData("4776,4052,6666,194")]
+    [InlineData("4776,4052,6666,921,4777.239033,4052.632620")]
+    [InlineData("4776,4052,6666,194,4777.239033,4052.632620\n4776,4052,1,194")]
+    public void AssignedGridRejectsWaterWrongProvinceAndDuplicateSources(string rows)
+    {
+        var world = WorldCatalog.Find("earth-demo")!;
+        var path = Path.Combine(_root.FullName, "bad.csv.gz");
+        using (var file = File.Create(path))
+        using (var gzip = new System.IO.Compression.GZipStream(file, System.IO.Compression.CompressionLevel.Fastest))
+        using (var writer = new StreamWriter(gzip))
+            writer.WriteLine($"EPSG:3035,1000,2021,assigned-v1\n{rows}");
+        Assert.Throws<InvalidDataException>(() =>
+            PopulationGrid.Load(path).ValidateAssignments(path, world.PhysicalLandPath!, world.MapPath));
     }
 
     [Fact]

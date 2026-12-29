@@ -57,8 +57,9 @@ public sealed class SessionSubscription : IAsyncDisposable
                 id => new ClientMessages.Unsubscribe(id, SessionId), WireErrorCode.NotJoined, GameClient.RequestTimeout, CancellationToken.None)
                 .ConfigureAwait(false);
         }
-        catch (ConnectionLostException)
+        catch (ConnectionLostException ex)
         {
+            OnEnded(ex.Message);
         }
     }
 
@@ -72,8 +73,16 @@ public sealed class SessionSubscription : IAsyncDisposable
                 return;
             }
 
-            _cache.Apply(update);
+            Apply(update);
         }
+    }
+
+    private void Apply(SessionStreamUpdate update)
+    {
+        var waiting = Cache.NeedsSnapshot;
+        Cache.Apply(update);
+        if (!waiting && Cache.NeedsSnapshot)
+            _session.Client.Connection.Send(new ClientMessages.AckUpdate(SessionId, update.Sequence) { RequestSnapshot = true });
     }
 
     internal void OnSnapshot(SessionSnapshot snapshot)
@@ -117,7 +126,7 @@ public sealed class SessionSubscription : IAsyncDisposable
                 switch (message)
                 {
                     case SessionStreamUpdate update:
-                        _cache.Apply(update);
+                        Apply(update);
                         break;
                     case SessionSnapshot newer when newer.Sequence > _cache.Sequence:
                         _cache.ApplySnapshot(newer);

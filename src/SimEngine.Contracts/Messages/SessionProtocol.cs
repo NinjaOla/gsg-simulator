@@ -64,7 +64,10 @@ public static class SessionProtocol
     /// Sent by a subscriber (as <c>Sender</c>) after applying the update or
     /// snapshot with <paramref name="Sequence"/>. No reply.
     /// </summary>
-    public sealed record AckUpdate(string SessionId, long Sequence) : IWithSessionId;
+    public sealed record AckUpdate(string SessionId, long Sequence) : IWithSessionId
+    {
+        public bool RequestSnapshot { get; init; }
+    }
 
     /// <summary>Removes a player. Reply: <see cref="Ack"/>.</summary>
     public sealed record Leave(string SessionId, string PlayerId) : IWithSessionId;

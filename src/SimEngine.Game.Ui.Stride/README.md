@@ -122,17 +122,24 @@ disappearing as you zoom out does not remove the settlement.
 
 ### Inspect population
 
-Choose **Earth Real** for worldwide WorldPop 2025 estimates
-or **Earth Demo** for Eurostat's 2021 census grid in Norway, Sweden and
-Finland. Enable **Layers → Population**. Press **C** to hide both types of
-settlement if they obscure the colours. Click dry land to read the cell
-count in the HUD, even outside a province. Press **U** if the text is hidden.
+Enable **Layers → Population** on Terrain, Shaded terrain or Transport.
+Click dry land to inspect a square. Press **C** to hide settlement markers
+and footprints if they obscure the colours, or **U** to restore hidden text.
+
+- **Earth Demo:** colours show current campaign residents. The HUD compares
+  the map-adjusted 2021 Eurostat baseline with the current count. A populated
+  square also shows the legal province, owner, controller and integration
+  status. The age bars cover the **whole demographic group**, in ten-year
+  bands plus 100+. They are not a census of the selected square.
+- **Earth Real:** colours and counts show static WorldPop 2025 estimates,
+  including outside provinces. There is no campaign age chart.
 
 Teal means 1–9 residents, green 10–99, yellow 100–999 and orange 1,000+
 per roughly square-kilometre cell. Dark land has no positive count mapped.
 The grid includes countryside and cities. A settlement tooltip can report a
-different year and covers a whole place, not the clicked cell. Neither is
-added to simulation population.
+different year and covers a whole place, not the clicked cell. Never add
+it to the grid count. For the same Earth Demo readout in the console,
+use `pop 10.75 59.91` (longitude, latitude) near Oslo.
 
 ### Ground orders
 

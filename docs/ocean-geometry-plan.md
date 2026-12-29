@@ -128,7 +128,8 @@ unassigned land where the scenario permits it.
 Build a spatial index for surface and province lookups. Use the same fixed
 coordinate precision and boundary tie-breaks in editor, client and engine.
 Validate holes, islands, shared edges and the date-line seam. Preserve IDs,
-capitals and ownership. New games start provinces at zero population.
+capitals and ownership. Refit and validate [assigned population grids](../src/SimEngine.Game/data/README.md#rebuild-the-nordic-grid)
+after changing shorelines or provincial coverage. Geometry alone does not seed residents.
 A province with no dry land left needs
 review, not silent deletion. Keep an on-land anchor for labels or routes
 when a geometric centroid falls in water.

@@ -1,5 +1,6 @@
 using SimEngine.Game.Components;
 using SimEngine.Game.Packs;
+using SimEngine.Game.Population;
 using SimEngine.Game.Worlds;
 using SimEngine.Ids;
 using SimEngine.State;
@@ -20,6 +21,8 @@ public static class GameWorldSeeder
     {
         ArgumentNullException.ThrowIfNull(asset);
         Seed(state, world, asset.Countries, asset.Content.Rules);
+        if (asset.AgeProfilesPath != null)
+            DemographicState.Initialize(state, asset);
         if (!asset.GroundUnits || asset.Content.Countries.Values.All(c => c.GuardSettlement == null)) return;
         var places = asset.ReadSettlements().ToDictionary(p => p.Id);
         using var provinces = File.OpenRead(asset.MapPath);

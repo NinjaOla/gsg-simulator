@@ -23,6 +23,18 @@ public sealed class SessionStateCache
     private PendingDecision[] _pendingDecisions = [];
     private GroundUnitState[] _units = [];
     private string[] _closedLinks = [];
+    private DemographicView? _demographics;
+    private bool _needsSnapshot;
+
+    public DemographicView? Demographics
+    {
+        get { lock (_gate) { return _demographics; } }
+    }
+
+    internal bool NeedsSnapshot
+    {
+        get { lock (_gate) { return _needsSnapshot; } }
+    }
     private WeatherSummary? _weather;
     private bool _simulatedWeather;
 
@@ -297,6 +309,8 @@ public sealed class SessionStateCache
             ApplyNarrative(snapshot.News, snapshot.PendingDecisions);
             _units = snapshot.Units;
             _closedLinks = snapshot.ClosedLinks;
+            _demographics = snapshot.Demographics is { } data ? DemographicView.Apply(null, data) : null;
+            _needsSnapshot = false;
 
             _countries.Clear();
             foreach (var country in snapshot.Countries)
@@ -325,6 +339,13 @@ public sealed class SessionStateCache
                 return;
             }
 
+            var next = update.Demographics is { } data ? DemographicView.Apply(_demographics, data) : _demographics;
+            if (_needsSnapshot || (next?.Revision ?? 0) != update.DemographicRevision)
+            {
+                _needsSnapshot = true;
+                return;
+            }
+            _demographics = next;
             _sequence = update.Sequence;
             _stage = update.Stage;
             _speed = update.Speed;

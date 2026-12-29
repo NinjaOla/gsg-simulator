@@ -110,7 +110,10 @@ public static class ClientMessages
     public sealed record Unsubscribe(long RequestId, string SessionId) : SessionRequest(RequestId, SessionId);
 
     /// <summary>Acknowledges an applied update or snapshot. No reply.</summary>
-    public sealed record AckUpdate(string SessionId, long Sequence) : ClientMessage;
+    public sealed record AckUpdate(string SessionId, long Sequence) : ClientMessage
+    {
+        public bool RequestSnapshot { get; init; }
+    }
 }
 
 /// <summary>A message from the server gateway to a client.</summary>

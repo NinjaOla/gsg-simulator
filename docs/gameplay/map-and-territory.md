@@ -50,10 +50,10 @@ one place at a time. Zoom changes what we draw, never the simulation result.
 The GPS point tells us where the city is. Its footprint describes the built-up
 area, not the whole municipality or a boundary for counting every resident.
 
-**Today:** [population grids](../../src/SimEngine.Game.Ui.Stride/README.md#inspect-population)
-and dated settlement labels are independent map data. A centre inside an
-urban area can refer to the parent with `populationIncludedIn`. Neither
-layer seeds the province simulation.
+**Today:** Earth Demo's assigned [population grid](../../src/SimEngine.Game.Ui.Stride/README.md#inspect-population)
+seeds province totals, including residents outside named places. Earth Real's
+grid is visual only. Settlement labels never seed the simulation. A centre
+inside an urban area can refer to the parent with `populationIncludedIn`.
 
 **For future control:** count residents once by location, including people
 outside settlements. A frontier moving across a valley in Finnmark could
@@ -230,7 +230,8 @@ does. It is never saved and owns nothing.
 ## Occupation
 
 Occupying a place gives control of its people, factories and lines, not ownership.
-The [dynamic demographics plan](dynamic-demographics.md) describes how a
+The [demographic ledger](dynamic-demographics.md#splitting-regrouping-and-integration)
+models this in tests, not from unit positions. A
 temporary group follows the occupied residents through liberation or annexation
 without moving them on the map.
 So **what** you take matters more than how much. Tested on Bayern (with the old

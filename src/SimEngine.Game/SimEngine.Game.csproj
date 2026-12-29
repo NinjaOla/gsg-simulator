@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="SimEngine.Tests" />
+    <InternalsVisibleTo Include="SimEngine.Server" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\SimEngine\SimEngine.csproj" />

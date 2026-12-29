@@ -79,6 +79,7 @@ public static class GameLoop
             new CountryCommand(),
             new ProvincesCommand(),
             new ProvinceCommand(),
+            new PopulationCommand(),
             new PathCommand(),
             new AdjacencyCommand(),
             new EventsCommand(),

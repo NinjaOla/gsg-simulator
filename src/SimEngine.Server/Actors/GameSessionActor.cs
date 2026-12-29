@@ -46,6 +46,7 @@ public sealed class GameSessionActor : ReceiveActor
     private readonly SortedDictionary<string, PlayerInfo> _players = new(StringComparer.Ordinal);
     private readonly List<string> _pendingStreamEvents = [];
     private NarrativeNews[] _lastPublishedNews = [];
+    private DemographicProjection? _demographics;
     private IEnvironmentView? _environment;
     private LiveWeather? _live;
     private string _gpuNote = string.Empty;
@@ -675,6 +676,11 @@ public sealed class GameSessionActor : ReceiveActor
         }
 
         state.LastAcked = Math.Max(state.LastAcked, msg.Sequence);
+        if (msg.RequestSnapshot)
+        {
+            state.Held.Clear();
+            state.NeedsResync = true;
+        }
         FlushBacklog(Sender, state);
     }
 
@@ -742,6 +748,7 @@ public sealed class GameSessionActor : ReceiveActor
         _pendingStreamEvents.Clear();
         _lastPublishedFunds.Clear();
         _lastPublishedNews = [];
+        _demographics = null;
         _environment = null;
         _live?.Dispose();
         _live = null;
@@ -758,6 +765,11 @@ public sealed class GameSessionActor : ReceiveActor
     /// <summary>Starts collecting game events for the per-tick broadcast.</summary>
     private void CompleteInitialization(SimulationEngine engine)
     {
+        if (_manifest?.EnabledFeatures.Contains(GameFeatures.Demographics) == true)
+        {
+            _demographics = new(engine.State);
+            _demographics.Refresh();
+        }
         if (engine.Options.StateSectionCodecs.Any(c => c is EnvironmentCodec))
             _environment = EnvironmentState.For(engine.State);
         _live = LiveWeather.For(engine.State);
@@ -815,6 +827,7 @@ public sealed class GameSessionActor : ReceiveActor
     private void PublishUpdate(TickResult result)
     {
         _sequence++;
+        var demographics = _demographics?.Refresh();
         if (_subscribers.Count == 0)
         {
             _pendingStreamEvents.Clear();
@@ -839,6 +852,8 @@ public sealed class GameSessionActor : ReceiveActor
             Units = ProjectUnits(GetEngine().State),
             ClosedLinks = [.. GetEngine().State.GetOrCreateExtension<GroundNavigation>().Closed],
             CountryDeltas = CollectTreasuryDeltas(),
+            Demographics = demographics,
+            DemographicRevision = _demographics?.Snapshot?.Revision ?? 0,
         };
         _pendingStreamEvents.Clear();
 
@@ -913,7 +928,7 @@ public sealed class GameSessionActor : ReceiveActor
     /// Merges held updates into one: latest tick/stage/speed, latest absolute
     /// treasury per country, and events concatenated (keeping the newest).
     /// </summary>
-    private static SessionStreamUpdate Merge(List<SessionStreamUpdate> held)
+    private SessionStreamUpdate Merge(List<SessionStreamUpdate> held)
     {
         var last = held[^1];
         var deltas = new Dictionary<string, CountryTreasuryDelta>(StringComparer.Ordinal);
@@ -936,6 +951,8 @@ public sealed class GameSessionActor : ReceiveActor
             Tick = last.Tick with { TicksExecuted = held.Sum(u => u.Tick.TicksExecuted) },
             Events = [.. events],
             News = held.LastOrDefault(u => u.News is not null)?.News,
+            Demographics = held.Count(u => u.Demographics != null) > 1
+                ? _demographics?.Snapshot : held.LastOrDefault(u => u.Demographics != null)?.Demographics,
             Weather = held.LastOrDefault(u => u.Weather is not null)?.Weather,
             CountryDeltas = [.. deltas.Values],
         };
@@ -1043,6 +1060,7 @@ public sealed class GameSessionActor : ReceiveActor
             AdjacencyEdgeCount = engine.State.Adjacency.EdgeCount,
             Countries = [.. countries],
             News = ProjectNews(narrative.News),
+            Demographics = _demographics?.Snapshot,
             Weather = _environment == null ? null : WeatherProjection.Project(_environment),
             SimulatedWeather = _live != null,
             PendingDecisions = ProjectDecisions(narrative),

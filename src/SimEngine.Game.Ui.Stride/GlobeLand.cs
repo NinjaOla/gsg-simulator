@@ -122,6 +122,7 @@ internal sealed class GlobeLand : IDisposable
 
     public void Dispose()
     {
+        _land.Entity.Transform.Parent = null;
         foreach (var buffer in _vertices) buffer.Dispose();
         foreach (var texture in _textures) texture.Dispose();
     }

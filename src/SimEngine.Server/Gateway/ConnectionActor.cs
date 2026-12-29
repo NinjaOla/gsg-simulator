@@ -136,7 +136,8 @@ public sealed class ConnectionActor : ReceiveActor
             case ClientMessages.AckUpdate ack:
                 if (ack.SessionId == _sessionId)
                 {
-                    _sessions.Tell(new SessionProtocol.AckUpdate(ack.SessionId, ack.Sequence), Self);
+                    _sessions.Tell(new SessionProtocol.AckUpdate(ack.SessionId, ack.Sequence)
+                        { RequestSnapshot = ack.RequestSnapshot }, Self);
                 }
 
                 break;

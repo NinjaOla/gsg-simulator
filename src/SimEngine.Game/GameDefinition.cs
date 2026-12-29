@@ -1,4 +1,5 @@
 using SimEngine.Game.Narrative;
+using SimEngine.Game.Population;
 using SimEngine.Game.Serialization;
 using SimEngine.Game.Units;
 using SimEngine.Game.Systems;
@@ -63,6 +64,7 @@ public sealed record GameManifest(
 public static class GameFeatures
 {
     public const string GroundUnits = "ground-units";
+    public const string Demographics = "demographics";
     /// <summary>Chosen when a game is created, and kept in its saves. Replaces the regional weather model of Earth by WeatherSim.</summary>
     public const string SimulatedWeather = "weathersim";
 }
@@ -121,7 +123,7 @@ public sealed class GameDefinition
         // A save's explicit feature list must reproduce its original system RNG keys.
         var systems = new List<ISimulationSystem>
         {
-            new PopulationSystem(),
+            new PopulationSystem(manifest.EnabledFeatures.Contains(GameFeatures.Demographics)),
             new EconomySystem(),
             new NarrativeSystem(EventCatalog.Load(asset?.EventFiles ?? [])),
         };
@@ -131,6 +133,10 @@ public sealed class GameDefinition
         }
 
         List<IStateSectionCodec> codecs = [new GameMetadataStateSectionCodec(), new NarrativeCodec()];
+        if (manifest.EnabledFeatures.Contains(GameFeatures.Demographics) != (asset?.AgeProfilesPath != null))
+            throw new InvalidDataException($"{scenarioId}: demographic feature does not match the installed pack.");
+        if (asset?.AgeProfilesPath != null)
+            codecs.Add(new DemographicCodec(asset));
         if (manifest.EnabledFeatures.Contains("environment"))
         {
             var map = asset?.LoadEnvironment() ?? throw new InvalidDataException($"{scenarioId}: missing environment profile.");

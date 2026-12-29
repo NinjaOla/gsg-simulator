@@ -51,7 +51,15 @@ public sealed record WorldAssetInfo
     public string MapPath { get; init; }
     public string? PhysicalLandPath { get; }
     public string? PopulationGridPath => Content.Universe.Bodies[Universe.Home.Id].PopulationGrid;
-    public PopulationGrid? ReadPopulationGrid() => PopulationGridPath is { } path ? PopulationGrid.Load(path) : null;
+    public string? AgeProfilesPath => Content.Universe.Bodies[Universe.Home.Id].AgeProfiles;
+    public PopulationGrid? ReadPopulationGrid()
+    {
+        if (PopulationGridPath is not { } path)
+            return null;
+        var grid = PopulationGrid.Load(path);
+        grid.ValidateAssignments(path, PhysicalLandPath!, MapPath);
+        return grid;
+    }
     public GeoJsonLayer Rivers => Content.Layers.Rivers;
     public GeoJsonLayer Roads => Content.Layers.Roads;
     public GeoJsonLayer Cities => Content.Layers.Cities;
@@ -135,6 +143,7 @@ public sealed record WorldAssetInfo
             List<string> features = ["movement"];
             if (EnvironmentPath != null) features.Add("environment");
             if (GroundUnits) features.Add(GameFeatures.GroundUnits);
+            if (AgeProfilesPath != null) features.Add(GameFeatures.Demographics);
             return features;
         }
     }
@@ -182,7 +191,9 @@ public sealed record WorldAssetInfo
                     .Select(s => new { s.Key, s.Value.Destructible, s.Value.RequiresTransport }),
                 Units = UnitTypes.OrderBy(t => t.Key, StringComparer.Ordinal),
             } : null),
-        ["start"] = Hash([], new { Content.Rules, Content.Countries, Content.Owners }),
+        ["start"] = AgeProfilesPath is { } profiles
+            ? Hash([PopulationGridPath!, profiles], new { Content.Rules, Content.Countries, Content.Owners, Demographics = 3 })
+            : Hash([], new { Content.Rules, Content.Countries, Content.Owners }),
     };
     private SortedDictionary<string, string>? _parts;
 

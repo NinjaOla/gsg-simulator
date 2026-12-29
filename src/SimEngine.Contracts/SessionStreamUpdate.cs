@@ -42,6 +42,8 @@ public sealed record SessionStreamUpdate
     public PendingDecision[] PendingDecisions { get; init; } = [];
     public GroundUnitState[] Units { get; init; } = [];
     public string[] ClosedLinks { get; init; } = [];
+    public long DemographicRevision { get; init; }
+    public DemographicUpdate? Demographics { get; init; }
 
     /// <summary>Countries whose treasury changed during the step (absolute balances).</summary>
     public CountryTreasuryDelta[] CountryDeltas { get; init; } = [];

@@ -28,13 +28,15 @@ automatically put them in work. People can qualify for a pension and still
 be legally allowed to work. A baby boom affects workforce eligibility only
 when those children reach the legal working age.
 
-The [current monthly growth rule](../../src/SimEngine.Game/Population/Growth/PopulationSystem.cs)
-still applies a net rate to one province total. When cohorts drive growth,
-births minus deaths replace that rule rather than adding to it.
+[PopulationSystem](../../src/SimEngine.Game/Population/Growth/PopulationSystem.cs)
+uses births minus deaths in Earth Demo. Packs without `ageProfiles` retain
+the province net growth rule. `PopulationVariables.ProvinceAges` exposes the
+settled counts; workforce and pension rules belong to other systems.
 
 ### When a border changes
 
-Use the [population grid](map-and-territory.md#places-and-cities) to work
+The ledger supports the following transfers in tests. The military game
+does not yet supply settled borders. Use the [population grid](map-and-territory.md#places-and-cities) to work
 out **how many** residents change administration, and the source state's
 age shares to estimate **which ages** transfer. Occupation can split a
 group without changing administrative totals. Use the group's current

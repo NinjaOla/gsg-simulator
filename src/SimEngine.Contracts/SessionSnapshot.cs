@@ -83,6 +83,7 @@ public sealed record SessionSnapshot
     public PendingDecision[] PendingDecisions { get; init; } = [];
     public GroundUnitState[] Units { get; init; } = [];
     public string[] ClosedLinks { get; init; } = [];
+    public DemographicUpdate? Demographics { get; init; }
     public WeatherSummary? Weather { get; init; }
 
     /// <summary>The game runs the weather simulation, so weather maps can be requested.</summary>

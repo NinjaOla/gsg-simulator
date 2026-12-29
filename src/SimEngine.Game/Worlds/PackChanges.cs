@@ -32,6 +32,7 @@ internal static class PackChanges
         Records("lane", "lanes", Json(old.Universe.Universe.Lanes!, l => l.ToString()), Json(now.Universe.Universe.Lanes!, l => l.ToString()));
         if (before.MapPath != after.MapPath || before.PhysicalLandPath != after.PhysicalLandPath) lines.Add("new map");
         if (before.PopulationGridPath != after.PopulationGridPath) lines.Add("population grid changed");
+        if (before.AgeProfilesPath != after.AgeProfilesPath) lines.Add("age profiles changed");
         if (before.EnvironmentPath != after.EnvironmentPath) lines.Add(after.EnvironmentPath == null ? "climate removed" : "new climate");
         Count(now.NormalFiles.Except(old.NormalFiles).SelectMany(f => EnvironmentProfile.ReadNormals(f).Select(n => n.Id)).Distinct().Count(),
             "climate average", "climate averages", "changed");
@@ -74,7 +75,7 @@ internal static class PackChanges
     }
 
     private static string Body(BodySpec body) => JsonSerializer.Serialize(
-        body with { Provinces = null, PhysicalLand = null, PopulationGrid = null, Rivers = null, Roads = null, Cities = null,
+        body with { Provinces = null, PhysicalLand = null, PopulationGrid = null, AgeProfiles = null, Rivers = null, Roads = null, Cities = null,
             Airports = null, Ports = null, Railways = null, Impassable = null, Climate = null, Marine = null }, LayerJson.Default.BodySpec);
 
     private static Dictionary<string, string> Events(WorldAssetInfo asset) =>

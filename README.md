@@ -32,6 +32,7 @@ In the running console, **Space** toggles pause, **+ / -** changes speed and
 | `help` | List commands and aliases. |
 | `countries` or `country NOR` | Inspect ownership counts and treasury balances without changing control. |
 | `province 3`, `adjacency 3`, `path 3 32` | Inspect the local map and find a route between provinces. |
+| `pop 10.75 59.91`, `province 921` | In Earth Demo, inspect a cell near Oslo (longitude first) or the whole province's current population. |
 | `step 24` or `step day` | Advance one day in a new game while paused, if debug commands are enabled. |
 | `events` | Read recent simulation events, including income collection. |
 | `map 1600` | Render and open a PNG (requires PNG rendering enabled). |
@@ -64,8 +65,17 @@ full-world datapack in **Earth Real**. **Earth Old** is the legacy reference.
 | [Minimal Demo (Norway)](src/SimEngine.Game/data/README.md#norway-map-pilot) | Try deployment, bridge closures and combat as Norway or Finnmark, without weather or a population grid. |
 | [Earth Old (Earth, Moon, Mars)](src/SimEngine.Game/data/README.md#earth-climate) | Use the global administrative map, climate, weather and interplanetary travel. This is a different pack from Earth Real. |
 
-The population colours are dated observations or estimates, not live
-province totals. Changing the start date does not change the grid.
+### Population
+
+In **Earth Demo**, enable **Layers → Population** in Stride and click land.
+Compare the 2021 census baseline with the current campaign count for that
+square. Births and deaths change totals monthly; survivors age on January 1.
+The age chart estimates the group, not the people in that particular square.
+See [how to read the map](src/SimEngine.Game.Ui.Stride/README.md#inspect-population).
+
+**Earth Real** shows a static 2025 estimate. Choosing another campaign start
+date does not change either dataset. Settlement labels are for display only.
+Military movement does not yet change civilian control or move residents.
 
 ### Weather
 
@@ -194,8 +204,9 @@ new-game defaults. Both clients let the host override the starting date.
 
 Clients load static content locally. The server checks the selected pack
 versions and content hash on join. Ground-unit packs include their transport
-and settlement data in the hash. The visual population grid and marine
-overlay are not hashed. See [saves and multiplayer](src/SimEngine.Game/data/README.md#saves-and-multiplayer).
+and settlement data in the hash. Packs with [dynamic demographics](docs/gameplay/dynamic-demographics.md)
+also hash the assigned grid and age and rate profiles. Visual-only grids and
+marine overlays are excluded. See [saves and multiplayer](src/SimEngine.Game/data/README.md#saves-and-multiplayer).
 
 Saves use `SimulationEngine.Save()` and `Load()`. They preserve simulation
 state, session settings and country eligibility, not player assignments.

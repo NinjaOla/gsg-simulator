@@ -289,6 +289,7 @@ internal sealed record PackContent(GameRules Rules, UniverseFiles Universe,
                 Provinces = Asset(body.Provinces, "provinces"),
                 PhysicalLand = Asset(body.PhysicalLand, "physicalLand"),
                 PopulationGrid = Asset(body.PopulationGrid, "populationGrid"),
+                AgeProfiles = Asset(body.AgeProfiles, "ageProfiles"),
                 Climate = Asset(body.Climate, "climate"),
                 Marine = Asset(body.Marine, "marine"),
             });

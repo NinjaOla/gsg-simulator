@@ -22,6 +22,7 @@ internal sealed record InstalledPack(string Root, PackManifest Manifest)
 [JsonSerializable(typeof(PackManifest))]
 [JsonSerializable(typeof(UniverseSpec))]
 [JsonSerializable(typeof(BodySpec))]
+[JsonSerializable(typeof(Population.AgeProfiles))]
 [JsonSerializable(typeof(ProvinceIndex))]
 [JsonSerializable(typeof(CountrySpec))]
 [JsonSerializable(typeof(GameRules))]
