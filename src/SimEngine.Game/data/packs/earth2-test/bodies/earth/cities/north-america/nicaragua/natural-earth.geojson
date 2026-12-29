@@ -17,5 +17,5 @@
 {"type":"Feature","id":"ne-place-1159146421","properties":{"name":"Bilwi","type":"town","population":43001},"geometry":{"type":"Point","coordinates":[-83.383371,14.033341]}},
 {"type":"Feature","id":"ne-place-1159146425","properties":{"name":"León","type":"city","population":164441},"geometry":{"type":"Point","coordinates":[-86.879436,12.435557]}},
 {"type":"Feature","id":"ne-place-1159147941","properties":{"name":"Bluefields","type":"town","population":44373},"geometry":{"type":"Point","coordinates":[-83.764949,11.999977]}},
-{"type":"Feature","id":"ne-place-1159150623","properties":{"name":"Managua","populationYear":2000,"type":"metropolis","population":887000},"geometry":{"type":"Point","coordinates":[-86.270437,12.154962]}}
+{"type":"Feature","id":"ne-place-1159150623","properties":{"name":"Managua","populationYear":2000,"type":"metropolis","population":887000,"anchor":[-86.270437,12.154962]},"geometry":{"type":"Polygon","coordinates":[[[-86.182478,12.124895],[-86.176469,12.147449],[-86.183576,12.167555],[-86.197473,12.167504],[-86.300641,12.164702],[-86.300642,12.164702],[-86.300643,12.164702],[-86.309747,12.167069],[-86.317013,12.146591],[-86.305214,12.10299],[-86.295612,12.096621],[-86.27183,12.102967],[-86.232185,12.089712],[-86.21629,12.091815],[-86.216267,12.102977],[-86.205129,12.102975],[-86.182478,12.124895]]]}}
 ]}

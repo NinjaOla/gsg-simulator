@@ -12,5 +12,5 @@
 {"type":"Feature","id":"ne-place-1159148173","properties":{"name":"Jaffna","type":"metropolis","population":250000},"geometry":{"type":"Point","coordinates":[80.005028,9.675002]}},
 {"type":"Feature","id":"ne-place-1159149589","properties":{"name":"Kandy","type":"city","population":111701},"geometry":{"type":"Point","coordinates":[80.670001,7.279981]}},
 {"type":"Feature","id":"ne-place-1159149593","properties":{"name":"Sri Jayawardenepura Kotte","type":"city","population":115826},"geometry":{"type":"Point","coordinates":[79.949993,6.900004]}},
-{"type":"Feature","id":"ne-place-1159150719","properties":{"name":"Colombo","type":"metropolis","population":217000},"geometry":{"type":"Point","coordinates":[79.857751,6.931966]}}
+{"type":"Feature","id":"ne-place-1159150719","properties":{"name":"Colombo","type":"metropolis","population":217000,"anchor":[79.857751,6.931966]},"geometry":{"type":"Polygon","coordinates":[[[79.848681,6.963416],[79.84867,6.96339],[79.851571,6.871158],[79.870334,6.874776],[79.880411,6.885048],[79.897379,6.978373],[79.886899,6.980253],[79.848681,6.963416]]]}}
 ]}

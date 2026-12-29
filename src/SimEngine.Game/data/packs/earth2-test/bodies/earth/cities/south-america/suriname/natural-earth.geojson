@@ -8,5 +8,5 @@
 {"type":"Feature","id":"ne-place-1159133695","properties":{"name":"Brokopondo","type":"small-town","population":8340},"geometry":{"type":"Point","coordinates":[-55.020011,5.040376]}},
 {"type":"Feature","id":"ne-place-1159133701","properties":{"name":"Totness","type":"small-town","population":1685},"geometry":{"type":"Point","coordinates":[-56.319984,5.890427]}},
 {"type":"Feature","id":"ne-place-1159149387","properties":{"name":"Cottica","type":"town","population":29210},"geometry":{"type":"Point","coordinates":[-54.233289,3.850009]}},
-{"type":"Feature","id":"ne-place-1159150597","properties":{"name":"Paramaribo","type":"metropolis","population":254169},"geometry":{"type":"Point","coordinates":[-55.167031,5.83503]}}
+{"type":"Feature","id":"ne-place-1159150597","properties":{"name":"Paramaribo","type":"metropolis","population":254169,"anchor":[-55.167031,5.83503]},"geometry":{"type":"Polygon","coordinates":[[[-55.224888,5.817584],[-55.205986,5.795899],[-55.183732,5.786514],[-55.165982,5.792974],[-55.154853,5.815136],[-55.120595,5.831048],[-55.120553,5.831095],[-55.110788,5.847683],[-55.110765,5.847738],[-55.146483,5.860065],[-55.232693,5.848533],[-55.224888,5.817584]]]}}
 ]}

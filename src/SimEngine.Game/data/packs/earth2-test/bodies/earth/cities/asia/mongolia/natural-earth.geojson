@@ -22,5 +22,5 @@
 {"type":"Feature","id":"ne-place-1159149719","properties":{"name":"Khovd","type":"town","population":30500},"geometry":{"type":"Point","coordinates":[91.633259,48.016641]}},
 {"type":"Feature","id":"ne-place-1159149721","properties":{"name":"Choibalsan","type":"town","population":33376},"geometry":{"type":"Point","coordinates":[114.506023,48.066587]}},
 {"type":"Feature","id":"ne-place-1159150777","properties":{"name":"Erdenet","type":"city","population":79647},"geometry":{"type":"Point","coordinates":[104.118337,49.053297]}},
-{"type":"Feature","id":"ne-place-1159150781","properties":{"name":"Ulaanbaatar","populationYear":2000,"type":"metropolis","population":763000},"geometry":{"type":"Point","coordinates":[106.91467,47.918619]}}
+{"type":"Feature","id":"ne-place-1159150781","properties":{"name":"Ulaanbaatar","populationYear":2000,"type":"metropolis","population":763000,"anchor":[106.91467,47.918619]},"geometry":{"type":"Polygon","coordinates":[[[107.008678,47.90174],[107.0091,47.922073],[106.953444,47.922073],[106.942321,47.955335],[106.923525,47.959673],[106.910025,47.951676],[106.897917,47.933173],[106.874297,47.918533],[106.853413,47.910969],[106.831247,47.922077],[106.808959,47.910961],[106.814219,47.885021],[106.827347,47.880483],[106.864603,47.888602],[106.864617,47.877566],[106.884864,47.871523],[106.99537,47.893179],[107.008678,47.90174]]]}}
 ]}

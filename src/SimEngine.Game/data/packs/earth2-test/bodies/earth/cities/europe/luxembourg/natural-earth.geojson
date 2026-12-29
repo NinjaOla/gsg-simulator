@@ -1,5 +1,5 @@
 {"type":"FeatureCollection","features":[
 {"type":"Feature","id":"ne-place-1159117375","properties":{"name":"Diekirch","type":"small-town","population":6242},"geometry":{"type":"Point","coordinates":[6.166702,49.883301]}},
 {"type":"Feature","id":"ne-place-1159117399","properties":{"name":"Grevenmacher","type":"small-town","population":3958},"geometry":{"type":"Point","coordinates":[6.425599,49.679753]}},
-{"type":"Feature","id":"ne-place-1159146437","properties":{"name":"Luxembourg","type":"city","population":107260},"geometry":{"type":"Point","coordinates":[6.130003,49.61166]}}
+{"type":"Feature","id":"ne-place-1159146437","properties":{"name":"Luxembourg","type":"city","population":107260,"anchor":[6.130003,49.61166]},"geometry":{"type":"Polygon","coordinates":[[[6.1859,49.64488],[6.165751,49.656027],[6.141977,49.683243],[6.119137,49.689362],[6.119096,49.678243],[6.110349,49.675935],[6.074783,49.678248],[6.074768,49.63382],[6.041364,49.633792],[6.044156,49.613652],[6.074768,49.600413],[6.074781,49.589303],[6.0858,49.589303],[6.085834,49.56708],[6.116797,49.563247],[6.152552,49.567082],[6.185899,49.589296],[6.219158,49.578192],[6.219182,49.589305],[6.230266,49.589323],[6.230264,49.600414],[6.252469,49.600414],[6.274699,49.633757],[6.241448,49.633811],[6.241415,49.656036],[6.1859,49.64488]]]}}
 ]}

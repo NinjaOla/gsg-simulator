@@ -1,6 +1,6 @@
 {"type":"FeatureCollection","features":[
 {"type":"Feature","id":"ne-place-1159122371","properties":{"name":"Heredia","type":"town","population":21947},"geometry":{"type":"Point","coordinates":[-84.120002,9.991998]}},
-{"type":"Feature","id":"ne-place-1159129861","properties":{"name":"Cartago","type":"city","population":196946},"geometry":{"type":"Point","coordinates":[-83.929978,9.869978]}},
+{"type":"Feature","id":"ne-place-1159129861","properties":{"name":"Cartago","type":"city","population":196946,"anchor":[-83.929978,9.869978]},"geometry":{"type":"Polygon","coordinates":[[[-83.949992,9.881131],[-83.946891,9.849015],[-83.928557,9.839493],[-83.907099,9.848048],[-83.894395,9.870052],[-83.917375,9.880475],[-83.949992,9.881131]]]}},
 {"type":"Feature","id":"ne-place-1159129869","properties":{"name":"Golfito","type":"small-town","population":6777},"geometry":{"type":"Point","coordinates":[-83.149974,8.650026]}},
 {"type":"Feature","id":"ne-place-1159129873","properties":{"name":"Alajuela","type":"metropolis","population":387743},"geometry":{"type":"Point","coordinates":[-84.230037,10.02002]}},
 {"type":"Feature","id":"ne-place-1159129877","properties":{"name":"Cañas","type":"town","population":20306},"geometry":{"type":"Point","coordinates":[-85.10001,10.429995]}},
@@ -11,5 +11,5 @@
 {"type":"Feature","id":"ne-place-1159140055","properties":{"name":"Liberia","type":"town","population":45380},"geometry":{"type":"Point","coordinates":[-85.433323,10.633755]}},
 {"type":"Feature","id":"ne-place-1159140059","properties":{"name":"La Cruz","type":"small-town","population":4319},"geometry":{"type":"Point","coordinates":[-85.630004,11.070421]}},
 {"type":"Feature","id":"ne-place-1159149833","properties":{"name":"Limón","type":"city","population":85001},"geometry":{"type":"Point","coordinates":[-83.03334,10.000021]}},
-{"type":"Feature","id":"ne-place-1159150849","properties":{"name":"San José","populationYear":2000,"type":"metropolis","population":1032000},"geometry":{"type":"Point","coordinates":[-84.078814,9.930371]}}
+{"type":"Feature","id":"ne-place-1159150849","properties":{"name":"San José","populationYear":2000,"type":"metropolis","population":1032000,"anchor":[-84.078814,9.930371]},"geometry":{"type":"Polygon","coordinates":[[[-84.074126,9.984787],[-84.084678,10.001963],[-84.116575,10.025608],[-84.141321,10.006304],[-84.172139,10.003401],[-84.216646,10.025612],[-84.221846,10.01322],[-84.227728,10.014454],[-84.227728,9.981124],[-84.198176,9.977],[-84.18333,9.947828],[-84.161066,9.947823],[-84.150006,9.914455],[-84.121439,9.901875],[-84.11663,9.892236],[-84.084514,9.872698],[-84.059642,9.870425],[-84.027727,9.881045],[-83.983269,9.881058],[-83.983606,9.894226],[-84.005473,9.914504],[-83.994374,9.981166],[-84.013586,9.989043],[-84.048701,9.965604],[-84.072176,9.95898],[-84.074126,9.984787]]]}}
 ]}

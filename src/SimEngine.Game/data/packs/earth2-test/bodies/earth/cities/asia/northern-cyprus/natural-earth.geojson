@@ -1,4 +1,4 @@
 {"type":"FeatureCollection","features":[
 {"type":"Feature","id":"ne-place-1159121963","properties":{"name":"Kyrenia","type":"town","population":26701},"geometry":{"type":"Point","coordinates":[33.333004,35.325999]}},
-{"type":"Feature","id":"ne-place-1159132353","properties":{"name":"Famagusta","type":"town","population":42526},"geometry":{"type":"Point","coordinates":[33.95001,35.125025]}}
+{"type":"Feature","id":"ne-place-1159132353","properties":{"name":"Famagusta","type":"town","population":42526,"anchor":[33.95001,35.125025]},"geometry":{"type":"Polygon","coordinates":[[[33.914523,35.144553],[33.91862,35.114871],[33.97803,35.088027],[33.977671,35.088536],[33.966798,35.100079],[33.966797,35.10008],[33.966797,35.100081],[33.963429,35.108726],[33.953699,35.122519],[33.953615,35.12262],[33.930123,35.142422],[33.914523,35.144553]]]}}
 ]}

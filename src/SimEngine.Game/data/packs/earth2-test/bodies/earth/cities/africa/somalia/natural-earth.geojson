@@ -21,7 +21,7 @@
 {"type":"Feature","id":"ne-place-1159148163","properties":{"name":"Galkayo","type":"city","population":61200},"geometry":{"type":"Point","coordinates":[47.430014,6.76996]}},
 {"type":"Feature","id":"ne-place-1159148165","properties":{"name":"Eyl","type":"town","population":18904},"geometry":{"type":"Point","coordinates":[49.833278,7.983349]}},
 {"type":"Feature","id":"ne-place-1159148167","properties":{"name":"Garoowe","type":"small-town","population":2568},"geometry":{"type":"Point","coordinates":[48.500026,8.39999]}},
-{"type":"Feature","id":"ne-place-1159148195","properties":{"name":"Jamame","type":"city","population":185270},"geometry":{"type":"Point","coordinates":[42.750558,0.072178]}},
+{"type":"Feature","id":"ne-place-1159148195","properties":{"name":"Jamame","type":"city","population":185270,"anchor":[42.750558,0.072178]},"geometry":{"type":"Polygon","coordinates":[[[42.729453,0.081552],[42.714799,0.045496],[42.735555,0.044229],[42.746961,0.052548],[42.759322,0.07879],[42.74092,0.089777],[42.729453,0.081552]]]}},
 {"type":"Feature","id":"ne-place-1159148197","properties":{"name":"Kismayo","type":"metropolis","population":234852},"geometry":{"type":"Point","coordinates":[42.518324,-0.356633]}},
-{"type":"Feature","id":"ne-place-1159150715","properties":{"name":"Mogadishu","populationYear":2000,"type":"metropolis","population":1201000},"geometry":{"type":"Point","coordinates":[45.364732,2.068627]}}
+{"type":"Feature","id":"ne-place-1159150715","properties":{"name":"Mogadishu","populationYear":2000,"type":"metropolis","population":1201000,"anchor":[45.364732,2.068627]},"geometry":{"type":"Polygon","coordinates":[[[45.26934,2.025375],[45.274276,1.991959],[45.274277,1.991957],[45.385389,2.056037],[45.381094,2.078817],[45.367047,2.087824],[45.3557,2.087578],[45.303298,2.067652],[45.275544,2.041701],[45.26934,2.025375]]]}}
 ]}

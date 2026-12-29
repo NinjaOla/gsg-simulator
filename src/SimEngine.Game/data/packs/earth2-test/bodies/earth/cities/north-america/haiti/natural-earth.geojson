@@ -7,5 +7,5 @@
 {"type":"Feature","id":"ne-place-1159135033","properties":{"name":"Les Cayes","type":"city","population":175457},"geometry":{"type":"Point","coordinates":[-73.749979,18.200374]}},
 {"type":"Feature","id":"ne-place-1159135037","properties":{"name":"Gonaïves","type":"city","population":166678},"geometry":{"type":"Point","coordinates":[-72.683249,19.450426]}},
 {"type":"Feature","id":"ne-place-1159146363","properties":{"name":"Cap-Haïtien","type":"metropolis","population":281487},"geometry":{"type":"Point","coordinates":[-72.212516,19.759222]}},
-{"type":"Feature","id":"ne-place-1159150589","properties":{"name":"Port-au-Prince","populationYear":2000,"type":"metropolis","population":1653000},"geometry":{"type":"Point","coordinates":[-72.33798,18.54297]}}
+{"type":"Feature","id":"ne-place-1159150589","properties":{"name":"Port-au-Prince","populationYear":2000,"type":"metropolis","population":1653000,"anchor":[-72.33798,18.54297]},"geometry":{"type":"Polygon","coordinates":[[[-72.311758,18.586075],[-72.331188,18.595805],[-72.342045,18.59564],[-72.343735,18.582209],[-72.343405,18.570136],[-72.343405,18.570135],[-72.345684,18.54686],[-72.345684,18.546859],[-72.345684,18.546858],[-72.345684,18.546857],[-72.349051,18.539922],[-72.295139,18.536766],[-72.297955,18.565623],[-72.311758,18.586075]]]}}
 ]}

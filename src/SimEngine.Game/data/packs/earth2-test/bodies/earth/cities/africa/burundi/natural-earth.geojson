@@ -4,7 +4,7 @@
 {"type":"Feature","id":"ne-place-1159121267","properties":{"name":"Rutana","type":"town","population":20893},"geometry":{"type":"Point","coordinates":[29.993005,-3.931002]}},
 {"type":"Feature","id":"ne-place-1159121281","properties":{"name":"Ruyigi","type":"town","population":38458},"geometry":{"type":"Point","coordinates":[30.243997,-3.481002]}},
 {"type":"Feature","id":"ne-place-1159121299","properties":{"name":"Bubanza","type":"town","population":12728},"geometry":{"type":"Point","coordinates":[29.366703,-3.083301]}},
-{"type":"Feature","id":"ne-place-1159121315","properties":{"name":"Kayanza","type":"town","population":19443},"geometry":{"type":"Point","coordinates":[29.566702,-2.899998]}},
+{"type":"Feature","id":"ne-place-1159121315","properties":{"name":"Kayanza","type":"town","population":19443,"anchor":[29.566702,-2.899998]},"geometry":{"type":"Polygon","coordinates":[[[29.604135,-2.878646],[29.548551,-2.878645],[29.559676,-2.923154],[29.577569,-2.918749],[29.604135,-2.878646]]]}},
 {"type":"Feature","id":"ne-place-1159121333","properties":{"name":"Makamba","type":"town","population":19642},"geometry":{"type":"Point","coordinates":[29.8,-4.133304]}},
 {"type":"Feature","id":"ne-place-1159121345","properties":{"name":"Ngozi","type":"town","population":21506},"geometry":{"type":"Point","coordinates":[29.825002,-2.912004]}},
 {"type":"Feature","id":"ne-place-1159121359","properties":{"name":"Kirundo","type":"small-town","population":6083},"geometry":{"type":"Point","coordinates":[30.097222,-2.584722]}},
@@ -12,5 +12,5 @@
 {"type":"Feature","id":"ne-place-1159145215","properties":{"name":"Bururi","type":"town","population":20393},"geometry":{"type":"Point","coordinates":[29.61658,-3.950729]}},
 {"type":"Feature","id":"ne-place-1159145221","properties":{"name":"Muyinga","type":"city","population":71076},"geometry":{"type":"Point","coordinates":[30.31726,-2.852347]}},
 {"type":"Feature","id":"ne-place-1159146001","properties":{"name":"Gitega","type":"town","population":23167},"geometry":{"type":"Point","coordinates":[29.843594,-3.426007]}},
-{"type":"Feature","id":"ne-place-1159150427","properties":{"name":"Bujumbura","type":"metropolis","population":331700},"geometry":{"type":"Point","coordinates":[29.360006,-3.376087]}}
+{"type":"Feature","id":"ne-place-1159150427","properties":{"name":"Bujumbura","type":"metropolis","population":331700,"anchor":[29.360006,-3.376087]},"geometry":{"type":"Polygon","coordinates":[[[29.393118,-3.378665],[29.415278,-3.345385],[29.403707,-3.343272],[29.398384,-3.307231],[29.393071,-3.300848],[29.321033,-3.305146],[29.297534,-3.311744],[29.285307,-3.330919],[29.28693,-3.338892],[29.296743,-3.340616],[29.296744,-3.340617],[29.296745,-3.340617],[29.296746,-3.340618],[29.329126,-3.362106],[29.329127,-3.362106],[29.329127,-3.362107],[29.329128,-3.362107],[29.329128,-3.362108],[29.329129,-3.362109],[29.32913,-3.36211],[29.331252,-3.368301],[29.345093,-3.406888],[29.396808,-3.404113],[29.40926,-3.420222],[29.431073,-3.420075],[29.437531,-3.411944],[29.393118,-3.378665]]]}}
 ]}

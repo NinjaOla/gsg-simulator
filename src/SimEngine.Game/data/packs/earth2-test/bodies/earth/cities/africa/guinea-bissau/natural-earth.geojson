@@ -6,5 +6,5 @@
 {"type":"Feature","id":"ne-place-1159117133","properties":{"name":"Catió","type":"small-town","population":9898},"geometry":{"type":"Point","coordinates":[-15.254246,11.273036]}},
 {"type":"Feature","id":"ne-place-1159139419","properties":{"name":"Bolama","type":"town","population":10769},"geometry":{"type":"Point","coordinates":[-15.482804,11.582953]}},
 {"type":"Feature","id":"ne-place-1159139425","properties":{"name":"Bafatá","type":"town","population":29704},"geometry":{"type":"Point","coordinates":[-14.666015,12.166995]}},
-{"type":"Feature","id":"ne-place-1159150803","properties":{"name":"Bissau","type":"metropolis","population":403339},"geometry":{"type":"Point","coordinates":[-15.598361,11.865024]}}
+{"type":"Feature","id":"ne-place-1159150803","properties":{"name":"Bissau","type":"metropolis","population":403339,"anchor":[-15.598361,11.865024]},"geometry":{"type":"Polygon","coordinates":[[[-15.555932,11.892248],[-15.581923,11.889803],[-15.60039,11.906929],[-15.590637,11.915732],[-15.577044,11.943951],[-15.609233,11.932076],[-15.62328,11.904507],[-15.632707,11.899491],[-15.633734,11.890597],[-15.621678,11.866362],[-15.632757,11.866017],[-15.639096,11.823725],[-15.613276,11.839024],[-15.613275,11.839024],[-15.613274,11.839024],[-15.613273,11.839025],[-15.603928,11.841608],[-15.584989,11.851244],[-15.584957,11.85127],[-15.555932,11.892248]]]}}
 ]}

@@ -1,9 +1,9 @@
 {"type":"FeatureCollection","features":[
 {"type":"Feature","id":"ne-place-1159115493","properties":{"name":"Piggs Peak","type":"small-town","population":5750},"geometry":{"type":"Point","coordinates":[31.247001,-25.961004]}},
 {"type":"Feature","id":"ne-place-1159115523","properties":{"name":"Siteki","type":"small-town","population":6152},"geometry":{"type":"Point","coordinates":[31.951999,-26.454996]}},
-{"type":"Feature","id":"ne-place-1159115543","properties":{"name":"Manzini","type":"city","population":110537},"geometry":{"type":"Point","coordinates":[31.388005,-26.495001]}},
+{"type":"Feature","id":"ne-place-1159115543","properties":{"name":"Manzini","type":"city","population":110537,"anchor":[31.388005,-26.495001]},"geometry":{"type":"Polygon","coordinates":[[[31.368531,-26.52471],[31.381603,-26.523739],[31.403849,-26.479184],[31.292662,-26.456905],[31.283257,-26.508424],[31.292679,-26.52374],[31.312131,-26.519438],[31.333416,-26.502987],[31.348322,-26.501526],[31.368531,-26.52471]]]}},
 {"type":"Feature","id":"ne-place-1159115561","properties":{"name":"Hlatikulu","type":"small-town","population":2748},"geometry":{"type":"Point","coordinates":[31.310137,-26.960815]}},
 {"type":"Feature","id":"ne-place-1159134855","properties":{"name":"Golela","type":"small-town","population":3695},"geometry":{"type":"Point","coordinates":[31.900006,-27.296178]}},
 {"type":"Feature","id":"ne-place-1159146343","properties":{"name":"Lobamba","type":"small-town","population":9782},"geometry":{"type":"Point","coordinates":[31.199997,-26.466667]}},
-{"type":"Feature","id":"ne-place-1159149413","properties":{"name":"Mbabane","type":"city","population":90138},"geometry":{"type":"Point","coordinates":[31.133335,-26.316651]}}
+{"type":"Feature","id":"ne-place-1159149413","properties":{"name":"Mbabane","type":"city","population":90138,"anchor":[31.133335,-26.316651]},"geometry":{"type":"Polygon","coordinates":[[[31.137064,-26.268146],[31.118168,-26.274477],[31.082394,-26.255589],[31.070468,-26.257073],[31.070467,-26.279231],[31.092646,-26.279252],[31.114913,-26.334863],[31.14234,-26.336582],[31.170539,-26.323777],[31.162005,-26.278173],[31.152566,-26.265994],[31.137097,-26.257051],[31.137064,-26.268146]]]}}
 ]}

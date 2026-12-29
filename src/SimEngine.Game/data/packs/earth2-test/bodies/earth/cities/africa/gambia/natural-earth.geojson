@@ -4,6 +4,6 @@
 {"type":"Feature","id":"ne-place-1159118969","properties":{"name":"Kerewan","type":"small-town","population":2751},"geometry":{"type":"Point","coordinates":[-16.094997,13.493997]}},
 {"type":"Feature","id":"ne-place-1159118993","properties":{"name":"Mansa Konko","type":"town","population":18672},"geometry":{"type":"Point","coordinates":[-15.543324,13.454894]}},
 {"type":"Feature","id":"ne-place-1159141597","properties":{"name":"Bansang","type":"small-town","population":7615},"geometry":{"type":"Point","coordinates":[-14.650021,13.433636]}},
-{"type":"Feature","id":"ne-place-1159141603","properties":{"name":"Brikama","type":"city","population":195136},"geometry":{"type":"Point","coordinates":[-16.65995,13.280364]}},
+{"type":"Feature","id":"ne-place-1159141603","properties":{"name":"Brikama","type":"city","population":195136,"anchor":[-16.65995,13.280364]},"geometry":{"type":"Polygon","coordinates":[[[-16.632558,13.255036],[-16.627872,13.234829],[-16.621354,13.232779],[-16.629109,13.275077],[-16.639668,13.28962],[-16.654804,13.299539],[-16.663027,13.283093],[-16.65611,13.271438],[-16.632558,13.255036]]]}},
 {"type":"Feature","id":"ne-place-1159149997","properties":{"name":"Banjul","type":"town","population":43094},"geometry":{"type":"Point","coordinates":[-16.591701,13.453876]}}
 ]}

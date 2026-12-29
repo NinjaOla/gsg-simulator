@@ -16,8 +16,9 @@ internal sealed class SettlementOverlay : IDisposable
 {
     internal sealed record Place(string Name, string Label, double Longitude, double Latitude, SettlementType Style,
         bool Hub = false, bool Area = false);
-    private sealed record Area(Place Place, Geometry Shape, GlobeLand Mesh);
+    private sealed record Area(Place Place, Geometry Shape);
     private readonly List<Area> _areas = [];
+    private readonly List<(float MinZoom, GlobeLand Mesh)> _areaMeshes = [];
     private readonly record struct Marker(Vector3 Normal, Place Place, Border Dot);
     private readonly List<Marker> _markers = [];
     private readonly Canvas _canvas;
@@ -35,6 +36,7 @@ internal sealed class SettlementOverlay : IDisposable
         _surface = globe.Get<ModelComponent>();
         var names = places.ToDictionary(p => p.Id, p => p.Name);
         var ink = new Color(20, 30, 46);
+        var reader = new GeoJsonReader();
         foreach (var town in places.OrderBy(p => p.Population))
         {
             var year = town.PopulationYear is { } date ? $" ({date})" : "";
@@ -44,14 +46,20 @@ internal sealed class SettlementOverlay : IDisposable
             var place = new Place(town.Name, label, town.Longitude, town.Latitude, town.Style, Area: town.Footprint != null);
             if (town.Footprint is { } footprint)
             {
-                var shape = new GeoJsonReader().Read<Geometry>(footprint.GetRawText());
+                var shape = reader.Read<Geometry>(footprint.GetRawText());
                 if (shape.IsEmpty || !shape.IsValid)
                     throw new InvalidDataException($"Invalid settlement footprint for '{town.Id}'.");
-                var mesh = new GlobeLand(device, globe, shape, radius + AreaLift, GlobeSurface.ParseColor(place.Style.Color));
-                _areas.Add(new(place, shape, mesh));
+                _areas.Add(new(place, shape));
                 continue;
             }
             Add(town.Id, place, null);
+        }
+        // Share GPU resources without merging the shapes used for picking.
+        foreach (var group in _areas.GroupBy(a => (a.Place.Style.MinZoom, a.Place.Style.Color)))
+        {
+            var shapes = new GeometryCollection(group.Select(a => a.Shape).ToArray());
+            var mesh = new GlobeLand(device, globe, shapes, radius + AreaLift, GlobeSurface.ParseColor(group.Key.Color));
+            _areaMeshes.Add((group.Key.MinZoom, mesh));
         }
         foreach (var hub in hubs)
         {
@@ -86,8 +94,8 @@ internal sealed class SettlementOverlay : IDisposable
     {
         var show = (Visible || TransportVisible) && !orbit.InOverview && orbit.Target.IsHome && !_surface.Materials.ContainsKey(0);
         _canvas.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var area in _areas)
-            area.Mesh.Update(show && Visible && orbit.Zoom >= area.Place.Style.MinZoom);
+        foreach (var (minZoom, mesh) in _areaMeshes)
+            mesh.Update(show && Visible && orbit.Zoom >= minZoom);
         if (!show) return null;
 
         var eye = orbit.Camera.Entity.Transform.Position - orbit.Target.Center;
@@ -147,6 +155,6 @@ internal sealed class SettlementOverlay : IDisposable
 
     public void Dispose()
     {
-        foreach (var area in _areas) area.Mesh.Dispose();
+        foreach (var (_, mesh) in _areaMeshes) mesh.Dispose();
     }
 }

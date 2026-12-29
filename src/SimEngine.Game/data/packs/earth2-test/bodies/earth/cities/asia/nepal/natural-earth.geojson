@@ -15,5 +15,5 @@
 {"type":"Feature","id":"ne-place-1159136495","properties":{"name":"Birgunj","type":"city","population":133238},"geometry":{"type":"Point","coordinates":[84.866592,27.000405]}},
 {"type":"Feature","id":"ne-place-1159136499","properties":{"name":"Biratnagar","type":"city","population":182324},"geometry":{"type":"Point","coordinates":[87.283344,26.483744]}},
 {"type":"Feature","id":"ne-place-1159146011","properties":{"name":"Pokhara","type":"metropolis","population":200000},"geometry":{"type":"Point","coordinates":[84.00558,28.204201]}},
-{"type":"Feature","id":"ne-place-1159150655","properties":{"name":"Kathmandu","populationYear":2000,"type":"metropolis","population":644000},"geometry":{"type":"Point","coordinates":[85.314696,27.718638]}}
+{"type":"Feature","id":"ne-place-1159150655","properties":{"name":"Kathmandu","populationYear":2000,"type":"metropolis","population":644000,"anchor":[85.314696,27.718638]},"geometry":{"type":"Polygon","coordinates":[[[85.382071,27.705824],[85.379429,27.720473],[85.351803,27.746617],[85.352075,27.755566],[85.333409,27.759966],[85.284674,27.76109],[85.263242,27.766659],[85.263249,27.744413],[85.285305,27.744406],[85.274223,27.68887],[85.296613,27.655511],[85.317601,27.653805],[85.328988,27.6606],[85.341046,27.677685],[85.363209,27.688841],[85.382071,27.705824]]]}}
 ]}

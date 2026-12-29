@@ -5,5 +5,5 @@
 {"type":"Feature","id":"ne-place-1159146047","properties":{"name":"Burao","type":"city","population":106593},"geometry":{"type":"Point","coordinates":[45.54,9.520387]}},
 {"type":"Feature","id":"ne-place-1159146049","properties":{"name":"Maydh","type":"town","population":30000},"geometry":{"type":"Point","coordinates":[47.097528,10.980091]}},
 {"type":"Feature","id":"ne-place-1159150441","properties":{"name":"Berbera","type":"metropolis","population":242344},"geometry":{"type":"Point","coordinates":[45.016415,10.43555]}},
-{"type":"Feature","id":"ne-place-1159151189","properties":{"name":"Hargeisa","type":"metropolis","population":477876},"geometry":{"type":"Point","coordinates":[44.06531,9.560022]}}
+{"type":"Feature","id":"ne-place-1159151189","properties":{"name":"Hargeisa","type":"metropolis","population":477876,"anchor":[44.06531,9.560022]},"geometry":{"type":"Polygon","coordinates":[[[44.093014,9.548006],[44.094038,9.568771],[44.08583,9.583212],[44.070043,9.589574],[44.070023,9.578512],[44.059161,9.578518],[44.041859,9.562758],[44.039506,9.547185],[44.05242,9.533467],[44.081249,9.522768],[44.093014,9.548006]]]}}
 ]}

@@ -521,7 +521,7 @@ places, without further simplification. The coast is the ocean-facing edge
 of `land.geojson`, not a separate line layer. Oslo (921) is the only
 province, clipped to dry land. The rest of the globe is unassigned.
 
-Press **C** for 7,328 Natural Earth 1:10m populated places. Point IDs use
+Press **C** for 7,328 Natural Earth 1:10m populated places. Settlement IDs use
 `NE_ID`. The 589 positive `POP2000` values are in thousands, converted to
 residents for the scenario year. Other markers use undated `POP_MAX` urban
 estimates, not current census counts. The Norway pilot's size thresholds
@@ -531,6 +531,13 @@ Omit ten records without a positive population and four Greenland points
 without suitable land within 4 km (Kullorsuaq, Tasiusaq, Savissivik and
 Uummannaq). Move 47 offshore markers to nearby dry land within their
 admin-0 country, inset 30 m. Leave the physical map unchanged.
+
+The urban preview replaces 3,349 points with Natural Earth built-up areas
+from 2002-2003 imagery, not municipal boundaries. Each matched area uses
+the most populous enclosed settlement and its original point as the anchor.
+Other centres remain selectable points. Simplify at 350 m in local metre
+coordinates unless that loses the anchor, clip to dry land inset 1 m and
+keep the component containing the anchor. Unmatched areas are not drawn.
 
 **K** also toggles airports (A) and ports (P) from zoom 12. The 729 airports
 include military and mixed-use fields, major airports and those named

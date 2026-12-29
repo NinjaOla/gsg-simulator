@@ -2,7 +2,7 @@
 {"type":"Feature","id":"ne-place-1159122685","properties":{"name":"Mobaye","type":"town","population":19431},"geometry":{"type":"Point","coordinates":[21.179997,4.32]}},
 {"type":"Feature","id":"ne-place-1159139429","properties":{"name":"Mbaïki","type":"city","population":67132},"geometry":{"type":"Point","coordinates":[17.999976,3.870421]}},
 {"type":"Feature","id":"ne-place-1159139433","properties":{"name":"Carnot","type":"town","population":38071},"geometry":{"type":"Point","coordinates":[15.866618,4.93369]}},
-{"type":"Feature","id":"ne-place-1159139437","properties":{"name":"Bozoum","type":"town","population":40201},"geometry":{"type":"Point","coordinates":[16.38333,6.31699]}},
+{"type":"Feature","id":"ne-place-1159139437","properties":{"name":"Bozoum","type":"town","population":40201,"anchor":[16.38333,6.31699]},"geometry":{"type":"Polygon","coordinates":[[[16.372905,6.29931],[16.402724,6.287467],[16.417385,6.288198],[16.415276,6.318679],[16.401574,6.327862],[16.384638,6.319965],[16.372905,6.29931]]]}},
 {"type":"Feature","id":"ne-place-1159139443","properties":{"name":"Kaga-Bandoro","type":"city","population":56520},"geometry":{"type":"Point","coordinates":[19.180007,6.980387]}},
 {"type":"Feature","id":"ne-place-1159139573","properties":{"name":"Zemio","type":"town","population":20000},"geometry":{"type":"Point","coordinates":[25.133287,5.033658]}},
 {"type":"Feature","id":"ne-place-1159139577","properties":{"name":"Yakossi","type":"small-town","population":500},"geometry":{"type":"Point","coordinates":[23.316654,5.617007]}},
@@ -11,13 +11,13 @@
 {"type":"Feature","id":"ne-place-1159144033","properties":{"name":"Bossangoa","type":"city","population":63064},"geometry":{"type":"Point","coordinates":[17.449984,6.483724]}},
 {"type":"Feature","id":"ne-place-1159144037","properties":{"name":"Birao","type":"town","population":10178},"geometry":{"type":"Point","coordinates":[22.783302,10.283699]}},
 {"type":"Feature","id":"ne-place-1159144051","properties":{"name":"Ouadda","type":"small-town","population":5434},"geometry":{"type":"Point","coordinates":[22.400018,8.06709]}},
-{"type":"Feature","id":"ne-place-1159144055","properties":{"name":"Bangassou","type":"town","population":32841},"geometry":{"type":"Point","coordinates":[22.816633,4.733754]}},
+{"type":"Feature","id":"ne-place-1159144055","properties":{"name":"Bangassou","type":"town","population":32841,"anchor":[22.816633,4.733754]},"geometry":{"type":"Polygon","coordinates":[[[22.789524,4.736595],[22.783015,4.710321],[22.807137,4.699746],[22.829523,4.706691],[22.848179,4.723736],[22.860876,4.743738],[22.836616,4.754596],[22.810042,4.751737],[22.789524,4.736595]]]}},
 {"type":"Feature","id":"ne-place-1159144463","properties":{"name":"Bossembélé","type":"small-town","population":7287},"geometry":{"type":"Point","coordinates":[17.650023,5.267003]}},
-{"type":"Feature","id":"ne-place-1159148293","properties":{"name":"Berbérati","type":"city","population":61815},"geometry":{"type":"Point","coordinates":[15.780008,4.249959]}},
+{"type":"Feature","id":"ne-place-1159148293","properties":{"name":"Berbérati","type":"city","population":61815,"anchor":[15.780008,4.249959]},"geometry":{"type":"Polygon","coordinates":[[[15.777787,4.217131],[15.773103,4.199333],[15.811768,4.199453],[15.839785,4.210315],[15.839788,4.242677],[15.825621,4.267641],[15.804711,4.280639],[15.784165,4.277128],[15.778276,4.262932],[15.777787,4.217131]]]}},
 {"type":"Feature","id":"ne-place-1159148299","properties":{"name":"Bria","type":"town","population":29027},"geometry":{"type":"Point","coordinates":[21.983299,6.533308]}},
-{"type":"Feature","id":"ne-place-1159148945","properties":{"name":"Bouar","type":"town","population":34372},"geometry":{"type":"Point","coordinates":[15.599967,5.95001]}},
+{"type":"Feature","id":"ne-place-1159148945","properties":{"name":"Bouar","type":"town","population":34372,"anchor":[15.599967,5.95001]},"geometry":{"type":"Polygon","coordinates":[[[15.593615,5.914316],[15.608139,5.903753],[15.628768,5.899185],[15.645941,5.924533],[15.647357,5.933105],[15.639877,5.943791],[15.615096,5.954864],[15.584299,5.954929],[15.5856,5.931203],[15.593615,5.914316]]]}},
 {"type":"Feature","id":"ne-place-1159150273","properties":{"name":"Bambari","type":"city","population":62098},"geometry":{"type":"Point","coordinates":[20.667203,5.76196]}},
 {"type":"Feature","id":"ne-place-1159151077","properties":{"name":"N'Délé","type":"town","population":11764},"geometry":{"type":"Point","coordinates":[20.653044,8.409137]}},
 {"type":"Feature","id":"ne-place-1159151081","properties":{"name":"Obo","type":"town","population":12887},"geometry":{"type":"Point","coordinates":[26.500026,5.399992]}},
-{"type":"Feature","id":"ne-place-1159151111","properties":{"name":"Bangui","type":"metropolis","population":831925},"geometry":{"type":"Point","coordinates":[18.558288,4.366644]}}
+{"type":"Feature","id":"ne-place-1159151111","properties":{"name":"Bangui","type":"metropolis","population":831925,"anchor":[18.558288,4.366644]},"geometry":{"type":"Polygon","coordinates":[[[18.517048,4.365986],[18.550468,4.343745],[18.579108,4.340029],[18.631746,4.347647],[18.650413,4.354781],[18.644329,4.378909],[18.628146,4.394167],[18.568576,4.425368],[18.539239,4.432693],[18.539994,4.409621],[18.519881,4.385356],[18.517048,4.365986]]]}}
 ]}

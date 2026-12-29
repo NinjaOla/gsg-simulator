@@ -17,6 +17,6 @@
 {"type":"Feature","id":"ne-place-1159148581","properties":{"name":"Kiffa","type":"city","population":73930},"geometry":{"type":"Point","coordinates":[-11.399987,16.619979]}},
 {"type":"Feature","id":"ne-place-1159150065","properties":{"name":"Nouadhibou","type":"city","population":86738},"geometry":{"type":"Point","coordinates":[-17.056024,20.900002]}},
 {"type":"Feature","id":"ne-place-1159150069","properties":{"name":"Ayoun el Atrous","type":"small-town","population":1423},"geometry":{"type":"Point","coordinates":[-9.616659,16.666591]}},
-{"type":"Feature","id":"ne-place-1159150943","properties":{"name":"Nouakchott","type":"metropolis","population":742144},"geometry":{"type":"Point","coordinates":[-15.97534,18.086427]}},
+{"type":"Feature","id":"ne-place-1159150943","properties":{"name":"Nouakchott","type":"metropolis","population":742144,"anchor":[-15.97534,18.086427]},"geometry":{"type":"Polygon","coordinates":[[[-15.88814,18.099654],[-15.91762,18.103716],[-15.910383,18.121844],[-15.921518,18.14412],[-15.952465,18.149494],[-15.975852,18.142847],[-15.999293,18.121901],[-16.010441,18.121879],[-16.01203,18.115767],[-15.997679,18.091911],[-16.01044,18.066298],[-15.998097,18.06105],[-15.999274,18.055166],[-15.923339,18.056948],[-15.89727,18.069697],[-15.88814,18.099654]]]}},
 {"type":"Feature","id":"ne-place-1159150947","properties":{"name":"Atar","type":"town","population":44265},"geometry":{"type":"Point","coordinates":[-13.049989,20.51664]}}
 ]}
