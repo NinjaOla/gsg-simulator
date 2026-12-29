@@ -3,6 +3,50 @@
 **People compare their life with what they expected.** That one rule makes the
 country feel alive.
 
+## Age and population
+
+**Design decision:** track age only, once per administrative state (a
+province in the current engine). Use 101 whole-person counts: ages 0
+through 99 and a final 100+ group. No split by sex, no age arrays on the
+1 km map and no separate simulation for each settlement. Sum the counts
+across states for national statistics. The social groups below are a
+different breakdown of the same people, not another set of residents.
+
+Update demographics monthly, not on every tick. Use birth rates per
+1,000 residents, not births per woman. Births enter age zero; deaths
+depend on age. Age people into the next group over the year, carrying
+fractional remainders so small cohorts do not stop ageing. Keep survivors
+in 100+ once they reach it.
+
+**Laws set eligibility ages.** Apply the governing country's current
+workforce and pension laws separately to each state's age counts. When a
+law takes effect, recalculate eligibility without changing anyone's age.
+For example, raising the pension age from 65 to 67 changes eligibility for
+ages 65 and 66 unless the law protects existing recipients. It does not
+automatically put them in work. People can qualify for a pension and still
+be legally allowed to work. A baby boom affects workforce eligibility only
+when those children reach the legal working age.
+
+The [current monthly growth rule](../../src/SimEngine.Game/Population/Growth/PopulationSystem.cs)
+still applies a net rate to one province total. When cohorts drive growth,
+births minus deaths replace that rule rather than adding to it.
+
+### When a border changes
+
+Use the [population grid](map-and-territory.md#places-and-cities) to work
+out **how many** residents change administration, and the source state's
+age shares to estimate **which ages** move. Occupation alone does not
+change administrative totals.
+
+If Finland gains territory with 10,000 residents and 18% of Finnmark is
+under 15, about 1,800 of the transferred residents are children. Allocate
+the 10,000 across all ages proportionally. Round down, then give remaining
+people to the largest fractional remainders, breaking ties by age. Subtract
+and add the exact same counts. The receiving state's new shares follow
+from its totals, not an average of two percentages. This preserves every
+age group globally but cannot distinguish a local baby boom from the
+rest of Finnmark.
+
 ## Who lives in a state
 
 Four groups, each with its share, living standard, expectations, satisfaction and
