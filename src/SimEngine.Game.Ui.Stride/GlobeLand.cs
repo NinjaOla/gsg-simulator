@@ -18,6 +18,7 @@ internal sealed class GlobeLand : IDisposable
     private readonly Texture _texture;
     private readonly ModelComponent _surface;
     private readonly ModelComponent _land;
+    public MaterialInstance SurfaceMaterial => _land.Model.Materials[0];
 
     public GlobeLand(GraphicsDevice device, Entity globe, string path, float radius)
         : this(device, globe, new GeoJsonReader().Read<Geometry>(File.ReadAllText(path)), radius, null) { }
@@ -34,23 +35,23 @@ internal sealed class GlobeLand : IDisposable
             DrawCount = vertices.Length,
         };
 
-        // One reusable strip of terrain tiles, one row per degree of latitude.
-        var size = fill.HasValue ? 1 : 32;
-        var height = fill.HasValue ? 1 : size * 180;
-        var pixels = new Color[size * height];
-        for (var y = 0; y < height; y++)
-        {
-            var tint = fill ?? GlobeSurface.LandTint(MathF.Abs(90 - (y + 0.5f) / size));
-            pixels.AsSpan(y * size, size).Fill(tint);
-        }
-        _texture = Texture.New2D(device, size, height, PixelFormat.R8G8B8A8_UNorm_SRgb, pixels);
+        _texture = Texture.New2D(device, 1, 1, PixelFormat.R8G8B8A8_UNorm_SRgb, new[] { fill ?? GlobeSurface.PlainLand });
         var sphere = new BoundingSphere(Vector3.Zero, radius);
         var box = BoundingBox.FromSphere(sphere);
         var model = new Model { BoundingSphere = sphere, BoundingBox = box };
-        model.Add(new MaterialInstance { Material = GlobeSurface.CreateMaterial(device, _texture) });
+        model.Add(new MaterialInstance { Material = GlobeSurface.CreateMaterial(device, _texture, lit: false) });
         model.Add(new Mesh { Draw = draw, MaterialIndex = 0, BoundingSphere = sphere, BoundingBox = box });
         _land = new ModelComponent(model);
         globe.AddChild(new Entity(fill.HasValue ? "UrbanArea" : "PhysicalLand") { _land });
+    }
+
+    public static Texture CreateShadedTexture(GraphicsDevice device)
+    {
+        const int height = 32 * 180;
+        var pixels = new Color[height];
+        for (var y = 0; y < height; y++)
+            pixels[y] = GlobeSurface.LandTint(MathF.Abs(90 - (y + 0.5f) / 32));
+        return Texture.New2D(device, 1, height, PixelFormat.R8G8B8A8_UNorm_SRgb, pixels);
     }
 
     // Climate and weather maps replace the entire globe material.

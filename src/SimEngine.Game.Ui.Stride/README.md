@@ -80,11 +80,12 @@ the session ends. The console and Stride must have matching
 - Drag the window edges or maximize to resize; the camera retains your zoom level
 - Left click: pick globe lon/lat and print inside/nearest province lookup to console
 
-Earth generates a shaded land and water texture from the selected GeoJSON.
+**Terrain** and **Transport** use a uniform land colour to keep urban
+footprints readable. Choose **Shaded terrain** for the illustrative green,
+tan and white latitude bands. These are not land-cover or ownership data.
 The Moon and Mars use illustrative procedural surfaces, each with one pickable province.
 Their size, position and colours come from [`body.json`](../SimEngine.Game/data/README.md#bodies).
 Globe spacing is for display only and does not affect travel distances.
-Colors vary by latitude, not actual terrain or political ownership.
 Only the globe view shows the starfield. It follows camera rotation but stays at a fixed scale when zooming.
 The map uses fixed exposure without bloom to keep borders and HUD text crisp.
 Picking is for inspection, not country selection. The globe draws province

@@ -64,6 +64,7 @@ SimulatedWeatherOverlay? simulatedWeather = null;
 ClimateOverlay? climate = null;
 Entity? borderEntity = null;
 GlobeLand? physicalLand = null;
+LandShading? landShading = null;
 GlobeLand? barriers = null;
 GlobeLines? rivers = null;
 GlobeLines? roads = null;
@@ -94,6 +95,7 @@ finally
     simulatedWeather?.Dispose();
     climate?.Dispose();
     physicalLand?.Dispose();
+    landShading?.Dispose();
     barriers?.Dispose();
     rivers?.Dispose();
     roads?.Dispose();
@@ -279,6 +281,8 @@ void Update(Scene _, GameTime gameTime)
             climate = null;
             physicalLand?.Dispose();
             physicalLand = null;
+            landShading?.Dispose();
+            landShading = null;
             barriers?.Dispose();
             barriers = null;
             rivers?.Dispose();
@@ -391,6 +395,7 @@ void Update(Scene _, GameTime gameTime)
 void ApplyLayers()
 {
     var layers = mapModes!.VisibleLayers;
+    landShading?.Update(mapModes.Selected == SimEngine.Game.Ui.Stride.MapMode.ShadedTerrain);
     if (roads != null) roads.Visible = layers.HasFlag(MapLayers.Roads);
     if (railways != null) railways.Visible = layers.HasFlag(MapLayers.Railways);
     if (rivers != null) rivers.Visible = layers.HasFlag(MapLayers.Rivers);
@@ -663,6 +668,10 @@ void StartGameScene(string geoJsonPath, Universe? universe)
         settlements = new SettlementOverlay(connection.Settlements, connection.Hubs, settlementMarkers, status!.Font, surfaceRadius, home, game.GraphicsDevice);
     if (connection.PhysicalLandPath is { } landPath)
         physicalLand = new GlobeLand(game.GraphicsDevice, home, landPath, landRadius);
+    landShading = new LandShading(game.GraphicsDevice,
+        physicalLand?.SurfaceMaterial ?? home.Get<ModelComponent>().Model.Materials[0],
+        () => land == null ? GlobeSurface.CreateTexture(game.GraphicsDevice, provinceIndex, out _, shaded: true)
+            : GlobeLand.CreateShadedTexture(game.GraphicsDevice));
     if (connection.Ground?.Barriers is { IsEmpty: false } ice)
         barriers = new GlobeLand(game.GraphicsDevice, home, ice, landRadius + 0.00025f, new Color(205, 232, 245));
     home.Add(new BackgroundComponent { Texture = starfield, Is2D = false, Intensity = 1f });
@@ -677,7 +686,7 @@ void StartGameScene(string geoJsonPath, Universe? universe)
     Entity AddGlobe(GlobeTarget target, Texture texture)
     {
         var sphere = new SphereProceduralModel { Radius = target.Radius, Tessellation = 160 };
-        sphere.MaterialInstance.Material = GlobeSurface.CreateMaterial(game.GraphicsDevice, texture);
+        sphere.MaterialInstance.Material = GlobeSurface.CreateMaterial(game.GraphicsDevice, texture, lit: !target.IsHome);
         var entity = new Entity(target.Body?.Name ?? "GameSphere") { new ModelComponent(sphere.Generate(game.Services)) };
         entity.Transform.Position = target.Center;
         activeScene.Entities.Add(entity);

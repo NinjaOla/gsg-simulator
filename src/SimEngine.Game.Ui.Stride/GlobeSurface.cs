@@ -12,11 +12,12 @@ internal static class GlobeSurface
 {
     private const int Width = 4096;
     private const int Height = Width / 2;
+    internal static readonly Color PlainLand = new(83, 117, 103);
 
     internal readonly record struct BackdropPixel(Color Tint, ThermalSurface Surface);
 
     public static Texture CreateTexture(GraphicsDevice device, GeoJsonProvinceIndex index, out BackdropPixel[] backdrop,
-        EnvironmentMap? climate = null, bool oceanOnly = false)
+        EnvironmentMap? climate = null, bool oceanOnly = false, bool shaded = false)
     {
         const int stride = Width / WeatherOverlay.Width;
         backdrop = new BackdropPixel[WeatherOverlay.Width * WeatherOverlay.Height];
@@ -84,7 +85,7 @@ internal static class GlobeSurface
                         // Stride's sphere starts U at Greenwich, increasing eastward.
                         var wrapped = (x % Width + Width) % Width;
                         if (!oceanOnly)
-                            pixels[y * Width + wrapped] = tint ?? land;
+                            pixels[y * Width + wrapped] = tint ?? (shaded || climate != null ? land : PlainLand);
                         if (y % stride == stride / 2 && wrapped % stride == stride / 2)
                             backdrop[y / stride * WeatherOverlay.Width + wrapped / stride] = new(land, surface);
                     }
@@ -202,14 +203,37 @@ internal static class GlobeSurface
         return new Color(80 + (int)(hash % 150), 90 + (int)(hash / 151 % 140), 95 + (int)(hash / 21101 % 135));
     }
 
-    public static Material CreateMaterial(GraphicsDevice device, Texture texture) =>
-        Material.New(device, new MaterialDescriptor
+    public static Material CreateMaterial(GraphicsDevice device, Texture texture, bool lit = true)
+    {
+        var descriptor = new MaterialDescriptor
         {
             Attributes =
             {
-                Diffuse = new MaterialDiffuseMapFeature(new ComputeTextureColor(texture)),
-                DiffuseModel = new MaterialDiffuseLambertModelFeature(),
                 Emissive = new MaterialEmissiveMapFeature { EmissiveMap = new ComputeTextureColor(texture) },
             },
-        });
+        };
+        if (lit)
+        {
+            descriptor.Attributes.Diffuse = new MaterialDiffuseMapFeature(new ComputeTextureColor(texture));
+            descriptor.Attributes.DiffuseModel = new MaterialDiffuseLambertModelFeature();
+        }
+        return Material.New(device, descriptor);
+    }
+}
+
+// Change the base material, leaving the component's override slot for weather.
+internal sealed class LandShading(GraphicsDevice device, MaterialInstance surface, Func<Texture> createTexture) : IDisposable
+{
+    private readonly Material _plain = surface.Material;
+    private Texture? _texture;
+    private Material? _shaded;
+
+    public void Update(bool shaded)
+    {
+        if (shaded)
+            _shaded ??= GlobeSurface.CreateMaterial(device, _texture = createTexture());
+        surface.Material = shaded ? _shaded! : _plain;
+    }
+
+    public void Dispose() => _texture?.Dispose();
 }

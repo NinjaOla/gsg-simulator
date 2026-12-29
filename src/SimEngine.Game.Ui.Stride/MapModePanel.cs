@@ -7,7 +7,7 @@ using Stride.UI.Panels;
 
 namespace SimEngine.Game.Ui.Stride;
 
-internal enum MapMode { Terrain, Transport, Climate, Temperature, Weather }
+internal enum MapMode { Terrain, ShadedTerrain, Transport, Climate, Temperature, Weather }
 
 [Flags]
 internal enum MapLayers
@@ -30,13 +30,15 @@ internal sealed class MapModePanel
     private MapMode? _weather;
     private MapMode? _displayed;
     private MapLayers _terrain = MapLayers.Rivers | MapLayers.Places;
+    private MapLayers _shaded;
     private MapLayers _transport;
     public Border Panel { get; }
     public MapMode Selected => _simulated?.Active == true ? MapMode.Weather : _weather ?? _base;
-    public bool IsBaseMap => Selected is MapMode.Terrain or MapMode.Transport;
+    public bool IsBaseMap => Selected == _base;
     public MapLayers VisibleLayers => Selected switch
     {
-        MapMode.Terrain => _terrain & _available,
+        MapMode.Terrain => _terrain,
+        MapMode.ShadedTerrain => _shaded,
         MapMode.Transport => _transport,
         _ => MapLayers.None,
     };
@@ -55,6 +57,8 @@ internal sealed class MapModePanel
         if (session.Hubs.Any(h => !h.Airport)) _available |= MapLayers.Ports;
         if (session.Settlements.Any(s => s.Footprint == null)) _available |= MapLayers.Towns;
         if (session.Settlements.Any(s => s.Footprint != null)) _available |= MapLayers.UrbanAreas;
+        _terrain &= _available;
+        _shaded = _terrain;
         _transport = _available;
         var stack = new StackPanel { Orientation = Orientation.Vertical };
         Panel = new Border
@@ -65,6 +69,7 @@ internal sealed class MapModePanel
         };
         stack.Children.Add(new TextBlock { Font = font, Text = "Map modes", TextSize = 20, TextColor = Color.White });
         Mode(MapMode.Terrain, "Terrain");
+        Mode(MapMode.ShadedTerrain, "Shaded terrain");
         if ((_available & (MapLayers.Roads | MapLayers.RailAndHubs)) != 0)
             Mode(MapMode.Transport, "Transport");
         if (hasWeather)
@@ -133,7 +138,7 @@ internal sealed class MapModePanel
 
     private void Select(MapMode mode)
     {
-        if (mode is MapMode.Terrain or MapMode.Transport) _base = mode;
+        if (mode is MapMode.Terrain or MapMode.ShadedTerrain or MapMode.Transport) _base = mode;
         if (_simulated != null)
             _simulated.Active = mode == MapMode.Weather && !_simulated.Active;
         else
@@ -146,6 +151,7 @@ internal sealed class MapModePanel
         group &= _available;
         var next = (VisibleLayers & group) != 0 ? VisibleLayers & ~group : VisibleLayers | group;
         if (_base == MapMode.Transport) _transport = next;
+        else if (_base == MapMode.ShadedTerrain) _shaded = next;
         else _terrain = next;
         Refresh();
     }

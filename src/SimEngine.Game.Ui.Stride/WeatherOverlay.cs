@@ -251,7 +251,7 @@ internal sealed class WeatherOverlay : IDisposable
         _shown = null;
         _scale.Children.Clear();
         _earth.Materials.Remove(0);
-        if (layer is MapMode.Terrain or MapMode.Transport or MapMode.Climate)
+        if (layer is not (MapMode.Temperature or MapMode.Weather))
         {
             if (layer == MapMode.Climate)
                 _climate?.Show();
