@@ -103,8 +103,14 @@ with a `body.json`, such as [Earth](packs/earth/bodies/earth/body.json) and
 
 - `{ "bodies": ["earth"] }` in an add-on removes the Moon and Mars.
   `{ "addBodies": ["venus"] }` adds one to whatever is there.
-- `home` is the body with the province map. Only it can have `provinces`, `physicalLand`,
-  `climate`, `marine`, `roads`, `rivers`, `cities` and `simulatedWeather` so far. The first four name files beside `body.json`.
+- `home` is the only body with a province map, overlays, ground units and weather.
+  `provinces`, `physicalLand`, `populationGrid`, `climate` and `marine` name
+  files relative to the `body.json` that declares each path.
+- `populationGrid` requires `physicalLand`. Use the [regional gzip CSV](#earth-next)
+  or [tiled world database](#earth-2-physical-map-test). A higher pack can
+  replace the file or set the field to `null`; grids do not merge.
+- `groundUnits: true` enables [ground orders](#ground-units-in-the-norway-pilot).
+  A pack with road files alone does not enable movement along those roads.
 - `yearDays` is the length of the year in days of 24 hours, 30 to 5000. Without it the year follows Earth's calendar.
   See [Climate](#climate).
 - `simulatedWeather` offers the simulated weather. See [Climate](#climate).
@@ -159,8 +165,10 @@ remove one inherited road, supply a FeatureCollection like this:
 ```
 
 Use matching endpoints for links across files. See the [Norway pilot](#norway-map-pilot)
-for road structures and river attributes. These are display layers, not
-simulation movement edges.
+for road structures and river attributes. In ground-unit packs, roads also
+feed the engine's ground router. Roads, railways and hubs form the
+[supply network](#ground-supply); settlements and hubs can be defended.
+In Earth 2 the same files are display layers only.
 
 ### Settlement markers
 
@@ -203,9 +211,12 @@ the bridge color and add a new crossing in `infrastructure/structures.json`:
 }
 ```
 
-Stride uses the resolved styles. Capacity, relative speed and crossing
-capabilities are design data only; they do not yet affect movement.
-Damage and repairs are not part of these definitions.
+Stride uses the resolved styles. With ground units enabled, `speedMultiplier`
+sets road travel speed, `capacity` limits supply and `destructible` or
+`requiresTransport` makes a road link eligible for closure. The router
+follows authored links across the ground mask; it does not infer crossings
+from `crossesWater`, `crossesImpassableLand` or intersecting lines. Keep
+closures in simulation state, not in the map files.
 
 ### Provinces
 
@@ -442,8 +453,13 @@ sets. Use integers for fixed-point values.
 
 Saves record the packs with their versions, and load only with the same ones. The content hash covers the combined rules, bodies,
 countries and ownership, plus the bytes of the map, land, climate, material and event files.
-Reformatting one of those files changes the hash. Labels, looks and marine borders are not
-included. Clients and servers need matching packs. Loading a save does not start countries over.
+The map hash also includes impassable geometry and, with `groundUnits`,
+roads, railways, airports, ports, settlements, unit definitions and the
+gameplay fields of road types and structures. Reformatting hashed files
+changes the hash. Labels, looks,
+marine borders, river overlays and `populationGrid` bytes are not included.
+A pack version change still matters even for a visual update. Loading a
+save does not start countries over.
 
 Projects copy the packs into their build output (`Worlds/`) via `<Content Include>` links.
 
@@ -666,7 +682,8 @@ endpoints. Each capital starts with a guard. Settlement populations
 are descriptive only. Mapped river lines do not stop off-road movement:
 closing a bridge removes that road link, not every possible ford.
 
-Compared with Norway alone, 1.1.0 grows from 15.6 to 24.7 MB, 258 to
+Before the population grid was added in 1.2.0, Earth Next 1.1.0 grew
+from the Norway baseline of 15.6 to 24.7 MB, 258 to
 895 settlement markers and 2,045 to 37,449 transport links including hubs.
 In a local .NET 10 sample loading core plus Earth Next (catalog, world,
 regional weather, settlements, ground router and transport network),
@@ -877,13 +894,17 @@ American Samoa is `ASM` with `iso_sov1` of `USA`. All 285 features have
 `iso_sov1`, 56 also have `iso_sov2`, and 6 have `iso_sov3`. These are source
 attributes, not assignments of exclusive ownership in the game.
 
-## Physical shores and lakes (planned)
+## Physical shores and lakes
 
-The current loader creates land provinces. [Divide](mods/divide/bodies/globe/body.json)
-already uses `physicalLand` for an independent land outline. Earth does not yet.
-The [physical map plan](../../../docs/ocean-geometry-plan.md) extends that
-approach to lake outlines and movement. Neither EEZ borders nor the lakes in
-`climate/simulated/geography.json` currently define movement barriers.
+[Norway](#norway-map-pilot), [Earth Next](#earth-next), [Earth 2](#earth-2-physical-map-test)
+and [Divide](mods/divide/bodies/globe/body.json) supply `physicalLand`
+independently of province geometry. Cut lake holes out of the dry-land
+polygons. On ground maps, off-road travel cannot cross those holes, the sea
+or `impassable` polygons. Mapped crossings can carry units across them.
+The original World pack still uses province geometry. Neither EEZ borders
+nor lakes in `climate/simulated/geography.json` define movement barriers.
+See the [physical map plan](../../../docs/ocean-geometry-plan.md) for
+remaining editor, routing and water-body work.
 
 ## Optional Western Europe subset (not shipped)
 

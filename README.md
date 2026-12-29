@@ -5,11 +5,10 @@ interface. The [console](src/SimEngine.Game.Ui.Console) and [Windows Stride
 globe](src/SimEngine.Game.Ui.Stride/README.md) connect to the same server
 protocol. Neither client runs its own copy of the simulation.
 
-You can play as a country or spectate, run the clock, and watch population
-and national treasuries change monthly. The console also supports province
-inspection, pathfinding, optional PNG maps and save/load. Country selection
-establishes who may issue future orders. **Country-specific actions and AI
-controllers are not implemented yet.**
+Play as a country or spectate. The console supports province inspection,
+pathfinding, optional PNG maps and save/load. In Stride you can inspect
+physical geography and infrastructure worldwide, or command ground units
+in the Nordic packs. AI country controllers are not implemented.
 
 ## Quick start
 
@@ -47,8 +46,25 @@ still require the license, including when building the full solution.
 
 For the graphical client on Windows, run
 `dotnet run --project src/SimEngine.Game.Ui.Stride -- --grid`.
-See the [Stride guide](src/SimEngine.Game.Ui.Stride/README.md) for lobby,
-camera and multiplayer controls.
+To explore a different map, choose **Single player**, click **World** to
+cycle the packs, then **Open lobby**. Stay a spectator to inspect the map,
+or claim a country with **Left/Right** and **Enter**. Press **S** to start.
+See the [Stride guide](src/SimEngine.Game.Ui.Stride/README.md#map-modes-and-layers)
+for layer switches, zoom levels and orders.
+
+### Which Earth should I open?
+
+| Choose | What to try |
+| --- | --- |
+| [Earth 2 (physical map test)](src/SimEngine.Game/data/README.md#earth-2-physical-map-test) | Explore global coastlines, lakes, cities and transport. Enable **Layers → Population** and follow the Nile. Only Oslo has a province; roads are for display, with no ground units or weather. |
+| [Earth Next](src/SimEngine.Game/data/README.md#earth-next) | Play Norway, Sweden or Finland across 65 provinces. Compare cross-border routes, rail supply and capital guards against the Nordic population grid. Choose regional or simulated weather. |
+| [Norway (map pilot)](src/SimEngine.Game/data/README.md#norway-map-pilot) | Try deployment, bridge closures and combat as Norway or Finnmark, without weather or a population grid. |
+| [World (Earth, Moon, Mars)](src/SimEngine.Game/data/README.md#earth-climate) | Use the global administrative map, climate, weather and interplanetary travel. This is a different pack from Earth 2. |
+
+The population colours are dated observations or estimates, not live
+province totals. Changing the start date does not change the grid.
+
+### Weather
 
 New games start on **January 1, 2000** unless the host chooses another date.
 On **World (Earth, Moon, Mars)**, Earth uses [1981–2010 climate normals](src/SimEngine.Game/data/README.md#earth-climate)
@@ -173,9 +189,10 @@ values, country definitions and marine data. Edit
 [`rules.json`](src/SimEngine.Game/data/packs/core/rules.json) and rebuild to change
 new-game defaults. Both clients let the host override the starting date.
 
-Clients load static content locally. The server checks a hash of the chosen
-packs when a player
-joins. The marine overlay is visual only and does not affect the hash.
+Clients load static content locally. The server checks the selected pack
+versions and content hash on join. Ground-unit packs include their transport
+and settlement data in the hash. The visual population grid and marine
+overlay are not hashed. See [saves and multiplayer](src/SimEngine.Game/data/README.md#saves-and-multiplayer).
 
 Saves use `SimulationEngine.Save()` and `Load()`. They preserve simulation
 state, session settings and country eligibility, not player assignments.
@@ -425,5 +442,5 @@ The [gameplay plans](docs/gameplay/README.md) describe where the game is going.
 [Third-party data and licences](THIRD-PARTY.md) lists what others made and what we owe them.
 For design background, see the [Akka.NET decision](docs/adr-001-mp-runtime-akka.md),
 [multiplayer plan](docs/multiplayer-implementation-plan.md) and
-[ocean geometry proposal](docs/ocean-geometry-plan.md). These documents also
+[physical map rollout](docs/ocean-geometry-plan.md). These documents also
 describe planned work, not just shipped features.

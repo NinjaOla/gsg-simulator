@@ -17,19 +17,21 @@ The [land, ocean and provinces plan](../ocean-geometry-plan.md) starts with
 Finnmark. A fjord stays open to the sea, a lake blocks travel on foot, and
 neither depends on whether the weather grid is fine enough to show it.
 
-**No permanent gameplay tiles.** The old 10 km tiles made fronts and borders
-look like stairs. Instead, use the shape that fits each thing:
+**No fixed tiles for territory.** The old 10 km tiles made fronts and borders
+look like stairs. Population and weather can use independent grids without
+turning either grid into ownership or movement boundaries:
 
 | Layer | What belongs there |
 | --- | --- |
 | Land and water | Coastlines, lakes, terrain, land use and farmland |
 | Administration | Province boundaries, initially from GeoJSON, later changed by reforms and treaties |
 | Places | GPS centres for settlements, plants and ports. Towns and cities also have an urban area |
+| Population | Residents per kilometre cell, including countryside outside named places |
 | Deposits | A centre, extent and remaining resources |
 | Networks | Roads, railways, shipping routes, power lines and pipelines between places |
 | Weather | Its own grid, about 200 km per cell. A place looks up its cell |
 | Control | Who holds each place and stretch of road |
-| Derived maps | Population density, economic activity, supply coverage, front lines and occupied land, worked out from the layers above |
+| Derived maps | Economic activity, supply coverage, front lines and occupied land, worked out from the layers above |
 
 Keep politics and administration at state level. When a state splits, people
 follow their settlements, industry follows its sites, agriculture follows
@@ -45,10 +47,19 @@ one place at a time. Zoom changes what we draw, never the simulation result.
 ## Places and cities
 
 **One city, one place, one target** unless a [peace deal divides it](#dividing-a-city).
-The GPS point tells us where the city is.
-The place holds the population. If a state has a million people in one city and
-another 500,000 in towns and rural settlements, its total is 1.5 million. We
-don't need to know which street anyone lives on.
+The GPS point tells us where the city is. Its footprint describes the built-up
+area, not the whole municipality or a boundary for counting every resident.
+
+**Today:** [population grids](../../src/SimEngine.Game.Ui.Stride/README.md#inspect-population)
+and dated settlement labels are independent map data. A centre inside an
+urban area can refer to the parent with `populationIncludedIn`. Neither
+layer seeds the province simulation.
+
+**For future control:** count residents once by location, including people
+outside settlements. A frontier moving across a valley in Finnmark could
+change who controls its residents without capturing a town or moving anyone.
+Do not add city labels to grid totals or treat all land outside a point
+marker as rural. The current ground system records contacts, not occupied area.
 
 If the starting urban area is unknown, estimate it from population and density.
 A million people at 5,000 per km² gives 200 km², or a radius of about 8 km.
@@ -97,6 +108,11 @@ national capital to Alta. These are political decisions, not automatic
 rewards for reaching a population threshold.
 
 ## Roads, rivers and open country
+
+The figures and track rules below describe the earlier Finnmark prototype.
+For the playable packs, see [ground movement](../../src/SimEngine.Game/data/README.md#ground-units-in-the-norway-pilot).
+Leaving a road does not create a new link, and only physical water, not a
+drawn river line, blocks walking across a river.
 
 **Not every road and river.** The world gets big roads, railways, and the smaller
 roads needed so that every town is connected. Rivers are kept if they are large
@@ -304,10 +320,17 @@ headlands that frame its mouth and the islands that shape a route. Smooth
 away small bends and coves where they add clutter. We don't need every
 hundred metres of shore to match the source.
 
-**OpenStreetMap is a data source, not something the game shows.** It is converted
-once, outside the game, into our own small files. The engine never loads or draws
-OpenStreetMap maps. A web map or 3D viewer in the browser is an idea for later, and
-would read the same files.
+**Current packs.** The game reads local files, not a live map service.
+OpenStreetMap-derived data stays in separate files. See the
+[licence register](../../THIRD-PARTY.md) for sources and credits.
+
+| Pack | Land and places | Networks and population |
+| --- | --- | --- |
+| [Norway](../../src/SimEngine.Game/data/README.md#norway-map-pilot) | Kartverket N250, SSB urban areas and selected smaller places | Strategic routes, hubs and barriers; no resident grid |
+| [Earth Next](../../src/SimEngine.Game/data/README.md#earth-next) | Norway plus aligned Swedish and Finnish land, national settlement data and capital footprints | Connected Nordic crossings and supply links; Eurostat 2021 census cells |
+| [Earth 2](../../src/SimEngine.Game/data/README.md#earth-2-physical-map-test) | Natural Earth land, lake cutouts, populated places and built-up areas | Natural Earth transport for display; WorldPop 2025 estimates |
+
+### Earlier Finnmark comparison
 
 Natural Earth is drawn for world maps and leaves out small bends and islands. Exact
 roads on top of it look wrong. Checked with 862 places in and around Finnmark:
@@ -321,18 +344,8 @@ Simplifying cut Finnmark from 490,000 points to 14,700, and the five states fill
 0.4 MB. Neighbours are simplified along the same line, so no gaps appear. Each place
 also stores its own country, so rules hold even where a drawn border is a bit off.
 
-**Plan:** Natural Earth stays as the simple world map. Countries are switched one by
-one, Norway first. The converter still has the five states and the box typed in.
-
-| Data | Source | Notes |
-| --- | --- | --- |
-| Places | GeoNames, OpenStreetMap | 238,000 places with 500+ people |
-| Roads, railways, rivers | OpenStreetMap | Connected, which cutting supplies needs. Share-alike licence for the data |
-| People | GHS-POP | Every 5 years from 1975. The server is closed until 4 January 2027, so not used yet |
-| Borders, coast | OpenStreetMap in Finnmark, Natural Earth elsewhere | |
-| Lakes, glaciers | Natural Earth | Public domain, coarse |
-
-Licences are kept in [THIRD-PARTY.md](../../THIRD-PARTY.md).
+These numbers describe the five-state prototype, not the shipped Norway
+coastline or the accuracy of Earth 2's global markers.
 
 ## Not solved yet
 
@@ -342,7 +355,9 @@ Licences are kept in [THIRD-PARTY.md](../../THIRD-PARTY.md).
 - Zones do not depend on terrain or weather yet, and the general ignores enemy guns.
 - Heights, so mountains slow and block. That also decides many borders.
 - How to handle overlapping urban areas. Finnmark has no big city to test this on.
-- Railways are in the data, but carry no supplies yet. Finnmark has almost none.
+- [Rail supply](../../src/SimEngine.Game/data/README.md#ground-supply) checks
+  reachability for each unit independently. Shared capacity and stockpiles
+  are not modelled.
 - Water rights along rivers, and zones at sea.
 - Berlin was merged into Brandenburg when small provinces were joined. **Rule to
   add:** never merge away a state with more than a million people.

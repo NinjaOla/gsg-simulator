@@ -1,7 +1,10 @@
 # War and peace
 
-**On hold.** War is not the focus now. The front line prototype is good enough to build
-on later; the next work is [step 1, The dry winter](README.md#build-order).
+**Playable now:** [Norway and Earth Next](../../src/SimEngine.Game.Ui.Stride/README.md#ground-orders)
+support direct ground orders, waypoint routes, transport closures, supply,
+local defence and hourly combat. Front contacts do not transfer territory
+or population. The army orders, occupation and peace deals below are design
+proposals, not current controls.
 
 ## Who moves the units?
 

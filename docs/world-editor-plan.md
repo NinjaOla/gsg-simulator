@@ -319,7 +319,7 @@ The editor does not export population. New provinces start at zero.
 Four runtime contracts matter when extending the editor:
 
 1. **Planet size.** `radiusKm` is set in
-   [body.json](../src/SimEngine.Game/data/README.md#bodies). The same radius drives engine-owned
+   [body.json](../src/SimEngine.Game/data/README.md#universe-and-bodies). The same radius drives engine-owned
    [surface distances](../src/SimEngine/State/Pathfinding/FixedPointGeo.cs),
    movement and pathfinding estimates. Reloading a game uses the same
    hashed value. Camera zoom is independent of physical radius.

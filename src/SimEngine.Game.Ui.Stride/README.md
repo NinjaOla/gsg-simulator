@@ -67,7 +67,7 @@ dotnet run --project src/SimEngine.Game.Ui.Stride -- --connect=127.0.0.1:8110 --
 Only one player may claim a country. The lobby shows the current owner of
 the highlighted choice. Selection locks at game start. If the host exits,
 the session ends. The console and Stride must have matching
-[world and setup files](../SimEngine.Game/data/README.md#new-game-setup).
+[packs and simulation data](../SimEngine.Game/data/README.md#saves-and-multiplayer).
 
 ## Camera controls
 
@@ -78,30 +78,90 @@ the session ends. The console and Stride must have matching
 - Home: restore the initial orbit and fit the selected globe to the window
 - **U**: hide or show in-game UI text and weather legends; the date, time and map-mode controls remain visible
 - Drag the window edges or maximize to resize; the camera retains your zoom level
-- Left click: pick globe lon/lat and print inside/nearest province lookup to console
+- Left click: inspect a location. On physical maps the HUD shows coordinates,
+  province or land/water, and approximate metres per pixel at the view centre.
 
-**Terrain** and **Transport** use a uniform land colour to keep urban
-footprints readable. Choose **Shaded terrain** for the illustrative green,
-tan and white latitude bands. These are not land-cover or ownership data.
 The Moon and Mars use illustrative procedural surfaces, each with one pickable province.
-Their size, position and colours come from [`body.json`](../SimEngine.Game/data/README.md#bodies).
+Their size, position and colours come from [`body.json`](../SimEngine.Game/data/README.md#universe-and-bodies).
 Globe spacing is for display only and does not affect travel distances.
 Only the globe view shows the starfield. It follows camera rotation but stays at a fixed scale when zooming.
 The map uses fixed exposure without bloom to keep borders and HUD text crisp.
 Picking is for inspection, not country selection. The globe draws province
 borders, not the [EEZ overlay](../SimEngine.Game/data/README.md#marine-regions-eez-overlay).
-Use the console to create saves, render PNG maps and run debug steps.
+Use the console to render PNG maps and run debug steps. Hosts can save
+with **F5** when the HUD offers it.
+
+## Map modes and layers
+
+Start a session and focus the home globe. **Map modes** is at bottom
+right, not in the lobby or the world editor. It stays visible with **U**,
+but disappears in the solar system overview. Only layers supplied by the
+selected pack appear.
+
+| Base map | Initial view |
+| --- | --- |
+| Terrain | Plain land with rivers, settlement points and urban footprints where available. Borders start off on physical maps and on for province-only maps. |
+| Shaded terrain | The same initial layers over illustrative latitude bands, not land cover, elevation or ownership. |
+| Transport | Plain land with all available layers except Population enabled. Requires roads, railways or hubs. |
+
+Each base map remembers its own checkboxes for the session. Weather maps
+temporarily replace the base map. Return to a base map to use these toggles:
+
+| Layer | Shortcut | When to look |
+| --- | --- | --- |
+| Borders, Rivers | Individual checkboxes | Hiding borders does not remove the coastline. A river line alone does not block movement. |
+| Settlements, Urban areas | **C** together | Zoom 3 for metropolises, 5 for cities, 8 for towns and strategic places, 15 for small towns and 30 for local centres by default. |
+| Roads | **J** | Zoom 6 and closer. |
+| Railways, Airports, Ports | **K** together | Railways from zoom 6; airport **A** and port **P** markers from zoom 12. |
+| Population | Checkbox only | No minimum zoom. Zoom in to distinguish individual cells. |
+
+Hover a place for its name and details. A point inside an urban footprint
+takes priority over the area. Turn off **Urban areas** alone to keep the
+points visible. Only on-screen markers are attached to the UI; a marker
+disappearing as you zoom out does not remove the settlement.
+
+### Inspect population
+
+Choose **Earth 2 (physical map test)** for worldwide WorldPop 2025 estimates
+or **Earth Next** for Eurostat's 2021 census grid in Norway, Sweden and
+Finland. Enable **Layers → Population**. Press **C** to hide both types of
+settlement if they obscure the colours. Click dry land to read the cell
+count in the HUD, even outside a province. Press **U** if the text is hidden.
+
+Teal means 1–9 residents, green 10–99, yellow 100–999 and orange 1,000+
+per roughly square-kilometre cell. Dark land has no positive count mapped.
+The grid includes countryside and cities. A settlement tooltip can report a
+different year and covers a whole place, not the clicked cell. Neither is
+added to simulation population.
+
+### Ground orders
+
+Select **Earth Next** or **Norway (map pilot)** and claim a country before
+starting. Spectators can inspect but not command. Use a base map for orders.
+
+1. Press **N** to cycle your units or click one. To deploy, cycle types with
+   **T**, click owned dry land, then press **P**.
+2. Right-click to move or redirect. **Shift+right-click** queues a waypoint.
+   Alternatively click a destination and use **M** or **Shift+M**. **X** stops
+   the unit. Right-drag still orbits.
+3. On **Transport**, select a visible crossing, rail link or hub in your
+   territory. When the HUD offers **I**, press it to close or reopen the link.
+   A red X marks a closure. Check the unit's route, ETA, supply and strength.
+
+Orders take effect on simulation ticks; resume with **Space** if paused.
+Roads carry units, while rail and hubs contribute to supply. The red border
+shows starting ownership, not a moving occupation line. See [ground orders,
+supply and combat](../SimEngine.Game/data/README.md#ground-units-in-the-norway-pilot).
 
 ## Climate and weather
 
-With Earth in focus, choose one map mode in the bottom-right panel. Uncheck
-it to restore the normal surface. **Temperature** shows Celsius and **Weather**
-shows daily precipitation (rain plus snow in millimetres of water). In a full
-World session both use the same simulated grid across land and ocean.
-Other scenarios use station readings where available.
-Press **F** to focus each station in turn.
+With **Regional** weather on World or Earth Next, select **Temperature** for
+Celsius or **Weather** for daily precipitation (rain plus snow in millimetres
+of water). Both use the regional grid over land and ocean. Click the active
+mode again to return to the previous base map.
+On **Temperature** or **Weather**, press **F** to focus each station in turn.
 
-In a full World game, select **Climate** or press **W** to color provinces by
+Select **Climate** or press **W** to color provinces by
 their dominant [climate region](../SimEngine.Game/data/README.md#earth-climate).
 Open water is colored by polar, temperate, tropical or monsoon climate.
 Click land or water to track the local cell's daily mean air temperature and
@@ -115,7 +175,9 @@ Choose **Weather: simulated** in the setup form to get the maps of
 [WeatherSim](../../tools/WeatherSim/README.md) on the globe instead of the modes above. On a dedicated server there is no choice to make: one started with
 `--gpu` uses it for every new game on Earth, and the lobby list says so.
 
-- **W / Q**: next / previous map, or click its name. Click it again for the bare globe.
+- Select **Weather** to open the weather maps. **W / Q** steps forward or
+  back through them and the base map. Click the active map again to return
+  to the base map. **U** hides the readout but keeps the map choices visible.
 - **P** pressure lines, **N** night, **V** wind and currents, **G** cells, **B** province borders.
 - Point at the globe to read a value. Click for a report on that place, with its last twelve months.
 

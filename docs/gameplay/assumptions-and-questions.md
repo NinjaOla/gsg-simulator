@@ -8,7 +8,7 @@ Change any of them; the last column says what it would cost.
 | --- | --- | --- |
 | 1 | You play the country itself. Elections change your options, never end the game | Playing a party or leader changes the politics plan a lot |
 | 2 | Peace should be interesting on its own; most play time has no war | War moves up in the build order |
-| 3 | No tiles. Places and roads carry control; the front line is worked out | |
+| 3 | No fixed territory tiles. Population and weather grids do not define control | |
 | 3b | The world gets main roads and large rivers only; the rest is open country | More detail works, but costs data and drawing |
 | 4 | Small provinces are merged into about 2,600 states | Keeping all 4,596 also works, with more lists to read |
 | 5 | The player draws orders; units are not moved one by one | Direct control means far more interface and AI work |
@@ -24,9 +24,10 @@ Change any of them; the last column says what it would cost.
 
 | Data | Used | Weakness |
 | --- | --- | --- |
-| Population, GDP, cities | Natural Earth, public domain | From 2019, while games start in 2000 |
+| Population and cities | [Pack-specific grids and settlement sources](map-and-territory.md#where-the-map-comes-from) | Census and estimate years differ from one another and from the campaign date |
+| GDP | Natural Earth in the prototype | From 2019, while games start in 2000 |
 | Energy mix, fuel exporters | My rough numbers | Needs a real source |
-| Roads, rail, rivers, places | OpenStreetMap and GeoNames, Finnmark only. Never shown in the game directly | OpenStreetMap data must be shared on the same terms |
+| Roads, rail, rivers, places | Nordic gameplay networks and global Natural Earth previews | A visible line need not be routable. Keep share-alike data separate |
 | Deposits, heights | Nothing yet | Needs collecting, with licences checked |
 
 ## Questions only you can answer

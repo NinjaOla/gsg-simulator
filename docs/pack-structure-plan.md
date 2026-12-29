@@ -84,7 +84,10 @@ Built-in packs live in `packs/` and installed ones in `mods/`. The format is the
 ```
 
 - The folder name is the body ID.
-- `provinces`, `physicalLand`, `climate` and `marine` name files beside `body.json`.
+- `provinces`, `physicalLand`, `populationGrid`, `climate` and `marine` name
+  files relative to the declaring `body.json`. The optional population
+  overlay needs physical land. See the [current body fields](../src/SimEngine.Game/data/README.md#universe-and-bodies)
+  and [modular map layers](../src/SimEngine.Game/data/README.md#road-river-and-settlement-files).
 - `"simulatedWeather": true` replaces the `world_admin1` checks. Its values are in
   `climate/simulated/simulation.json`. The starting weather is `start.state` beside it.
 - Province IDs belong to their body and need only be unique within it. The loader
@@ -314,7 +317,8 @@ weather, without a change to the code, and Earth's weather is the same as before
   changes. No migration is planned while the game is in development.
 - A save records the pack stack with versions, and loads only with the same stack until step 6.
 - The hash covers all files that affect the simulation, in stack order. Labels,
-  `look` and marine borders stay out. As `look` shares a file with `radiusKm`,
+  `look`, visual population grids and marine borders stay out. Ground-unit
+  packs hash their settlement and transport data. As `look` shares a file with `radiusKm`,
   hash the combined result without `look` instead of the raw `body.json`.
 
 ## Not included

@@ -1,13 +1,14 @@
 # Land, ocean and provinces
 
-**Plan, not shipped.** Build the physical world first. Lay administrative
+**Partly implemented.** Build the physical world first. Lay administrative
 GeoJSON over it. A fjord must still be there with borders hidden, and a lake
 must still block a land route with weather switched off.
 
-The [Earth Next pack](../src/SimEngine.Game/data/README.md#earth-next) is
-the staging world for this rollout. It starts with Norway only and an
-independent copy of Earth's global climate. Extend it region by region;
-do not use missing administration to infer a coastline.
+The [Earth Next pack](../src/SimEngine.Game/data/README.md#earth-next)
+tests connected ground movement in Norway, Sweden and Finland with its own
+copy of Earth's global climate. [Earth 2](../src/SimEngine.Game/data/README.md#earth-2-physical-map-test)
+tests the opposite extreme: global physical land with only Oslo administered.
+It is a separate map test, not a replacement for Earth Next or World.
 
 This replaces the earlier proposal to make water out of sea provinces in
 `world_admin1_ocean`. We can add navigation regions later, but neither a
@@ -15,6 +16,18 @@ coastline nor a lake needs a province ID, an owner or a weather cell of its own.
 
 ## What we have today
 
+- [Norway](../src/SimEngine.Game/data/README.md#norway-map-pilot) and Earth
+  Next cut physical water out of land. Ground units can walk a clear direct
+  leg or follow mapped roads, bridges, tunnels and ferries. They can reroute
+  after a closure, but cannot automatically find an off-road path around a
+  lake. Rail and hubs contribute to supply, not unit transport.
+- Earth 2 uses Natural Earth land and lake cutouts. Stride can pick dry land
+  without a province, show urban footprints and point markers, and display
+  roads, railways, airports and ports. These links are not a routing graph.
+- The [Stride map panel](../src/SimEngine.Game.Ui.Stride/README.md#map-modes-and-layers)
+  can show a separate population grid on Earth 2 and Earth Next. It follows
+  the land silhouette, not province ownership or weather cells. It neither
+  supplies a land mask nor changes where units can move.
 - [Earth](../src/SimEngine.Game/data/packs/earth/bodies/earth/body.json) has
   provinces but no independent land outline. [Divide](../src/SimEngine.Game/data/mods/divide/bodies/globe/body.json)
   already names a `physicalLand` geometry. The editor exports it, the map
@@ -63,6 +76,11 @@ Redrawing a border changes administration, never the physical outline.
 Treat water rights, fishing zones and naval regions as separate overlays.
 
 ## Delivery order
+
+The steps below are acceptance targets for the full rollout, not a list
+of features available in every pack. In particular, a separate lake layer,
+automatic off-road detours and common editing and picking across all clients
+remain goals.
 
 ### 1. Prove the geometry in two small maps
 

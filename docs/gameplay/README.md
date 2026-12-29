@@ -4,8 +4,15 @@ You play as a country. This folder says what you do in it, which systems make it
 alive, how they affect each other, and in what order to build them.
 
 It builds on [inspirations.md](../../inspirations.md), which explains the ideas
-("simulate the reasons things happen"). Here those ideas become choices. Nothing
-here is in the normal game yet. Small prototypes exist in [branches](#branches).
+("simulate the reasons things happen"). Here those ideas become choices.
+These are design targets, not a feature list. Some experiments live in
+[branches](#branches); others are playable in the main game.
+
+For the current implementation, [choose a map](../../README.md#which-earth-should-i-open)
+and follow the [Stride controls](../../src/SimEngine.Game.Ui.Stride/README.md#map-modes-and-layers).
+Earth 2 tests world-scale geography and overlays. Earth Next and Norway
+also support direct unit orders, supply, closures and combat. Occupation,
+population displacement and orders drawn for generals are still proposals.
 
 | Document | About |
 | --- | --- |
