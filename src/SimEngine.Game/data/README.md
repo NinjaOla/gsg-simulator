@@ -521,14 +521,18 @@ places, without further simplification. The coast is the ocean-facing edge
 of `land.geojson`, not a separate line layer. Oslo (921) is the only
 province, clipped to dry land. The rest of the globe is unassigned.
 
-Press **J** for roads and **K** for railways in Norway and Sweden.
-These Natural Earth 1:10m overlays are for visual comparison, not routing.
-Split lines at shared admin-0 land borders and assign each part to the
-country nearest its midpoint, without clipping at shorelines. Keep road
-ferries with both ends near the two countries; omit rail ferries. Major
-Highway maps to `highway`, other roads to `paved`. Only source labels are
-shown as routes. No junctions or bridges are inferred. Weather and ground
-units are disabled.
+Press **J** for roads and **K** for railways worldwide. These Natural Earth
+1:10m overlays use the two global files, not the separate North America
+supplements. They are for visual comparison, not routing. No junctions or
+bridges are inferred. Weather and ground units are disabled.
+
+Norway and Sweden retain their original admin-0 border splits. The remaining
+lines, including the other sides of those cuts, live under each continent's
+`international/` directory. IDs encode the source layer, zero-based record,
+part and split index. Round coordinates to six decimals and keep the first
+copy of identical lines in either direction. Major Highway maps to `highway`,
+Track to `dirt`, and other roads to `paved` by default. Preserve route labels
+where supplied and mark road and rail ferries with `structure: ferry`.
 
 ## Earth Next
 
