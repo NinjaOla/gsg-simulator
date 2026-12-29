@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159120355","properties":{"name":"Siem Reap International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[103.815781,13.408797]}},
+{"type":"Feature","id":"ne-airport-1159125805","properties":{"name":"Phnom Penh International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[104.845028,11.552645]}}
+]}

@@ -1,0 +1,13 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088273","properties":{"name":"Buka","role":"industrial"},"geometry":{"type":"Point","coordinates":[154.671967,-5.431944]}},
+{"type":"Feature","id":"ne-port-1730088275","properties":{"name":"Daru","role":"industrial"},"geometry":{"type":"Point","coordinates":[143.206208,-9.071629]}},
+{"type":"Feature","id":"ne-port-1730088277","properties":{"name":"Lae","role":"industrial"},"geometry":{"type":"Point","coordinates":[146.984575,-6.739413]}},
+{"type":"Feature","id":"ne-port-1730088281","properties":{"name":"Madang","role":"industrial"},"geometry":{"type":"Point","coordinates":[145.791535,-5.212517]}},
+{"type":"Feature","id":"ne-port-1730088883","properties":{"name":"Alotau","role":"industrial"},"geometry":{"type":"Point","coordinates":[150.451448,-10.31131]}},
+{"type":"Feature","id":"ne-port-1730088885","properties":{"name":"Kavieng","role":"industrial"},"geometry":{"type":"Point","coordinates":[150.804474,-2.593595]}},
+{"type":"Feature","id":"ne-port-1730088887","properties":{"name":"Kieta","role":"industrial"},"geometry":{"type":"Point","coordinates":[155.626914,-6.215278]}},
+{"type":"Feature","id":"ne-port-1730088889","properties":{"name":"Rabaul","role":"industrial"},"geometry":{"type":"Point","coordinates":[152.174079,-4.24334]}},
+{"type":"Feature","id":"ne-port-1730088893","properties":{"name":"Vanimo","role":"industrial"},"geometry":{"type":"Point","coordinates":[141.292344,-2.683611]}},
+{"type":"Feature","id":"ne-port-1730089265","properties":{"name":"Port Moresby","role":"industrial"},"geometry":{"type":"Point","coordinates":[147.15106,-9.467222]}},
+{"type":"Feature","id":"ne-port-1730089267","properties":{"name":"Wewak","role":"industrial"},"geometry":{"type":"Point","coordinates":[143.65053,-3.57]}}
+]}

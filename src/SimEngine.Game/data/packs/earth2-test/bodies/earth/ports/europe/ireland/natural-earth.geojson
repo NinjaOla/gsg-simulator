@@ -1,0 +1,10 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087499","properties":{"name":"Sligo","role":"industrial"},"geometry":{"type":"Point","coordinates":[-8.47126,54.271667]}},
+{"type":"Feature","id":"ne-port-1730088093","properties":{"name":"Bantry","role":"industrial"},"geometry":{"type":"Point","coordinates":[-9.456184,51.680556]}},
+{"type":"Feature","id":"ne-port-1730088095","properties":{"name":"Wexford","role":"industrial"},"geometry":{"type":"Point","coordinates":[-6.460408,52.339482]}},
+{"type":"Feature","id":"ne-port-1730088751","properties":{"name":"Cork","role":"industrial"},"geometry":{"type":"Point","coordinates":[-8.424441,51.901111]}},
+{"type":"Feature","id":"ne-port-1730088753","properties":{"name":"Galway","role":"industrial"},"geometry":{"type":"Point","coordinates":[-9.045774,53.272684]}},
+{"type":"Feature","id":"ne-port-1730089191","properties":{"name":"Limerick","role":"industrial"},"geometry":{"type":"Point","coordinates":[-8.633333,52.662778]}},
+{"type":"Feature","id":"ne-port-1730089441","properties":{"name":"Dublin","role":"industrial"},"geometry":{"type":"Point","coordinates":[-6.214506,53.341997]}},
+{"type":"Feature","id":"ne-port-1730089443","properties":{"name":"Waterford","role":"industrial"},"geometry":{"type":"Point","coordinates":[-7.118787,52.266389]}}
+]}

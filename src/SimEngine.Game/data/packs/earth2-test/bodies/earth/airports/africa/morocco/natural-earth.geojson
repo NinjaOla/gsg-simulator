@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159123267","properties":{"name":"Kenitra Air Base","role":"military"},"geometry":{"type":"Point","coordinates":[-6.597754,34.298667]}},
+{"type":"Feature","id":"ne-airport-1159123861","properties":{"name":"Mohammed V International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-7.581456,33.374727]}}
+]}

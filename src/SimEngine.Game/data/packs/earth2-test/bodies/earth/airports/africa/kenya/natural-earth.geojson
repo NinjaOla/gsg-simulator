@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159123629","properties":{"name":"Eldoret International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[35.223693,0.405071]}},
+{"type":"Feature","id":"ne-airport-1159125545","properties":{"name":"Moi International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[39.602208,-4.030667]}},
+{"type":"Feature","id":"ne-airport-1159127605","properties":{"name":"Jomo Kenyatta International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[36.925089,-1.33053]}}
+]}

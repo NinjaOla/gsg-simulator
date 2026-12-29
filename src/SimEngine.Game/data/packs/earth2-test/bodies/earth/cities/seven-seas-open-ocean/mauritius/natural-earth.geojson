@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159146059","properties":{"name":"Curepipe","type":"metropolis","population":299975},"geometry":{"type":"Point","coordinates":[57.516634,-20.31619]}},
+{"type":"Feature","id":"ne-place-1159150443","properties":{"name":"Port Louis","type":"metropolis","population":595491},"geometry":{"type":"Point","coordinates":[57.499994,-20.166639]}}
+]}

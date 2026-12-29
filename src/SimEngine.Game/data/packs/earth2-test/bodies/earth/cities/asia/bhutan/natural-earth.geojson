@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159121163","properties":{"name":"Paro","type":"town","population":15000},"geometry":{"type":"Point","coordinates":[89.416777,27.42937]}},
+{"type":"Feature","id":"ne-place-1159121181","properties":{"name":"Punakha","type":"small-town","population":5000},"geometry":{"type":"Point","coordinates":[89.864135,27.584154]}},
+{"type":"Feature","id":"ne-place-1159121217","properties":{"name":"Wangdue Phodrang","type":"small-town","population":5000},"geometry":{"type":"Point","coordinates":[89.916697,27.433296]}},
+{"type":"Feature","id":"ne-place-1159151151","properties":{"name":"Thimphu","type":"city","population":98676},"geometry":{"type":"Point","coordinates":[89.639014,27.472986]}}
+]}

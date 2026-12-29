@@ -1,0 +1,7 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087405","properties":{"name":"Puerto Plata","role":"industrial"},"geometry":{"type":"Point","coordinates":[-70.703418,19.800395]}},
+{"type":"Feature","id":"ne-port-1730087407","properties":{"name":"Rio Haina","role":"industrial"},"geometry":{"type":"Point","coordinates":[-70.01808,18.420278]}},
+{"type":"Feature","id":"ne-port-1730088653","properties":{"name":"Barahona","role":"industrial"},"geometry":{"type":"Point","coordinates":[-71.086514,18.212222]}},
+{"type":"Feature","id":"ne-port-1730088655","properties":{"name":"Cabo Rojo","role":"industrial"},"geometry":{"type":"Point","coordinates":[-71.654947,17.925278]}},
+{"type":"Feature","id":"ne-port-1730089401","properties":{"name":"Santo Domingo","role":"industrial"},"geometry":{"type":"Point","coordinates":[-69.875854,18.475278]}}
+]}

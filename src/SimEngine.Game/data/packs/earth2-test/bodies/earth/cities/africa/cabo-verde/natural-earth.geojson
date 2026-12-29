@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159146071","properties":{"name":"Mindelo","type":"city","population":70611},"geometry":{"type":"Point","coordinates":[-25.000009,16.883761]}},
+{"type":"Feature","id":"ne-place-1159151205","properties":{"name":"Praia","type":"city","population":113364},"geometry":{"type":"Point","coordinates":[-23.516689,14.916698]}}
+]}

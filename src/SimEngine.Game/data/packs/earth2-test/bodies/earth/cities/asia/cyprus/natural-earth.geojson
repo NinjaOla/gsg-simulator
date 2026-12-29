@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159121843","properties":{"name":"Larnaca","type":"town","population":48947},"geometry":{"type":"Point","coordinates":[33.635998,34.917003]}},
+{"type":"Feature","id":"ne-place-1159121859","properties":{"name":"Paphos","type":"town","population":35961},"geometry":{"type":"Point","coordinates":[32.422457,34.755915]}},
+{"type":"Feature","id":"ne-place-1159146007","properties":{"name":"Limassol","type":"city","population":154000},"geometry":{"type":"Point","coordinates":[33.033322,34.675414]}},
+{"type":"Feature","id":"ne-place-1159151209","properties":{"name":"Nicosia","type":"metropolis","population":224300},"geometry":{"type":"Point","coordinates":[33.366635,35.166677]}}
+]}

@@ -1,0 +1,9 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159115493","properties":{"name":"Piggs Peak","type":"small-town","population":5750},"geometry":{"type":"Point","coordinates":[31.247001,-25.961004]}},
+{"type":"Feature","id":"ne-place-1159115523","properties":{"name":"Siteki","type":"small-town","population":6152},"geometry":{"type":"Point","coordinates":[31.951999,-26.454996]}},
+{"type":"Feature","id":"ne-place-1159115543","properties":{"name":"Manzini","type":"city","population":110537},"geometry":{"type":"Point","coordinates":[31.388005,-26.495001]}},
+{"type":"Feature","id":"ne-place-1159115561","properties":{"name":"Hlatikulu","type":"small-town","population":2748},"geometry":{"type":"Point","coordinates":[31.310137,-26.960815]}},
+{"type":"Feature","id":"ne-place-1159134855","properties":{"name":"Golela","type":"small-town","population":3695},"geometry":{"type":"Point","coordinates":[31.900006,-27.296178]}},
+{"type":"Feature","id":"ne-place-1159146343","properties":{"name":"Lobamba","type":"small-town","population":9782},"geometry":{"type":"Point","coordinates":[31.199997,-26.466667]}},
+{"type":"Feature","id":"ne-place-1159149413","properties":{"name":"Mbabane","type":"city","population":90138},"geometry":{"type":"Point","coordinates":[31.133335,-26.316651]}}
+]}

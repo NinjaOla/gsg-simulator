@@ -1,0 +1,17 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087357","properties":{"name":"Cuxhaven","role":"industrial"},"geometry":{"type":"Point","coordinates":[8.707244,53.864722]}},
+{"type":"Feature","id":"ne-port-1730087359","properties":{"name":"Eckernforde","role":"industrial"},"geometry":{"type":"Point","coordinates":[9.835807,54.473611]}},
+{"type":"Feature","id":"ne-port-1730087363","properties":{"name":"Nordenham","role":"industrial"},"geometry":{"type":"Point","coordinates":[8.489517,53.4875]}},
+{"type":"Feature","id":"ne-port-1730087365","properties":{"name":"Papenburg","role":"industrial"},"geometry":{"type":"Point","coordinates":[7.368963,53.096389]}},
+{"type":"Feature","id":"ne-port-1730087367","properties":{"name":"Wismar","role":"industrial"},"geometry":{"type":"Point","coordinates":[11.439164,53.906389]}},
+{"type":"Feature","id":"ne-port-1730087985","properties":{"name":"Helgoland","role":"industrial"},"geometry":{"type":"Point","coordinates":[7.899483,54.178644]}},
+{"type":"Feature","id":"ne-port-1730087987","properties":{"name":"Travemunde","role":"industrial"},"geometry":{"type":"Point","coordinates":[10.868257,53.952222]}},
+{"type":"Feature","id":"ne-port-1730088637","properties":{"name":"Emden","role":"industrial"},"geometry":{"type":"Point","coordinates":[7.192874,53.346111]}},
+{"type":"Feature","id":"ne-port-1730088641","properties":{"name":"Flensburg","role":"industrial"},"geometry":{"type":"Point","coordinates":[9.436867,54.803333]}},
+{"type":"Feature","id":"ne-port-1730088643","properties":{"name":"Wilhelmshaven","role":"industrial"},"geometry":{"type":"Point","coordinates":[8.122144,53.53]}},
+{"type":"Feature","id":"ne-port-1730089109","properties":{"name":"Bremen","role":"industrial"},"geometry":{"type":"Point","coordinates":[8.75106,53.0975]}},
+{"type":"Feature","id":"ne-port-1730089111","properties":{"name":"Hamburg","role":"industrial"},"geometry":{"type":"Point","coordinates":[9.958481,53.524722]}},
+{"type":"Feature","id":"ne-port-1730089397","properties":{"name":"Kiel","role":"industrial"},"geometry":{"type":"Point","coordinates":[10.158815,54.327813]}},
+{"type":"Feature","id":"ne-port-1730089565","properties":{"name":"Bremerhaven","role":"industrial"},"geometry":{"type":"Point","coordinates":[8.553004,53.563611]}},
+{"type":"Feature","id":"ne-port-1730089567","properties":{"name":"Rostock","role":"industrial"},"geometry":{"type":"Point","coordinates":[12.117903,54.1525]}}
+]}

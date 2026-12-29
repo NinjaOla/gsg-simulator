@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159150453","properties":{"name":"Freeport","type":"town","population":25383},"geometry":{"type":"Point","coordinates":[-78.700013,26.533276]}},
+{"type":"Feature","id":"ne-place-1159151207","properties":{"name":"Nassau","type":"metropolis","population":227940},"geometry":{"type":"Point","coordinates":[-77.350044,25.08339]}}
+]}

@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088157","properties":{"name":"Tripoli","role":"industrial"},"geometry":{"type":"Point","coordinates":[35.81914,34.455278]}},
+{"type":"Feature","id":"ne-port-1730089461","properties":{"name":"Beirut","role":"industrial"},"geometry":{"type":"Point","coordinates":[35.519494,33.902264]}}
+]}

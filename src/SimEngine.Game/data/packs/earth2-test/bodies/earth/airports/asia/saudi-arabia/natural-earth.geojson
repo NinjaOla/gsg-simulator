@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159114549","properties":{"name":"Prince Mohammad Bin Abdulaziz International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[39.699136,24.544234]}},
+{"type":"Feature","id":"ne-airport-1159118895","properties":{"name":"King Abdulaziz Air Base","role":"military"},"geometry":{"type":"Point","coordinates":[50.147725,26.270368]}},
+{"type":"Feature","id":"ne-airport-1159125253","properties":{"name":"King Abdulaziz International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[39.1505,21.670686]}},
+{"type":"Feature","id":"ne-airport-1159127633","properties":{"name":"King Khalid International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[46.701829,24.959032]}}
+]}

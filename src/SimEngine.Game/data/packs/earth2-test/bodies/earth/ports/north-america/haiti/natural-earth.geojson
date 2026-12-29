@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087489","properties":{"name":"Gonaives","role":"industrial"},"geometry":{"type":"Point","coordinates":[-72.70371,19.448333]}},
+{"type":"Feature","id":"ne-port-1730088071","properties":{"name":"Jacmel","role":"industrial"},"geometry":{"type":"Point","coordinates":[-72.535984,18.231667]}},
+{"type":"Feature","id":"ne-port-1730088073","properties":{"name":"Jeremie","role":"industrial"},"geometry":{"type":"Point","coordinates":[-74.109878,18.637651]}},
+{"type":"Feature","id":"ne-port-1730089437","properties":{"name":"Port-au-Prince","role":"industrial"},"geometry":{"type":"Point","coordinates":[-72.339694,18.565833]}}
+]}

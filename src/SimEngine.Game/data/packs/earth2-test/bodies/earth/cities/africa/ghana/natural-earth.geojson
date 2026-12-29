@@ -1,0 +1,19 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159119007","properties":{"name":"Sunyani","type":"city","population":70299},"geometry":{"type":"Point","coordinates":[-2.336003,7.335999]}},
+{"type":"Feature","id":"ne-place-1159141609","properties":{"name":"Tamale","type":"metropolis","population":360579},"geometry":{"type":"Point","coordinates":[-0.839985,9.40042]}},
+{"type":"Feature","id":"ne-place-1159141613","properties":{"name":"Yendi","type":"town","population":42972},"geometry":{"type":"Point","coordinates":[-0.01665,9.433725]}},
+{"type":"Feature","id":"ne-place-1159141619","properties":{"name":"Bolgatanga","type":"city","population":82177},"geometry":{"type":"Point","coordinates":[-0.849985,10.790387]}},
+{"type":"Feature","id":"ne-place-1159141623","properties":{"name":"Bawku","type":"city","population":73594},"geometry":{"type":"Point","coordinates":[-0.239996,11.060396]}},
+{"type":"Feature","id":"ne-place-1159141627","properties":{"name":"Wa","type":"city","population":78107},"geometry":{"type":"Point","coordinates":[-2.500013,10.060405]}},
+{"type":"Feature","id":"ne-place-1159141631","properties":{"name":"Obuasi","type":"city","population":180117},"geometry":{"type":"Point","coordinates":[-1.659987,6.190409]}},
+{"type":"Feature","id":"ne-place-1159141637","properties":{"name":"Berekum","type":"town","population":46287},"geometry":{"type":"Point","coordinates":[-2.590008,7.450384]}},
+{"type":"Feature","id":"ne-place-1159141641","properties":{"name":"Winneba","type":"town","population":44254},"geometry":{"type":"Point","coordinates":[-0.63005,5.350434]}},
+{"type":"Feature","id":"ne-place-1159141645","properties":{"name":"Cape Coast","type":"city","population":143015},"geometry":{"type":"Point","coordinates":[-1.249986,5.110372]}},
+{"type":"Feature","id":"ne-place-1159141649","properties":{"name":"Nkawkaw","type":"city","population":62667},"geometry":{"type":"Point","coordinates":[-0.780015,6.550465]}},
+{"type":"Feature","id":"ne-place-1159141655","properties":{"name":"Koforidua","type":"city","population":156653},"geometry":{"type":"Point","coordinates":[-0.260021,6.090415]}},
+{"type":"Feature","id":"ne-place-1159141659","properties":{"name":"Tema","type":"metropolis","population":209000},"geometry":{"type":"Point","coordinates":[0.010015,5.640365]}},
+{"type":"Feature","id":"ne-place-1159141663","properties":{"name":"Ho","type":"city","population":93044},"geometry":{"type":"Point","coordinates":[0.469986,6.60041]}},
+{"type":"Feature","id":"ne-place-1159148507","properties":{"name":"Kumasi","populationYear":2000,"type":"metropolis","population":1187000},"geometry":{"type":"Point","coordinates":[-1.63196,6.691937]}},
+{"type":"Feature","id":"ne-place-1159148509","properties":{"name":"Sekondi-Takoradi","type":"metropolis","population":286248},"geometry":{"type":"Point","coordinates":[-1.704015,4.943276]}},
+{"type":"Feature","id":"ne-place-1159151403","properties":{"name":"Accra","populationYear":2000,"type":"metropolis","population":1674000},"geometry":{"type":"Point","coordinates":[-0.218662,5.55198]}}
+]}

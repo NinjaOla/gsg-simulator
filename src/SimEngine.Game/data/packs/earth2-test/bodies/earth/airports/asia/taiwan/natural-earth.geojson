@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159114373","properties":{"name":"Tainan Airport","role":"military"},"geometry":{"type":"Point","coordinates":[120.209733,22.950668]}},
+{"type":"Feature","id":"ne-airport-1159114393","properties":{"name":"Taichung Airport","role":"military"},"geometry":{"type":"Point","coordinates":[120.630704,24.266656]}},
+{"type":"Feature","id":"ne-airport-1159124343","properties":{"name":"Kaohsiung International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[120.345156,22.571706]}},
+{"type":"Feature","id":"ne-airport-1159127201","properties":{"name":"Taoyuan International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[121.23137,25.076741]}}
+]}

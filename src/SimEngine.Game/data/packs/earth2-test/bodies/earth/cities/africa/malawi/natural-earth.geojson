@@ -1,0 +1,22 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159118249","properties":{"name":"Mzimba","type":"town","population":19308},"geometry":{"type":"Point","coordinates":[33.6,-11.9]}},
+{"type":"Feature","id":"ne-place-1159118269","properties":{"name":"Machinga","type":"small-town","population":1418},"geometry":{"type":"Point","coordinates":[35.301665,-15.176186]}},
+{"type":"Feature","id":"ne-place-1159118287","properties":{"name":"Dedza","type":"town","population":15608},"geometry":{"type":"Point","coordinates":[34.333333,-14.366667]}},
+{"type":"Feature","id":"ne-place-1159118305","properties":{"name":"Mchinji","type":"town","population":18305},"geometry":{"type":"Point","coordinates":[32.9,-13.8]}},
+{"type":"Feature","id":"ne-place-1159118323","properties":{"name":"Ntcheu","type":"town","population":10445},"geometry":{"type":"Point","coordinates":[34.633333,-14.816667]}},
+{"type":"Feature","id":"ne-place-1159118337","properties":{"name":"Chiradzulu","type":"small-town","population":1580},"geometry":{"type":"Point","coordinates":[35.183333,-15.7]}},
+{"type":"Feature","id":"ne-place-1159118357","properties":{"name":"Nsanje","type":"town","population":21774},"geometry":{"type":"Point","coordinates":[35.266667,-16.916667]}},
+{"type":"Feature","id":"ne-place-1159118375","properties":{"name":"Mwanza","type":"town","population":11379},"geometry":{"type":"Point","coordinates":[34.516667,-15.616667]}},
+{"type":"Feature","id":"ne-place-1159118389","properties":{"name":"Mulanje","type":"town","population":16483},"geometry":{"type":"Point","coordinates":[35.5,-16.033333]}},
+{"type":"Feature","id":"ne-place-1159136647","properties":{"name":"Karonga","type":"town","population":34207},"geometry":{"type":"Point","coordinates":[33.933319,-9.932896]}},
+{"type":"Feature","id":"ne-place-1159136945","properties":{"name":"Chitipa","type":"town","population":13412},"geometry":{"type":"Point","coordinates":[33.266641,-9.716217]}},
+{"type":"Feature","id":"ne-place-1159136949","properties":{"name":"Nkhata Bay","type":"town","population":22108},"geometry":{"type":"Point","coordinates":[34.300015,-11.599616]}},
+{"type":"Feature","id":"ne-place-1159136953","properties":{"name":"Nkhotakota","type":"city","population":59854},"geometry":{"type":"Point","coordinates":[34.300015,-12.91628]}},
+{"type":"Feature","id":"ne-place-1159136977","properties":{"name":"Mangochi","type":"city","population":97711},"geometry":{"type":"Point","coordinates":[35.269981,-14.459597]}},
+{"type":"Feature","id":"ne-place-1159136981","properties":{"name":"Salima","type":"city","population":71181},"geometry":{"type":"Point","coordinates":[34.433288,-13.782946]}},
+{"type":"Feature","id":"ne-place-1159148497","properties":{"name":"Chiromo","type":"town","population":25235},"geometry":{"type":"Point","coordinates":[35.133245,-16.550012]}},
+{"type":"Feature","id":"ne-place-1159148499","properties":{"name":"Zomba","type":"city","population":80932},"geometry":{"type":"Point","coordinates":[35.310031,-15.390031]}},
+{"type":"Feature","id":"ne-place-1159149991","properties":{"name":"Mzuzu","type":"city","population":110201},"geometry":{"type":"Point","coordinates":[34.01998,-11.459987]}},
+{"type":"Feature","id":"ne-place-1159149993","properties":{"name":"Blantyre","type":"metropolis","population":584877},"geometry":{"type":"Point","coordinates":[34.989947,-15.790007]}},
+{"type":"Feature","id":"ne-place-1159150907","properties":{"name":"Lilongwe","type":"metropolis","population":646750},"geometry":{"type":"Point","coordinates":[33.783302,-13.983295]}}
+]}

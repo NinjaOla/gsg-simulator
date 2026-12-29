@@ -1,0 +1,18 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087493","properties":{"name":"Alleppey","role":"industrial"},"geometry":{"type":"Point","coordinates":[76.312219,9.492477]}},
+{"type":"Feature","id":"ne-port-1730087495","properties":{"name":"Kakinada","role":"industrial"},"geometry":{"type":"Point","coordinates":[82.274617,16.977778]}},
+{"type":"Feature","id":"ne-port-1730087497","properties":{"name":"Tuticorin","role":"industrial"},"geometry":{"type":"Point","coordinates":[78.187044,8.758333]}},
+{"type":"Feature","id":"ne-port-1730088087","properties":{"name":"Mangalore","role":"industrial"},"geometry":{"type":"Point","coordinates":[74.80742,12.926944]}},
+{"type":"Feature","id":"ne-port-1730088089","properties":{"name":"Porbandar","role":"industrial"},"geometry":{"type":"Point","coordinates":[69.587571,21.639715]}},
+{"type":"Feature","id":"ne-port-1730088091","properties":{"name":"Ratnagiri","role":"industrial"},"geometry":{"type":"Point","coordinates":[73.27179,17.001944]}},
+{"type":"Feature","id":"ne-port-1730088457","properties":{"name":"Bombay","role":"industrial"},"geometry":{"type":"Point","coordinates":[72.865778,18.799188]}},
+{"type":"Feature","id":"ne-port-1730088461","properties":{"name":"Jawaharlal Nehru Port","role":"industrial"},"geometry":{"type":"Point","coordinates":[72.937048,18.947217]}},
+{"type":"Feature","id":"ne-port-1730088463","properties":{"name":"Cochin","role":"industrial"},"geometry":{"type":"Point","coordinates":[76.236656,9.952594]}},
+{"type":"Feature","id":"ne-port-1730088465","properties":{"name":"Madras","role":"industrial"},"geometry":{"type":"Point","coordinates":[80.3,13.1]}},
+{"type":"Feature","id":"ne-port-1730088467","properties":{"name":"Calcutta","role":"industrial"},"geometry":{"type":"Point","coordinates":[88.31,22.55]}},
+{"type":"Feature","id":"ne-port-1730088743","properties":{"name":"Port Blair","role":"industrial"},"geometry":{"type":"Point","coordinates":[92.730514,11.671395]}},
+{"type":"Feature","id":"ne-port-1730088745","properties":{"name":"Kandla","role":"industrial"},"geometry":{"type":"Point","coordinates":[70.22232,23.013611]}},
+{"type":"Feature","id":"ne-port-1730088749","properties":{"name":"Pondicherry","role":"industrial"},"geometry":{"type":"Point","coordinates":[79.82232,11.914167]}},
+{"type":"Feature","id":"ne-port-1730089187","properties":{"name":"Bhavnagar","role":"industrial"},"geometry":{"type":"Point","coordinates":[72.195595,21.757599]}},
+{"type":"Feature","id":"ne-port-1730089189","properties":{"name":"Visakhapatnam","role":"industrial"},"geometry":{"type":"Point","coordinates":[83.288616,17.6946]}}
+]}

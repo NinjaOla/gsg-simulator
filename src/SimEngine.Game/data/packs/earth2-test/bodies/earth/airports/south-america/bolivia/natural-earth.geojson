@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159120549","properties":{"name":"Juana Azurduy de Padilla International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-65.292863,-19.013916]}},
+{"type":"Feature","id":"ne-airport-1159125385","properties":{"name":"El Alto International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-68.178006,-16.509879]}},
+{"type":"Feature","id":"ne-airport-1159126221","properties":{"name":"Viru Viru International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-63.140389,-17.647947]}}
+]}

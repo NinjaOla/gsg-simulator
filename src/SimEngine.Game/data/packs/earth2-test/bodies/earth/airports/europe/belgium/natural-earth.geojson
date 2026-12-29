@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159121297","properties":{"name":"Antwerp International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[4.450923,51.189129]}},
+{"type":"Feature","id":"ne-airport-1159123683","properties":{"name":"Brussels Airport","role":"international"},"geometry":{"type":"Point","coordinates":[4.48464,50.897295]}}
+]}

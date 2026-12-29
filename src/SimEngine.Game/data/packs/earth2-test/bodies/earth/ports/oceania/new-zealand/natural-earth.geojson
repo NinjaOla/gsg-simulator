@@ -1,0 +1,17 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087639","properties":{"name":"Lyttelton","role":"industrial"},"geometry":{"type":"Point","coordinates":[172.710247,-43.606111]}},
+{"type":"Feature","id":"ne-port-1730088247","properties":{"name":"Picton","role":"industrial"},"geometry":{"type":"Point","coordinates":[174.004417,-41.285556]}},
+{"type":"Feature","id":"ne-port-1730088249","properties":{"name":"Dunedin","role":"industrial"},"geometry":{"type":"Point","coordinates":[170.519317,-45.875833]}},
+{"type":"Feature","id":"ne-port-1730088857","properties":{"name":"New Plymouth","role":"industrial"},"geometry":{"type":"Point","coordinates":[174.038567,-39.05823]}},
+{"type":"Feature","id":"ne-port-1730088859","properties":{"name":"Gisborne","role":"industrial"},"geometry":{"type":"Point","coordinates":[178.022497,-38.6725]}},
+{"type":"Feature","id":"ne-port-1730088861","properties":{"name":"Greymouth","role":"industrial"},"geometry":{"type":"Point","coordinates":[171.226212,-42.446019]}},
+{"type":"Feature","id":"ne-port-1730088863","properties":{"name":"Napier","role":"industrial"},"geometry":{"type":"Point","coordinates":[176.91808,-39.475]}},
+{"type":"Feature","id":"ne-port-1730088865","properties":{"name":"Tauranga","role":"industrial"},"geometry":{"type":"Point","coordinates":[176.172727,-37.665704]}},
+{"type":"Feature","id":"ne-port-1730088867","properties":{"name":"Wanganui","role":"industrial"},"geometry":{"type":"Point","coordinates":[174.995106,-39.940422]}},
+{"type":"Feature","id":"ne-port-1730088869","properties":{"name":"Westport","role":"industrial"},"geometry":{"type":"Point","coordinates":[171.593021,-41.759361]}},
+{"type":"Feature","id":"ne-port-1730088871","properties":{"name":"Whangarei","role":"industrial"},"geometry":{"type":"Point","coordinates":[174.342697,-35.751111]}},
+{"type":"Feature","id":"ne-port-1730088875","properties":{"name":"Timaru","role":"industrial"},"geometry":{"type":"Point","coordinates":[171.25424,-44.389167]}},
+{"type":"Feature","id":"ne-port-1730089257","properties":{"name":"Nelson","role":"industrial"},"geometry":{"type":"Point","coordinates":[173.276569,-41.265332]}},
+{"type":"Feature","id":"ne-port-1730089471","properties":{"name":"Wellington","role":"industrial"},"geometry":{"type":"Point","coordinates":[174.788569,-41.28134]}},
+{"type":"Feature","id":"ne-port-1730089625","properties":{"name":"Auckland","role":"industrial"},"geometry":{"type":"Point","coordinates":[174.767601,-36.843188]}}
+]}

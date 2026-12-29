@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088941","properties":{"name":"Tanga","role":"industrial"},"geometry":{"type":"Point","coordinates":[39.10318,-5.065556]}},
+{"type":"Feature","id":"ne-port-1730089641","properties":{"name":"Dar es Salaam","role":"industrial"},"geometry":{"type":"Point","coordinates":[39.289031,-6.839052]}}
+]}

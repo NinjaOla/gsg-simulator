@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159146039","properties":{"name":"Neiafu","type":"small-town","population":7391},"geometry":{"type":"Point","coordinates":[-173.983293,-18.649573]}},
+{"type":"Feature","id":"ne-place-1159151187","properties":{"name":"Nuku'alofa","type":"town","population":42620},"geometry":{"type":"Point","coordinates":[-175.220564,-21.138512]}}
+]}

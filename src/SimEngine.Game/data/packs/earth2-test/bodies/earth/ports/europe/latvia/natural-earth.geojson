@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087597","properties":{"name":"Ventspils","role":"industrial"},"geometry":{"type":"Point","coordinates":[21.538887,57.40231]}},
+{"type":"Feature","id":"ne-port-1730088417","properties":{"name":"Liepaja","role":"industrial"},"geometry":{"type":"Point","coordinates":[21.01,56.51]}},
+{"type":"Feature","id":"ne-port-1730089615","properties":{"name":"Riga","role":"industrial"},"geometry":{"type":"Point","coordinates":[24.088104,57.007778]}}
+]}

@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159123541","properties":{"name":"Abu Dhabi International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[54.646329,24.427227]}},
+{"type":"Feature","id":"ne-airport-1159124037","properties":{"name":"Sharjah International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[55.520507,25.321196]}},
+{"type":"Feature","id":"ne-airport-1159127459","properties":{"name":"Dubai International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[55.354077,25.252566]}}
+]}

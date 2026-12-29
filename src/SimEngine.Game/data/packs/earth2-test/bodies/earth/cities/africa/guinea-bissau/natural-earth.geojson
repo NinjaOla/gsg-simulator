@@ -1,0 +1,10 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159117063","properties":{"name":"Cacheu","type":"town","population":10490},"geometry":{"type":"Point","coordinates":[-16.164998,12.268998]}},
+{"type":"Feature","id":"ne-place-1159117087","properties":{"name":"Farim","type":"small-town","population":6792},"geometry":{"type":"Point","coordinates":[-15.227,12.492999]}},
+{"type":"Feature","id":"ne-place-1159117095","properties":{"name":"Fulacunda","type":"small-town","population":1311},"geometry":{"type":"Point","coordinates":[-15.194997,11.772999]}},
+{"type":"Feature","id":"ne-place-1159117115","properties":{"name":"Gabú","type":"town","population":14430},"geometry":{"type":"Point","coordinates":[-14.234004,12.279996]}},
+{"type":"Feature","id":"ne-place-1159117133","properties":{"name":"Catió","type":"small-town","population":9898},"geometry":{"type":"Point","coordinates":[-15.254246,11.273036]}},
+{"type":"Feature","id":"ne-place-1159139419","properties":{"name":"Bolama","type":"town","population":10769},"geometry":{"type":"Point","coordinates":[-15.482804,11.582953]}},
+{"type":"Feature","id":"ne-place-1159139425","properties":{"name":"Bafatá","type":"town","population":29704},"geometry":{"type":"Point","coordinates":[-14.666015,12.166995]}},
+{"type":"Feature","id":"ne-place-1159150803","properties":{"name":"Bissau","type":"metropolis","population":403339},"geometry":{"type":"Point","coordinates":[-15.598361,11.865024]}}
+]}

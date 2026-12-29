@@ -1,0 +1,9 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159115975","properties":{"name":"Hurghada International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[33.807161,27.180426]}},
+{"type":"Feature","id":"ne-airport-1159118779","properties":{"name":"Sharm el-Sheikh International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[34.390119,27.980404]}},
+{"type":"Feature","id":"ne-airport-1159118797","properties":{"name":"Taba International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[34.775838,29.594499]}},
+{"type":"Feature","id":"ne-airport-1159123573","properties":{"name":"Aswan International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[32.824437,23.968277]}},
+{"type":"Feature","id":"ne-airport-1159125249","properties":{"name":"Borg El Arab Airport","role":"international"},"geometry":{"type":"Point","coordinates":[29.692666,30.918371]}},
+{"type":"Feature","id":"ne-airport-1159125413","properties":{"name":"Luxor International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[32.703297,25.673035]}},
+{"type":"Feature","id":"ne-airport-1159127357","properties":{"name":"Cairo International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[31.399743,30.11199]}}
+]}

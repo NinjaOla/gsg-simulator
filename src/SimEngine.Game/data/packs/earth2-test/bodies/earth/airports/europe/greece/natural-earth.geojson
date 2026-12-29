@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159115125","properties":{"name":"Corfu International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[19.914756,39.606755]}},
+{"type":"Feature","id":"ne-airport-1159124303","properties":{"name":"Heraklion International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[25.174056,35.336902]}},
+{"type":"Feature","id":"ne-airport-1159125965","properties":{"name":"Thessaloniki Airport \"Makedonia\"","role":"international"},"geometry":{"type":"Point","coordinates":[22.976435,40.523874]}},
+{"type":"Feature","id":"ne-airport-1159127903","properties":{"name":"Athens International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[23.947116,37.936233]}}
+]}

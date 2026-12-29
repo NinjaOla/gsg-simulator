@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159119061","properties":{"name":"Kosrae International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[162.958528,5.350296]}},
+{"type":"Feature","id":"ne-airport-1159120225","properties":{"name":"Pohnpei International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[158.198802,6.970977]}},
+{"type":"Feature","id":"ne-airport-1159120619","properties":{"name":"Chuuk International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[151.858724,7.452031]}},
+{"type":"Feature","id":"ne-airport-1159120871","properties":{"name":"Yap International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[138.087454,9.497395]}}
+]}

@@ -1,0 +1,21 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159122433","properties":{"name":"Laï","type":"town","population":19382},"geometry":{"type":"Point","coordinates":[16.305004,9.395001]}},
+{"type":"Feature","id":"ne-place-1159140309","properties":{"name":"Zouar","type":"small-town","population":204},"geometry":{"type":"Point","coordinates":[16.527766,20.458737]}},
+{"type":"Feature","id":"ne-place-1159140313","properties":{"name":"Bol","type":"small-town","population":3303},"geometry":{"type":"Point","coordinates":[14.714698,13.458958]}},
+{"type":"Feature","id":"ne-place-1159140327","properties":{"name":"Ati","type":"town","population":25373},"geometry":{"type":"Point","coordinates":[18.333289,13.21706]}},
+{"type":"Feature","id":"ne-place-1159140331","properties":{"name":"Oum Hadjer","type":"town","population":19271},"geometry":{"type":"Point","coordinates":[19.683336,13.300414]}},
+{"type":"Feature","id":"ne-place-1159140335","properties":{"name":"Mongo","type":"town","population":27763},"geometry":{"type":"Point","coordinates":[18.699985,12.183738]}},
+{"type":"Feature","id":"ne-place-1159140341","properties":{"name":"Doba","type":"town","population":29597},"geometry":{"type":"Point","coordinates":[16.85002,8.65044]}},
+{"type":"Feature","id":"ne-place-1159140345","properties":{"name":"Pala","type":"town","population":35466},"geometry":{"type":"Point","coordinates":[14.966621,9.350423]}},
+{"type":"Feature","id":"ne-place-1159140349","properties":{"name":"Bongor","type":"city","population":193941},"geometry":{"type":"Point","coordinates":[15.387164,10.285947]}},
+{"type":"Feature","id":"ne-place-1159140353","properties":{"name":"Kélo","type":"city","population":96224},"geometry":{"type":"Point","coordinates":[15.800007,9.317066]}},
+{"type":"Feature","id":"ne-place-1159148415","properties":{"name":"Fada","type":"small-town","population":448},"geometry":{"type":"Point","coordinates":[21.590248,17.184725]}},
+{"type":"Feature","id":"ne-place-1159148417","properties":{"name":"Faya-Largeau","type":"town","population":13400},"geometry":{"type":"Point","coordinates":[19.116704,17.91667]}},
+{"type":"Feature","id":"ne-place-1159148419","properties":{"name":"Mao","type":"town","population":18031},"geometry":{"type":"Point","coordinates":[15.313318,14.119434]}},
+{"type":"Feature","id":"ne-place-1159148425","properties":{"name":"Biltine","type":"town","population":11000},"geometry":{"type":"Point","coordinates":[20.916697,14.533259]}},
+{"type":"Feature","id":"ne-place-1159148427","properties":{"name":"Sarh","type":"city","population":169196},"geometry":{"type":"Point","coordinates":[18.39003,9.14997]}},
+{"type":"Feature","id":"ne-place-1159148429","properties":{"name":"Am Timan","type":"town","population":30443},"geometry":{"type":"Point","coordinates":[20.283299,11.033292]}},
+{"type":"Feature","id":"ne-place-1159149851","properties":{"name":"Moundou","type":"city","population":156705},"geometry":{"type":"Point","coordinates":[16.090015,8.549981]}},
+{"type":"Feature","id":"ne-place-1159150863","properties":{"name":"N'Djamena","populationYear":2000,"type":"metropolis","population":711000},"geometry":{"type":"Point","coordinates":[15.047202,12.115042]}},
+{"type":"Feature","id":"ne-place-1159150865","properties":{"name":"Abéché","type":"city","population":158317},"geometry":{"type":"Point","coordinates":[20.829984,13.839994]}}
+]}

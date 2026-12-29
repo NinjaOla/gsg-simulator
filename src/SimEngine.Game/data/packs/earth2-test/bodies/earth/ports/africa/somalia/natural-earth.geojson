@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088319","properties":{"name":"Kismayu","role":"industrial"},"geometry":{"type":"Point","coordinates":[42.538105,-0.360015]}},
+{"type":"Feature","id":"ne-port-1730089289","properties":{"name":"Mogadishu","role":"industrial"},"geometry":{"type":"Point","coordinates":[45.340147,2.030246]}}
+]}

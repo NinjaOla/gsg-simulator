@@ -1,0 +1,3 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159127187","properties":{"name":"Hong Kong International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[113.935016,22.315333]}}
+]}

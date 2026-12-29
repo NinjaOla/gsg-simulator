@@ -1,0 +1,17 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159117035","properties":{"name":"Roscommon","type":"small-town","population":4860},"geometry":{"type":"Point","coordinates":[-8.183333,53.633333]}},
+{"type":"Feature","id":"ne-place-1159119463","properties":{"name":"Monaghan","type":"small-town","population":5937},"geometry":{"type":"Point","coordinates":[-6.966667,54.25]}},
+{"type":"Feature","id":"ne-place-1159129681","properties":{"name":"Shannon","type":"small-town","population":8781},"geometry":{"type":"Point","coordinates":[-8.864147,52.703849]}},
+{"type":"Feature","id":"ne-place-1159129689","properties":{"name":"Waterford","type":"town","population":49275},"geometry":{"type":"Point","coordinates":[-7.111928,52.258295]}},
+{"type":"Feature","id":"ne-place-1159129693","properties":{"name":"Tralee","type":"town","population":26384},"geometry":{"type":"Point","coordinates":[-9.716653,52.266692]}},
+{"type":"Feature","id":"ne-place-1159129697","properties":{"name":"Donegal","type":"small-town","population":2513},"geometry":{"type":"Point","coordinates":[-8.116673,54.650009]}},
+{"type":"Feature","id":"ne-place-1159139391","properties":{"name":"Drogheda","type":"town","population":36533},"geometry":{"type":"Point","coordinates":[-6.350462,53.708887]}},
+{"type":"Feature","id":"ne-place-1159139395","properties":{"name":"Dundalk","type":"town","population":38884},"geometry":{"type":"Point","coordinates":[-6.395592,53.999796]}},
+{"type":"Feature","id":"ne-place-1159139399","properties":{"name":"Galway","type":"city","population":75594},"geometry":{"type":"Point","coordinates":[-9.048812,53.272393]}},
+{"type":"Feature","id":"ne-place-1159139407","properties":{"name":"Kilkenny","type":"town","population":21589},"geometry":{"type":"Point","coordinates":[-7.252255,52.65455]}},
+{"type":"Feature","id":"ne-place-1159139411","properties":{"name":"Killarney","type":"town","population":11902},"geometry":{"type":"Point","coordinates":[-9.516665,52.0504]}},
+{"type":"Feature","id":"ne-place-1159139415","properties":{"name":"Sligo","type":"town","population":20228},"geometry":{"type":"Point","coordinates":[-8.483317,54.267061]}},
+{"type":"Feature","id":"ne-place-1159146869","properties":{"name":"Cork","type":"city","population":188907},"geometry":{"type":"Point","coordinates":[-8.46511,51.892838]}},
+{"type":"Feature","id":"ne-place-1159148285","properties":{"name":"Limerick","type":"city","population":90054},"geometry":{"type":"Point","coordinates":[-8.62305,52.664704]}},
+{"type":"Feature","id":"ne-place-1159151309","properties":{"name":"Dublin","populationYear":2000,"type":"metropolis","population":989000},"geometry":{"type":"Point","coordinates":[-6.25698,53.346731]}}
+]}

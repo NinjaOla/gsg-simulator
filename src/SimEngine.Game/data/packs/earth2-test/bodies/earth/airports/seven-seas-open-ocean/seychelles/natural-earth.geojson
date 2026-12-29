@@ -1,0 +1,3 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159126799","properties":{"name":"Seychelles International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[55.511552,-4.671069]}}
+]}

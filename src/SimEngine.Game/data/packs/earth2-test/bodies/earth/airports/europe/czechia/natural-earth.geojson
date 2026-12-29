@@ -1,0 +1,3 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159127171","properties":{"name":"Prague Václav Havel Airport","role":"international"},"geometry":{"type":"Point","coordinates":[14.267485,50.107651]}}
+]}

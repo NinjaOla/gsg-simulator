@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159115215","properties":{"name":"Cluj International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[23.686981,46.782663]}},
+{"type":"Feature","id":"ne-airport-1159126867","properties":{"name":"Aurel Vlaicu International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[26.085725,44.497041]}}
+]}

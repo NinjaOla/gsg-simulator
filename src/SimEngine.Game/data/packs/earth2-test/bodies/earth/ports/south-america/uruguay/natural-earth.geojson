@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088947","properties":{"name":"Colonia","role":"industrial"},"geometry":{"type":"Point","coordinates":[-57.842167,-34.471667]}},
+{"type":"Feature","id":"ne-port-1730089311","properties":{"name":"Montevideo","role":"industrial"},"geometry":{"type":"Point","coordinates":[-56.20424,-34.900556]}}
+]}

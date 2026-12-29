@@ -1,0 +1,12 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159114171","properties":{"name":"Abdul Rachman Saleh Airport","role":"dual"},"geometry":{"type":"Point","coordinates":[112.711419,-7.92998]}},
+{"type":"Feature","id":"ne-airport-1159114481","properties":{"name":"Sultan Hasanuddin International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[119.545691,-5.058937]}},
+{"type":"Feature","id":"ne-airport-1159116979","properties":{"name":"Sultan Mahmud Badaruddin II International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[104.699128,-2.899993]}},
+{"type":"Feature","id":"ne-airport-1159117439","properties":{"name":"Achmad Yani International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[110.378556,-6.978735]}},
+{"type":"Feature","id":"ne-airport-1159118727","properties":{"name":"Husein Sastranegara International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[107.575612,-6.900424]}},
+{"type":"Feature","id":"ne-airport-1159120113","properties":{"name":"Minangkabau International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[100.285456,-0.786046]}},
+{"type":"Feature","id":"ne-airport-1159121143","properties":{"name":"Soewondo Air Force Base","role":"military"},"geometry":{"type":"Point","coordinates":[98.676193,3.566592]}},
+{"type":"Feature","id":"ne-airport-1159121877","properties":{"name":"Ngurah Rai International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[115.178918,-8.752892]}},
+{"type":"Feature","id":"ne-airport-1159124227","properties":{"name":"Juanda International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[112.777035,-7.383579]}},
+{"type":"Feature","id":"ne-airport-1159127891","properties":{"name":"Soekarno–Hatta International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[106.654296,-6.126603]}}
+]}

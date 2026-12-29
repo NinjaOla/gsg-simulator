@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159124495","properties":{"name":"Harare International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[31.1014,-17.9228]}},
+{"type":"Feature","id":"ne-airport-1159124879","properties":{"name":"Joshua Mqabuko Nkomo International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[28.622552,-20.015568]}}
+]}

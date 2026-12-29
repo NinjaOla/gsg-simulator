@@ -1,0 +1,11 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159122171","properties":{"name":"Leninobod","type":"town","population":11468},"geometry":{"type":"Point","coordinates":[69.000004,39.750003]}},
+{"type":"Feature","id":"ne-place-1159127083","properties":{"name":"Bokhtar","type":"metropolis","population":311574},"geometry":{"type":"Point","coordinates":[68.771347,37.837314]}},
+{"type":"Feature","id":"ne-place-1159127097","properties":{"name":"Konibodom","type":"metropolis","population":259876},"geometry":{"type":"Point","coordinates":[70.427164,40.292152]}},
+{"type":"Feature","id":"ne-place-1159134343","properties":{"name":"Kuybyshevsk","type":"small-town","population":8925},"geometry":{"type":"Point","coordinates":[68.688975,37.979399]}},
+{"type":"Feature","id":"ne-place-1159134349","properties":{"name":"Kulob","type":"city","population":115164},"geometry":{"type":"Point","coordinates":[69.77573,37.92116]}},
+{"type":"Feature","id":"ne-place-1159134353","properties":{"name":"Istarawshan","type":"city","population":156621},"geometry":{"type":"Point","coordinates":[69.001462,39.921916]}},
+{"type":"Feature","id":"ne-place-1159146325","properties":{"name":"Khorugh","type":"town","population":30000},"geometry":{"type":"Point","coordinates":[71.54756,37.487517]}},
+{"type":"Feature","id":"ne-place-1159146327","properties":{"name":"Khujand","type":"metropolis","population":437684},"geometry":{"type":"Point","coordinates":[69.619926,40.289981]}},
+{"type":"Feature","id":"ne-place-1159150609","properties":{"name":"Dushanbe","type":"metropolis","population":1086244},"geometry":{"type":"Point","coordinates":[68.773879,38.560035]}}
+]}

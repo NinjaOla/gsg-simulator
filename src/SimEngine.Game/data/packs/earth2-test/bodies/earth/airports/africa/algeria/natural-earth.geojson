@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159123557","properties":{"name":"Mohamed Boudiaf International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[6.621947,36.283441]}},
+{"type":"Feature","id":"ne-airport-1159124651","properties":{"name":"Algiers Houari Boumediene Airport","role":"international"},"geometry":{"type":"Point","coordinates":[3.212074,36.699721]}}
+]}

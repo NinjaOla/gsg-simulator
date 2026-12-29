@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087275","properties":{"name":"Burgas","role":"industrial"},"geometry":{"type":"Point","coordinates":[27.452861,42.469903]}},
+{"type":"Feature","id":"ne-port-1730089041","properties":{"name":"Varna","role":"industrial"},"geometry":{"type":"Point","coordinates":[27.888634,43.194444]}}
+]}

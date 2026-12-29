@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087737","properties":{"name":"Berdyansk","role":"industrial"},"geometry":{"type":"Point","coordinates":[36.773204,46.751389]}},
+{"type":"Feature","id":"ne-port-1730088943","properties":{"name":"Kherson","role":"industrial"},"geometry":{"type":"Point","coordinates":[32.608397,46.617689]}},
+{"type":"Feature","id":"ne-port-1730089309","properties":{"name":"Odessa","role":"industrial"},"geometry":{"type":"Point","coordinates":[30.737044,46.501111]}}
+]}

@@ -1,0 +1,7 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087269","properties":{"name":"Oostende (Ostend)","role":"industrial"},"geometry":{"type":"Point","coordinates":[2.933687,51.23]}},
+{"type":"Feature","id":"ne-port-1730087273","properties":{"name":"Zeebrugge","role":"industrial"},"geometry":{"type":"Point","coordinates":[3.204594,51.336389]}},
+{"type":"Feature","id":"ne-port-1730088557","properties":{"name":"Brussel (Bruxelles)","role":"industrial"},"geometry":{"type":"Point","coordinates":[4.38616,50.886111]}},
+{"type":"Feature","id":"ne-port-1730088559","properties":{"name":"Gent (Ghent)","role":"industrial"},"geometry":{"type":"Point","coordinates":[3.767373,51.114444]}},
+{"type":"Feature","id":"ne-port-1730089039","properties":{"name":"Antwerpen","role":"industrial"},"geometry":{"type":"Point","coordinates":[4.293757,51.297778]}}
+]}

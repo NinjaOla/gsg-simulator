@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159135827","properties":{"name":"Maribor","type":"city","population":114228},"geometry":{"type":"Point","coordinates":[15.650042,46.540478]}},
+{"type":"Feature","id":"ne-place-1159149461","properties":{"name":"Ljubljana","type":"metropolis","population":314807},"geometry":{"type":"Point","coordinates":[14.514969,46.055288]}}
+]}

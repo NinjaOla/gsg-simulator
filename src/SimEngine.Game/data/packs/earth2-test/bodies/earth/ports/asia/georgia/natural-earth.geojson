@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087467","properties":{"name":"Poti","role":"industrial"},"geometry":{"type":"Point","coordinates":[41.658283,42.155172]}},
+{"type":"Feature","id":"ne-port-1730088715","properties":{"name":"Batumi","role":"industrial"},"geometry":{"type":"Point","coordinates":[41.65053,41.648889]}}
+]}

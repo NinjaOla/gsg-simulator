@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159117423","properties":{"name":"Santo-Pekoa International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[167.220895,-15.505539]}},
+{"type":"Feature","id":"ne-airport-1159120811","properties":{"name":"Bauerfield International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[168.319623,-17.701699]}}
+]}

@@ -1,0 +1,21 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159115583","properties":{"name":"Somoto","type":"town","population":20316},"geometry":{"type":"Point","coordinates":[-86.582997,13.475997]}},
+{"type":"Feature","id":"ne-place-1159115603","properties":{"name":"Ocotal","type":"town","population":33928},"geometry":{"type":"Point","coordinates":[-86.472999,13.629996]}},
+{"type":"Feature","id":"ne-place-1159122125","properties":{"name":"San Carlos","type":"town","population":13451},"geometry":{"type":"Point","coordinates":[-84.775859,11.189359]}},
+{"type":"Feature","id":"ne-place-1159122209","properties":{"name":"Jinotepe","type":"town","population":29507},"geometry":{"type":"Point","coordinates":[-86.194997,11.845998]}},
+{"type":"Feature","id":"ne-place-1159122225","properties":{"name":"Jinotega","type":"city","population":51073},"geometry":{"type":"Point","coordinates":[-86.000004,13.091004]}},
+{"type":"Feature","id":"ne-place-1159122241","properties":{"name":"Masaya","type":"city","population":130113},"geometry":{"type":"Point","coordinates":[-86.094999,11.969001]}},
+{"type":"Feature","id":"ne-place-1159127765","properties":{"name":"San Juan del Sur","type":"small-town","population":7790},"geometry":{"type":"Point","coordinates":[-85.860041,11.249997]}},
+{"type":"Feature","id":"ne-place-1159128139","properties":{"name":"Estelí","type":"city","population":107839},"geometry":{"type":"Point","coordinates":[-86.359985,13.089988]}},
+{"type":"Feature","id":"ne-place-1159128143","properties":{"name":"Boaco","type":"town","population":29046},"geometry":{"type":"Point","coordinates":[-85.660002,12.469974]}},
+{"type":"Feature","id":"ne-place-1159128151","properties":{"name":"Juigalpa","type":"city","population":54731},"geometry":{"type":"Point","coordinates":[-85.379967,12.109996]}},
+{"type":"Feature","id":"ne-place-1159135781","properties":{"name":"Rivas","type":"town","population":31941},"geometry":{"type":"Point","coordinates":[-85.819992,11.440373]}},
+{"type":"Feature","id":"ne-place-1159135787","properties":{"name":"San Juan de Nicaragua","type":"small-town","population":1000},"geometry":{"type":"Point","coordinates":[-83.699992,10.920405]}},
+{"type":"Feature","id":"ne-place-1159136105","properties":{"name":"Granada","type":"city","population":105219},"geometry":{"type":"Point","coordinates":[-85.949984,11.933728]}},
+{"type":"Feature","id":"ne-place-1159136111","properties":{"name":"Chinandega","type":"city","population":139023},"geometry":{"type":"Point","coordinates":[-87.130041,12.630378]}},
+{"type":"Feature","id":"ne-place-1159136115","properties":{"name":"Matagalpa","type":"city","population":109089},"geometry":{"type":"Point","coordinates":[-85.916653,12.917079]}},
+{"type":"Feature","id":"ne-place-1159146421","properties":{"name":"Bilwi","type":"town","population":43001},"geometry":{"type":"Point","coordinates":[-83.383371,14.033341]}},
+{"type":"Feature","id":"ne-place-1159146425","properties":{"name":"León","type":"city","population":164441},"geometry":{"type":"Point","coordinates":[-86.879436,12.435557]}},
+{"type":"Feature","id":"ne-place-1159147941","properties":{"name":"Bluefields","type":"town","population":44373},"geometry":{"type":"Point","coordinates":[-83.764949,11.999977]}},
+{"type":"Feature","id":"ne-place-1159150623","properties":{"name":"Managua","populationYear":2000,"type":"metropolis","population":887000},"geometry":{"type":"Point","coordinates":[-86.270437,12.154962]}}
+]}

@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159128447","properties":{"name":"Prizren","type":"city","population":171464},"geometry":{"type":"Point","coordinates":[20.750092,42.22932]}},
+{"type":"Feature","id":"ne-place-1159136207","properties":{"name":"Pejë","type":"city","population":105163},"geometry":{"type":"Point","coordinates":[20.310739,42.660328]}},
+{"type":"Feature","id":"ne-place-1159149757","properties":{"name":"Pristina","type":"metropolis","population":465186},"geometry":{"type":"Point","coordinates":[21.165984,42.66671]}}
+]}

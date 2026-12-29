@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159113883","properties":{"name":"Hodeida International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[42.971096,14.755253]}},
+{"type":"Feature","id":"ne-airport-1159120583","properties":{"name":"Ta'izz International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[44.134783,13.685497]}},
+{"type":"Feature","id":"ne-airport-1159124609","properties":{"name":"Aden International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[45.032683,12.829327]}},
+{"type":"Feature","id":"ne-airport-1159125911","properties":{"name":"Sana'a International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[44.224647,15.473903]}}
+]}

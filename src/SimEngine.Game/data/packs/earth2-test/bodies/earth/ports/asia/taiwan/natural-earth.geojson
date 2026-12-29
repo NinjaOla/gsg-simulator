@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087787","properties":{"name":"Keelung","role":"industrial"},"geometry":{"type":"Point","coordinates":[121.684086,25.200311]}},
+{"type":"Feature","id":"ne-port-1730089303","properties":{"name":"Kaohsiung","role":"industrial"},"geometry":{"type":"Point","coordinates":[120.301709,22.561183]}},
+{"type":"Feature","id":"ne-port-1730089307","properties":{"name":"Taichung","role":"industrial"},"geometry":{"type":"Point","coordinates":[120.503887,24.258333]}},
+{"type":"Feature","id":"ne-port-1730089639","properties":{"name":"Taipei","role":"industrial"},"geometry":{"type":"Point","coordinates":[121.374617,25.151944]}}
+]}

@@ -1,0 +1,22 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159122041","properties":{"name":"Al Bayda'","type":"town","population":37821},"geometry":{"type":"Point","coordinates":[45.574003,13.978998]}},
+{"type":"Feature","id":"ne-place-1159122053","properties":{"name":"Ataq","type":"town","population":37315},"geometry":{"type":"Point","coordinates":[46.800001,14.550003]}},
+{"type":"Feature","id":"ne-place-1159122073","properties":{"name":"Ma'rib","type":"town","population":16794},"geometry":{"type":"Point","coordinates":[45.333999,15.420996]}},
+{"type":"Feature","id":"ne-place-1159126247","properties":{"name":"Dhamar","type":"city","population":191259},"geometry":{"type":"Point","coordinates":[44.387461,14.557469]}},
+{"type":"Feature","id":"ne-place-1159126259","properties":{"name":"Ibb","type":"metropolis","population":234837},"geometry":{"type":"Point","coordinates":[44.170885,13.975851]}},
+{"type":"Feature","id":"ne-place-1159126919","properties":{"name":"Ash Shihr","type":"city","population":54274},"geometry":{"type":"Point","coordinates":[49.609158,14.759317]}},
+{"type":"Feature","id":"ne-place-1159133939","properties":{"name":"Zabid","type":"city","population":152504},"geometry":{"type":"Point","coordinates":[43.315537,14.195088]}},
+{"type":"Feature","id":"ne-place-1159133943","properties":{"name":"Hajjah","type":"metropolis","population":208287},"geometry":{"type":"Point","coordinates":[43.602134,15.691741]}},
+{"type":"Feature","id":"ne-place-1159133947","properties":{"name":"Lahij","type":"city","population":66288},"geometry":{"type":"Point","coordinates":[44.883761,13.058181]}},
+{"type":"Feature","id":"ne-place-1159134259","properties":{"name":"Al Ghaydah","type":"town","population":27404},"geometry":{"type":"Point","coordinates":[52.163782,16.239408]}},
+{"type":"Feature","id":"ne-place-1159134263","properties":{"name":"Rida","type":"town","population":45233},"geometry":{"type":"Point","coordinates":[44.8341,14.429493]}},
+{"type":"Feature","id":"ne-place-1159134267","properties":{"name":"Hadibu","type":"town","population":11396},"geometry":{"type":"Point","coordinates":[54.023927,12.651875]}},
+{"type":"Feature","id":"ne-place-1159134271","properties":{"name":"Seiyun","type":"city","population":68747},"geometry":{"type":"Point","coordinates":[48.787347,15.942992]}},
+{"type":"Feature","id":"ne-place-1159147489","properties":{"name":"Sa'dah","type":"city","population":105542},"geometry":{"type":"Point","coordinates":[43.849768,16.939779]}},
+{"type":"Feature","id":"ne-place-1159147491","properties":{"name":"Al Hudaydah","populationYear":2000,"type":"metropolis","population":457000},"geometry":{"type":"Point","coordinates":[42.951029,14.799891]}},
+{"type":"Feature","id":"ne-place-1159147529","properties":{"name":"Sayhut al Ghamirah","type":"small-town","population":189},"geometry":{"type":"Point","coordinates":[51.24544,15.210504]}},
+{"type":"Feature","id":"ne-place-1159147531","properties":{"name":"Mukalla","type":"metropolis","population":258132},"geometry":{"type":"Point","coordinates":[49.125931,14.541165]}},
+{"type":"Feature","id":"ne-place-1159149317","properties":{"name":"Ta'izz","populationYear":2000,"type":"metropolis","population":465000},"geometry":{"type":"Point","coordinates":[44.037474,13.606398]}},
+{"type":"Feature","id":"ne-place-1159150595","properties":{"name":"Aden","type":"metropolis","population":1000000},"geometry":{"type":"Point","coordinates":[45.00949,12.779723]}},
+{"type":"Feature","id":"ne-place-1159151259","properties":{"name":"Sanaa","populationYear":2000,"type":"metropolis","population":1365000},"geometry":{"type":"Point","coordinates":[44.204648,15.356679]}}
+]}

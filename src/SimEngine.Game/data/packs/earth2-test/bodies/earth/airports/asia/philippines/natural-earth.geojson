@@ -1,0 +1,8 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159115281","properties":{"name":"Clark International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[120.55077,15.187642]}},
+{"type":"Feature","id":"ne-airport-1159122223","properties":{"name":"Laoag International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[120.533876,18.182418]}},
+{"type":"Feature","id":"ne-airport-1159123129","properties":{"name":"Zamboanga International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[122.062432,6.919758]}},
+{"type":"Feature","id":"ne-airport-1159125667","properties":{"name":"Mactan–Cebu International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[123.979135,10.315876]}},
+{"type":"Feature","id":"ne-airport-1159126787","properties":{"name":"Francisco Bangoy International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[125.645067,7.130537]}},
+{"type":"Feature","id":"ne-airport-1159127591","properties":{"name":"Ninoy Aquino International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[121.004122,14.506832]}}
+]}

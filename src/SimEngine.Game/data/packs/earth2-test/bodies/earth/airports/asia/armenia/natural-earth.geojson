@@ -1,0 +1,3 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159119467","properties":{"name":"Zvartnots International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[44.400063,40.152368]}}
+]}

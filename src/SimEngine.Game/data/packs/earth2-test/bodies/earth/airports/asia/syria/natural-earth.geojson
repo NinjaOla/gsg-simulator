@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159116587","properties":{"name":"Bassel Al-Assad International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[35.944241,35.407311]}},
+{"type":"Feature","id":"ne-airport-1159121825","properties":{"name":"Damascus International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[36.512895,33.411437]}},
+{"type":"Feature","id":"ne-airport-1159124663","properties":{"name":"Aleppo International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[37.227341,36.184624]}}
+]}

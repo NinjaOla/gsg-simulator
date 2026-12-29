@@ -1,0 +1,7 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159136141","properties":{"name":"Makeni","type":"city","population":87679},"geometry":{"type":"Point","coordinates":[-12.049973,8.880426]}},
+{"type":"Feature","id":"ne-place-1159136185","properties":{"name":"Koidu","type":"city","population":87539},"geometry":{"type":"Point","coordinates":[-10.849994,8.440478]}},
+{"type":"Feature","id":"ne-place-1159136189","properties":{"name":"Kenema","type":"city","population":143137},"geometry":{"type":"Point","coordinates":[-11.189974,7.880409]}},
+{"type":"Feature","id":"ne-place-1159147947","properties":{"name":"Bo","type":"city","population":174354},"geometry":{"type":"Point","coordinates":[-11.740018,7.970016]}},
+{"type":"Feature","id":"ne-place-1159150625","properties":{"name":"Freetown","populationYear":2000,"type":"metropolis","population":688000},"geometry":{"type":"Point","coordinates":[-13.236162,8.471957]}}
+]}

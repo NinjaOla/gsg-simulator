@@ -1,0 +1,10 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087611","properties":{"name":"Kemaman","role":"industrial"},"geometry":{"type":"Point","coordinates":[103.459187,4.249444]}},
+{"type":"Feature","id":"ne-port-1730088211","properties":{"name":"Malacca","role":"industrial"},"geometry":{"type":"Point","coordinates":[102.129032,2.256017]}},
+{"type":"Feature","id":"ne-port-1730088213","properties":{"name":"Port Dickson","role":"industrial"},"geometry":{"type":"Point","coordinates":[101.796278,2.538772]}},
+{"type":"Feature","id":"ne-port-1730088471","properties":{"name":"Pulau Pinang","role":"industrial"},"geometry":{"type":"Point","coordinates":[100.341463,5.414491]}},
+{"type":"Feature","id":"ne-port-1730088481","properties":{"name":"Kuching","role":"industrial"},"geometry":{"type":"Point","coordinates":[110.35,1.56]}},
+{"type":"Feature","id":"ne-port-1730088483","properties":{"name":"Miri","role":"industrial"},"geometry":{"type":"Point","coordinates":[113.969087,4.374199]}},
+{"type":"Feature","id":"ne-port-1730088485","properties":{"name":"Kota Kinabalu","role":"industrial"},"geometry":{"type":"Point","coordinates":[116.087027,5.963473]}},
+{"type":"Feature","id":"ne-port-1730088487","properties":{"name":"Pelabuhan Sandakan","role":"industrial"},"geometry":{"type":"Point","coordinates":[118.103425,5.834782]}}
+]}

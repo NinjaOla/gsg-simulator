@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159116681","properties":{"name":"Eloy Alfaro International Airport","role":"dual"},"geometry":{"type":"Point","coordinates":[-80.683385,-0.949557]}},
+{"type":"Feature","id":"ne-airport-1159124369","properties":{"name":"Mariscal Sucre International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-78.489993,-0.145552]}},
+{"type":"Feature","id":"ne-airport-1159125231","properties":{"name":"José Joaquín de Olmedo International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-79.900814,-2.157678]}}
+]}

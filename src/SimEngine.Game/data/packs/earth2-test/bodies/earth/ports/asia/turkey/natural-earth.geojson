@@ -1,0 +1,11 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087735","properties":{"name":"Mersin","role":"industrial"},"geometry":{"type":"Point","coordinates":[34.640577,36.796944]}},
+{"type":"Feature","id":"ne-port-1730088335","properties":{"name":"Bandirma","role":"industrial"},"geometry":{"type":"Point","coordinates":[27.957244,40.354167]}},
+{"type":"Feature","id":"ne-port-1730088337","properties":{"name":"Samsun","role":"industrial"},"geometry":{"type":"Point","coordinates":[36.3404,41.299722]}},
+{"type":"Feature","id":"ne-port-1730088339","properties":{"name":"Sinop","role":"industrial"},"geometry":{"type":"Point","coordinates":[35.142874,42.023333]}},
+{"type":"Feature","id":"ne-port-1730088341","properties":{"name":"Trabzon","role":"industrial"},"geometry":{"type":"Point","coordinates":[39.736514,41.005556]}},
+{"type":"Feature","id":"ne-port-1730088939","properties":{"name":"Tekirdag","role":"industrial"},"geometry":{"type":"Point","coordinates":[27.499382,40.978386]}},
+{"type":"Feature","id":"ne-port-1730089301","properties":{"name":"Izmir","role":"industrial"},"geometry":{"type":"Point","coordinates":[27.155125,38.442198]}},
+{"type":"Feature","id":"ne-port-1730089489","properties":{"name":"Canakkale","role":"industrial"},"geometry":{"type":"Point","coordinates":[26.545483,40.251252]}},
+{"type":"Feature","id":"ne-port-1730089637","properties":{"name":"Istanbul","role":"industrial"},"geometry":{"type":"Point","coordinates":[28.992141,41.012799]}}
+]}

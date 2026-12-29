@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159141881","properties":{"name":"Nadi","type":"town","population":42284},"geometry":{"type":"Point","coordinates":[177.416602,-17.7996]}},
+{"type":"Feature","id":"ne-place-1159141885","properties":{"name":"Lautoka","type":"city","population":55894},"geometry":{"type":"Point","coordinates":[177.466625,-17.616097]}},
+{"type":"Feature","id":"ne-place-1159147217","properties":{"name":"Labasa","type":"town","population":24187},"geometry":{"type":"Point","coordinates":[179.383304,-16.416583]}},
+{"type":"Feature","id":"ne-place-1159150917","properties":{"name":"Suva","type":"city","population":175399},"geometry":{"type":"Point","coordinates":[178.441707,-18.133016]}}
+]}

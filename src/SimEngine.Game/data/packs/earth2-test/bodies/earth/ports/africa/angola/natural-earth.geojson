@@ -1,0 +1,8 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087837","properties":{"name":"Ambriz","role":"industrial"},"geometry":{"type":"Point","coordinates":[13.109338,-7.826246]}},
+{"type":"Feature","id":"ne-port-1730087839","properties":{"name":"Cabinda","role":"industrial"},"geometry":{"type":"Point","coordinates":[12.190224,-5.55]}},
+{"type":"Feature","id":"ne-port-1730087841","properties":{"name":"Soyo","role":"industrial"},"geometry":{"type":"Point","coordinates":[12.320377,-6.121389]}},
+{"type":"Feature","id":"ne-port-1730088505","properties":{"name":"Namibe","role":"industrial"},"geometry":{"type":"Point","coordinates":[12.135453,-15.193611]}},
+{"type":"Feature","id":"ne-port-1730089021","properties":{"name":"Lobito","role":"industrial"},"geometry":{"type":"Point","coordinates":[13.570491,-12.338106]}},
+{"type":"Feature","id":"ne-port-1730089357","properties":{"name":"Luanda","role":"industrial"},"geometry":{"type":"Point","coordinates":[13.256876,-8.792971]}}
+]}

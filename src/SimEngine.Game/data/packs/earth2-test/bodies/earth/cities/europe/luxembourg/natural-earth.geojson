@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159117375","properties":{"name":"Diekirch","type":"small-town","population":6242},"geometry":{"type":"Point","coordinates":[6.166702,49.883301]}},
+{"type":"Feature","id":"ne-place-1159117399","properties":{"name":"Grevenmacher","type":"small-town","population":3958},"geometry":{"type":"Point","coordinates":[6.425599,49.679753]}},
+{"type":"Feature","id":"ne-place-1159146437","properties":{"name":"Luxembourg","type":"city","population":107260},"geometry":{"type":"Point","coordinates":[6.130003,49.61166]}}
+]}

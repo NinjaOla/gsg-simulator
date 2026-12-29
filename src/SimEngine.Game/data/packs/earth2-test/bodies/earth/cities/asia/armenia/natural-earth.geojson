@@ -1,0 +1,10 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159120297","properties":{"name":"Ashtarak","type":"town","population":18779},"geometry":{"type":"Point","coordinates":[44.359167,40.301667]}},
+{"type":"Feature","id":"ne-place-1159120357","properties":{"name":"Ijevan","type":"town","population":14737},"geometry":{"type":"Point","coordinates":[45.149167,40.875556]}},
+{"type":"Feature","id":"ne-place-1159120381","properties":{"name":"Artashat","type":"town","population":20562},"geometry":{"type":"Point","coordinates":[44.550556,39.953889]}},
+{"type":"Feature","id":"ne-place-1159120397","properties":{"name":"Gavar","type":"town","population":21680},"geometry":{"type":"Point","coordinates":[45.126667,40.358889]}},
+{"type":"Feature","id":"ne-place-1159120533","properties":{"name":"Yeghegnadzor","type":"small-town","population":8200},"geometry":{"type":"Point","coordinates":[45.333333,39.761111]}},
+{"type":"Feature","id":"ne-place-1159132151","properties":{"name":"Gyumri","type":"city","population":148381},"geometry":{"type":"Point","coordinates":[43.847494,40.789434]}},
+{"type":"Feature","id":"ne-place-1159132159","properties":{"name":"Vanadzor","type":"city","population":101098},"geometry":{"type":"Point","coordinates":[44.488282,40.812766]}},
+{"type":"Feature","id":"ne-place-1159151119","properties":{"name":"Yerevan","populationYear":2000,"type":"metropolis","population":1111000},"geometry":{"type":"Point","coordinates":[44.511606,40.183097]}}
+]}

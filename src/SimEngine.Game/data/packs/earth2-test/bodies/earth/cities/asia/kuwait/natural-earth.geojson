@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159118215","properties":{"name":"Hawalli","type":"city","population":164212},"geometry":{"type":"Point","coordinates":[47.999998,29.33334]}},
+{"type":"Feature","id":"ne-place-1159128453","properties":{"name":"Al Ahmadi","type":"city","population":68763},"geometry":{"type":"Point","coordinates":[48.083773,29.076945]}},
+{"type":"Feature","id":"ne-place-1159128461","properties":{"name":"Al Jahra","type":"city","population":194193},"geometry":{"type":"Point","coordinates":[47.658062,29.337471]}},
+{"type":"Feature","id":"ne-place-1159151361","properties":{"name":"Kuwait City","populationYear":2000,"type":"metropolis","population":1499000},"geometry":{"type":"Point","coordinates":[47.976355,29.371664]}}
+]}

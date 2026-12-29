@@ -1,0 +1,22 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087283","properties":{"name":"Mucuripe","role":"industrial"},"geometry":{"type":"Point","coordinates":[-38.473204,-3.7075]}},
+{"type":"Feature","id":"ne-port-1730087285","properties":{"name":"Niteroi","role":"industrial"},"geometry":{"type":"Point","coordinates":[-43.124031,-22.879538]}},
+{"type":"Feature","id":"ne-port-1730087287","properties":{"name":"Sao Francisco do Sul","role":"industrial"},"geometry":{"type":"Point","coordinates":[-48.6301,-26.24041]}},
+{"type":"Feature","id":"ne-port-1730087899","properties":{"name":"Aracaju","role":"industrial"},"geometry":{"type":"Point","coordinates":[-37.039517,-10.925278]}},
+{"type":"Feature","id":"ne-port-1730087903","properties":{"name":"Fortaleza","role":"industrial"},"geometry":{"type":"Point","coordinates":[-38.521568,-3.718776]}},
+{"type":"Feature","id":"ne-port-1730087905","properties":{"name":"Macapa","role":"industrial"},"geometry":{"type":"Point","coordinates":[-51.042697,0.032222]}},
+{"type":"Feature","id":"ne-port-1730087907","properties":{"name":"Navegantes","role":"industrial"},"geometry":{"type":"Point","coordinates":[-48.65424,-26.898889]}},
+{"type":"Feature","id":"ne-port-1730087909","properties":{"name":"Pelotas","role":"industrial"},"geometry":{"type":"Point","coordinates":[-52.323734,-31.781944]}},
+{"type":"Feature","id":"ne-port-1730088561","properties":{"name":"Ilheus","role":"industrial"},"geometry":{"type":"Point","coordinates":[-39.036229,-14.782698]}},
+{"type":"Feature","id":"ne-port-1730088563","properties":{"name":"Maceio","role":"industrial"},"geometry":{"type":"Point","coordinates":[-35.722408,-9.677826]}},
+{"type":"Feature","id":"ne-port-1730088565","properties":{"name":"Natal","role":"industrial"},"geometry":{"type":"Point","coordinates":[-35.2,-5.783056]}},
+{"type":"Feature","id":"ne-port-1730088569","properties":{"name":"Rio Grande","role":"industrial"},"geometry":{"type":"Point","coordinates":[-52.087898,-32.068183]}},
+{"type":"Feature","id":"ne-port-1730088571","properties":{"name":"Vitoria","role":"industrial"},"geometry":{"type":"Point","coordinates":[-40.334944,-20.325737]}},
+{"type":"Feature","id":"ne-port-1730089047","properties":{"name":"Belem","role":"industrial"},"geometry":{"type":"Point","coordinates":[-48.484747,-1.451667]}},
+{"type":"Feature","id":"ne-port-1730089049","properties":{"name":"Paranagua","role":"industrial"},"geometry":{"type":"Point","coordinates":[-48.524049,-25.51512]}},
+{"type":"Feature","id":"ne-port-1730089051","properties":{"name":"Porto Alegre","role":"industrial"},"geometry":{"type":"Point","coordinates":[-51.224087,-30.0175]}},
+{"type":"Feature","id":"ne-port-1730089055","properties":{"name":"Recife","role":"industrial"},"geometry":{"type":"Point","coordinates":[-34.868963,-8.053611]}},
+{"type":"Feature","id":"ne-port-1730089057","properties":{"name":"Salvador","role":"industrial"},"geometry":{"type":"Point","coordinates":[-38.50477,-12.958611]}},
+{"type":"Feature","id":"ne-port-1730089059","properties":{"name":"Santos","role":"industrial"},"geometry":{"type":"Point","coordinates":[-46.30053,-23.968889]}},
+{"type":"Feature","id":"ne-port-1730089549","properties":{"name":"Rio de Janeiro","role":"industrial"},"geometry":{"type":"Point","coordinates":[-43.191814,-22.883056]}}
+]}

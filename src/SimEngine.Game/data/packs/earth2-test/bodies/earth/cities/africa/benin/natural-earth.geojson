@@ -1,0 +1,11 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159120959","properties":{"name":"Lokossa","type":"city","population":86971},"geometry":{"type":"Point","coordinates":[1.715005,6.615]}},
+{"type":"Feature","id":"ne-place-1159144943","properties":{"name":"Kandi","type":"city","population":109701},"geometry":{"type":"Point","coordinates":[2.940017,11.130366]}},
+{"type":"Feature","id":"ne-place-1159144949","properties":{"name":"Ouidah","type":"city","population":83503},"geometry":{"type":"Point","coordinates":[2.089991,6.360373]}},
+{"type":"Feature","id":"ne-place-1159144953","properties":{"name":"Abomey","type":"city","population":82154},"geometry":{"type":"Point","coordinates":[1.989997,7.1904]}},
+{"type":"Feature","id":"ne-place-1159144957","properties":{"name":"Natitingou","type":"city","population":80892},"geometry":{"type":"Point","coordinates":[1.389982,10.320415]}},
+{"type":"Feature","id":"ne-place-1159144961","properties":{"name":"Djougou","type":"metropolis","population":202810},"geometry":{"type":"Point","coordinates":[1.680042,9.700427]}},
+{"type":"Feature","id":"ne-place-1159150343","properties":{"name":"Parakou","type":"city","population":188853},"geometry":{"type":"Point","coordinates":[2.620036,9.34001]}},
+{"type":"Feature","id":"ne-place-1159150345","properties":{"name":"Porto-Novo","type":"metropolis","population":300000},"geometry":{"type":"Point","coordinates":[2.616626,6.483311]}},
+{"type":"Feature","id":"ne-place-1159151141","properties":{"name":"Cotonou","populationYear":2000,"type":"metropolis","population":642000},"geometry":{"type":"Point","coordinates":[2.404355,6.36298]}}
+]}

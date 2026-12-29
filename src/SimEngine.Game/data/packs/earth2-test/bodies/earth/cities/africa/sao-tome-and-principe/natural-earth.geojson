@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159121905","properties":{"name":"Santo António","type":"small-town","population":1156},"geometry":{"type":"Point","coordinates":[7.412005,1.645002]}},
+{"type":"Feature","id":"ne-place-1159151195","properties":{"name":"São Tomé","type":"city","population":88219},"geometry":{"type":"Point","coordinates":[6.72965,0.337466]}}
+]}

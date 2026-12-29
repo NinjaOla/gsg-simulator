@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159119125","properties":{"name":"Nadi International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[177.451151,-17.752913]}},
+{"type":"Feature","id":"ne-airport-1159126005","properties":{"name":"Nausori International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[178.560048,-18.0459]}}
+]}

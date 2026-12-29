@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088703","properties":{"name":"Owendo","role":"industrial"},"geometry":{"type":"Point","coordinates":[9.500245,0.291655]}},
+{"type":"Feature","id":"ne-port-1730089141","properties":{"name":"Libreville","role":"industrial"},"geometry":{"type":"Point","coordinates":[9.440496,0.4038]}},
+{"type":"Feature","id":"ne-port-1730089145","properties":{"name":"Port Gentil","role":"industrial"},"geometry":{"type":"Point","coordinates":[8.785277,-0.711944]}}
+]}

@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159119169","properties":{"name":"Queen Alia International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[35.989707,31.722662]}},
+{"type":"Feature","id":"ne-airport-1159126733","properties":{"name":"Amman Civil Airport","role":"international"},"geometry":{"type":"Point","coordinates":[35.984105,31.974199]}}
+]}

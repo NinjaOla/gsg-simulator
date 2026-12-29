@@ -1,0 +1,17 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159132301","properties":{"name":"Baranavichy","type":"city","population":168772},"geometry":{"type":"Point","coordinates":[26.01344,53.136846]}},
+{"type":"Feature","id":"ne-place-1159132305","properties":{"name":"Polotsk","type":"city","population":82258},"geometry":{"type":"Point","coordinates":[28.785984,55.48939]}},
+{"type":"Feature","id":"ne-place-1159132309","properties":{"name":"Maladziečna","type":"city","population":101300},"geometry":{"type":"Point","coordinates":[26.865326,54.318789]}},
+{"type":"Feature","id":"ne-place-1159145111","properties":{"name":"Pinsk","type":"city","population":130777},"geometry":{"type":"Point","coordinates":[26.094055,52.127863]}},
+{"type":"Feature","id":"ne-place-1159145115","properties":{"name":"Mazyr","type":"city","population":112137},"geometry":{"type":"Point","coordinates":[29.272156,52.045956]}},
+{"type":"Feature","id":"ne-place-1159145119","properties":{"name":"Mogilev","type":"metropolis","population":369200},"geometry":{"type":"Point","coordinates":[30.32465,53.898505]}},
+{"type":"Feature","id":"ne-place-1159145123","properties":{"name":"Babruysk","type":"metropolis","population":220517},"geometry":{"type":"Point","coordinates":[29.192781,53.126562]}},
+{"type":"Feature","id":"ne-place-1159145129","properties":{"name":"Orsha","type":"city","population":135206},"geometry":{"type":"Point","coordinates":[30.421543,54.515315]}},
+{"type":"Feature","id":"ne-place-1159145133","properties":{"name":"Lida","type":"city","population":100216},"geometry":{"type":"Point","coordinates":[25.284648,53.888479]}},
+{"type":"Feature","id":"ne-place-1159145137","properties":{"name":"Grodno","type":"metropolis","population":317365},"geometry":{"type":"Point","coordinates":[23.83409,53.677872]}},
+{"type":"Feature","id":"ne-place-1159145141","properties":{"name":"Barysaw","type":"city","population":155389},"geometry":{"type":"Point","coordinates":[28.492152,54.226004]}},
+{"type":"Feature","id":"ne-place-1159147723","properties":{"name":"Gomel","type":"metropolis","population":480951},"geometry":{"type":"Point","coordinates":[31.000009,52.430016]}},
+{"type":"Feature","id":"ne-place-1159149055","properties":{"name":"Vitebsk","type":"metropolis","population":342700},"geometry":{"type":"Point","coordinates":[30.18533,55.18871]}},
+{"type":"Feature","id":"ne-place-1159150351","properties":{"name":"Brest","type":"metropolis","population":300715},"geometry":{"type":"Point","coordinates":[23.69999,52.099984]}},
+{"type":"Feature","id":"ne-place-1159151149","properties":{"name":"Minsk","populationYear":2000,"type":"metropolis","population":1700000},"geometry":{"type":"Point","coordinates":[27.564681,53.901923]}}
+]}

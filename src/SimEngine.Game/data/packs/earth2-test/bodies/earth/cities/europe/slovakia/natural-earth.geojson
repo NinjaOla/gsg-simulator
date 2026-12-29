@@ -1,0 +1,9 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159128229","properties":{"name":"Banská Bystrica","type":"city","population":82336},"geometry":{"type":"Point","coordinates":[19.149983,48.73329]}},
+{"type":"Feature","id":"ne-place-1159128235","properties":{"name":"Trnava","type":"city","population":69785},"geometry":{"type":"Point","coordinates":[17.6,48.366594]}},
+{"type":"Feature","id":"ne-place-1159136355","properties":{"name":"Zvolen","type":"town","population":44502},"geometry":{"type":"Point","coordinates":[19.13324,48.583739]}},
+{"type":"Feature","id":"ne-place-1159136359","properties":{"name":"Žilina","type":"city","population":87625},"geometry":{"type":"Point","coordinates":[18.749388,49.219824]}},
+{"type":"Feature","id":"ne-place-1159136365","properties":{"name":"Košice","type":"metropolis","population":236563},"geometry":{"type":"Point","coordinates":[21.25001,48.730448]}},
+{"type":"Feature","id":"ne-place-1159136371","properties":{"name":"Prešov","type":"city","population":94718},"geometry":{"type":"Point","coordinates":[21.239365,48.999734]}},
+{"type":"Feature","id":"ne-place-1159149463","properties":{"name":"Bratislava","type":"metropolis","population":423737},"geometry":{"type":"Point","coordinates":[17.116981,48.150018]}}
+]}

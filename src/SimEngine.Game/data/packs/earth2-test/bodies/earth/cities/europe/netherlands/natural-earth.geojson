@@ -1,0 +1,16 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159115923","properties":{"name":"Assen","type":"city","population":62237},"geometry":{"type":"Point","coordinates":[6.550003,53.000001]}},
+{"type":"Feature","id":"ne-place-1159115945","properties":{"name":"Arnhem","type":"city","population":141674},"geometry":{"type":"Point","coordinates":[5.923,51.987996]}},
+{"type":"Feature","id":"ne-place-1159115953","properties":{"name":"Maastricht","type":"city","population":122378},"geometry":{"type":"Point","coordinates":[5.677003,50.852997]}},
+{"type":"Feature","id":"ne-place-1159115983","properties":{"name":"Zwolle","type":"city","population":111805},"geometry":{"type":"Point","coordinates":[6.096997,52.524]}},
+{"type":"Feature","id":"ne-place-1159116007","properties":{"name":"Middelburg","type":"town","population":46485},"geometry":{"type":"Point","coordinates":[3.609999,51.501996]}},
+{"type":"Feature","id":"ne-place-1159116023","properties":{"name":"'s-Hertogenbosch","type":"city","population":134520},"geometry":{"type":"Point","coordinates":[5.316661,51.683337]}},
+{"type":"Feature","id":"ne-place-1159128209","properties":{"name":"Eindhoven","type":"metropolis","population":398053},"geometry":{"type":"Point","coordinates":[5.500015,51.429973]}},
+{"type":"Feature","id":"ne-place-1159136305","properties":{"name":"Leeuwarden","type":"city","population":125778},"geometry":{"type":"Point","coordinates":[5.783357,53.250379]}},
+{"type":"Feature","id":"ne-place-1159136311","properties":{"name":"Groningen","type":"metropolis","population":216688},"geometry":{"type":"Point","coordinates":[6.580001,53.220407]}},
+{"type":"Feature","id":"ne-place-1159136319","properties":{"name":"Utrecht","type":"metropolis","population":640000},"geometry":{"type":"Point","coordinates":[5.120039,52.100346]}},
+{"type":"Feature","id":"ne-place-1159136871","properties":{"name":"Haarlem","type":"metropolis","population":349957},"geometry":{"type":"Point","coordinates":[4.629991,52.380432]}},
+{"type":"Feature","id":"ne-place-1159146435","properties":{"name":"Rotterdam","populationYear":2000,"type":"metropolis","population":991000},"geometry":{"type":"Point","coordinates":[4.478028,51.921915]}},
+{"type":"Feature","id":"ne-place-1159149457","properties":{"name":"The Hague","type":"metropolis","population":1406000},"geometry":{"type":"Point","coordinates":[4.269961,52.080037]}},
+{"type":"Feature","id":"ne-place-1159151519","properties":{"name":"Amsterdam","populationYear":2000,"type":"metropolis","population":1005000},"geometry":{"type":"Point","coordinates":[4.914694,52.351914]}}
+]}

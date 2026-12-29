@@ -1,0 +1,7 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159123367","properties":{"name":"Stavanger Airport","role":"international"},"geometry":{"type":"Point","coordinates":[5.62981,58.882156]}},
+{"type":"Feature","id":"ne-airport-1159123387","properties":{"name":"Trondheim Airport","role":"international"},"geometry":{"type":"Point","coordinates":[10.91681,63.472029]}},
+{"type":"Feature","id":"ne-airport-1159126547","properties":{"name":"Bergen Airport","role":"international"},"geometry":{"type":"Point","coordinates":[5.227253,60.289061]}},
+{"type":"Feature","id":"ne-airport-1159126559","properties":{"name":"Tromsø Airport","role":"international"},"geometry":{"type":"Point","coordinates":[18.885466,69.69401]}},
+{"type":"Feature","id":"ne-airport-1159127809","properties":{"name":"Oslo Airport","role":"international"},"geometry":{"type":"Point","coordinates":[11.099103,60.193578]}}
+]}

@@ -1,0 +1,11 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159113971","properties":{"name":"Faisalabad International Airport","role":"dual"},"geometry":{"type":"Point","coordinates":[72.987819,31.362744]}},
+{"type":"Feature","id":"ne-airport-1159114117","properties":{"name":"Turbat International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[63.027933,25.988795]}},
+{"type":"Feature","id":"ne-airport-1159114135","properties":{"name":"Quetta International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[66.948731,30.249043]}},
+{"type":"Feature","id":"ne-airport-1159114231","properties":{"name":"Dhamial Army Airbase","role":"military"},"geometry":{"type":"Point","coordinates":[73.03205,33.561415]}},
+{"type":"Feature","id":"ne-airport-1159120157","properties":{"name":"Bacha Khan International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[71.518815,33.991403]}},
+{"type":"Feature","id":"ne-airport-1159123669","properties":{"name":"Benazir Bhutto International Airport","role":"dual"},"geometry":{"type":"Point","coordinates":[73.100794,33.607446]}},
+{"type":"Feature","id":"ne-airport-1159124383","properties":{"name":"Jinnah International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[67.152128,24.898524]}},
+{"type":"Feature","id":"ne-airport-1159125343","properties":{"name":"Allama Iqbal International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[74.410881,31.52063]}},
+{"type":"Feature","id":"ne-airport-1159125587","properties":{"name":"Multan International Airport","role":"dual"},"geometry":{"type":"Point","coordinates":[71.418995,30.195078]}}
+]}

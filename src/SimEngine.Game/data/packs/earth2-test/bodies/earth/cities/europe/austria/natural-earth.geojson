@@ -1,0 +1,11 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159121131","properties":{"name":"Bregenz","type":"town","population":26928},"geometry":{"type":"Point","coordinates":[9.766702,47.516697]}},
+{"type":"Feature","id":"ne-place-1159121147","properties":{"name":"Eisenstadt","type":"town","population":13165},"geometry":{"type":"Point","coordinates":[16.533297,47.833299]}},
+{"type":"Feature","id":"ne-place-1159132297","properties":{"name":"Wiener Neustadt","type":"city","population":82762},"geometry":{"type":"Point","coordinates":[16.249954,47.815982]}},
+{"type":"Feature","id":"ne-place-1159145083","properties":{"name":"Graz","type":"metropolis","population":263234},"geometry":{"type":"Point","coordinates":[15.410005,47.077758]}},
+{"type":"Feature","id":"ne-place-1159145087","properties":{"name":"Klagenfurt","type":"city","population":90610},"geometry":{"type":"Point","coordinates":[14.31002,46.620344]}},
+{"type":"Feature","id":"ne-place-1159145093","properties":{"name":"Linz","type":"metropolis","population":349161},"geometry":{"type":"Point","coordinates":[14.288781,48.319233]}},
+{"type":"Feature","id":"ne-place-1159145101","properties":{"name":"Salzburg","type":"metropolis","population":206279},"geometry":{"type":"Point","coordinates":[13.04002,47.810478]}},
+{"type":"Feature","id":"ne-place-1159145105","properties":{"name":"Innsbruck","type":"city","population":155214},"geometry":{"type":"Point","coordinates":[11.409991,47.280407]}},
+{"type":"Feature","id":"ne-place-1159151563","properties":{"name":"Vienna","populationYear":2000,"type":"metropolis","population":2158000},"geometry":{"type":"Point","coordinates":[16.364693,48.201961]}}
+]}

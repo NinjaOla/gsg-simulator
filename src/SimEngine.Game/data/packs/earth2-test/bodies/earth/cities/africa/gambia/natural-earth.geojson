@@ -1,0 +1,9 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159118935","properties":{"name":"Janjanbureh","type":"small-town","population":3584},"geometry":{"type":"Point","coordinates":[-14.767001,13.551003]}},
+{"type":"Feature","id":"ne-place-1159118951","properties":{"name":"Basse Santa Su","type":"town","population":14380},"geometry":{"type":"Point","coordinates":[-14.222997,13.310001]}},
+{"type":"Feature","id":"ne-place-1159118969","properties":{"name":"Kerewan","type":"small-town","population":2751},"geometry":{"type":"Point","coordinates":[-16.094997,13.493997]}},
+{"type":"Feature","id":"ne-place-1159118993","properties":{"name":"Mansa Konko","type":"town","population":18672},"geometry":{"type":"Point","coordinates":[-15.543324,13.454894]}},
+{"type":"Feature","id":"ne-place-1159141597","properties":{"name":"Bansang","type":"small-town","population":7615},"geometry":{"type":"Point","coordinates":[-14.650021,13.433636]}},
+{"type":"Feature","id":"ne-place-1159141603","properties":{"name":"Brikama","type":"city","population":195136},"geometry":{"type":"Point","coordinates":[-16.65995,13.280364]}},
+{"type":"Feature","id":"ne-place-1159149997","properties":{"name":"Banjul","type":"town","population":43094},"geometry":{"type":"Point","coordinates":[-16.591701,13.453876]}}
+]}

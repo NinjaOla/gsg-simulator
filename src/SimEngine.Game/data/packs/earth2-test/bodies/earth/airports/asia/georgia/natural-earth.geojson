@@ -1,0 +1,3 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159124315","properties":{"name":"Tbilisi International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[44.964615,41.669442]}}
+]}

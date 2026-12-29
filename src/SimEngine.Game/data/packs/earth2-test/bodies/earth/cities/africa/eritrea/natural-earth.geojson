@@ -1,0 +1,9 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159140521","properties":{"name":"Teseney","type":"town","population":15255},"geometry":{"type":"Point","coordinates":[36.657493,15.110381]}},
+{"type":"Feature","id":"ne-place-1159140525","properties":{"name":"Agordat","type":"town","population":28600},"geometry":{"type":"Point","coordinates":[37.886669,15.549037]}},
+{"type":"Feature","id":"ne-place-1159140529","properties":{"name":"Massawa","type":"city","population":142564},"geometry":{"type":"Point","coordinates":[39.450036,15.610118]}},
+{"type":"Feature","id":"ne-place-1159140531","properties":{"name":"Keren","type":"city","population":150000},"geometry":{"type":"Point","coordinates":[38.454351,15.781441]}},
+{"type":"Feature","id":"ne-place-1159140533","properties":{"name":"Mendefera","type":"metropolis","population":257390},"geometry":{"type":"Point","coordinates":[38.816328,14.885976]}},
+{"type":"Feature","id":"ne-place-1159149867","properties":{"name":"Assab","type":"city","population":105496},"geometry":{"type":"Point","coordinates":[42.729991,13.010018]}},
+{"type":"Feature","id":"ne-place-1159150873","properties":{"name":"Asmara","type":"metropolis","population":620802},"geometry":{"type":"Point","coordinates":[38.933324,15.333339]}}
+]}

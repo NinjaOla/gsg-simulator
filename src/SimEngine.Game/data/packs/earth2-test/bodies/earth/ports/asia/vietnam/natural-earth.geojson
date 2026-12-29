@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088371","properties":{"name":"Hai Phong","role":"industrial"},"geometry":{"type":"Point","coordinates":[106.675147,20.867222]}},
+{"type":"Feature","id":"ne-port-1730089335","properties":{"name":"Da Nang","role":"industrial"},"geometry":{"type":"Point","coordinates":[108.223204,16.082222]}},
+{"type":"Feature","id":"ne-port-1730089507","properties":{"name":"Ho Chi Minh City","role":"industrial"},"geometry":{"type":"Point","coordinates":[106.72179,10.793889]}}
+]}

@@ -1,0 +1,3 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159123971","properties":{"name":"Minsk National Airport","role":"international"},"geometry":{"type":"Point","coordinates":[28.034193,53.889379]}}
+]}

@@ -1,0 +1,7 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087785","properties":{"name":"Guanta","role":"industrial"},"geometry":{"type":"Point","coordinates":[-64.5904,10.249167]}},
+{"type":"Feature","id":"ne-port-1730088367","properties":{"name":"Cumana","role":"industrial"},"geometry":{"type":"Point","coordinates":[-64.18775,10.474167]}},
+{"type":"Feature","id":"ne-port-1730088995","properties":{"name":"Puerto Cabello","role":"industrial"},"geometry":{"type":"Point","coordinates":[-67.993051,10.477222]}},
+{"type":"Feature","id":"ne-port-1730089331","properties":{"name":"La Guaira","role":"industrial"},"geometry":{"type":"Point","coordinates":[-66.940224,10.602778]}},
+{"type":"Feature","id":"ne-port-1730089333","properties":{"name":"Maracaibo","role":"industrial"},"geometry":{"type":"Point","coordinates":[-71.589991,10.683967]}}
+]}

@@ -1,0 +1,9 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159118275","properties":{"name":"Bordeaux–Mérignac Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-0.701793,44.832111]}},
+{"type":"Feature","id":"ne-airport-1159118353","properties":{"name":"Toulouse–Blagnac Airport","role":"international"},"geometry":{"type":"Point","coordinates":[1.373509,43.630463]}},
+{"type":"Feature","id":"ne-airport-1159119431","properties":{"name":"Dzaoudzi Pamandzi International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[45.281786,-12.804595]}},
+{"type":"Feature","id":"ne-airport-1159120839","properties":{"name":"Châlons Vatry Airport","role":"military"},"geometry":{"type":"Point","coordinates":[4.19112,48.780395]}},
+{"type":"Feature","id":"ne-airport-1159122391","properties":{"name":"Marseille Provence Airport","role":"international"},"geometry":{"type":"Point","coordinates":[5.221379,43.44106]}},
+{"type":"Feature","id":"ne-airport-1159126471","properties":{"name":"Orly Airport","role":"international"},"geometry":{"type":"Point","coordinates":[2.367379,48.731303]}},
+{"type":"Feature","id":"ne-airport-1159127735","properties":{"name":"Paris-Charles de Gaulle Airport","role":"international"},"geometry":{"type":"Point","coordinates":[2.541868,49.01442]}}
+]}

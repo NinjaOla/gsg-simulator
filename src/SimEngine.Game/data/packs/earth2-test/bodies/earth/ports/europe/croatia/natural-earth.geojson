@@ -1,0 +1,11 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087481","properties":{"name":"Bakar","role":"industrial"},"geometry":{"type":"Point","coordinates":[14.540754,45.299722]}},
+{"type":"Feature","id":"ne-port-1730087483","properties":{"name":"Rovinj","role":"industrial"},"geometry":{"type":"Point","coordinates":[13.634923,45.080556]}},
+{"type":"Feature","id":"ne-port-1730087485","properties":{"name":"Sibenik","role":"industrial"},"geometry":{"type":"Point","coordinates":[15.891637,43.726389]}},
+{"type":"Feature","id":"ne-port-1730088069","properties":{"name":"Mali Losinj","role":"industrial"},"geometry":{"type":"Point","coordinates":[14.457597,44.538333]}},
+{"type":"Feature","id":"ne-port-1730088733","properties":{"name":"Pula","role":"industrial"},"geometry":{"type":"Point","coordinates":[13.834747,44.871667]}},
+{"type":"Feature","id":"ne-port-1730088735","properties":{"name":"Rijeka","role":"industrial"},"geometry":{"type":"Point","coordinates":[14.424763,45.33086]}},
+{"type":"Feature","id":"ne-port-1730088737","properties":{"name":"Split","role":"industrial"},"geometry":{"type":"Point","coordinates":[16.425501,43.515]}},
+{"type":"Feature","id":"ne-port-1730089177","properties":{"name":"Zadar","role":"industrial"},"geometry":{"type":"Point","coordinates":[15.225137,44.124637]}},
+{"type":"Feature","id":"ne-port-1730089597","properties":{"name":"Dubrovnik","role":"industrial"},"geometry":{"type":"Point","coordinates":[18.076384,42.66]}}
+]}

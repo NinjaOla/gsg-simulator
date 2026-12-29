@@ -1,0 +1,12 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159115313","properties":{"name":"Catania-Fontanarossa Airport","role":"international"},"geometry":{"type":"Point","coordinates":[15.067461,37.470073]}},
+{"type":"Feature","id":"ne-airport-1159116827","properties":{"name":"Milan–Malpensa Airport","role":"international"},"geometry":{"type":"Point","coordinates":[8.71296,45.627441]}},
+{"type":"Feature","id":"ne-airport-1159117525","properties":{"name":"Turin Airport","role":"international"},"geometry":{"type":"Point","coordinates":[7.644162,45.19166]}},
+{"type":"Feature","id":"ne-airport-1159119971","properties":{"name":"Naples International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[14.282844,40.878073]}},
+{"type":"Feature","id":"ne-airport-1159120263","properties":{"name":"Pisa International Airport","role":"dual"},"geometry":{"type":"Point","coordinates":[10.400134,43.698322]}},
+{"type":"Feature","id":"ne-airport-1159121029","properties":{"name":"Venice Marco Polo Airport","role":"international"},"geometry":{"type":"Point","coordinates":[12.341067,45.504848]}},
+{"type":"Feature","id":"ne-airport-1159123777","properties":{"name":"Il Caravaggio International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[9.698918,45.665498]}},
+{"type":"Feature","id":"ne-airport-1159123985","properties":{"name":"Falcone–Borsellino Airport","role":"international"},"geometry":{"type":"Point","coordinates":[13.105531,38.186335]}},
+{"type":"Feature","id":"ne-airport-1159127561","properties":{"name":"Linate Airport","role":"international"},"geometry":{"type":"Point","coordinates":[9.279966,45.460394]}},
+{"type":"Feature","id":"ne-airport-1159127781","properties":{"name":"Leonardo da Vinci–Fiumicino Airport","role":"international"},"geometry":{"type":"Point","coordinates":[12.250101,41.795079]}}
+]}

@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159120821","properties":{"name":"Wewak Airport","role":"international"},"geometry":{"type":"Point","coordinates":[143.669102,-3.580227]}},
+{"type":"Feature","id":"ne-airport-1159125833","properties":{"name":"Jacksons International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[147.211251,-9.438653]}}
+]}

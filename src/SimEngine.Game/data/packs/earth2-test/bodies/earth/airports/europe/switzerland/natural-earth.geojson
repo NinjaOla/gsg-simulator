@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159124135","properties":{"name":"Geneva International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[6.107946,46.23101]}},
+{"type":"Feature","id":"ne-airport-1159127117","properties":{"name":"Zurich Airport","role":"international"},"geometry":{"type":"Point","coordinates":[8.562213,47.45239]}}
+]}

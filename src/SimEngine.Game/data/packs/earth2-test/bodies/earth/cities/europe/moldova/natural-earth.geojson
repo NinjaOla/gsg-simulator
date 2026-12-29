@@ -1,0 +1,7 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159116487","properties":{"name":"Dubăsari","type":"town","population":23254},"geometry":{"type":"Point","coordinates":[29.160833,47.263056]}},
+{"type":"Feature","id":"ne-place-1159136931","properties":{"name":"Bălți","type":"city","population":151355},"geometry":{"type":"Point","coordinates":[27.905314,47.759086]}},
+{"type":"Feature","id":"ne-place-1159136935","properties":{"name":"Cahul","type":"city","population":63407},"geometry":{"type":"Point","coordinates":[28.194444,45.907881]}},
+{"type":"Feature","id":"ne-place-1159136941","properties":{"name":"Tiraspol","type":"city","population":157000},"geometry":{"type":"Point","coordinates":[29.639989,46.853095]}},
+{"type":"Feature","id":"ne-place-1159150677","properties":{"name":"Chișinău","type":"metropolis","population":688134},"geometry":{"type":"Point","coordinates":[28.857711,47.005024]}}
+]}

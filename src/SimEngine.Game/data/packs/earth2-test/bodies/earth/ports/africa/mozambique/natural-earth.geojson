@@ -1,0 +1,8 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088201","properties":{"name":"Nacala","role":"industrial"},"geometry":{"type":"Point","coordinates":[40.667197,-14.541389]}},
+{"type":"Feature","id":"ne-port-1730088203","properties":{"name":"Pemba","role":"industrial"},"geometry":{"type":"Point","coordinates":[40.494843,-12.964264]}},
+{"type":"Feature","id":"ne-port-1730088205","properties":{"name":"Quelimane","role":"industrial"},"geometry":{"type":"Point","coordinates":[36.878618,-17.877587]}},
+{"type":"Feature","id":"ne-port-1730088447","properties":{"name":"Mocambique","role":"industrial"},"geometry":{"type":"Point","coordinates":[40.726256,-14.990704]}},
+{"type":"Feature","id":"ne-port-1730089229","properties":{"name":"Beira","role":"industrial"},"geometry":{"type":"Point","coordinates":[34.83351,-19.819167]}},
+{"type":"Feature","id":"ne-port-1730089231","properties":{"name":"Maputo","role":"industrial"},"geometry":{"type":"Point","coordinates":[32.546917,-25.979142]}}
+]}

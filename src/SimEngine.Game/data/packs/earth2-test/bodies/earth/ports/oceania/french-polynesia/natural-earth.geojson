@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088295","properties":{"name":"Bora-Bora","role":"industrial"},"geometry":{"type":"Point","coordinates":[-151.75,-16.516667]}},
+{"type":"Feature","id":"ne-port-1730089275","properties":{"name":"Papeete","role":"industrial"},"geometry":{"type":"Point","coordinates":[-149.56967,-17.531111]}}
+]}

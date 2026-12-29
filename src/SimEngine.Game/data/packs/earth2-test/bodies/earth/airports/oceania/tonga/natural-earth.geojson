@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159114497","properties":{"name":"Vava'u International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-173.968094,-18.586006]}},
+{"type":"Feature","id":"ne-airport-1159124471","properties":{"name":"Fuaʻamotu International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-175.135635,-21.24861]}}
+]}

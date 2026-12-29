@@ -1,0 +1,10 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159119023","properties":{"name":"Diego Aracena International Airport","role":"dual"},"geometry":{"type":"Point","coordinates":[-70.178635,-20.54784]}},
+{"type":"Feature","id":"ne-airport-1159119187","properties":{"name":"Chacalluta International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-70.33573,-18.349206]}},
+{"type":"Feature","id":"ne-airport-1159119731","properties":{"name":"Mataveri International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-109.430064,-27.158774]}},
+{"type":"Feature","id":"ne-airport-1159124691","properties":{"name":"Andrés Sabella Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-70.440991,-23.448955]}},
+{"type":"Feature","id":"ne-airport-1159124919","properties":{"name":"Carriel Sur International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-73.062106,-36.776373]}},
+{"type":"Feature","id":"ne-airport-1159125791","properties":{"name":"El Tepual Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-73.098384,-41.433382]}},
+{"type":"Feature","id":"ne-airport-1159125857","properties":{"name":"Presidente Carlos Ibáñez del Campo International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-70.843124,-53.00507]}},
+{"type":"Feature","id":"ne-airport-1159127643","properties":{"name":"Arturo Merino Benítez International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-70.793686,-33.396834]}}
+]}

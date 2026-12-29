@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087669","properties":{"name":"Galati","role":"industrial"},"geometry":{"type":"Point","coordinates":[28.083863,45.441667]}},
+{"type":"Feature","id":"ne-port-1730088299","properties":{"name":"Tulcea","role":"industrial"},"geometry":{"type":"Point","coordinates":[28.816843,45.191111]}}
+]}

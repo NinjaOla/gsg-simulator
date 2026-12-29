@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159121841","properties":{"name":"Enrique Malek International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-82.431758,8.391261]}},
+{"type":"Feature","id":"ne-airport-1159125843","properties":{"name":"Tocumen International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-79.387135,9.066872]}}
+]}

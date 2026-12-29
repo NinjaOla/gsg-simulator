@@ -1,0 +1,10 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159117491","properties":{"name":"Teyateyaneng","type":"small-town","population":5115},"geometry":{"type":"Point","coordinates":[27.753003,-29.152998]}},
+{"type":"Feature","id":"ne-place-1159117509","properties":{"name":"Mohale's Hoek","type":"town","population":24992},"geometry":{"type":"Point","coordinates":[27.479997,-30.159]}},
+{"type":"Feature","id":"ne-place-1159117539","properties":{"name":"Quthing","type":"town","population":24130},"geometry":{"type":"Point","coordinates":[27.716005,-30.411]}},
+{"type":"Feature","id":"ne-place-1159117545","properties":{"name":"Hlotse","type":"town","population":47675},"geometry":{"type":"Point","coordinates":[28.055998,-28.878003]}},
+{"type":"Feature","id":"ne-place-1159117565","properties":{"name":"Butha-Buthe","type":"town","population":16330},"geometry":{"type":"Point","coordinates":[28.250002,-28.749996]}},
+{"type":"Feature","id":"ne-place-1159117591","properties":{"name":"Mokhotlong","type":"small-town","population":8809},"geometry":{"type":"Point","coordinates":[29.078001,-29.291004]}},
+{"type":"Feature","id":"ne-place-1159148713","properties":{"name":"Mafeteng","type":"city","population":57059},"geometry":{"type":"Point","coordinates":[27.250006,-29.816644]}},
+{"type":"Feature","id":"ne-place-1159150831","properties":{"name":"Maseru","type":"metropolis","population":361324},"geometry":{"type":"Point","coordinates":[27.483273,-29.316674]}}
+]}

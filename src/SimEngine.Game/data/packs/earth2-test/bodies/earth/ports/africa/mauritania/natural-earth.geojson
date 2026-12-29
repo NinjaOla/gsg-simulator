@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088443","properties":{"name":"St Louis","role":"industrial"},"geometry":{"type":"Point","coordinates":[-16.51,16.01]}},
+{"type":"Feature","id":"ne-port-1730088817","properties":{"name":"Nouadhibou","role":"industrial"},"geometry":{"type":"Point","coordinates":[-17.043797,20.909303]}},
+{"type":"Feature","id":"ne-port-1730089235","properties":{"name":"Nouakchott","role":"industrial"},"geometry":{"type":"Point","coordinates":[-16.021437,18.035278]}}
+]}

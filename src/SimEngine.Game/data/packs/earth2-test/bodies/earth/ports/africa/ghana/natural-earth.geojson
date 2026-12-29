@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088047","properties":{"name":"Tema","role":"industrial"},"geometry":{"type":"Point","coordinates":[0.00742,5.631944]}},
+{"type":"Feature","id":"ne-port-1730089153","properties":{"name":"Takoradi","role":"industrial"},"geometry":{"type":"Point","coordinates":[-1.748392,4.881881]}}
+]}

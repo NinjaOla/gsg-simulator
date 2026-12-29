@@ -1,0 +1,14 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159119483","properties":{"name":"Vejle","type":"city","population":51177},"geometry":{"type":"Point","coordinates":[9.534997,55.709001]}},
+{"type":"Feature","id":"ne-place-1159119497","properties":{"name":"Hillerød","type":"town","population":28313},"geometry":{"type":"Point","coordinates":[12.316698,55.933299]}},
+{"type":"Feature","id":"ne-place-1159119505","properties":{"name":"Sorø","type":"small-town","population":7167},"geometry":{"type":"Point","coordinates":[11.566702,55.432998]}},
+{"type":"Feature","id":"ne-place-1159130855","properties":{"name":"Viborg","type":"town","population":34831},"geometry":{"type":"Point","coordinates":[9.399984,56.433337]}},
+{"type":"Feature","id":"ne-place-1159130859","properties":{"name":"Roskilde","type":"town","population":44285},"geometry":{"type":"Point","coordinates":[12.083334,55.649974]}},
+{"type":"Feature","id":"ne-place-1159143033","properties":{"name":"Svendborg","type":"town","population":29180},"geometry":{"type":"Point","coordinates":[10.616654,55.070423]}},
+{"type":"Feature","id":"ne-place-1159143035","properties":{"name":"Odense","type":"city","population":158222},"geometry":{"type":"Point","coordinates":[10.383335,55.400377]}},
+{"type":"Feature","id":"ne-place-1159143041","properties":{"name":"Esbjerg","type":"city","population":72205},"geometry":{"type":"Point","coordinates":[8.450016,55.467039]}},
+{"type":"Feature","id":"ne-place-1159143045","properties":{"name":"Frederikshavn","type":"town","population":24103},"geometry":{"type":"Point","coordinates":[10.5333,57.433689]}},
+{"type":"Feature","id":"ne-place-1159143049","properties":{"name":"Aalborg","type":"city","population":122219},"geometry":{"type":"Point","coordinates":[9.916593,57.033714]}},
+{"type":"Feature","id":"ne-place-1159148699","properties":{"name":"Aarhus","type":"metropolis","population":237551},"geometry":{"type":"Point","coordinates":[10.210684,56.157204]}},
+{"type":"Feature","id":"ne-place-1159151437","properties":{"name":"Copenhagen","populationYear":2000,"type":"metropolis","population":1077000},"geometry":{"type":"Point","coordinates":[12.56154,55.68051]}}
+]}

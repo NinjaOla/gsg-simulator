@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159122145","properties":{"name":"Kuching International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[110.341837,1.487208]}},
+{"type":"Feature","id":"ne-airport-1159122593","properties":{"name":"Penang International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[100.265786,5.292656]}},
+{"type":"Feature","id":"ne-airport-1159123793","properties":{"name":"Kota Kinabalu International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[116.063078,5.919155]}},
+{"type":"Feature","id":"ne-airport-1159126985","properties":{"name":"Kuala Lumpur International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[101.713886,2.747513]}}
+]}

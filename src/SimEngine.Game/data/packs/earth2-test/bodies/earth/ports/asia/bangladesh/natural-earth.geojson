@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087897","properties":{"name":"Mongla","role":"industrial"},"geometry":{"type":"Point","coordinates":[89.585984,22.486944]}},
+{"type":"Feature","id":"ne-port-1730089371","properties":{"name":"Chittagong","role":"industrial"},"geometry":{"type":"Point","coordinates":[91.825275,22.268172]}}
+]}

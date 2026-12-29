@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087849","properties":{"name":"Al Fujayrah","role":"industrial"},"geometry":{"type":"Point","coordinates":[56.356537,25.178333]}},
+{"type":"Feature","id":"ne-port-1730089023","properties":{"name":"Abu Dhabi","role":"industrial"},"geometry":{"type":"Point","coordinates":[54.385636,24.517085]}},
+{"type":"Feature","id":"ne-port-1730089531","properties":{"name":"Dubai","role":"industrial"},"geometry":{"type":"Point","coordinates":[55.279074,25.257573]}}
+]}

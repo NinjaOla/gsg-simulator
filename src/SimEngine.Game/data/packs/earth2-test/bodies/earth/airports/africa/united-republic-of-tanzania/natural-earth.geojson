@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159116261","properties":{"name":"Kilimanjaro International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[37.06519,-3.424445]}},
+{"type":"Feature","id":"ne-airport-1159119341","properties":{"name":"Julius Nyerere International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[39.207472,-6.86672]}},
+{"type":"Feature","id":"ne-airport-1159126417","properties":{"name":"Abeid Amani Karume International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[39.222332,-6.21857]}}
+]}

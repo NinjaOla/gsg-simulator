@@ -1,0 +1,12 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087659","properties":{"name":"Leixoes","role":"industrial"},"geometry":{"type":"Point","coordinates":[-8.692874,41.185]}},
+{"type":"Feature","id":"ne-port-1730087661","properties":{"name":"Setubal","role":"industrial"},"geometry":{"type":"Point","coordinates":[-8.821437,38.489722]}},
+{"type":"Feature","id":"ne-port-1730087663","properties":{"name":"Aveiro","role":"industrial"},"geometry":{"type":"Point","coordinates":[-8.71967,40.643611]}},
+{"type":"Feature","id":"ne-port-1730087665","properties":{"name":"Viana do Castelo","role":"industrial"},"geometry":{"type":"Point","coordinates":[-8.821807,41.684035]}},
+{"type":"Feature","id":"ne-port-1730088293","properties":{"name":"Faro","role":"industrial"},"geometry":{"type":"Point","coordinates":[-7.926031,37.010556]}},
+{"type":"Feature","id":"ne-port-1730088425","properties":{"name":"Lisboa","role":"industrial"},"geometry":{"type":"Point","coordinates":[-9.161017,38.702514]}},
+{"type":"Feature","id":"ne-port-1730088897","properties":{"name":"Sines","role":"industrial"},"geometry":{"type":"Point","coordinates":[-8.86702,37.942778]}},
+{"type":"Feature","id":"ne-port-1730088899","properties":{"name":"Horta","role":"industrial"},"geometry":{"type":"Point","coordinates":[-28.624286,38.522221]}},
+{"type":"Feature","id":"ne-port-1730089271","properties":{"name":"Porto","role":"industrial"},"geometry":{"type":"Point","coordinates":[-8.61861,41.141111]}},
+{"type":"Feature","id":"ne-port-1730089273","properties":{"name":"Ponta Delgada","role":"industrial"},"geometry":{"type":"Point","coordinates":[-25.658509,37.742699]}}
+]}

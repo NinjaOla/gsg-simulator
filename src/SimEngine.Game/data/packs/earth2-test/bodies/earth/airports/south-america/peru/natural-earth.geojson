@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159119321","properties":{"name":"Alejandro Velasco Astete International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-71.943664,-13.538219]}},
+{"type":"Feature","id":"ne-airport-1159121253","properties":{"name":"Rodríguez Ballón International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-71.567934,-16.344552]}},
+{"type":"Feature","id":"ne-airport-1159124405","properties":{"name":"Jorge Chávez International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-77.107566,-12.023716]}}
+]}

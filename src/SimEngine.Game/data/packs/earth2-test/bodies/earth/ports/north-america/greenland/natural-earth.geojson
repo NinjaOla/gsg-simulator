@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088057","properties":{"name":"Nanortalik","role":"industrial"},"geometry":{"type":"Point","coordinates":[-45.242758,60.143734]}},
+{"type":"Feature","id":"ne-port-1730088059","properties":{"name":"Qaanaaq","role":"industrial"},"geometry":{"type":"Point","coordinates":[-69.2351,77.466944]}},
+{"type":"Feature","id":"ne-port-1730088727","properties":{"name":"Uummannaq","role":"industrial"},"geometry":{"type":"Point","coordinates":[-52.223179,70.624508]}}
+]}

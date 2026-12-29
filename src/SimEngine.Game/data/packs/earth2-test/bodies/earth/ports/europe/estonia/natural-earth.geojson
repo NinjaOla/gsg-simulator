@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088007","properties":{"name":"Parnu","role":"industrial"},"geometry":{"type":"Point","coordinates":[24.474617,58.381111]}},
+{"type":"Feature","id":"ne-port-1730089409","properties":{"name":"Tallinn","role":"industrial"},"geometry":{"type":"Point","coordinates":[24.690754,59.46]}}
+]}

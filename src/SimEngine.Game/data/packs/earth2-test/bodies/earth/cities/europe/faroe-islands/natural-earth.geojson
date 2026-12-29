@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159122417","properties":{"name":"Klaksvík","type":"small-town","population":4664},"geometry":{"type":"Point","coordinates":[-6.539011,62.237478]}},
+{"type":"Feature","id":"ne-place-1159146943","properties":{"name":"Tórshavn","type":"town","population":14398},"geometry":{"type":"Point","coordinates":[-6.820034,62.030024]}}
+]}

@@ -1,0 +1,16 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159117759","properties":{"name":"Lucea","type":"small-town","population":6289},"geometry":{"type":"Point","coordinates":[-78.179004,18.442998]}},
+{"type":"Feature","id":"ne-place-1159117775","properties":{"name":"Mandeville","type":"town","population":47115},"geometry":{"type":"Point","coordinates":[-77.499999,18.033003]}},
+{"type":"Feature","id":"ne-place-1159117791","properties":{"name":"Black River","type":"small-town","population":4229},"geometry":{"type":"Point","coordinates":[-77.851997,18.030996]}},
+{"type":"Feature","id":"ne-place-1159117809","properties":{"name":"Falmouth","type":"small-town","population":7779},"geometry":{"type":"Point","coordinates":[-77.65605,18.479583]}},
+{"type":"Feature","id":"ne-place-1159117825","properties":{"name":"Savanna-la-Mar","type":"town","population":30000},"geometry":{"type":"Point","coordinates":[-77.948001,18.163998]}},
+{"type":"Feature","id":"ne-place-1159117841","properties":{"name":"Port Antonio","type":"town","population":14400},"geometry":{"type":"Point","coordinates":[-76.380003,18.159003]}},
+{"type":"Feature","id":"ne-place-1159117855","properties":{"name":"Saint Ann's Bay","type":"town","population":13671},"geometry":{"type":"Point","coordinates":[-77.199524,18.432639]}},
+{"type":"Feature","id":"ne-place-1159117871","properties":{"name":"Port Maria","type":"small-town","population":7906},"geometry":{"type":"Point","coordinates":[-76.899996,18.377001]}},
+{"type":"Feature","id":"ne-place-1159117887","properties":{"name":"Half Way Tree","type":"city","population":96494},"geometry":{"type":"Point","coordinates":[-76.799997,18.0333]}},
+{"type":"Feature","id":"ne-place-1159117905","properties":{"name":"Port Morant","type":"town","population":11536},"geometry":{"type":"Point","coordinates":[-76.329,17.891001]}},
+{"type":"Feature","id":"ne-place-1159129907","properties":{"name":"May Pen","type":"city","population":135142},"geometry":{"type":"Point","coordinates":[-77.233281,17.966615]}},
+{"type":"Feature","id":"ne-place-1159129911","properties":{"name":"Spanish Town","type":"metropolis","population":432704},"geometry":{"type":"Point","coordinates":[-76.949991,17.983332]}},
+{"type":"Feature","id":"ne-place-1159146929","properties":{"name":"Montego Bay","type":"city","population":126008},"geometry":{"type":"Point","coordinates":[-77.916676,18.466688]}},
+{"type":"Feature","id":"ne-place-1159150855","properties":{"name":"Kingston","type":"metropolis","population":937700},"geometry":{"type":"Point","coordinates":[-76.767434,17.977077]}}
+]}

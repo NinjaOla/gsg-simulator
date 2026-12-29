@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159115239","properties":{"name":"Ignacio Agramonte International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-77.845104,21.424704]}},
+{"type":"Feature","id":"ne-airport-1159117667","properties":{"name":"Juan Gualberto Gómez Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-81.43671,23.039542]}},
+{"type":"Feature","id":"ne-airport-1159125245","properties":{"name":"José Martí International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-82.407421,22.997353]}}
+]}

@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159121783","properties":{"name":"Da Nang International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[108.202706,16.053144]}},
+{"type":"Feature","id":"ne-airport-1159125235","properties":{"name":"Noi Bai International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[105.803759,21.21456]}},
+{"type":"Feature","id":"ne-airport-1159125951","properties":{"name":"Tan Son Nhat International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[106.664246,10.816301]}}
+]}

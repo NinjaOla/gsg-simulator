@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088997","properties":{"name":"Mukalla","role":"industrial"},"geometry":{"type":"Point","coordinates":[49.146453,14.529819]}},
+{"type":"Feature","id":"ne-port-1730089343","properties":{"name":"Hodeidah","role":"industrial"},"geometry":{"type":"Point","coordinates":[42.94811,14.831327]}},
+{"type":"Feature","id":"ne-port-1730089509","properties":{"name":"Aden","role":"industrial"},"geometry":{"type":"Point","coordinates":[44.989694,12.795556]}}
+]}

@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159121921","properties":{"name":"Bangoka International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[25.330271,0.492225]}},
+{"type":"Feature","id":"ne-airport-1159125113","properties":{"name":"Lubumbashi International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[27.5292,-11.5908]}},
+{"type":"Feature","id":"ne-airport-1159125139","properties":{"name":"International airport of Ndjili","role":"international"},"geometry":{"type":"Point","coordinates":[15.446516,-4.389169]}}
+]}

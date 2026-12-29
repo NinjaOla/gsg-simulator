@@ -1,0 +1,12 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159127175","properties":{"name":"Corriverton","type":"town","population":12000},"geometry":{"type":"Point","coordinates":[-57.169984,5.900039]}},
+{"type":"Feature","id":"ne-place-1159127189","properties":{"name":"Ituni","type":"small-town","population":100},"geometry":{"type":"Point","coordinates":[-58.249995,5.430016]}},
+{"type":"Feature","id":"ne-place-1159127203","properties":{"name":"Lethem","type":"small-town","population":352},"geometry":{"type":"Point","coordinates":[-59.80003,3.38996]}},
+{"type":"Feature","id":"ne-place-1159134891","properties":{"name":"Kumaka","type":"small-town","population":2190},"geometry":{"type":"Point","coordinates":[-58.380013,3.900394]}},
+{"type":"Feature","id":"ne-place-1159134895","properties":{"name":"Bartica","type":"town","population":11524},"geometry":{"type":"Point","coordinates":[-58.630024,6.410421]}},
+{"type":"Feature","id":"ne-place-1159134899","properties":{"name":"Anna Regina","type":"small-town","population":3113},"geometry":{"type":"Point","coordinates":[-58.500057,7.270421]}},
+{"type":"Feature","id":"ne-place-1159146349","properties":{"name":"Linden","type":"town","population":44690},"geometry":{"type":"Point","coordinates":[-58.269968,5.990008]}},
+{"type":"Feature","id":"ne-place-1159147651","properties":{"name":"Mabaruma","type":"small-town","population":2972},"geometry":{"type":"Point","coordinates":[-59.779979,8.199976]}},
+{"type":"Feature","id":"ne-place-1159147653","properties":{"name":"New Amsterdam","type":"town","population":46874},"geometry":{"type":"Point","coordinates":[-57.529987,6.250018]}},
+{"type":"Feature","id":"ne-place-1159150585","properties":{"name":"Georgetown","type":"metropolis","population":264350},"geometry":{"type":"Point","coordinates":[-58.167029,6.801974]}}
+]}

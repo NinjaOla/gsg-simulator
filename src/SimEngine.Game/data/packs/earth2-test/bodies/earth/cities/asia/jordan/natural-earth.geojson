@@ -1,0 +1,11 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159117307","properties":{"name":"Mafraq","type":"city","population":57118},"geometry":{"type":"Point","coordinates":[36.233298,32.283297]}},
+{"type":"Feature","id":"ne-place-1159117321","properties":{"name":"Tafilah","type":"town","population":25429},"geometry":{"type":"Point","coordinates":[35.600005,30.833334]}},
+{"type":"Feature","id":"ne-place-1159117345","properties":{"name":"Ma'an","type":"city","population":50350},"geometry":{"type":"Point","coordinates":[35.736004,30.192003]}},
+{"type":"Feature","id":"ne-place-1159129733","properties":{"name":"Irbid","type":"metropolis","population":650000},"geometry":{"type":"Point","coordinates":[35.849998,32.549989]}},
+{"type":"Feature","id":"ne-place-1159129739","properties":{"name":"Salt","type":"city","population":140689},"geometry":{"type":"Point","coordinates":[35.727214,32.039193]}},
+{"type":"Feature","id":"ne-place-1159129743","properties":{"name":"Zarqa","type":"metropolis","population":894691},"geometry":{"type":"Point","coordinates":[36.100008,32.069992]}},
+{"type":"Feature","id":"ne-place-1159139563","properties":{"name":"Aqaba","type":"city","population":95048},"geometry":{"type":"Point","coordinates":[35.077693,29.526995]}},
+{"type":"Feature","id":"ne-place-1159139569","properties":{"name":"Al Karak","type":"city","population":80062},"geometry":{"type":"Point","coordinates":[35.704735,31.185111]}},
+{"type":"Feature","id":"ne-place-1159150807","properties":{"name":"Amman","populationYear":2000,"type":"metropolis","population":1007000},"geometry":{"type":"Point","coordinates":[35.931354,31.951971]}}
+]}

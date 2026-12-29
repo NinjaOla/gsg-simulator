@@ -1,0 +1,8 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088163","properties":{"name":"Agadir","role":"industrial"},"geometry":{"type":"Point","coordinates":[-9.634293,30.424673]}},
+{"type":"Feature","id":"ne-port-1730088165","properties":{"name":"Al Hoceima","role":"industrial"},"geometry":{"type":"Point","coordinates":[-3.920368,35.249033]}},
+{"type":"Feature","id":"ne-port-1730088167","properties":{"name":"Dakhla","role":"industrial"},"geometry":{"type":"Point","coordinates":[-15.945144,23.689068]}},
+{"type":"Feature","id":"ne-port-1730088377","properties":{"name":"Tangier","role":"industrial"},"geometry":{"type":"Point","coordinates":[-5.824954,35.796114]}},
+{"type":"Feature","id":"ne-port-1730088805","properties":{"name":"Safi","role":"industrial"},"geometry":{"type":"Point","coordinates":[-9.242697,32.3075]}},
+{"type":"Feature","id":"ne-port-1730089219","properties":{"name":"Casablanca","role":"industrial"},"geometry":{"type":"Point","coordinates":[-7.600177,33.608889]}}
+]}

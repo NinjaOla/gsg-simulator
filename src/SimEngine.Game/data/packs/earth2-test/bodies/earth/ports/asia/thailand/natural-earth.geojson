@@ -1,0 +1,8 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087727","properties":{"name":"Bangkok","role":"industrial"},"geometry":{"type":"Point","coordinates":[100.584923,13.695833]}},
+{"type":"Feature","id":"ne-port-1730087729","properties":{"name":"Laem Chabang","role":"industrial"},"geometry":{"type":"Point","coordinates":[100.893897,13.083222]}},
+{"type":"Feature","id":"ne-port-1730087731","properties":{"name":"Sriracha","role":"industrial"},"geometry":{"type":"Point","coordinates":[100.924971,13.166992]}},
+{"type":"Feature","id":"ne-port-1730088331","properties":{"name":"Songkhla","role":"industrial"},"geometry":{"type":"Point","coordinates":[100.567517,7.227841]}},
+{"type":"Feature","id":"ne-port-1730088469","properties":{"name":"Phuket","role":"industrial"},"geometry":{"type":"Point","coordinates":[98.396701,7.829747]}},
+{"type":"Feature","id":"ne-port-1730089487","properties":{"name":"Bangkok","role":"industrial"},"geometry":{"type":"Point","coordinates":[100.56914,13.606944]}}
+]}

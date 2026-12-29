@@ -1,0 +1,3 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159122367","properties":{"name":"Muscat International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[58.29048,23.58857]}}
+]}

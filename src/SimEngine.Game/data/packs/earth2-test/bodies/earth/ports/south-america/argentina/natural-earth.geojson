@@ -1,0 +1,19 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087249","properties":{"name":"Campana","role":"industrial"},"geometry":{"type":"Point","coordinates":[-58.951413,-34.153333]}},
+{"type":"Feature","id":"ne-port-1730087251","properties":{"name":"Zarate","role":"industrial"},"geometry":{"type":"Point","coordinates":[-59.004947,-34.098889]}},
+{"type":"Feature","id":"ne-port-1730087255","properties":{"name":"Puerto Belgrano/Bahia Blanca","role":"industrial"},"geometry":{"type":"Point","coordinates":[-62.098584,-38.893488]}},
+{"type":"Feature","id":"ne-port-1730087257","properties":{"name":"Puerto Galvan/Bahia Blanca","role":"industrial"},"geometry":{"type":"Point","coordinates":[-62.30053,-38.783056]}},
+{"type":"Feature","id":"ne-port-1730087259","properties":{"name":"Ingeniero White/Bahia Blanca","role":"industrial"},"geometry":{"type":"Point","coordinates":[-62.259894,-38.791944]}},
+{"type":"Feature","id":"ne-port-1730087851","properties":{"name":"Caleta Olivia","role":"industrial"},"geometry":{"type":"Point","coordinates":[-67.519688,-46.43634]}},
+{"type":"Feature","id":"ne-port-1730087853","properties":{"name":"Puerto Deseado","role":"industrial"},"geometry":{"type":"Point","coordinates":[-65.901945,-47.749314]}},
+{"type":"Feature","id":"ne-port-1730087855","properties":{"name":"Rio Gallegos","role":"industrial"},"geometry":{"type":"Point","coordinates":[-69.220864,-51.615535]}},
+{"type":"Feature","id":"ne-port-1730087857","properties":{"name":"Rio Grande","role":"industrial"},"geometry":{"type":"Point","coordinates":[-67.702473,-53.794444]}},
+{"type":"Feature","id":"ne-port-1730087859","properties":{"name":"San Julian","role":"industrial"},"geometry":{"type":"Point","coordinates":[-67.718963,-49.299722]}},
+{"type":"Feature","id":"ne-port-1730088507","properties":{"name":"Bahia Blanca","role":"industrial"},"geometry":{"type":"Point","coordinates":[-62.270907,-38.791389]}},
+{"type":"Feature","id":"ne-port-1730088509","properties":{"name":"La Plata","role":"industrial"},"geometry":{"type":"Point","coordinates":[-57.890224,-34.855278]}},
+{"type":"Feature","id":"ne-port-1730088511","properties":{"name":"Ushuaia","role":"industrial"},"geometry":{"type":"Point","coordinates":[-68.314232,-54.810156]}},
+{"type":"Feature","id":"ne-port-1730088515","properties":{"name":"Puerto Madryn","role":"industrial"},"geometry":{"type":"Point","coordinates":[-65.033333,-42.736111]}},
+{"type":"Feature","id":"ne-port-1730089025","properties":{"name":"Comodoro Rivadavia","role":"industrial"},"geometry":{"type":"Point","coordinates":[-67.470138,-45.853409]}},
+{"type":"Feature","id":"ne-port-1730089027","properties":{"name":"Mar del Plata","role":"industrial"},"geometry":{"type":"Point","coordinates":[-57.535752,-38.042278]}},
+{"type":"Feature","id":"ne-port-1730089533","properties":{"name":"Buenos Aires","role":"industrial"},"geometry":{"type":"Point","coordinates":[-58.36967,-34.599167]}}
+]}

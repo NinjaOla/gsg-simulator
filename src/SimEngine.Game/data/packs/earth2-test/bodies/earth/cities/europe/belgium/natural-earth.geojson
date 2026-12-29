@@ -1,0 +1,12 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159120321","properties":{"name":"Mons","type":"city","population":91277},"geometry":{"type":"Point","coordinates":[3.939004,50.445999]}},
+{"type":"Feature","id":"ne-place-1159120339","properties":{"name":"Hasselt","type":"city","population":69222},"geometry":{"type":"Point","coordinates":[5.338536,50.928838]}},
+{"type":"Feature","id":"ne-place-1159121119","properties":{"name":"Arlon","type":"town","population":26179},"geometry":{"type":"Point","coordinates":[5.8167,49.683303]}},
+{"type":"Feature","id":"ne-place-1159132155","properties":{"name":"Ghent","type":"metropolis","population":444336},"geometry":{"type":"Point","coordinates":[3.700022,51.029998]}},
+{"type":"Feature","id":"ne-place-1159132333","properties":{"name":"Liège","type":"metropolis","population":749110},"geometry":{"type":"Point","coordinates":[5.580011,50.629996]}},
+{"type":"Feature","id":"ne-place-1159144553","properties":{"name":"Bruges","type":"city","population":146469},"geometry":{"type":"Point","coordinates":[3.230025,51.220374]}},
+{"type":"Feature","id":"ne-place-1159144557","properties":{"name":"Namur","type":"city","population":106284},"geometry":{"type":"Point","coordinates":[4.870028,50.470394]}},
+{"type":"Feature","id":"ne-place-1159144561","properties":{"name":"Charleroi","type":"metropolis","population":345367},"geometry":{"type":"Point","coordinates":[4.450002,50.420397]}},
+{"type":"Feature","id":"ne-place-1159147705","properties":{"name":"Antwerp","populationYear":2000,"type":"metropolis","population":912000},"geometry":{"type":"Point","coordinates":[4.413071,51.222319]}},
+{"type":"Feature","id":"ne-place-1159151465","properties":{"name":"Brussels","populationYear":2000,"type":"metropolis","population":1733000},"geometry":{"type":"Point","coordinates":[4.331371,50.835263]}}
+]}

@@ -1,0 +1,3 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159126409","properties":{"name":"Zagreb Airport","role":"international"},"geometry":{"type":"Point","coordinates":[16.061514,45.733327]}}
+]}

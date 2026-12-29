@@ -1,0 +1,14 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159119629","properties":{"name":"Hobart Airport","role":"international"},"geometry":{"type":"Point","coordinates":[147.505996,-42.837608]}},
+{"type":"Feature","id":"ne-airport-1159120709","properties":{"name":"Townsville Airport","role":"dual"},"geometry":{"type":"Point","coordinates":[146.770679,-19.256181]}},
+{"type":"Feature","id":"ne-airport-1159121597","properties":{"name":"Broome International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[122.233851,-17.952576]}},
+{"type":"Feature","id":"ne-airport-1159121685","properties":{"name":"Cairns Airport","role":"international"},"geometry":{"type":"Point","coordinates":[145.753585,-16.876742]}},
+{"type":"Feature","id":"ne-airport-1159122623","properties":{"name":"Port Hedland International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[118.631798,-20.378127]}},
+{"type":"Feature","id":"ne-airport-1159123827","properties":{"name":"Canberra International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[149.190761,-35.307186]}},
+{"type":"Feature","id":"ne-airport-1159124621","properties":{"name":"Adelaide Airport","role":"international"},"geometry":{"type":"Point","coordinates":[138.532101,-34.940586]}},
+{"type":"Feature","id":"ne-airport-1159124827","properties":{"name":"Brisbane Airport","role":"international"},"geometry":{"type":"Point","coordinates":[153.120256,-27.385397]}},
+{"type":"Feature","id":"ne-airport-1159125091","properties":{"name":"Darwin International Airport","role":"dual"},"geometry":{"type":"Point","coordinates":[130.877501,-12.408056]}},
+{"type":"Feature","id":"ne-airport-1159125765","properties":{"name":"Perth Airport","role":"international"},"geometry":{"type":"Point","coordinates":[115.974225,-31.94113]}},
+{"type":"Feature","id":"ne-airport-1159127571","properties":{"name":"Melbourne Airport","role":"international"},"geometry":{"type":"Point","coordinates":[144.848998,-37.669941]}},
+{"type":"Feature","id":"ne-airport-1159127713","properties":{"name":"Sydney Airport","role":"international"},"geometry":{"type":"Point","coordinates":[151.166067,-33.936583]}}
+]}

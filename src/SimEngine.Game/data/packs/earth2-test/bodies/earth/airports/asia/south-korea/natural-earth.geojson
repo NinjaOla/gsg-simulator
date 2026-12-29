@@ -1,0 +1,10 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159114253","properties":{"name":"Cheongju International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[127.495916,36.722023]}},
+{"type":"Feature","id":"ne-airport-1159114271","properties":{"name":"Gwangju Airport","role":"dual"},"geometry":{"type":"Point","coordinates":[126.810839,35.140005]}},
+{"type":"Feature","id":"ne-airport-1159114289","properties":{"name":"Daegu International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[128.637538,35.899928]}},
+{"type":"Feature","id":"ne-airport-1159121051","properties":{"name":"Yangyang International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[128.662989,38.058782]}},
+{"type":"Feature","id":"ne-airport-1159123337","properties":{"name":"Gimhae International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[128.948801,35.170284]}},
+{"type":"Feature","id":"ne-airport-1159123353","properties":{"name":"Jeju International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[126.492083,33.521112]}},
+{"type":"Feature","id":"ne-airport-1159123643","properties":{"name":"Incheon International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[126.450876,37.449209]}},
+{"type":"Feature","id":"ne-airport-1159127799","properties":{"name":"Gimpo International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[126.802393,37.557301]}}
+]}

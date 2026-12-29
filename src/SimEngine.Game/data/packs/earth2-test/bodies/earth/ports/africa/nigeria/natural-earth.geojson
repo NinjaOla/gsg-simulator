@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088217","properties":{"name":"Calabar","role":"industrial"},"geometry":{"type":"Point","coordinates":[8.316843,4.986389]}},
+{"type":"Feature","id":"ne-port-1730088445","properties":{"name":"Tin Can Island","role":"industrial"},"geometry":{"type":"Point","coordinates":[3.3,6.41]}},
+{"type":"Feature","id":"ne-port-1730089243","properties":{"name":"Port Harcourt","role":"industrial"},"geometry":{"type":"Point","coordinates":[7.00318,4.769167]}}
+]}

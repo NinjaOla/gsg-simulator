@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088159","properties":{"name":"Buchanan","role":"industrial"},"geometry":{"type":"Point","coordinates":[-10.045968,5.86185]}},
+{"type":"Feature","id":"ne-port-1730089213","properties":{"name":"Monrovia","role":"industrial"},"geometry":{"type":"Point","coordinates":[-10.790294,6.346024]}}
+]}

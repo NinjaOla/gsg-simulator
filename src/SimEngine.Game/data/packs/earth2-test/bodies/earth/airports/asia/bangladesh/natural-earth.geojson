@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159124941","properties":{"name":"Shah Amanat International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[91.814711,22.245566]}},
+{"type":"Feature","id":"ne-airport-1159125077","properties":{"name":"Shahjalal International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[90.404924,23.848124]}}
+]}

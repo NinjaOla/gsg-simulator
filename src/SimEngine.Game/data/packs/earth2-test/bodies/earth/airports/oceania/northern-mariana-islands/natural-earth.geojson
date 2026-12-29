@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159114063","properties":{"name":"Rota International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[145.24398,14.171771]}},
+{"type":"Feature","id":"ne-airport-1159120529","properties":{"name":"Saipan International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[145.723695,15.121517]}}
+]}

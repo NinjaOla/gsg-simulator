@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088061","properties":{"name":"New Amsterdam","role":"industrial"},"geometry":{"type":"Point","coordinates":[-57.52179,6.237778]}},
+{"type":"Feature","id":"ne-port-1730089173","properties":{"name":"Georgetown","role":"industrial"},"geometry":{"type":"Point","coordinates":[-58.165107,6.818834]}}
+]}

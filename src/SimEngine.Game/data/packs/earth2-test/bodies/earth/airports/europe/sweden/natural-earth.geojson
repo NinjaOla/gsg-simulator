@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159118709","properties":{"name":"Norrköping Airport","role":"international"},"geometry":{"type":"Point","coordinates":[16.233941,58.583381]}},
+{"type":"Feature","id":"ne-airport-1159123513","properties":{"name":"Gothenburg-Landvetter Airport","role":"international"},"geometry":{"type":"Point","coordinates":[12.293827,57.685749]}},
+{"type":"Feature","id":"ne-airport-1159123529","properties":{"name":"Luleå-Kallax Airport","role":"international"},"geometry":{"type":"Point","coordinates":[22.123027,65.549036]}},
+{"type":"Feature","id":"ne-airport-1159127877","properties":{"name":"Stockholm Arlanda Airport","role":"international"},"geometry":{"type":"Point","coordinates":[17.93073,59.65112]}}
+]}

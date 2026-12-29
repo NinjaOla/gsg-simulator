@@ -1,0 +1,19 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087327","properties":{"name":"Coronel","role":"industrial"},"geometry":{"type":"Point","coordinates":[-73.153357,-37.028333]}},
+{"type":"Feature","id":"ne-port-1730087329","properties":{"name":"Lota","role":"industrial"},"geometry":{"type":"Point","coordinates":[-73.158481,-37.098056]}},
+{"type":"Feature","id":"ne-port-1730087331","properties":{"name":"Talcahuano","role":"industrial"},"geometry":{"type":"Point","coordinates":[-73.102297,-36.705278]}},
+{"type":"Feature","id":"ne-port-1730087333","properties":{"name":"San Antonio","role":"industrial"},"geometry":{"type":"Point","coordinates":[-71.61808,-33.5875]}},
+{"type":"Feature","id":"ne-port-1730087943","properties":{"name":"Ancud","role":"industrial"},"geometry":{"type":"Point","coordinates":[-73.825677,-41.868611]}},
+{"type":"Feature","id":"ne-port-1730087945","properties":{"name":"Castro","role":"industrial"},"geometry":{"type":"Point","coordinates":[-73.766843,-42.482778]}},
+{"type":"Feature","id":"ne-port-1730087947","properties":{"name":"Chanaral","role":"industrial"},"geometry":{"type":"Point","coordinates":[-70.634393,-26.350556]}},
+{"type":"Feature","id":"ne-port-1730087949","properties":{"name":"Puerto Natales","role":"industrial"},"geometry":{"type":"Point","coordinates":[-72.508384,-51.730975]}},
+{"type":"Feature","id":"ne-port-1730087951","properties":{"name":"Taltal","role":"industrial"},"geometry":{"type":"Point","coordinates":[-70.48457,-25.397222]}},
+{"type":"Feature","id":"ne-port-1730088605","properties":{"name":"Arica","role":"industrial"},"geometry":{"type":"Point","coordinates":[-70.321967,-18.473056]}},
+{"type":"Feature","id":"ne-port-1730088607","properties":{"name":"Tocopilla","role":"industrial"},"geometry":{"type":"Point","coordinates":[-70.205654,-22.086111]}},
+{"type":"Feature","id":"ne-port-1730089077","properties":{"name":"Antofagasta","role":"industrial"},"geometry":{"type":"Point","coordinates":[-70.40371,-23.650278]}},
+{"type":"Feature","id":"ne-port-1730089079","properties":{"name":"Iquique","role":"industrial"},"geometry":{"type":"Point","coordinates":[-70.151767,-20.202778]}},
+{"type":"Feature","id":"ne-port-1730089081","properties":{"name":"Puerto Montt","role":"industrial"},"geometry":{"type":"Point","coordinates":[-72.954448,-41.483189]}},
+{"type":"Feature","id":"ne-port-1730089379","properties":{"name":"Punta Arenas","role":"industrial"},"geometry":{"type":"Point","coordinates":[-70.92694,-53.161797]}},
+{"type":"Feature","id":"ne-port-1730089381","properties":{"name":"Valdivia","role":"industrial"},"geometry":{"type":"Point","coordinates":[-73.226561,-39.816667]}},
+{"type":"Feature","id":"ne-port-1730089555","properties":{"name":"Valparaiso","role":"industrial"},"geometry":{"type":"Point","coordinates":[-71.61914,-33.035278]}}
+]}

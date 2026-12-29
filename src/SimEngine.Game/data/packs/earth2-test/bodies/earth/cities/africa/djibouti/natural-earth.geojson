@@ -1,0 +1,7 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159118161","properties":{"name":"Dikhil","type":"town","population":12043},"geometry":{"type":"Point","coordinates":[42.372001,11.104002]}},
+{"type":"Feature","id":"ne-place-1159118179","properties":{"name":"Tadjoura","type":"town","population":22193},"geometry":{"type":"Point","coordinates":[42.900003,11.783304]}},
+{"type":"Feature","id":"ne-place-1159140535","properties":{"name":"Ali Sabieh","type":"town","population":40074},"geometry":{"type":"Point","coordinates":[42.712524,11.15623]}},
+{"type":"Feature","id":"ne-place-1159140539","properties":{"name":"Obock","type":"town","population":17776},"geometry":{"type":"Point","coordinates":[43.285564,11.973441]}},
+{"type":"Feature","id":"ne-place-1159149869","properties":{"name":"Djibouti","type":"metropolis","population":923000},"geometry":{"type":"Point","coordinates":[43.148002,11.595014]}}
+]}

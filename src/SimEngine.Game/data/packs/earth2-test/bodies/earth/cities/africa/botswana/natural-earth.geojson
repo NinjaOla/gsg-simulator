@@ -1,0 +1,22 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159122729","properties":{"name":"Mochudi","type":"town","population":39700},"geometry":{"type":"Point","coordinates":[26.152003,-24.377004]}},
+{"type":"Feature","id":"ne-place-1159144063","properties":{"name":"Ghanzi","type":"small-town","population":6306},"geometry":{"type":"Point","coordinates":[21.639961,-21.69962]}},
+{"type":"Feature","id":"ne-place-1159145165","properties":{"name":"Lokgwabe","type":"small-town","population":1473},"geometry":{"type":"Point","coordinates":[21.830026,-24.169598]}},
+{"type":"Feature","id":"ne-place-1159145169","properties":{"name":"Lehututu","type":"small-town","population":1942},"geometry":{"type":"Point","coordinates":[21.870024,-23.969611]}},
+{"type":"Feature","id":"ne-place-1159145173","properties":{"name":"Tshabong","type":"small-town","population":9679},"geometry":{"type":"Point","coordinates":[22.400018,-26.009486]}},
+{"type":"Feature","id":"ne-place-1159145177","properties":{"name":"Tsao","type":"small-town","population":1409},"geometry":{"type":"Point","coordinates":[22.459962,-20.159611]}},
+{"type":"Feature","id":"ne-place-1159145185","properties":{"name":"Nokaneng","type":"small-town","population":1763},"geometry":{"type":"Point","coordinates":[22.27,-19.669615]}},
+{"type":"Feature","id":"ne-place-1159145189","properties":{"name":"Mohembo West","type":"small-town","population":757},"geometry":{"type":"Point","coordinates":[21.800002,-18.299569]}},
+{"type":"Feature","id":"ne-place-1159145193","properties":{"name":"Maun","type":"town","population":49945},"geometry":{"type":"Point","coordinates":[23.420007,-19.989595]}},
+{"type":"Feature","id":"ne-place-1159145197","properties":{"name":"Kasane","type":"small-town","population":9250},"geometry":{"type":"Point","coordinates":[25.15003,-17.809573]}},
+{"type":"Feature","id":"ne-place-1159145203","properties":{"name":"Nata","type":"small-town","population":4794},"geometry":{"type":"Point","coordinates":[26.190019,-20.209478]}},
+{"type":"Feature","id":"ne-place-1159145207","properties":{"name":"Mopipi","type":"small-town","population":3301},"geometry":{"type":"Point","coordinates":[24.880021,-21.179548]}},
+{"type":"Feature","id":"ne-place-1159145211","properties":{"name":"Palapye","type":"town","population":30650},"geometry":{"type":"Point","coordinates":[27.130013,-22.559619]}},
+{"type":"Feature","id":"ne-place-1159145225","properties":{"name":"Lobatse","type":"city","population":69804},"geometry":{"type":"Point","coordinates":[25.680024,-25.219612]}},
+{"type":"Feature","id":"ne-place-1159145229","properties":{"name":"Kanye","type":"town","population":46831},"geometry":{"type":"Point","coordinates":[25.339993,-24.969601]}},
+{"type":"Feature","id":"ne-place-1159149057","properties":{"name":"Molepolole","type":"city","population":63248},"geometry":{"type":"Point","coordinates":[25.510009,-24.399972]}},
+{"type":"Feature","id":"ne-place-1159150355","properties":{"name":"Francistown","type":"city","population":89979},"geometry":{"type":"Point","coordinates":[27.500016,-21.17004]}},
+{"type":"Feature","id":"ne-place-1159150357","properties":{"name":"Mahalapye","type":"city","population":50744},"geometry":{"type":"Point","coordinates":[26.820006,-23.1]}},
+{"type":"Feature","id":"ne-place-1159150359","properties":{"name":"Serowe","type":"town","population":48573},"geometry":{"type":"Point","coordinates":[26.710039,-22.390017]}},
+{"type":"Feature","id":"ne-place-1159151153","properties":{"name":"Gaborone","type":"metropolis","population":208411},"geometry":{"type":"Point","coordinates":[25.911948,-24.646314]}}
+]}

@@ -1,0 +1,8 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159119203","properties":{"name":"Ramla","type":"city","population":63860},"geometry":{"type":"Point","coordinates":[34.866703,31.9167]}},
+{"type":"Feature","id":"ne-place-1159130717","properties":{"name":"Beersheba","type":"metropolis","population":206408},"geometry":{"type":"Point","coordinates":[34.830008,31.250016]}},
+{"type":"Feature","id":"ne-place-1159142281","properties":{"name":"Haifa","populationYear":2000,"type":"metropolis","population":888000},"geometry":{"type":"Point","coordinates":[34.978079,32.822357]}},
+{"type":"Feature","id":"ne-place-1159142287","properties":{"name":"Nazareth","type":"city","population":151459},"geometry":{"type":"Point","coordinates":[35.295509,32.703984]}},
+{"type":"Feature","id":"ne-place-1159151203","properties":{"name":"Jerusalem","type":"metropolis","population":1029300},"geometry":{"type":"Point","coordinates":[35.206626,31.778408]}},
+{"type":"Feature","id":"ne-place-1159151417","properties":{"name":"Tel Aviv","populationYear":2000,"type":"metropolis","population":2752000},"geometry":{"type":"Point","coordinates":[34.768066,32.081937]}}
+]}

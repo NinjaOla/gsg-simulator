@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088731","properties":{"name":"Puerto Barrios","role":"industrial"},"geometry":{"type":"Point","coordinates":[-88.601607,15.730505]}},
+{"type":"Feature","id":"ne-port-1730089433","properties":{"name":"San Jose","role":"industrial"},"geometry":{"type":"Point","coordinates":[-90.841284,13.915556]}}
+]}

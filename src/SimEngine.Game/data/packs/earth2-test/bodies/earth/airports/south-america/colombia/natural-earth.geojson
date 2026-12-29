@@ -1,0 +1,8 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159114791","properties":{"name":"Palonegro International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-73.180921,7.127709]}},
+{"type":"Feature","id":"ne-airport-1159119223","properties":{"name":"Ernesto Cortissoz International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-74.776556,10.886678]}},
+{"type":"Feature","id":"ne-airport-1159124999","properties":{"name":"Alfonso Bonilla Aragón International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-76.385071,3.543286]}},
+{"type":"Feature","id":"ne-airport-1159125033","properties":{"name":"Rafael Núñez International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-75.519735,10.446399]}},
+{"type":"Feature","id":"ne-airport-1159125455","properties":{"name":"José María Córdova International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-75.426956,6.171002]}},
+{"type":"Feature","id":"ne-airport-1159127303","properties":{"name":"El Dorado International Airport Luis Carlos Galán Sarmiento","role":"international"},"geometry":{"type":"Point","coordinates":[-74.143372,4.698833]}}
+]}

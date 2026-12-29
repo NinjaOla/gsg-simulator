@@ -1,0 +1,10 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159114037","properties":{"name":"Zaporizhzhia International Airport","role":"dual"},"geometry":{"type":"Point","coordinates":[35.301873,47.873264]}},
+{"type":"Feature","id":"ne-airport-1159115501","properties":{"name":"Dnipro International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[35.093906,48.367572]}},
+{"type":"Feature","id":"ne-airport-1159115513","properties":{"name":"Donetsk International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[37.744809,48.069167]}},
+{"type":"Feature","id":"ne-airport-1159115997","properties":{"name":"Kharkiv International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[36.282201,49.921536]}},
+{"type":"Feature","id":"ne-airport-1159116875","properties":{"name":"Odessa International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[30.676831,46.440627]}},
+{"type":"Feature","id":"ne-airport-1159119661","properties":{"name":"Kyiv Zhuliany International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[30.445131,50.412808]}},
+{"type":"Feature","id":"ne-airport-1159119861","properties":{"name":"Lviv Danylo Halytskyi International Airport","role":"dual"},"geometry":{"type":"Point","coordinates":[23.946127,49.817851]}},
+{"type":"Feature","id":"ne-airport-1159123937","properties":{"name":"Boryspil International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[30.895162,50.340902]}}
+]}

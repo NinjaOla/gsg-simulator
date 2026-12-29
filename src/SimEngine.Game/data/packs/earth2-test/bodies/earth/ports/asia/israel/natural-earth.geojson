@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088433","properties":{"name":"Tel Aviv Yafo","role":"industrial"},"geometry":{"type":"Point","coordinates":[34.76,32.06]}},
+{"type":"Feature","id":"ne-port-1730088453","properties":{"name":"Elat","role":"industrial"},"geometry":{"type":"Point","coordinates":[34.95,29.55]}},
+{"type":"Feature","id":"ne-port-1730089445","properties":{"name":"Haifa","role":"industrial"},"geometry":{"type":"Point","coordinates":[35.018257,32.8225]}}
+]}

@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088199","properties":{"name":"Bassein","role":"industrial"},"geometry":{"type":"Point","coordinates":[94.72338,16.779722]}},
+{"type":"Feature","id":"ne-port-1730089469","properties":{"name":"Yangon","role":"industrial"},"geometry":{"type":"Point","coordinates":[96.168787,16.765833]}}
+]}

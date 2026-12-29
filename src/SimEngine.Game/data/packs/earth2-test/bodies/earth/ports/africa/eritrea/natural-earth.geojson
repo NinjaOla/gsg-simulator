@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088449","properties":{"name":"Assab","role":"industrial"},"geometry":{"type":"Point","coordinates":[42.740662,12.998479]}},
+{"type":"Feature","id":"ne-port-1730088451","properties":{"name":"Massawa","role":"industrial"},"geometry":{"type":"Point","coordinates":[39.46,15.61]}}
+]}

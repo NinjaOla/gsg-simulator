@@ -1,0 +1,9 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159121875","properties":{"name":"Las Anod","type":"city","population":60100},"geometry":{"type":"Point","coordinates":[47.3167,8.433297]}},
+{"type":"Feature","id":"ne-place-1159121897","properties":{"name":"Erigavo","type":"city","population":180000},"geometry":{"type":"Point","coordinates":[47.333305,10.583298]}},
+{"type":"Feature","id":"ne-place-1159146043","properties":{"name":"Borama","type":"city","population":67664},"geometry":{"type":"Point","coordinates":[43.180041,9.940413]}},
+{"type":"Feature","id":"ne-place-1159146047","properties":{"name":"Burao","type":"city","population":106593},"geometry":{"type":"Point","coordinates":[45.54,9.520387]}},
+{"type":"Feature","id":"ne-place-1159146049","properties":{"name":"Maydh","type":"town","population":30000},"geometry":{"type":"Point","coordinates":[47.097528,10.980091]}},
+{"type":"Feature","id":"ne-place-1159150441","properties":{"name":"Berbera","type":"metropolis","population":242344},"geometry":{"type":"Point","coordinates":[45.016415,10.43555]}},
+{"type":"Feature","id":"ne-place-1159151189","properties":{"name":"Hargeisa","type":"metropolis","population":477876},"geometry":{"type":"Point","coordinates":[44.06531,9.560022]}}
+]}

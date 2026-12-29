@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088253","properties":{"name":"Gwadar","role":"industrial"},"geometry":{"type":"Point","coordinates":[62.338634,25.112222]}},
+{"type":"Feature","id":"ne-port-1730089627","properties":{"name":"Karachi","role":"industrial"},"geometry":{"type":"Point","coordinates":[66.973734,24.835]}}
+]}

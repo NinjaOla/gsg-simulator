@@ -1,0 +1,9 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087969","properties":{"name":"Cartagena","role":"industrial"},"geometry":{"type":"Point","coordinates":[-75.525677,10.403333]}},
+{"type":"Feature","id":"ne-port-1730087971","properties":{"name":"Tolu","role":"industrial"},"geometry":{"type":"Point","coordinates":[-75.585277,9.520278]}},
+{"type":"Feature","id":"ne-port-1730087975","properties":{"name":"Tumaco","role":"industrial"},"geometry":{"type":"Point","coordinates":[-78.759541,1.813056]}},
+{"type":"Feature","id":"ne-port-1730087977","properties":{"name":"Turbo","role":"industrial"},"geometry":{"type":"Point","coordinates":[-76.733863,8.087778]}},
+{"type":"Feature","id":"ne-port-1730088619","properties":{"name":"Santa Marta","role":"industrial"},"geometry":{"type":"Point","coordinates":[-74.21702,11.251944]}},
+{"type":"Feature","id":"ne-port-1730088623","properties":{"name":"Buenaventura","role":"industrial"},"geometry":{"type":"Point","coordinates":[-77.053357,3.883056]}},
+{"type":"Feature","id":"ne-port-1730089097","properties":{"name":"Barranquilla","role":"industrial"},"geometry":{"type":"Point","coordinates":[-74.756184,10.967222]}}
+]}

@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159121237","properties":{"name":"Guaraní International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-54.8394,-25.456857]}},
+{"type":"Feature","id":"ne-airport-1159124737","properties":{"name":"Silvio Pettirossi International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-57.513908,-25.241659]}}
+]}

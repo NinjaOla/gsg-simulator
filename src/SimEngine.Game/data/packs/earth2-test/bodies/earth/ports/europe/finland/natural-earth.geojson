@@ -1,0 +1,12 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087431","properties":{"name":"Kotka","role":"industrial"},"geometry":{"type":"Point","coordinates":[26.941814,60.461111]}},
+{"type":"Feature","id":"ne-port-1730087435","properties":{"name":"Veitsiluoto","role":"industrial"},"geometry":{"type":"Point","coordinates":[24.626183,65.685574]}},
+{"type":"Feature","id":"ne-port-1730088011","properties":{"name":"Kuopio","role":"industrial"},"geometry":{"type":"Point","coordinates":[27.68987,62.888333]}},
+{"type":"Feature","id":"ne-port-1730088013","properties":{"name":"Joensuu","role":"industrial"},"geometry":{"type":"Point","coordinates":[29.777091,62.604444]}},
+{"type":"Feature","id":"ne-port-1730088015","properties":{"name":"Varkaus","role":"industrial"},"geometry":{"type":"Point","coordinates":[27.855954,62.305942]}},
+{"type":"Feature","id":"ne-port-1730088411","properties":{"name":"Kemi","role":"industrial"},"geometry":{"type":"Point","coordinates":[24.56794,65.731194]}},
+{"type":"Feature","id":"ne-port-1730088413","properties":{"name":"Vaasa","role":"industrial"},"geometry":{"type":"Point","coordinates":[21.58,63.1]}},
+{"type":"Feature","id":"ne-port-1730088415","properties":{"name":"Turku","role":"industrial"},"geometry":{"type":"Point","coordinates":[22.23,60.45]}},
+{"type":"Feature","id":"ne-port-1730088673","properties":{"name":"Oulu","role":"industrial"},"geometry":{"type":"Point","coordinates":[25.454594,65.015833]}},
+{"type":"Feature","id":"ne-port-1730089525","properties":{"name":"Helsinki","role":"industrial"},"geometry":{"type":"Point","coordinates":[24.96,60.16]}}
+]}

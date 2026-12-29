@@ -1,0 +1,13 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159114227","properties":{"name":"Gikongoro","type":"town","population":15000},"geometry":{"type":"Point","coordinates":[29.566702,-2.483298]}},
+{"type":"Feature","id":"ne-place-1159114229","properties":{"name":"Kibuye","type":"town","population":48024},"geometry":{"type":"Point","coordinates":[29.35,-2.050002]}},
+{"type":"Feature","id":"ne-place-1159114247","properties":{"name":"Kibungo","type":"town","population":46240},"geometry":{"type":"Point","coordinates":[30.533302,-2.166696]}},
+{"type":"Feature","id":"ne-place-1159135751","properties":{"name":"Nyanza","type":"metropolis","population":225209},"geometry":{"type":"Point","coordinates":[29.740035,-2.349587]}},
+{"type":"Feature","id":"ne-place-1159135755","properties":{"name":"Muhanga","type":"city","population":87613},"geometry":{"type":"Point","coordinates":[29.759982,-2.069604]}},
+{"type":"Feature","id":"ne-place-1159135759","properties":{"name":"Butare","type":"city","population":77000},"geometry":{"type":"Point","coordinates":[29.730009,-2.589624]}},
+{"type":"Feature","id":"ne-place-1159135763","properties":{"name":"Gisenyi","type":"city","population":83623},"geometry":{"type":"Point","coordinates":[29.262906,-1.684666]}},
+{"type":"Feature","id":"ne-place-1159135769","properties":{"name":"Cyangugu","type":"town","population":19900},"geometry":{"type":"Point","coordinates":[28.899983,-2.479605]}},
+{"type":"Feature","id":"ne-place-1159135773","properties":{"name":"Byumba","type":"city","population":70593},"geometry":{"type":"Point","coordinates":[30.060015,-1.579556]}},
+{"type":"Feature","id":"ne-place-1159135777","properties":{"name":"Ruhengeri","type":"city","population":86685},"geometry":{"type":"Point","coordinates":[29.630015,-1.499613]}},
+{"type":"Feature","id":"ne-place-1159149385","properties":{"name":"Kigali","populationYear":2000,"type":"metropolis","population":497000},"geometry":{"type":"Point","coordinates":[30.058586,-1.951644]}}
+]}

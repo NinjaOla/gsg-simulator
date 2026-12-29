@@ -1,0 +1,11 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159122109","properties":{"name":"Borgarnes","type":"small-town","population":1783},"geometry":{"type":"Point","coordinates":[-21.862322,64.569503]}},
+{"type":"Feature","id":"ne-place-1159134905","properties":{"name":"Egilsstaðir","type":"small-town","population":2265},"geometry":{"type":"Point","coordinates":[-14.394998,65.267423]}},
+{"type":"Feature","id":"ne-place-1159134909","properties":{"name":"Sauðárkrókur","type":"small-town","population":2682},"geometry":{"type":"Point","coordinates":[-19.638993,65.746412]}},
+{"type":"Feature","id":"ne-place-1159134913","properties":{"name":"Selfoss","type":"small-town","population":6275},"geometry":{"type":"Point","coordinates":[-20.996946,63.933422]}},
+{"type":"Feature","id":"ne-place-1159146353","properties":{"name":"Höfn","type":"small-town","population":1695},"geometry":{"type":"Point","coordinates":[-15.213859,64.272315]}},
+{"type":"Feature","id":"ne-place-1159147671","properties":{"name":"Ísafjörður","type":"small-town","population":2534},"geometry":{"type":"Point","coordinates":[-23.149967,66.083316]}},
+{"type":"Feature","id":"ne-place-1159147673","properties":{"name":"Akureyri","type":"town","population":16563},"geometry":{"type":"Point","coordinates":[-18.100017,65.666572]}},
+{"type":"Feature","id":"ne-place-1159147675","properties":{"name":"Keflavík","type":"small-town","population":7930},"geometry":{"type":"Point","coordinates":[-22.566592,64.016647]}},
+{"type":"Feature","id":"ne-place-1159150587","properties":{"name":"Reykjavík","type":"city","population":166212},"geometry":{"type":"Point","coordinates":[-21.936546,64.143459]}}
+]}

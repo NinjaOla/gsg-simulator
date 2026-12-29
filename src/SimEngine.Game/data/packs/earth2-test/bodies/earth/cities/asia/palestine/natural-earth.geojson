@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159121947","properties":{"name":"Ramallah","type":"town","population":24599},"geometry":{"type":"Point","coordinates":[35.206209,31.902945]}},
+{"type":"Feature","id":"ne-place-1159132349","properties":{"name":"Hebron","type":"metropolis","population":280321},"geometry":{"type":"Point","coordinates":[35.095573,31.540593]}},
+{"type":"Feature","id":"ne-place-1159146065","properties":{"name":"Nablus","type":"metropolis","population":215981},"geometry":{"type":"Point","coordinates":[35.254427,32.221482]}},
+{"type":"Feature","id":"ne-place-1159150445","properties":{"name":"Gaza City","type":"metropolis","population":505700},"geometry":{"type":"Point","coordinates":[34.445019,31.529999]}}
+]}

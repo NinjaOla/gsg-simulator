@@ -1,0 +1,7 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087689","properties":{"name":"Jubail","role":"industrial"},"geometry":{"type":"Point","coordinates":[49.650991,27.017361]}},
+{"type":"Feature","id":"ne-port-1730087691","properties":{"name":"Jubail","role":"industrial"},"geometry":{"type":"Point","coordinates":[49.621543,27.058728]}},
+{"type":"Feature","id":"ne-port-1730087693","properties":{"name":"Ras al Khafji","role":"industrial"},"geometry":{"type":"Point","coordinates":[48.524087,28.414041]}},
+{"type":"Feature","id":"ne-port-1730088907","properties":{"name":"Jizan","role":"industrial"},"geometry":{"type":"Point","coordinates":[42.54504,16.887455]}},
+{"type":"Feature","id":"ne-port-1730089475","properties":{"name":"Jeddah","role":"industrial"},"geometry":{"type":"Point","coordinates":[39.166251,21.460272]}}
+]}

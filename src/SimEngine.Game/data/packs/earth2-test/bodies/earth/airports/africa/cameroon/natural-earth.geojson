@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159119557","properties":{"name":"Garoua International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[13.372431,9.330689]}},
+{"type":"Feature","id":"ne-airport-1159126705","properties":{"name":"Yaoundé Nsimalen International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[11.547994,3.714845]}}
+]}

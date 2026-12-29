@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088823","properties":{"name":"Bluefields","role":"industrial"},"geometry":{"type":"Point","coordinates":[-83.75689,12.011944]}},
+{"type":"Feature","id":"ne-port-1730089245","properties":{"name":"Corinto","role":"industrial"},"geometry":{"type":"Point","coordinates":[-87.176926,12.486698]}}
+]}

@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159119539","properties":{"name":"Goma International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[29.240053,-1.658318]}},
+{"type":"Feature","id":"ne-airport-1159122161","properties":{"name":"Kigali International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[30.134877,-1.963654]}}
+]}

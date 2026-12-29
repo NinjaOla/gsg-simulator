@@ -1,0 +1,16 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159116601","properties":{"name":"Trincomalee","type":"city","population":108420},"geometry":{"type":"Point","coordinates":[81.233002,8.568999]}},
+{"type":"Feature","id":"ne-place-1159116619","properties":{"name":"Puttalam","type":"town","population":45661},"geometry":{"type":"Point","coordinates":[79.826004,8.033004]}},
+{"type":"Feature","id":"ne-place-1159116631","properties":{"name":"Ratnapura","type":"town","population":47832},"geometry":{"type":"Point","coordinates":[80.386003,6.693003]}},
+{"type":"Feature","id":"ne-place-1159135247","properties":{"name":"Batticaloa","type":"city","population":129222},"geometry":{"type":"Point","coordinates":[81.700015,7.717008]}},
+{"type":"Feature","id":"ne-place-1159135251","properties":{"name":"Kilinochchi","type":"city","population":103717},"geometry":{"type":"Point","coordinates":[80.39994,9.40042]}},
+{"type":"Feature","id":"ne-place-1159135255","properties":{"name":"Matara","type":"city","population":68244},"geometry":{"type":"Point","coordinates":[80.542773,5.948977]}},
+{"type":"Feature","id":"ne-place-1159135259","properties":{"name":"Badulla","type":"town","population":47587},"geometry":{"type":"Point","coordinates":[81.049926,6.983694]}},
+{"type":"Feature","id":"ne-place-1159135265","properties":{"name":"Moratuwa","type":"metropolis","population":200000},"geometry":{"type":"Point","coordinates":[79.880023,6.780399]}},
+{"type":"Feature","id":"ne-place-1159146379","properties":{"name":"Galle","type":"city","population":99478},"geometry":{"type":"Point","coordinates":[80.240001,6.030005]}},
+{"type":"Feature","id":"ne-place-1159148171","properties":{"name":"Anuradhapura","type":"city","population":118302},"geometry":{"type":"Point","coordinates":[80.3833,8.349993]}},
+{"type":"Feature","id":"ne-place-1159148173","properties":{"name":"Jaffna","type":"metropolis","population":250000},"geometry":{"type":"Point","coordinates":[80.005028,9.675002]}},
+{"type":"Feature","id":"ne-place-1159149589","properties":{"name":"Kandy","type":"city","population":111701},"geometry":{"type":"Point","coordinates":[80.670001,7.279981]}},
+{"type":"Feature","id":"ne-place-1159149593","properties":{"name":"Sri Jayawardenepura Kotte","type":"city","population":115826},"geometry":{"type":"Point","coordinates":[79.949993,6.900004]}},
+{"type":"Feature","id":"ne-place-1159150719","properties":{"name":"Colombo","type":"metropolis","population":217000},"geometry":{"type":"Point","coordinates":[79.857751,6.931966]}}
+]}

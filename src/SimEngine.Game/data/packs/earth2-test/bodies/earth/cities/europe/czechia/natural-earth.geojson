@@ -1,0 +1,14 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159122463","properties":{"name":"Ústí nad Labem","type":"city","population":94105},"geometry":{"type":"Point","coordinates":[14.081005,50.662998]}},
+{"type":"Feature","id":"ne-place-1159122475","properties":{"name":"Hradec Králové","type":"city","population":95195},"geometry":{"type":"Point","coordinates":[15.812001,50.205996]}},
+{"type":"Feature","id":"ne-place-1159130069","properties":{"name":"České Budějovice","type":"city","population":98851},"geometry":{"type":"Point","coordinates":[14.460037,48.980019]}},
+{"type":"Feature","id":"ne-place-1159130073","properties":{"name":"Liberec","type":"city","population":102175},"geometry":{"type":"Point","coordinates":[15.079999,50.79996]}},
+{"type":"Feature","id":"ne-place-1159130087","properties":{"name":"Olomouc","type":"city","population":101268},"geometry":{"type":"Point","coordinates":[17.256796,49.586661]}},
+{"type":"Feature","id":"ne-place-1159140617","properties":{"name":"Plzeň","type":"city","population":164180},"geometry":{"type":"Point","coordinates":[13.360001,49.740438]}},
+{"type":"Feature","id":"ne-place-1159140653","properties":{"name":"Jihlava","type":"city","population":53921},"geometry":{"type":"Point","coordinates":[15.583328,49.400381]}},
+{"type":"Feature","id":"ne-place-1159140657","properties":{"name":"Zlín","type":"city","population":124610},"geometry":{"type":"Point","coordinates":[17.650023,49.230418]}},
+{"type":"Feature","id":"ne-place-1159140661","properties":{"name":"Brno","type":"metropolis","population":388277},"geometry":{"type":"Point","coordinates":[16.609983,49.200393]}},
+{"type":"Feature","id":"ne-place-1159140667","properties":{"name":"Pardubice","type":"city","population":107064},"geometry":{"type":"Point","coordinates":[15.760009,50.04042]}},
+{"type":"Feature","id":"ne-place-1159140693","properties":{"name":"Ostrava","type":"metropolis","population":478963},"geometry":{"type":"Point","coordinates":[18.249986,49.830355]}},
+{"type":"Feature","id":"ne-place-1159151359","properties":{"name":"Prague","populationYear":2000,"type":"metropolis","population":1172000},"geometry":{"type":"Point","coordinates":[14.422939,50.086967]}}
+]}

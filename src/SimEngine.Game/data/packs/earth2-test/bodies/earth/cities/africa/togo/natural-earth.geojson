@@ -1,0 +1,9 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159112719","properties":{"name":"Bassar","type":"city","population":61845},"geometry":{"type":"Point","coordinates":[0.789004,9.261]}},
+{"type":"Feature","id":"ne-place-1159112735","properties":{"name":"Sotouboua","type":"town","population":21054},"geometry":{"type":"Point","coordinates":[0.984997,8.557002]}},
+{"type":"Feature","id":"ne-place-1159133817","properties":{"name":"Kpalimé","type":"city","population":100479},"geometry":{"type":"Point","coordinates":[0.630028,6.900391]}},
+{"type":"Feature","id":"ne-place-1159133821","properties":{"name":"Sokodé","type":"city","population":117811},"geometry":{"type":"Point","coordinates":[1.149997,8.990471]}},
+{"type":"Feature","id":"ne-place-1159133827","properties":{"name":"Mango","type":"town","population":42626},"geometry":{"type":"Point","coordinates":[0.470813,10.35956]}},
+{"type":"Feature","id":"ne-place-1159149313","properties":{"name":"Atakpamé","type":"city","population":80683},"geometry":{"type":"Point","coordinates":[1.120024,7.530043]}},
+{"type":"Feature","id":"ne-place-1159150535","properties":{"name":"Lomé","populationYear":2000,"type":"metropolis","population":1023000},"geometry":{"type":"Point","coordinates":[1.220811,6.133883]}}
+]}

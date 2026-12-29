@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159116971","properties":{"name":"Paphos International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[32.483232,34.713401]}},
+{"type":"Feature","id":"ne-airport-1159120967","properties":{"name":"Lakatamia Airbase","role":"military"},"geometry":{"type":"Point","coordinates":[33.322201,35.106345]}}
+]}

@@ -1,0 +1,8 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159115937","properties":{"name":"Hat Yai International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[100.393751,6.936342]}},
+{"type":"Feature","id":"ne-airport-1159117593","properties":{"name":"U-Tapao International Airport","role":"military"},"geometry":{"type":"Point","coordinates":[101.000209,12.685293]}},
+{"type":"Feature","id":"ne-airport-1159119115","properties":{"name":"Phuket International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[98.306038,8.107685]}},
+{"type":"Feature","id":"ne-airport-1159121695","properties":{"name":"Chiang Mai International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[98.968118,18.768847]}},
+{"type":"Feature","id":"ne-airport-1159127447","properties":{"name":"Don Mueang International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[100.602579,13.920277]}},
+{"type":"Feature","id":"ne-airport-1729942775","properties":{"name":"Suvarnabhumi Airport","role":"international"},"geometry":{"type":"Point","coordinates":[100.75091,13.692612]}}
+]}

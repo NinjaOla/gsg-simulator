@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159118875","properties":{"name":"Benina International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[20.26804,32.087277]}},
+{"type":"Feature","id":"ne-airport-1159121401","properties":{"name":"Tripoli International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[13.144259,32.66917]}}
+]}

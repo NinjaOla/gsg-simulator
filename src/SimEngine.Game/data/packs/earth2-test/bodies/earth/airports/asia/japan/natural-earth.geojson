@@ -1,0 +1,8 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159118371","properties":{"name":"Fukuoka Airport","role":"international"},"geometry":{"type":"Point","coordinates":[130.44419,33.584816]}},
+{"type":"Feature","id":"ne-airport-1159124163","properties":{"name":"Kansai International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[135.24446,34.434794]}},
+{"type":"Feature","id":"ne-airport-1159126505","properties":{"name":"Narita International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[140.384402,35.764056]}},
+{"type":"Feature","id":"ne-airport-1159126523","properties":{"name":"Chubu Centrair International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[136.814771,34.85903]}},
+{"type":"Feature","id":"ne-airport-1159127787","properties":{"name":"Osaka International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[135.442475,34.790198]}},
+{"type":"Feature","id":"ne-airport-1729942773","properties":{"name":"Tokyo International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[139.784046,35.549061]}}
+]}

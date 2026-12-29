@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159117025","properties":{"name":"Punta Cana International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-68.363235,18.563039]}},
+{"type":"Feature","id":"ne-airport-1159122849","properties":{"name":"Cibao International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-70.694178,19.465922]}},
+{"type":"Feature","id":"ne-airport-1159125937","properties":{"name":"Las Américas International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-69.672715,18.432305]}}
+]}

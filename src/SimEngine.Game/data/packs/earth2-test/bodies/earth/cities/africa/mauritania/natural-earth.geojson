@@ -1,0 +1,22 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159122481","properties":{"name":"Fderîck","type":"small-town","population":5760},"geometry":{"type":"Point","coordinates":[-12.707,22.679001]}},
+{"type":"Feature","id":"ne-place-1159122491","properties":{"name":"Aleg","type":"small-town","population":8388},"geometry":{"type":"Point","coordinates":[-13.908996,17.057997]}},
+{"type":"Feature","id":"ne-place-1159122507","properties":{"name":"Akjoujt","type":"small-town","population":370},"geometry":{"type":"Point","coordinates":[-14.390999,19.746999]}},
+{"type":"Feature","id":"ne-place-1159138649","properties":{"name":"Zouérat","type":"city","population":56345},"geometry":{"type":"Point","coordinates":[-12.483306,22.730381]}},
+{"type":"Feature","id":"ne-place-1159138653","properties":{"name":"Chegga","type":"small-town","population":10},"geometry":{"type":"Point","coordinates":[-5.779968,25.3804]}},
+{"type":"Feature","id":"ne-place-1159138657","properties":{"name":"Magta-Lahjar","type":"small-town","population":10},"geometry":{"type":"Point","coordinates":[-13.499988,17.000395]}},
+{"type":"Feature","id":"ne-place-1159138661","properties":{"name":"Boghé","type":"town","population":10415},"geometry":{"type":"Point","coordinates":[-14.269967,16.590394]}},
+{"type":"Feature","id":"ne-place-1159138667","properties":{"name":"Boutilimit","type":"town","population":14142},"geometry":{"type":"Point","coordinates":[-14.700044,17.550387]}},
+{"type":"Feature","id":"ne-place-1159138673","properties":{"name":"Sélibaby","type":"small-town","population":460},"geometry":{"type":"Point","coordinates":[-12.183324,15.167019]}},
+{"type":"Feature","id":"ne-place-1159138727","properties":{"name":"Timbedra","type":"small-town","population":245},"geometry":{"type":"Point","coordinates":[-8.166618,16.250415]}},
+{"type":"Feature","id":"ne-place-1159138731","properties":{"name":"Néma","type":"metropolis","population":200000},"geometry":{"type":"Point","coordinates":[-7.250007,16.617059]}},
+{"type":"Feature","id":"ne-place-1159148209","properties":{"name":"Saint-Louis","type":"metropolis","population":220792},"geometry":{"type":"Point","coordinates":[-16.510011,16.01999]}},
+{"type":"Feature","id":"ne-place-1159148211","properties":{"name":"Tidjikja","type":"town","population":19981},"geometry":{"type":"Point","coordinates":[-11.416601,18.550016]}},
+{"type":"Feature","id":"ne-place-1159148577","properties":{"name":"Bir Moghrein","type":"small-town","population":10},"geometry":{"type":"Point","coordinates":[-11.583309,25.233303]}},
+{"type":"Feature","id":"ne-place-1159148579","properties":{"name":"Rosso","type":"town","population":47203},"geometry":{"type":"Point","coordinates":[-15.812663,16.524016]}},
+{"type":"Feature","id":"ne-place-1159148581","properties":{"name":"Kiffa","type":"city","population":73930},"geometry":{"type":"Point","coordinates":[-11.399987,16.619979]}},
+{"type":"Feature","id":"ne-place-1159150065","properties":{"name":"Nouadhibou","type":"city","population":86738},"geometry":{"type":"Point","coordinates":[-17.056024,20.900002]}},
+{"type":"Feature","id":"ne-place-1159150069","properties":{"name":"Ayoun el Atrous","type":"small-town","population":1423},"geometry":{"type":"Point","coordinates":[-9.616659,16.666591]}},
+{"type":"Feature","id":"ne-place-1159150943","properties":{"name":"Nouakchott","type":"metropolis","population":742144},"geometry":{"type":"Point","coordinates":[-15.97534,18.086427]}},
+{"type":"Feature","id":"ne-place-1159150947","properties":{"name":"Atar","type":"town","population":44265},"geometry":{"type":"Point","coordinates":[-13.049989,20.51664]}}
+]}

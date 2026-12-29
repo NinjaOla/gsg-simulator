@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730089103","properties":{"name":"Larnaca","role":"industrial"},"geometry":{"type":"Point","coordinates":[33.63934,34.924167]}},
+{"type":"Feature","id":"ne-port-1730089105","properties":{"name":"Limassol","role":"industrial"},"geometry":{"type":"Point","coordinates":[33.017727,34.65]}}
+]}

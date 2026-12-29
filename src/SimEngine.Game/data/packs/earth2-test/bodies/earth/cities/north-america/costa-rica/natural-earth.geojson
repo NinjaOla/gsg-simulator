@@ -1,0 +1,15 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159122371","properties":{"name":"Heredia","type":"town","population":21947},"geometry":{"type":"Point","coordinates":[-84.120002,9.991998]}},
+{"type":"Feature","id":"ne-place-1159129861","properties":{"name":"Cartago","type":"city","population":196946},"geometry":{"type":"Point","coordinates":[-83.929978,9.869978]}},
+{"type":"Feature","id":"ne-place-1159129869","properties":{"name":"Golfito","type":"small-town","population":6777},"geometry":{"type":"Point","coordinates":[-83.149974,8.650026]}},
+{"type":"Feature","id":"ne-place-1159129873","properties":{"name":"Alajuela","type":"metropolis","population":387743},"geometry":{"type":"Point","coordinates":[-84.230037,10.02002]}},
+{"type":"Feature","id":"ne-place-1159129877","properties":{"name":"Cañas","type":"town","population":20306},"geometry":{"type":"Point","coordinates":[-85.10001,10.429995]}},
+{"type":"Feature","id":"ne-place-1159140037","properties":{"name":"Sixaola","type":"small-town","population":1823},"geometry":{"type":"Point","coordinates":[-82.61998,9.520387]}},
+{"type":"Feature","id":"ne-place-1159140041","properties":{"name":"Puntarenas","type":"city","population":57102},"geometry":{"type":"Point","coordinates":[-84.83359,9.970164]}},
+{"type":"Feature","id":"ne-place-1159140045","properties":{"name":"Ciudad Cortés","type":"small-town","population":3850},"geometry":{"type":"Point","coordinates":[-83.530002,8.960369]}},
+{"type":"Feature","id":"ne-place-1159140049","properties":{"name":"Quesada","type":"town","population":31106},"geometry":{"type":"Point","coordinates":[-84.439973,10.330492]}},
+{"type":"Feature","id":"ne-place-1159140055","properties":{"name":"Liberia","type":"town","population":45380},"geometry":{"type":"Point","coordinates":[-85.433323,10.633755]}},
+{"type":"Feature","id":"ne-place-1159140059","properties":{"name":"La Cruz","type":"small-town","population":4319},"geometry":{"type":"Point","coordinates":[-85.630004,11.070421]}},
+{"type":"Feature","id":"ne-place-1159149833","properties":{"name":"Limón","type":"city","population":85001},"geometry":{"type":"Point","coordinates":[-83.03334,10.000021]}},
+{"type":"Feature","id":"ne-place-1159150849","properties":{"name":"San José","populationYear":2000,"type":"metropolis","population":1032000},"geometry":{"type":"Point","coordinates":[-84.078814,9.930371]}}
+]}

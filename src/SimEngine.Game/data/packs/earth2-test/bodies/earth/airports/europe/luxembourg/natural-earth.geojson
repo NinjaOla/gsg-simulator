@@ -1,0 +1,3 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159121013","properties":{"name":"Luxembourg Airport","role":"international"},"geometry":{"type":"Point","coordinates":[6.216421,49.634304]}}
+]}

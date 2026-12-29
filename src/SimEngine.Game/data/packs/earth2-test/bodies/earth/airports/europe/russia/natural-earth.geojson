@@ -1,0 +1,18 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159114081","properties":{"name":"Surgut International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[73.408496,61.340167]}},
+{"type":"Feature","id":"ne-airport-1159114431","properties":{"name":"Voronezh International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[39.22545,51.812617]}},
+{"type":"Feature","id":"ne-airport-1159117305","properties":{"name":"Simferopol International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[33.996053,45.020217]}},
+{"type":"Feature","id":"ne-airport-1159118187","properties":{"name":"Severomorsk-3","role":"military"},"geometry":{"type":"Point","coordinates":[33.290353,69.016871]}},
+{"type":"Feature","id":"ne-airport-1159118221","properties":{"name":"Bataysk Air Base","role":"military"},"geometry":{"type":"Point","coordinates":[39.6354,47.277421]}},
+{"type":"Feature","id":"ne-airport-1159119395","properties":{"name":"Domodedovo International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[37.900253,55.414153]}},
+{"type":"Feature","id":"ne-airport-1159119677","properties":{"name":"Irkutsk International Airport","role":"dual"},"geometry":{"type":"Point","coordinates":[104.35586,52.272889]}},
+{"type":"Feature","id":"ne-airport-1159121269","properties":{"name":"Vladivostok International Airport","role":"dual"},"geometry":{"type":"Point","coordinates":[132.139842,43.377649]}},
+{"type":"Feature","id":"ne-airport-1159122005","properties":{"name":"Nizhny Novgorod International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[43.789634,56.218553]}},
+{"type":"Feature","id":"ne-airport-1159122191","properties":{"name":"Kurumoch International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[50.147266,53.508385]}},
+{"type":"Feature","id":"ne-airport-1159122855","properties":{"name":"Koltsovo Airport","role":"international"},"geometry":{"type":"Point","coordinates":[60.805803,56.732246]}},
+{"type":"Feature","id":"ne-airport-1159122947","properties":{"name":"Ufa International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[55.884077,54.565132]}},
+{"type":"Feature","id":"ne-airport-1159125331","properties":{"name":"Pulkovo Airport","role":"international"},"geometry":{"type":"Point","coordinates":[30.307098,59.805406]}},
+{"type":"Feature","id":"ne-airport-1159126195","properties":{"name":"Volgograd International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[44.354768,48.791676]}},
+{"type":"Feature","id":"ne-airport-1159126457","properties":{"name":"Kazan International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[49.298446,55.60806]}},
+{"type":"Feature","id":"ne-airport-1159127689","properties":{"name":"Sheremetyevo International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[37.415969,55.966447]}}
+]}

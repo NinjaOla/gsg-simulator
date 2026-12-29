@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087799","properties":{"name":"Freeport","role":"industrial"},"geometry":{"type":"Point","coordinates":[-78.727664,26.538411]}},
+{"type":"Feature","id":"ne-port-1730089547","properties":{"name":"Nassau","role":"industrial"},"geometry":{"type":"Point","coordinates":[-77.32126,25.076667]}}
+]}

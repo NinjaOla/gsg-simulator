@@ -1,0 +1,7 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159128249","properties":{"name":"Panevezys","type":"city","population":127405},"geometry":{"type":"Point","coordinates":[24.370026,55.74002]}},
+{"type":"Feature","id":"ne-place-1159128255","properties":{"name":"Šiauliai","type":"city","population":133528},"geometry":{"type":"Point","coordinates":[23.325026,55.938639]}},
+{"type":"Feature","id":"ne-place-1159136351","properties":{"name":"Klaipėda","type":"city","population":192307},"geometry":{"type":"Point","coordinates":[21.119941,55.720409]}},
+{"type":"Feature","id":"ne-place-1159136375","properties":{"name":"Kaunas","type":"metropolis","population":374643},"geometry":{"type":"Point","coordinates":[23.880031,54.950404]}},
+{"type":"Feature","id":"ne-place-1159150809","properties":{"name":"Vilnius","type":"metropolis","population":542366},"geometry":{"type":"Point","coordinates":[25.316635,54.683366]}}
+]}

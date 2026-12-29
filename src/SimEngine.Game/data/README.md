@@ -521,6 +521,28 @@ places, without further simplification. The coast is the ocean-facing edge
 of `land.geojson`, not a separate line layer. Oslo (921) is the only
 province, clipped to dry land. The rest of the globe is unassigned.
 
+Press **C** for 7,328 Natural Earth 1:10m populated places. Point IDs use
+`NE_ID`. The 589 positive `POP2000` values are in thousands, converted to
+residents for the scenario year. Other markers use undated `POP_MAX` urban
+estimates, not current census counts. The Norway pilot's size thresholds
+control marker styles. These figures do not add people to provinces.
+
+Omit ten records without a positive population and four Greenland points
+without suitable land within 4 km (Kullorsuaq, Tasiusaq, Savissivik and
+Uummannaq). Move 47 offshore markers to nearby dry land within their
+admin-0 country, inset 30 m. Leave the physical map unchanged.
+
+**K** also toggles airports (A) and ports (P) from zoom 12. The 729 airports
+include military and mixed-use fields, major airports and those named
+international. Exclude spaceports. Treat major civilian airports as
+international and the 1,074 distinct ports as industrial for this preview;
+these roles are assumptions, not verified operations.
+
+Use `ne_id` for hub IDs. Remove seven duplicate ports with identical names
+and coordinates. Move 27 airports and 451 ports to the nearest dry land
+inset 30 m (up to 2.1 and 9.3 km respectively). Country folders use the
+nearest admin-0 polygon, not ownership. These are approximate markers.
+
 Press **J** for roads and **K** for railways worldwide. These Natural Earth
 1:10m overlays use the two global files, not the separate North America
 supplements. They are for visual comparison, not routing. No junctions or

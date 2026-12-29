@@ -1,0 +1,16 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159117611","properties":{"name":"Ahuachapán","type":"town","population":34102},"geometry":{"type":"Point","coordinates":[-89.845001,13.919004]}},
+{"type":"Feature","id":"ne-place-1159117629","properties":{"name":"Cojutepeque","type":"town","population":48411},"geometry":{"type":"Point","coordinates":[-88.933302,13.716702]}},
+{"type":"Feature","id":"ne-place-1159117637","properties":{"name":"Santa Tecla","type":"city","population":124694},"geometry":{"type":"Point","coordinates":[-89.289998,13.673997]}},
+{"type":"Feature","id":"ne-place-1159117657","properties":{"name":"Zacatecoluca","type":"town","population":39613},"geometry":{"type":"Point","coordinates":[-88.867998,13.508001]}},
+{"type":"Feature","id":"ne-place-1159117687","properties":{"name":"La Unión","type":"town","population":26807},"geometry":{"type":"Point","coordinates":[-87.839,13.331997]}},
+{"type":"Feature","id":"ne-place-1159117693","properties":{"name":"San Francisco Gotera","type":"town","population":16152},"geometry":{"type":"Point","coordinates":[-88.1,13.699998]}},
+{"type":"Feature","id":"ne-place-1159117711","properties":{"name":"San Vicente","type":"town","population":37326},"geometry":{"type":"Point","coordinates":[-88.785,13.641003]}},
+{"type":"Feature","id":"ne-place-1159117729","properties":{"name":"Usulután","type":"city","population":51910},"geometry":{"type":"Point","coordinates":[-88.432002,13.346001]}},
+{"type":"Feature","id":"ne-place-1159117743","properties":{"name":"Chalatenango","type":"town","population":29271},"geometry":{"type":"Point","coordinates":[-88.906737,14.009527]}},
+{"type":"Feature","id":"ne-place-1159129885","properties":{"name":"Sensuntepeque","type":"town","population":26989},"geometry":{"type":"Point","coordinates":[-88.630001,13.880043]}},
+{"type":"Feature","id":"ne-place-1159129889","properties":{"name":"Sonsonate","type":"city","population":168947},"geometry":{"type":"Point","coordinates":[-89.729986,13.719975]}},
+{"type":"Feature","id":"ne-place-1159129893","properties":{"name":"San Miguel","type":"metropolis","population":201563},"geometry":{"type":"Point","coordinates":[-88.183336,13.483349]}},
+{"type":"Feature","id":"ne-place-1159140077","properties":{"name":"Santa Ana","type":"metropolis","population":234478},"geometry":{"type":"Point","coordinates":[-89.559764,13.99461]}},
+{"type":"Feature","id":"ne-place-1159150853","properties":{"name":"San Salvador","populationYear":2000,"type":"metropolis","population":1233000},"geometry":{"type":"Point","coordinates":[-89.215576,13.70328]}}
+]}

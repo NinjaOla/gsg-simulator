@@ -1,0 +1,16 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159119305","properties":{"name":"Ban Houayxay","type":"small-town","population":6347},"geometry":{"type":"Point","coordinates":[100.412778,20.2775]}},
+{"type":"Feature","id":"ne-place-1159119325","properties":{"name":"Luang Namtha","type":"small-town","population":3225},"geometry":{"type":"Point","coordinates":[101.416699,20.950002]}},
+{"type":"Feature","id":"ne-place-1159119355","properties":{"name":"Champasak","type":"town","population":12994},"geometry":{"type":"Point","coordinates":[105.866704,14.8833]}},
+{"type":"Feature","id":"ne-place-1159119363","properties":{"name":"Salavan","type":"small-town","population":5521},"geometry":{"type":"Point","coordinates":[106.426999,15.715998]}},
+{"type":"Feature","id":"ne-place-1159119393","properties":{"name":"Xam Neua","type":"town","population":38992},"geometry":{"type":"Point","coordinates":[104.033305,20.416698]}},
+{"type":"Feature","id":"ne-place-1159119411","properties":{"name":"Phongsali","type":"small-town","population":6000},"geometry":{"type":"Point","coordinates":[102.099997,21.683304]}},
+{"type":"Feature","id":"ne-place-1159119427","properties":{"name":"Attapeu","type":"small-town","population":4297},"geometry":{"type":"Point","coordinates":[106.839,14.807997]}},
+{"type":"Feature","id":"ne-place-1159139135","properties":{"name":"Sainyabuli","type":"town","population":16200},"geometry":{"type":"Point","coordinates":[101.750058,19.250464]}},
+{"type":"Feature","id":"ne-place-1159139139","properties":{"name":"Pakse","type":"city","population":102775},"geometry":{"type":"Point","coordinates":[105.818337,15.12206]}},
+{"type":"Feature","id":"ne-place-1159139143","properties":{"name":"Phonsavan","type":"town","population":37507},"geometry":{"type":"Point","coordinates":[103.195997,19.451896]}},
+{"type":"Feature","id":"ne-place-1159139147","properties":{"name":"Luang Prabang","type":"city","population":107142},"geometry":{"type":"Point","coordinates":[102.14161,19.884534]}},
+{"type":"Feature","id":"ne-place-1159139153","properties":{"name":"Thakhek","type":"city","population":76928},"geometry":{"type":"Point","coordinates":[104.836123,17.411197]}},
+{"type":"Feature","id":"ne-place-1159146821","properties":{"name":"Savannakhet","type":"city","population":84898},"geometry":{"type":"Point","coordinates":[104.772974,16.537581]}},
+{"type":"Feature","id":"ne-place-1159150991","properties":{"name":"Vientiane","type":"metropolis","population":754000},"geometry":{"type":"Point","coordinates":[102.59998,17.966693]}}
+]}

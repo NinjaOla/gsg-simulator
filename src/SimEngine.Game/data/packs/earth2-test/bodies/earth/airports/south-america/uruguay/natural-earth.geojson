@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159115539","properties":{"name":"Santa Bernardina International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-56.499264,-33.359108]}},
+{"type":"Feature","id":"ne-airport-1159118917","properties":{"name":"Nueva Hespérides International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-57.984082,-31.437388]}},
+{"type":"Feature","id":"ne-airport-1159125601","properties":{"name":"Carrasco International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-56.026636,-34.841049]}}
+]}

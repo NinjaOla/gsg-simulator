@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088065","properties":{"name":"La Ceiba","role":"industrial"},"geometry":{"type":"Point","coordinates":[-86.75689,15.793889]}},
+{"type":"Feature","id":"ne-port-1730088067","properties":{"name":"Tela","role":"industrial"},"geometry":{"type":"Point","coordinates":[-87.45583,15.783889]}},
+{"type":"Feature","id":"ne-port-1730089175","properties":{"name":"Puerto Cortes","role":"industrial"},"geometry":{"type":"Point","coordinates":[-87.928834,15.827698]}}
+]}

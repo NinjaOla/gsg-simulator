@@ -1,0 +1,10 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159126925","properties":{"name":"Umm Al Quwain","type":"town","population":44411},"geometry":{"type":"Point","coordinates":[55.553343,25.565273]}},
+{"type":"Feature","id":"ne-place-1159126943","properties":{"name":"Sharjah","type":"metropolis","population":1103027},"geometry":{"type":"Point","coordinates":[55.406478,25.371383]}},
+{"type":"Feature","id":"ne-place-1159132339","properties":{"name":"Jebel Ali","type":"city","population":80000},"geometry":{"type":"Point","coordinates":[55.01074,24.976239]}},
+{"type":"Feature","id":"ne-place-1159134277","properties":{"name":"Ras al-Khaimah","type":"city","population":160849},"geometry":{"type":"Point","coordinates":[55.942776,25.791538]}},
+{"type":"Feature","id":"ne-place-1159134281","properties":{"name":"Fujairah","type":"city","population":94163},"geometry":{"type":"Point","coordinates":[56.337481,25.123439]}},
+{"type":"Feature","id":"ne-place-1159134285","properties":{"name":"Al Ain","type":"metropolis","population":408733},"geometry":{"type":"Point","coordinates":[55.739998,24.230471]}},
+{"type":"Feature","id":"ne-place-1159150565","properties":{"name":"Abu Dhabi","type":"metropolis","population":603492},"geometry":{"type":"Point","coordinates":[54.366593,24.466684]}},
+{"type":"Feature","id":"ne-place-1159151497","properties":{"name":"Dubai","populationYear":2000,"type":"metropolis","population":938000},"geometry":{"type":"Point","coordinates":[55.286946,25.214912]}}
+]}

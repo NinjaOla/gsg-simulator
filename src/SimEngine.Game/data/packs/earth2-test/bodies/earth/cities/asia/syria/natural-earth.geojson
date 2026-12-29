@@ -1,0 +1,23 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159114421","properties":{"name":"Daraa","type":"city","population":146481},"geometry":{"type":"Point","coordinates":[36.105004,32.625]}},
+{"type":"Feature","id":"ne-place-1159126139","properties":{"name":"Latakia","type":"metropolis","population":539147},"geometry":{"type":"Point","coordinates":[35.779976,35.539987]}},
+{"type":"Feature","id":"ne-place-1159126149","properties":{"name":"Al-Thawrah","type":"city","population":87880},"geometry":{"type":"Point","coordinates":[38.548076,35.836661]}},
+{"type":"Feature","id":"ne-place-1159126163","properties":{"name":"Azaz","type":"town","population":31534},"geometry":{"type":"Point","coordinates":[37.044085,36.588786]}},
+{"type":"Feature","id":"ne-place-1159126179","properties":{"name":"Manbij","type":"city","population":120169},"geometry":{"type":"Point","coordinates":[37.956329,36.526645]}},
+{"type":"Feature","id":"ne-place-1159126193","properties":{"name":"Idlib","type":"city","population":128840},"geometry":{"type":"Point","coordinates":[36.631655,35.929705]}},
+{"type":"Feature","id":"ne-place-1159126205","properties":{"name":"Qamishli","type":"city","population":104107},"geometry":{"type":"Point","coordinates":[41.229979,37.030025]}},
+{"type":"Feature","id":"ne-place-1159126219","properties":{"name":"Al-Hasakah","type":"city","population":128100},"geometry":{"type":"Point","coordinates":[40.750008,36.483289]}},
+{"type":"Feature","id":"ne-place-1159126233","properties":{"name":"Douma","type":"metropolis","population":496145},"geometry":{"type":"Point","coordinates":[36.39999,33.583336]}},
+{"type":"Feature","id":"ne-place-1159133891","properties":{"name":"Tartus","type":"city","population":162980},"geometry":{"type":"Point","coordinates":[35.886584,34.884634]}},
+{"type":"Feature","id":"ne-place-1159133897","properties":{"name":"Raqqa","type":"city","population":177636},"geometry":{"type":"Point","coordinates":[39.019985,35.930377]}},
+{"type":"Feature","id":"ne-place-1159133901","properties":{"name":"Hama","type":"metropolis","population":460602},"geometry":{"type":"Point","coordinates":[36.729996,35.150347]}},
+{"type":"Feature","id":"ne-place-1159133905","properties":{"name":"Tadmur","type":"city","population":55111},"geometry":{"type":"Point","coordinates":[38.283337,34.550409]}},
+{"type":"Feature","id":"ne-place-1159133909","properties":{"name":"Abu Kamal","type":"city","population":80808},"geometry":{"type":"Point","coordinates":[40.918629,34.450415]}},
+{"type":"Feature","id":"ne-place-1159133915","properties":{"name":"Deir ez-Zor","type":"metropolis","population":309141},"geometry":{"type":"Point","coordinates":[40.129995,35.330387]}},
+{"type":"Feature","id":"ne-place-1159133919","properties":{"name":"Al-Suwayda","type":"city","population":72248},"geometry":{"type":"Point","coordinates":[36.566595,32.700419]}},
+{"type":"Feature","id":"ne-place-1159133923","properties":{"name":"An-Nabk","type":"city","population":50178},"geometry":{"type":"Point","coordinates":[36.733303,34.017031]}},
+{"type":"Feature","id":"ne-place-1159135375","properties":{"name":"Quneitra","type":"small-town","population":4318},"geometry":{"type":"Point","coordinates":[35.823591,33.125664]}},
+{"type":"Feature","id":"ne-place-1159147871","properties":{"name":"Homs","populationYear":2000,"type":"metropolis","population":809000},"geometry":{"type":"Point","coordinates":[36.718076,34.731905]}},
+{"type":"Feature","id":"ne-place-1159151267","properties":{"name":"Aleppo","populationYear":2000,"type":"metropolis","population":2222000},"geometry":{"type":"Point","coordinates":[37.168074,36.231917]}},
+{"type":"Feature","id":"ne-place-1159151269","properties":{"name":"Damascus","populationYear":2000,"type":"metropolis","population":2044000},"geometry":{"type":"Point","coordinates":[36.29805,33.50198]}}
+]}

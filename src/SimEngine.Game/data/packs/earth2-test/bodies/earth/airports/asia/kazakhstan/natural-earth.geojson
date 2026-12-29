@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159118141","properties":{"name":"Boraldai Airport","role":"dual"},"geometry":{"type":"Point","coordinates":[76.878264,43.355419]}},
+{"type":"Feature","id":"ne-airport-1159120673","properties":{"name":"Nursultan Nazarbayev International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[71.460944,51.026935]}},
+{"type":"Feature","id":"ne-airport-1159124639","properties":{"name":"Almaty International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[77.012046,43.346494]}}
+]}

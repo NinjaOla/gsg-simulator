@@ -1,0 +1,15 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159126955","properties":{"name":"Serdar","type":"town","population":48458},"geometry":{"type":"Point","coordinates":[56.277795,38.97554]}},
+{"type":"Feature","id":"ne-place-1159126969","properties":{"name":"Hazar","type":"small-town","population":1206},"geometry":{"type":"Point","coordinates":[53.122591,39.436155]}},
+{"type":"Feature","id":"ne-place-1159126981","properties":{"name":"Tejen","type":"city","population":67294},"geometry":{"type":"Point","coordinates":[60.496038,37.378609]}},
+{"type":"Feature","id":"ne-place-1159126999","properties":{"name":"Abadan Etrap","type":"town","population":40813},"geometry":{"type":"Point","coordinates":[58.210028,38.051668]}},
+{"type":"Feature","id":"ne-place-1159127011","properties":{"name":"Konye-Urgench","type":"town","population":31400},"geometry":{"type":"Point","coordinates":[59.166662,42.316654]}},
+{"type":"Feature","id":"ne-place-1159134289","properties":{"name":"Balkanabat","type":"city","population":110827},"geometry":{"type":"Point","coordinates":[54.36494,39.51238]}},
+{"type":"Feature","id":"ne-place-1159134295","properties":{"name":"Kaka","type":"town","population":38381},"geometry":{"type":"Point","coordinates":[59.600021,37.350342]}},
+{"type":"Feature","id":"ne-place-1159134325","properties":{"name":"Kerki","type":"town","population":33242},"geometry":{"type":"Point","coordinates":[65.199731,37.824809]}},
+{"type":"Feature","id":"ne-place-1159147533","properties":{"name":"Daşoguz","type":"metropolis","population":201424},"geometry":{"type":"Point","coordinates":[59.96496,41.83999]}},
+{"type":"Feature","id":"ne-place-1159149335","properties":{"name":"Türkmenbaşy","type":"city","population":68292},"geometry":{"type":"Point","coordinates":[52.969676,40.023047]}},
+{"type":"Feature","id":"ne-place-1159149343","properties":{"name":"Türkmenabat","type":"metropolis","population":234817},"geometry":{"type":"Point","coordinates":[63.580036,39.110002]}},
+{"type":"Feature","id":"ne-place-1159149345","properties":{"name":"Mary","type":"city","population":178708},"geometry":{"type":"Point","coordinates":[61.833321,37.600016]}},
+{"type":"Feature","id":"ne-place-1159150567","properties":{"name":"Ashgabat","type":"metropolis","population":727700},"geometry":{"type":"Point","coordinates":[58.383299,37.949995]}}
+]}

@@ -1,0 +1,15 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159117145","properties":{"name":"Barclayville","type":"small-town","population":2733},"geometry":{"type":"Point","coordinates":[-8.231595,4.674103]}},
+{"type":"Feature","id":"ne-place-1159117163","properties":{"name":"Voinjama","type":"town","population":26594},"geometry":{"type":"Point","coordinates":[-9.749996,8.416701]}},
+{"type":"Feature","id":"ne-place-1159117193","properties":{"name":"Bensonville","type":"small-town","population":4089},"geometry":{"type":"Point","coordinates":[-10.600001,6.433299]}},
+{"type":"Feature","id":"ne-place-1159117211","properties":{"name":"Kakata","type":"town","population":33945},"geometry":{"type":"Point","coordinates":[-10.349001,6.525999]}},
+{"type":"Feature","id":"ne-place-1159117233","properties":{"name":"Sanniquellie","type":"town","population":11415},"geometry":{"type":"Point","coordinates":[-8.684999,7.371]}},
+{"type":"Feature","id":"ne-place-1159117251","properties":{"name":"River Cess","type":"small-town","population":2578},"geometry":{"type":"Point","coordinates":[-9.577997,5.464998]}},
+{"type":"Feature","id":"ne-place-1159136175","properties":{"name":"Harper","type":"town","population":32661},"geometry":{"type":"Point","coordinates":[-7.716981,4.375378]}},
+{"type":"Feature","id":"ne-place-1159136179","properties":{"name":"Gbarnga","type":"town","population":45835},"geometry":{"type":"Point","coordinates":[-9.49,7.010411]}},
+{"type":"Feature","id":"ne-place-1159136193","properties":{"name":"Zwedru","type":"town","population":25678},"geometry":{"type":"Point","coordinates":[-8.130005,6.07039]}},
+{"type":"Feature","id":"ne-place-1159148287","properties":{"name":"Greenville","type":"town","population":10374},"geometry":{"type":"Point","coordinates":[-9.038813,5.011127]}},
+{"type":"Feature","id":"ne-place-1159148289","properties":{"name":"Buchanan","type":"town","population":48315},"geometry":{"type":"Point","coordinates":[-10.052472,5.916085]}},
+{"type":"Feature","id":"ne-place-1159148291","properties":{"name":"Robertsport","type":"town","population":11969},"geometry":{"type":"Point","coordinates":[-11.368593,6.75332]}},
+{"type":"Feature","id":"ne-place-1159151311","properties":{"name":"Monrovia","populationYear":2000,"type":"metropolis","population":836000},"geometry":{"type":"Point","coordinates":[-10.79966,6.314582]}}
+]}

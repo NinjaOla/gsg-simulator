@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088017","properties":{"name":"Savusavu","role":"industrial"},"geometry":{"type":"Point","coordinates":[179.308398,-16.805703]}},
+{"type":"Feature","id":"ne-port-1730089411","properties":{"name":"Suva","role":"industrial"},"geometry":{"type":"Point","coordinates":[178.438953,-18.13364]}}
+]}

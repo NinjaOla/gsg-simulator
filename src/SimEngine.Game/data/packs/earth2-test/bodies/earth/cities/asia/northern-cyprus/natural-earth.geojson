@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159121963","properties":{"name":"Kyrenia","type":"town","population":26701},"geometry":{"type":"Point","coordinates":[33.333004,35.325999]}},
+{"type":"Feature","id":"ne-place-1159132353","properties":{"name":"Famagusta","type":"town","population":42526},"geometry":{"type":"Point","coordinates":[33.95001,35.125025]}}
+]}

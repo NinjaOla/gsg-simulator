@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087345","properties":{"name":"Moin","role":"industrial"},"geometry":{"type":"Point","coordinates":[-83.074087,10.005556]}},
+{"type":"Feature","id":"ne-port-1730088627","properties":{"name":"Golfito","role":"industrial"},"geometry":{"type":"Point","coordinates":[-83.166667,8.637778]}},
+{"type":"Feature","id":"ne-port-1730089393","properties":{"name":"Puntarenas","role":"industrial"},"geometry":{"type":"Point","coordinates":[-84.804249,9.980461]}}
+]}

@@ -1,0 +1,13 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159115869","properties":{"name":"Fatick","type":"town","population":24243},"geometry":{"type":"Point","coordinates":[-16.416,14.344002]}},
+{"type":"Feature","id":"ne-place-1159136149","properties":{"name":"Diourbel","type":"city","population":148024},"geometry":{"type":"Point","coordinates":[-16.240001,14.660383]}},
+{"type":"Feature","id":"ne-place-1159136153","properties":{"name":"Louga","type":"city","population":85075},"geometry":{"type":"Point","coordinates":[-16.250001,15.610377]}},
+{"type":"Feature","id":"ne-place-1159136157","properties":{"name":"Thiès","type":"metropolis","population":293001},"geometry":{"type":"Point","coordinates":[-16.930011,14.8104]}},
+{"type":"Feature","id":"ne-place-1159136161","properties":{"name":"Kolda","type":"city","population":69267},"geometry":{"type":"Point","coordinates":[-14.950028,12.910438]}},
+{"type":"Feature","id":"ne-place-1159136167","properties":{"name":"Tambacounda","type":"city","population":89212},"geometry":{"type":"Point","coordinates":[-13.680028,13.780359]}},
+{"type":"Feature","id":"ne-place-1159136171","properties":{"name":"Kédougou","type":"town","population":18226},"geometry":{"type":"Point","coordinates":[-12.179991,12.560434]}},
+{"type":"Feature","id":"ne-place-1159147949","properties":{"name":"Ziguinchor","type":"city","population":191716},"geometry":{"type":"Point","coordinates":[-16.289998,12.589992]}},
+{"type":"Feature","id":"ne-place-1159149437","properties":{"name":"Kaolack","type":"metropolis","population":277812},"geometry":{"type":"Point","coordinates":[-16.10001,14.149975]}},
+{"type":"Feature","id":"ne-place-1159149439","properties":{"name":"Kaédi","type":"town","population":21656},"geometry":{"type":"Point","coordinates":[-13.499988,16.150008]}},
+{"type":"Feature","id":"ne-place-1159151513","properties":{"name":"Dakar","populationYear":2000,"type":"metropolis","population":2029000},"geometry":{"type":"Point","coordinates":[-17.475076,14.717778]}}
+]}

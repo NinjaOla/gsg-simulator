@@ -1,0 +1,8 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087645","properties":{"name":"Balboa","role":"industrial"},"geometry":{"type":"Point","coordinates":[-79.568787,8.955556]}},
+{"type":"Feature","id":"ne-port-1730087647","properties":{"name":"Cristobal","role":"industrial"},"geometry":{"type":"Point","coordinates":[-79.899628,9.347371]}},
+{"type":"Feature","id":"ne-port-1730087651","properties":{"name":"Pedregal","role":"industrial"},"geometry":{"type":"Point","coordinates":[-82.43457,8.365]}},
+{"type":"Feature","id":"ne-port-1730088255","properties":{"name":"Bocas del Toro","role":"industrial"},"geometry":{"type":"Point","coordinates":[-82.240723,9.341227]}},
+{"type":"Feature","id":"ne-port-1730088257","properties":{"name":"La Palma","role":"industrial"},"geometry":{"type":"Point","coordinates":[-78.145369,8.402073]}},
+{"type":"Feature","id":"ne-port-1730089631","properties":{"name":"Colon","role":"industrial"},"geometry":{"type":"Point","coordinates":[-79.88069,9.374447]}}
+]}

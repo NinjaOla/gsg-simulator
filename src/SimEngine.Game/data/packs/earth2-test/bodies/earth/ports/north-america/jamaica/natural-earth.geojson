@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088119","properties":{"name":"Ocho Rios","role":"industrial"},"geometry":{"type":"Point","coordinates":[-77.106808,18.407662]}},
+{"type":"Feature","id":"ne-port-1730088121","properties":{"name":"Port Antonio","role":"industrial"},"geometry":{"type":"Point","coordinates":[-76.451966,18.180108]}},
+{"type":"Feature","id":"ne-port-1730089453","properties":{"name":"Kingston","role":"industrial"},"geometry":{"type":"Point","coordinates":[-76.824794,17.981667]}},
+{"type":"Feature","id":"ne-port-1730089607","properties":{"name":"Montego Bay","role":"industrial"},"geometry":{"type":"Point","coordinates":[-77.935453,18.4675]}}
+]}

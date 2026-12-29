@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087277","properties":{"name":"Mina Sulman Port","role":"industrial"},"geometry":{"type":"Point","coordinates":[50.604413,26.199966]}},
+{"type":"Feature","id":"ne-port-1730087279","properties":{"name":"Sitrah","role":"industrial"},"geometry":{"type":"Point","coordinates":[50.645077,26.145528]}}
+]}

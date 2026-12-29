@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159115711","properties":{"name":"Mundo Maya International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-89.87784,16.914974]}},
+{"type":"Feature","id":"ne-airport-1159125223","properties":{"name":"La Aurora International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-90.530181,14.588161]}}
+]}

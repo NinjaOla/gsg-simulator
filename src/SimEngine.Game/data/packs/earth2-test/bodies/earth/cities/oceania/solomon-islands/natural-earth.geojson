@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159136841","properties":{"name":"Gizo","type":"small-town","population":6154},"geometry":{"type":"Point","coordinates":[156.835016,-8.099623]}},
+{"type":"Feature","id":"ne-place-1159137041","properties":{"name":"Lata","type":"small-town","population":553},"geometry":{"type":"Point","coordinates":[165.856735,-10.738018]}},
+{"type":"Feature","id":"ne-place-1159150665","properties":{"name":"Honiara","type":"city","population":76328},"geometry":{"type":"Point","coordinates":[159.949766,-9.437994]}}
+]}

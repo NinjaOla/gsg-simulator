@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087657","properties":{"name":"Swinoujscie","role":"industrial"},"geometry":{"type":"Point","coordinates":[14.26861,53.905]}},
+{"type":"Feature","id":"ne-port-1730088283","properties":{"name":"Gdansk","role":"industrial"},"geometry":{"type":"Point","coordinates":[18.668787,54.393333]}},
+{"type":"Feature","id":"ne-port-1730088285","properties":{"name":"Gdynia","role":"industrial"},"geometry":{"type":"Point","coordinates":[18.538457,54.533333]}},
+{"type":"Feature","id":"ne-port-1730089473","properties":{"name":"Szczecin","role":"industrial"},"geometry":{"type":"Point","coordinates":[14.585807,53.430556]}}
+]}

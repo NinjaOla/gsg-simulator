@@ -1,0 +1,13 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159114933","properties":{"name":"Bremen Airport","role":"international"},"geometry":{"type":"Point","coordinates":[8.785862,53.052287]}},
+{"type":"Feature","id":"ne-airport-1159116865","properties":{"name":"Nuremberg Airport","role":"international"},"geometry":{"type":"Point","coordinates":[11.077418,49.494505]}},
+{"type":"Feature","id":"ne-airport-1159123251","properties":{"name":"Dresden Airport","role":"international"},"geometry":{"type":"Point","coordinates":[13.764967,51.125091]}},
+{"type":"Feature","id":"ne-airport-1159123317","properties":{"name":"Cologne Bonn Airport","role":"international"},"geometry":{"type":"Point","coordinates":[7.12236,50.87826]}},
+{"type":"Feature","id":"ne-airport-1159123877","properties":{"name":"Düsseldorf Airport","role":"international"},"geometry":{"type":"Point","coordinates":[6.764944,51.278182]}},
+{"type":"Feature","id":"ne-airport-1159124071","properties":{"name":"Stuttgart Airport","role":"international"},"geometry":{"type":"Point","coordinates":[9.193951,48.690105]}},
+{"type":"Feature","id":"ne-airport-1159126973","properties":{"name":"Hamburg Airport","role":"international"},"geometry":{"type":"Point","coordinates":[10.005648,53.632001]}},
+{"type":"Feature","id":"ne-airport-1159127035","properties":{"name":"Munich Airport","role":"international"},"geometry":{"type":"Point","coordinates":[11.788063,48.353837]}},
+{"type":"Feature","id":"ne-airport-1159127147","properties":{"name":"Munich Airport","role":"international"},"geometry":{"type":"Point","coordinates":[11.769483,48.349796]}},
+{"type":"Feature","id":"ne-airport-1159127747","properties":{"name":"Berlin Tegel Airport","role":"international"},"geometry":{"type":"Point","coordinates":[13.290309,52.554429]}},
+{"type":"Feature","id":"ne-airport-1159127769","properties":{"name":"Frankfurt Airport","role":"international"},"geometry":{"type":"Point","coordinates":[8.571823,50.050677]}}
+]}

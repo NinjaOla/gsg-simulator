@@ -1,0 +1,10 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159114663","properties":{"name":"Adana Şakirpaşa Airport","role":"international"},"geometry":{"type":"Point","coordinates":[35.296961,36.985209]}},
+{"type":"Feature","id":"ne-airport-1159115899","properties":{"name":"Oğuzeli Airport","role":"international"},"geometry":{"type":"Point","coordinates":[37.473803,36.945363]}},
+{"type":"Feature","id":"ne-airport-1159116445","properties":{"name":"Konya Airport","role":"dual"},"geometry":{"type":"Point","coordinates":[32.575673,37.983995]}},
+{"type":"Feature","id":"ne-airport-1159119041","properties":{"name":"Istanbul Sabiha Gökçen International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[29.309599,40.9043]}},
+{"type":"Feature","id":"ne-airport-1159121355","properties":{"name":"İzmir Adnan Menderes Airport","role":"international"},"geometry":{"type":"Point","coordinates":[27.149298,38.291235]}},
+{"type":"Feature","id":"ne-airport-1159123747","properties":{"name":"Antalya Airport","role":"international"},"geometry":{"type":"Point","coordinates":[30.802553,36.915323]}},
+{"type":"Feature","id":"ne-airport-1159123885","properties":{"name":"Ankara Esenboğa Airport","role":"international"},"geometry":{"type":"Point","coordinates":[32.99301,40.115128]}},
+{"type":"Feature","id":"ne-airport-1159127517","properties":{"name":"Atatürk International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[28.819549,40.977839]}}
+]}

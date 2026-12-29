@@ -1,0 +1,21 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159120795","properties":{"name":"Kam","type":"town","population":33231},"geometry":{"type":"Point","coordinates":[104.518999,11.451996]}},
+{"type":"Feature","id":"ne-place-1159120815","properties":{"name":"Kampong Thom","type":"town","population":19951},"geometry":{"type":"Point","coordinates":[104.888998,12.711996]}},
+{"type":"Feature","id":"ne-place-1159120831","properties":{"name":"Prey Veng","type":"city","population":74000},"geometry":{"type":"Point","coordinates":[105.324004,11.484]}},
+{"type":"Feature","id":"ne-place-1159120843","properties":{"name":"Phnom Tbeng Meanchey","type":"town","population":24380},"geometry":{"type":"Point","coordinates":[104.966704,13.816701]}},
+{"type":"Feature","id":"ne-place-1159120859","properties":{"name":"Stung Treng","type":"town","population":29665},"geometry":{"type":"Point","coordinates":[105.974002,13.523004]}},
+{"type":"Feature","id":"ne-place-1159120879","properties":{"name":"Kratié","type":"town","population":19975},"geometry":{"type":"Point","coordinates":[106.023997,12.468996]}},
+{"type":"Feature","id":"ne-place-1159120887","properties":{"name":"Senmonorom","type":"small-town","population":7944},"geometry":{"type":"Point","coordinates":[107.2,12.449997]}},
+{"type":"Feature","id":"ne-place-1159120907","properties":{"name":"Lumphat","type":"town","population":19205},"geometry":{"type":"Point","coordinates":[106.981003,13.507002]}},
+{"type":"Feature","id":"ne-place-1159120929","properties":{"name":"Svay Rieng","type":"town","population":23956},"geometry":{"type":"Point","coordinates":[105.801004,11.079999]}},
+{"type":"Feature","id":"ne-place-1159144643","properties":{"name":"Sisophon","type":"city","population":50302},"geometry":{"type":"Point","coordinates":[102.983316,13.583756]}},
+{"type":"Feature","id":"ne-place-1159144647","properties":{"name":"Koh Kong","type":"town","population":33134},"geometry":{"type":"Point","coordinates":[102.984933,11.617539]}},
+{"type":"Feature","id":"ne-place-1159144651","properties":{"name":"Pursat","type":"city","population":52476},"geometry":{"type":"Point","coordinates":[103.916696,12.533691]}},
+{"type":"Feature","id":"ne-place-1159144655","properties":{"name":"Kampong Cham","type":"city","population":83233},"geometry":{"type":"Point","coordinates":[105.450039,12.000442]}},
+{"type":"Feature","id":"ne-place-1159144661","properties":{"name":"Kampong Chhnang","type":"city","population":75244},"geometry":{"type":"Point","coordinates":[104.666624,12.250478]}},
+{"type":"Feature","id":"ne-place-1159144665","properties":{"name":"Kampot","type":"city","population":50105},"geometry":{"type":"Point","coordinates":[104.183346,10.61709]}},
+{"type":"Feature","id":"ne-place-1159144669","properties":{"name":"Takéo","type":"town","population":15264},"geometry":{"type":"Point","coordinates":[104.783309,10.98376]}},
+{"type":"Feature","id":"ne-place-1159150323","properties":{"name":"Battambang","type":"city","population":154773},"geometry":{"type":"Point","coordinates":[103.200047,13.100013]}},
+{"type":"Feature","id":"ne-place-1159150325","properties":{"name":"Siem Reap","type":"city","population":109398},"geometry":{"type":"Point","coordinates":[103.850033,13.366638]}},
+{"type":"Feature","id":"ne-place-1159151127","properties":{"name":"Phnom Penh","populationYear":2000,"type":"metropolis","population":1160000},"geometry":{"type":"Point","coordinates":[104.914689,11.551976]}}
+]}

@@ -1,0 +1,12 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159122139","properties":{"name":"Onverwacht","type":"small-town","population":2105},"geometry":{"type":"Point","coordinates":[-55.199996,5.599998]}},
+{"type":"Feature","id":"ne-place-1159122155","properties":{"name":"Groningen","type":"small-town","population":3216},"geometry":{"type":"Point","coordinates":[-55.481003,5.796999]}},
+{"type":"Feature","id":"ne-place-1159125895","properties":{"name":"Brownsweg","type":"small-town","population":4582},"geometry":{"type":"Point","coordinates":[-55.169951,5.020015]}},
+{"type":"Feature","id":"ne-place-1159125901","properties":{"name":"Moengo","type":"small-town","population":7766},"geometry":{"type":"Point","coordinates":[-54.409997,5.630004]}},
+{"type":"Feature","id":"ne-place-1159125919","properties":{"name":"Nieuw Amsterdam","type":"small-town","population":4935},"geometry":{"type":"Point","coordinates":[-55.070008,5.909987]}},
+{"type":"Feature","id":"ne-place-1159133641","properties":{"name":"Nieuw Nickerie","type":"town","population":15992},"geometry":{"type":"Point","coordinates":[-56.989995,5.950424]}},
+{"type":"Feature","id":"ne-place-1159133695","properties":{"name":"Brokopondo","type":"small-town","population":8340},"geometry":{"type":"Point","coordinates":[-55.020011,5.040376]}},
+{"type":"Feature","id":"ne-place-1159133701","properties":{"name":"Totness","type":"small-town","population":1685},"geometry":{"type":"Point","coordinates":[-56.319984,5.890427]}},
+{"type":"Feature","id":"ne-place-1159149387","properties":{"name":"Cottica","type":"town","population":29210},"geometry":{"type":"Point","coordinates":[-54.233289,3.850009]}},
+{"type":"Feature","id":"ne-place-1159150597","properties":{"name":"Paramaribo","type":"metropolis","population":254169},"geometry":{"type":"Point","coordinates":[-55.167031,5.83503]}}
+]}

@@ -1,0 +1,10 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087615","properties":{"name":"Den Helder","role":"industrial"},"geometry":{"type":"Point","coordinates":[4.783687,52.958056]}},
+{"type":"Feature","id":"ne-port-1730087617","properties":{"name":"Dordrecht","role":"industrial"},"geometry":{"type":"Point","coordinates":[4.651413,51.805833]}},
+{"type":"Feature","id":"ne-port-1730087619","properties":{"name":"Delfzijl","role":"industrial"},"geometry":{"type":"Point","coordinates":[6.955477,53.320556]}},
+{"type":"Feature","id":"ne-port-1730088219","properties":{"name":"Groningen","role":"industrial"},"geometry":{"type":"Point","coordinates":[6.586867,53.218333]}},
+{"type":"Feature","id":"ne-port-1730088419","properties":{"name":"Europoort","role":"industrial"},"geometry":{"type":"Point","coordinates":[4.11,51.95]}},
+{"type":"Feature","id":"ne-port-1730089247","properties":{"name":"Rotterdam","role":"industrial"},"geometry":{"type":"Point","coordinates":[4.292874,51.927222]}},
+{"type":"Feature","id":"ne-port-1730089361","properties":{"name":"Kralendijk, Bonaire","role":"industrial"},"geometry":{"type":"Point","coordinates":[-68.273557,12.148333]}},
+{"type":"Feature","id":"ne-port-1730089621","properties":{"name":"Amsterdam","role":"industrial"},"geometry":{"type":"Point","coordinates":[4.824087,52.413056]}}
+]}

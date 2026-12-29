@@ -1,0 +1,22 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159134793","properties":{"name":"Mazowe","type":"small-town","population":9966},"geometry":{"type":"Point","coordinates":[30.970037,-17.519617]}},
+{"type":"Feature","id":"ne-place-1159134799","properties":{"name":"Shamva","type":"town","population":10317},"geometry":{"type":"Point","coordinates":[31.57,-17.319629]}},
+{"type":"Feature","id":"ne-place-1159134803","properties":{"name":"Victoria Falls","type":"town","population":35761},"geometry":{"type":"Point","coordinates":[25.840014,-17.929617]}},
+{"type":"Feature","id":"ne-place-1159134807","properties":{"name":"Zvishavane","type":"town","population":35896},"geometry":{"type":"Point","coordinates":[30.04999,-20.329574]}},
+{"type":"Feature","id":"ne-place-1159134811","properties":{"name":"Kwekwe","type":"city","population":99149},"geometry":{"type":"Point","coordinates":[29.799979,-18.929608]}},
+{"type":"Feature","id":"ne-place-1159134817","properties":{"name":"Plumtree","type":"small-town","population":2148},"geometry":{"type":"Point","coordinates":[27.819997,-20.479539]}},
+{"type":"Feature","id":"ne-place-1159134821","properties":{"name":"Beitbridge","type":"town","population":26459},"geometry":{"type":"Point","coordinates":[29.989993,-22.209615]}},
+{"type":"Feature","id":"ne-place-1159134825","properties":{"name":"Gwanda","type":"town","population":14450},"geometry":{"type":"Point","coordinates":[29.010002,-20.939615]}},
+{"type":"Feature","id":"ne-place-1159134829","properties":{"name":"Chiredzi","type":"town","population":28205},"geometry":{"type":"Point","coordinates":[31.660021,-21.049582]}},
+{"type":"Feature","id":"ne-place-1159134835","properties":{"name":"Masvingo","type":"city","population":76311},"geometry":{"type":"Point","coordinates":[30.82002,-20.059617]}},
+{"type":"Feature","id":"ne-place-1159134841","properties":{"name":"Karoi","type":"town","population":25030},"geometry":{"type":"Point","coordinates":[29.679986,-16.819556]}},
+{"type":"Feature","id":"ne-place-1159134845","properties":{"name":"Chinhoyi","type":"city","population":61739},"geometry":{"type":"Point","coordinates":[30.180008,-17.359626]}},
+{"type":"Feature","id":"ne-place-1159134851","properties":{"name":"Kariba","type":"town","population":25531},"geometry":{"type":"Point","coordinates":[28.80004,-16.5296]}},
+{"type":"Feature","id":"ne-place-1159147573","properties":{"name":"Hwange","type":"town","population":33989},"geometry":{"type":"Point","coordinates":[26.500026,-18.370004]}},
+{"type":"Feature","id":"ne-place-1159147577","properties":{"name":"Gweru","type":"city","population":183358},"geometry":{"type":"Point","coordinates":[29.82003,-19.450042]}},
+{"type":"Feature","id":"ne-place-1159147579","properties":{"name":"Mutare","type":"metropolis","population":249365},"geometry":{"type":"Point","coordinates":[32.650038,-18.970019]}},
+{"type":"Feature","id":"ne-place-1159147581","properties":{"name":"Kadoma","type":"city","population":79174},"geometry":{"type":"Point","coordinates":[29.909947,-18.330006]}},
+{"type":"Feature","id":"ne-place-1159149363","properties":{"name":"Chitungwiza","type":"metropolis","population":340360},"geometry":{"type":"Point","coordinates":[31.100003,-18.000001]}},
+{"type":"Feature","id":"ne-place-1159150573","properties":{"name":"Harare","populationYear":2000,"type":"metropolis","population":1379000},"geometry":{"type":"Point","coordinates":[31.042764,-17.815844]}},
+{"type":"Feature","id":"ne-place-1159150575","properties":{"name":"Bulawayo","type":"metropolis","population":699385},"geometry":{"type":"Point","coordinates":[28.580002,-20.169998]}}
+]}

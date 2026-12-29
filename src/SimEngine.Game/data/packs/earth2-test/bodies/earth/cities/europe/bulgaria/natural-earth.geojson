@@ -1,0 +1,20 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159121071","properties":{"name":"Lovech","type":"town","population":42211},"geometry":{"type":"Point","coordinates":[24.719005,43.137999]}},
+{"type":"Feature","id":"ne-place-1159121085","properties":{"name":"Montana","type":"town","population":47445},"geometry":{"type":"Point","coordinates":[23.237002,43.414002]}},
+{"type":"Feature","id":"ne-place-1159121103","properties":{"name":"Razgrad","type":"town","population":38285},"geometry":{"type":"Point","coordinates":[26.535997,43.533999]}},
+{"type":"Feature","id":"ne-place-1159132273","properties":{"name":"Sliven","type":"city","population":96368},"geometry":{"type":"Point","coordinates":[26.33001,42.67937]}},
+{"type":"Feature","id":"ne-place-1159132279","properties":{"name":"Plovdiv","type":"metropolis","population":340494},"geometry":{"type":"Point","coordinates":[24.753982,42.153976]}},
+{"type":"Feature","id":"ne-place-1159132283","properties":{"name":"Pernik","type":"city","population":82467},"geometry":{"type":"Point","coordinates":[23.022718,42.609995]}},
+{"type":"Feature","id":"ne-place-1159132287","properties":{"name":"Vratsa","type":"city","population":71633},"geometry":{"type":"Point","coordinates":[23.562531,43.209984]}},
+{"type":"Feature","id":"ne-place-1159132291","properties":{"name":"Shumen","type":"city","population":87283},"geometry":{"type":"Point","coordinates":[26.929353,43.270006]}},
+{"type":"Feature","id":"ne-place-1159145047","properties":{"name":"Haskovo","type":"city","population":79699},"geometry":{"type":"Point","coordinates":[25.563287,41.943782]}},
+{"type":"Feature","id":"ne-place-1159145051","properties":{"name":"Stara Zagora","type":"city","population":143431},"geometry":{"type":"Point","coordinates":[25.622715,42.423133]}},
+{"type":"Feature","id":"ne-place-1159145057","properties":{"name":"Pleven","type":"city","population":118675},"geometry":{"type":"Point","coordinates":[24.613371,43.423769]}},
+{"type":"Feature","id":"ne-place-1159145061","properties":{"name":"Veliko Tarnovo","type":"city","population":53115},"geometry":{"type":"Point","coordinates":[25.655529,43.086245]}},
+{"type":"Feature","id":"ne-place-1159145065","properties":{"name":"Kyustendil","type":"city","population":51067},"geometry":{"type":"Point","coordinates":[22.691111,42.284278]}},
+{"type":"Feature","id":"ne-place-1159145069","properties":{"name":"Dobrich","type":"city","population":94831},"geometry":{"type":"Point","coordinates":[27.839996,43.585051]}},
+{"type":"Feature","id":"ne-place-1159145075","properties":{"name":"Varna","type":"metropolis","population":312770},"geometry":{"type":"Point","coordinates":[27.895289,43.215643]}},
+{"type":"Feature","id":"ne-place-1159145079","properties":{"name":"Ruse","type":"city","population":184270},"geometry":{"type":"Point","coordinates":[25.973339,43.853691]}},
+{"type":"Feature","id":"ne-place-1159149053","properties":{"name":"Burgas","type":"city","population":195966},"geometry":{"type":"Point","coordinates":[27.474643,42.5146]}},
+{"type":"Feature","id":"ne-place-1159151147","properties":{"name":"Sofia","populationYear":2000,"type":"metropolis","population":1128000},"geometry":{"type":"Point","coordinates":[23.314708,42.685295]}}
+]}

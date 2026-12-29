@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159120657","properties":{"name":"Bonriki International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[173.145991,1.380669]}},
+{"type":"Feature","id":"ne-airport-1159121195","properties":{"name":"Cassidy International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-157.351454,1.980321]}}
+]}

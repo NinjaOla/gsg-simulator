@@ -1,0 +1,16 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159128349","properties":{"name":"Tokmok","type":"city","population":112860},"geometry":{"type":"Point","coordinates":[75.284593,42.829878]}},
+{"type":"Feature","id":"ne-place-1159128357","properties":{"name":"Kara-Balta","type":"city","population":74133},"geometry":{"type":"Point","coordinates":[73.88566,42.830627]}},
+{"type":"Feature","id":"ne-place-1159128365","properties":{"name":"Cholpon-Ata","type":"town","population":18595},"geometry":{"type":"Point","coordinates":[77.081073,42.651336]}},
+{"type":"Feature","id":"ne-place-1159128371","properties":{"name":"Naryn","type":"city","population":52300},"geometry":{"type":"Point","coordinates":[75.991062,41.426346]}},
+{"type":"Feature","id":"ne-place-1159128379","properties":{"name":"Kökjanggak","type":"town","population":15000},"geometry":{"type":"Point","coordinates":[73.205754,41.030711]}},
+{"type":"Feature","id":"ne-place-1159136449","properties":{"name":"Balykchy","type":"town","population":40527},"geometry":{"type":"Point","coordinates":[76.185365,42.456025]}},
+{"type":"Feature","id":"ne-place-1159136455","properties":{"name":"At-Bashi","type":"town","population":15601},"geometry":{"type":"Point","coordinates":[75.79681,41.172486]}},
+{"type":"Feature","id":"ne-place-1159136459","properties":{"name":"Jalal-Abad","type":"metropolis","population":248899},"geometry":{"type":"Point","coordinates":[73.00251,40.942887]}},
+{"type":"Feature","id":"ne-place-1159136463","properties":{"name":"Toktogul","type":"town","population":26115},"geometry":{"type":"Point","coordinates":[72.937191,41.882571]}},
+{"type":"Feature","id":"ne-place-1159136467","properties":{"name":"Tashkömür","type":"town","population":23594},"geometry":{"type":"Point","coordinates":[72.231446,41.341855]}},
+{"type":"Feature","id":"ne-place-1159136473","properties":{"name":"Talas","type":"town","population":35172},"geometry":{"type":"Point","coordinates":[72.242918,42.518372]}},
+{"type":"Feature","id":"ne-place-1159136477","properties":{"name":"Osh","type":"metropolis","population":391277},"geometry":{"type":"Point","coordinates":[72.790017,40.540405]}},
+{"type":"Feature","id":"ne-place-1159146473","properties":{"name":"Karakol","type":"city","population":70171},"geometry":{"type":"Point","coordinates":[78.38182,42.492043]}},
+{"type":"Feature","id":"ne-place-1159150813","properties":{"name":"Bishkek","populationYear":2000,"type":"metropolis","population":770000},"geometry":{"type":"Point","coordinates":[74.583258,42.875025]}}
+]}

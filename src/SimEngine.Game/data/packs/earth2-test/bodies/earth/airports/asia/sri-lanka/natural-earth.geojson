@@ -1,0 +1,3 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159121665","properties":{"name":"Bandaranaike International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[79.885257,7.178077]}}
+]}

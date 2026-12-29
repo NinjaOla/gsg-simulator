@@ -1,0 +1,12 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159118027","properties":{"name":"Šibenik","type":"town","population":37112},"geometry":{"type":"Point","coordinates":[15.905833,43.727222]}},
+{"type":"Feature","id":"ne-place-1159130047","properties":{"name":"Karlovac","type":"city","population":55063},"geometry":{"type":"Point","coordinates":[15.547774,45.487209]}},
+{"type":"Feature","id":"ne-place-1159130051","properties":{"name":"Rijeka","type":"city","population":170992},"geometry":{"type":"Point","coordinates":[14.450012,45.329984]}},
+{"type":"Feature","id":"ne-place-1159130083","properties":{"name":"Slavonski Brod","type":"city","population":97718},"geometry":{"type":"Point","coordinates":[18.015582,45.160278]}},
+{"type":"Feature","id":"ne-place-1159140359","properties":{"name":"Dubrovnik","type":"town","population":36994},"geometry":{"type":"Point","coordinates":[18.091392,42.660948]}},
+{"type":"Feature","id":"ne-place-1159140363","properties":{"name":"Split","type":"metropolis","population":214741},"geometry":{"type":"Point","coordinates":[16.469992,43.520404]}},
+{"type":"Feature","id":"ne-place-1159140367","properties":{"name":"Zadar","type":"city","population":71258},"geometry":{"type":"Point","coordinates":[15.262262,44.120135]}},
+{"type":"Feature","id":"ne-place-1159140643","properties":{"name":"Pula","type":"city","population":61599},"geometry":{"type":"Point","coordinates":[13.848085,44.86872]}},
+{"type":"Feature","id":"ne-place-1159140689","properties":{"name":"Osijek","type":"city","population":95077},"geometry":{"type":"Point","coordinates":[18.680038,45.550384]}},
+{"type":"Feature","id":"ne-place-1159150875","properties":{"name":"Zagreb","type":"metropolis","population":722526},"geometry":{"type":"Point","coordinates":[15.999995,45.800007]}}
+]}

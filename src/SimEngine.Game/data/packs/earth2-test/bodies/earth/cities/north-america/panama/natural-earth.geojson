@@ -1,0 +1,16 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159122289","properties":{"name":"El Porvenir","type":"small-town","population":10},"geometry":{"type":"Point","coordinates":[-78.973992,9.545325]}},
+{"type":"Feature","id":"ne-place-1159128427","properties":{"name":"Penonomé","type":"town","population":28766},"geometry":{"type":"Point","coordinates":[-80.359989,8.509983]}},
+{"type":"Feature","id":"ne-place-1159128433","properties":{"name":"Chitré","type":"town","population":44082},"geometry":{"type":"Point","coordinates":[-80.420037,7.970016]}},
+{"type":"Feature","id":"ne-place-1159128439","properties":{"name":"Jaqué","type":"small-town","population":1357},"geometry":{"type":"Point","coordinates":[-78.166015,7.518958]}},
+{"type":"Feature","id":"ne-place-1159128465","properties":{"name":"Bocas del Toro","type":"small-town","population":9883},"geometry":{"type":"Point","coordinates":[-82.247471,9.33535]}},
+{"type":"Feature","id":"ne-place-1159128469","properties":{"name":"Almirante","type":"small-town","population":8114},"geometry":{"type":"Point","coordinates":[-82.399968,9.300012]}},
+{"type":"Feature","id":"ne-place-1159136875","properties":{"name":"Las Tablas","type":"town","population":11358},"geometry":{"type":"Point","coordinates":[-80.28002,7.760391]}},
+{"type":"Feature","id":"ne-place-1159136879","properties":{"name":"Santiago de Veraguas","type":"town","population":45955},"geometry":{"type":"Point","coordinates":[-80.983336,8.10037]}},
+{"type":"Feature","id":"ne-place-1159136885","properties":{"name":"La Palma","type":"small-town","population":1845},"geometry":{"type":"Point","coordinates":[-78.140228,8.398181]}},
+{"type":"Feature","id":"ne-place-1159146487","properties":{"name":"Bucaramanga","type":"metropolis","population":204000},"geometry":{"type":"Point","coordinates":[-79.87498,9.365021]}},
+{"type":"Feature","id":"ne-place-1159146489","properties":{"name":"Balboa","type":"city","population":62882},"geometry":{"type":"Point","coordinates":[-79.566653,8.949982]}},
+{"type":"Feature","id":"ne-place-1159148059","properties":{"name":"Puerto Armuelles","type":"town","population":27147},"geometry":{"type":"Point","coordinates":[-82.870017,8.280023]}},
+{"type":"Feature","id":"ne-place-1159149505","properties":{"name":"David","type":"city","population":110037},"geometry":{"type":"Point","coordinates":[-82.433325,8.433321]}},
+{"type":"Feature","id":"ne-place-1159150667","properties":{"name":"Panama City","populationYear":2000,"type":"metropolis","population":1072000},"geometry":{"type":"Point","coordinates":[-79.534983,8.969963]}}
+]}

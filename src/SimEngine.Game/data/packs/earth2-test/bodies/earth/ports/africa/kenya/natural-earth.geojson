@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088143","properties":{"name":"Lamu","role":"industrial"},"geometry":{"type":"Point","coordinates":[40.910771,-2.259357]}},
+{"type":"Feature","id":"ne-port-1730088797","properties":{"name":"Malindi","role":"industrial"},"geometry":{"type":"Point","coordinates":[40.123027,-3.213611]}},
+{"type":"Feature","id":"ne-port-1730089457","properties":{"name":"Mombasa","role":"industrial"},"geometry":{"type":"Point","coordinates":[39.619803,-4.061004]}}
+]}

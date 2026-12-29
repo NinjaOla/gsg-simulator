@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159125881","properties":{"name":"San Fernando","type":"city","population":166039},"geometry":{"type":"Point","coordinates":[-61.459377,10.280462]}},
+{"type":"Feature","id":"ne-place-1159149307","properties":{"name":"Port of Spain","type":"metropolis","population":294934},"geometry":{"type":"Point","coordinates":[-61.517031,10.651997]}}
+]}

@@ -1,0 +1,21 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159113205","properties":{"name":"Yoro","type":"town","population":15774},"geometry":{"type":"Point","coordinates":[-87.128502,15.129829]}},
+{"type":"Feature","id":"ne-place-1159113221","properties":{"name":"La Esperanza","type":"small-town","population":5318},"geometry":{"type":"Point","coordinates":[-88.166699,14.333004]}},
+{"type":"Feature","id":"ne-place-1159113237","properties":{"name":"La Paz","type":"town","population":17555},"geometry":{"type":"Point","coordinates":[-87.684003,14.319999]}},
+{"type":"Feature","id":"ne-place-1159113253","properties":{"name":"Santa Bárbara","type":"town","population":15119},"geometry":{"type":"Point","coordinates":[-88.236,14.919003]}},
+{"type":"Feature","id":"ne-place-1159113269","properties":{"name":"Gracias","type":"small-town","population":7909},"geometry":{"type":"Point","coordinates":[-88.583301,14.583303]}},
+{"type":"Feature","id":"ne-place-1159113283","properties":{"name":"Nueva Ocotepeque","type":"small-town","population":8780},"geometry":{"type":"Point","coordinates":[-89.181999,14.436999]}},
+{"type":"Feature","id":"ne-place-1159113299","properties":{"name":"Yuscarán","type":"small-town","population":2371},"geometry":{"type":"Point","coordinates":[-86.850999,13.943997]}},
+{"type":"Feature","id":"ne-place-1159122085","properties":{"name":"Roatán","type":"small-town","population":7514},"geometry":{"type":"Point","coordinates":[-86.518998,16.329996]}},
+{"type":"Feature","id":"ne-place-1159127151","properties":{"name":"Nacaome","type":"town","population":47000},"geometry":{"type":"Point","coordinates":[-87.489968,13.529987]}},
+{"type":"Feature","id":"ne-place-1159127165","properties":{"name":"Santa Rosa de Copán","type":"town","population":35529},"geometry":{"type":"Point","coordinates":[-88.779992,14.769989]}},
+{"type":"Feature","id":"ne-place-1159134863","properties":{"name":"Trujillo","type":"small-town","population":9646},"geometry":{"type":"Point","coordinates":[-85.960009,15.910358]}},
+{"type":"Feature","id":"ne-place-1159134869","properties":{"name":"Brus Laguna","type":"small-town","population":4067},"geometry":{"type":"Point","coordinates":[-84.479996,15.75042]}},
+{"type":"Feature","id":"ne-place-1159134873","properties":{"name":"Puerto Lempira","type":"small-town","population":4856},"geometry":{"type":"Point","coordinates":[-83.771642,15.262026]}},
+{"type":"Feature","id":"ne-place-1159134877","properties":{"name":"Juticalpa","type":"town","population":37442},"geometry":{"type":"Point","coordinates":[-86.229967,14.670408]}},
+{"type":"Feature","id":"ne-place-1159134881","properties":{"name":"Comayagua","type":"city","population":71142},"geometry":{"type":"Point","coordinates":[-87.649984,14.460395]}},
+{"type":"Feature","id":"ne-place-1159134887","properties":{"name":"Choluteca","type":"city","population":99429},"geometry":{"type":"Point","coordinates":[-87.190813,13.300673]}},
+{"type":"Feature","id":"ne-place-1159146345","properties":{"name":"La Ceiba","type":"city","population":145926},"geometry":{"type":"Point","coordinates":[-86.796987,15.763106]}},
+{"type":"Feature","id":"ne-place-1159146347","properties":{"name":"San Pedro Sula","type":"metropolis","population":680091},"geometry":{"type":"Point","coordinates":[-88.029986,15.500022]}},
+{"type":"Feature","id":"ne-place-1159150583","properties":{"name":"Tegucigalpa","populationYear":2000,"type":"metropolis","population":793000},"geometry":{"type":"Point","coordinates":[-87.219475,14.103991]}}
+]}

@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159114957","properties":{"name":"Jacinto Lara International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-69.356102,10.0453]}},
+{"type":"Feature","id":"ne-airport-1159125441","properties":{"name":"La Chinita International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-71.723769,10.555759]}},
+{"type":"Feature","id":"ne-airport-1159126181","properties":{"name":"Arturo Michelena International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-67.922362,10.154006]}},
+{"type":"Feature","id":"ne-airport-1159127381","properties":{"name":"Simón Bolívar International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-67.005749,10.597355]}}
+]}

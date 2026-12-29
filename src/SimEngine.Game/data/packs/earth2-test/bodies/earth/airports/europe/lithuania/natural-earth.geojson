@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159114587","properties":{"name":"Palanga International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[21.097446,55.971343]}},
+{"type":"Feature","id":"ne-airport-1159121207","properties":{"name":"Šiauliai International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[23.383189,55.903769]}},
+{"type":"Feature","id":"ne-airport-1159124435","properties":{"name":"Vilnius Airport","role":"international"},"geometry":{"type":"Point","coordinates":[25.280716,54.643055]}}
+]}

@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087409","properties":{"name":"Mostaganem","role":"industrial"},"geometry":{"type":"Point","coordinates":[0.075021,35.933444]}},
+{"type":"Feature","id":"ne-port-1730088437","properties":{"name":"Bejaia","role":"industrial"},"geometry":{"type":"Point","coordinates":[5.08,36.75]}},
+{"type":"Feature","id":"ne-port-1730088439","properties":{"name":"Alger","role":"industrial"},"geometry":{"type":"Point","coordinates":[3.06,36.76]}},
+{"type":"Feature","id":"ne-port-1730088659","properties":{"name":"Oran","role":"industrial"},"geometry":{"type":"Point","coordinates":[-0.63669,35.7125]}}
+]}

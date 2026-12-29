@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159118545","properties":{"name":"Francisco de Sá Carneiro Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-8.671272,41.236871]}},
+{"type":"Feature","id":"ne-airport-1159124181","properties":{"name":"Lisbon Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-9.130694,38.770762]}}
+]}

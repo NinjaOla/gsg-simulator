@@ -1,0 +1,7 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159117007","properties":{"name":"Polokwane International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[29.45334,-23.858986]}},
+{"type":"Feature","id":"ne-airport-1159125101","properties":{"name":"Durban International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[30.945708,-29.965914]}},
+{"type":"Feature","id":"ne-airport-1159125779","properties":{"name":"Chief Dawid Stuurman International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[25.611778,-33.984088]}},
+{"type":"Feature","id":"ne-airport-1159127391","properties":{"name":"Cape Town International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[18.597657,-33.970447]}},
+{"type":"Feature","id":"ne-airport-1159127529","properties":{"name":"OR Tambo International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[28.231989,-26.132095]}}
+]}

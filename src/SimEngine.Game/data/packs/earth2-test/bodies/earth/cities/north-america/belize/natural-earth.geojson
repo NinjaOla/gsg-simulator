@@ -1,0 +1,9 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159122697","properties":{"name":"San Ignacio","type":"town","population":16977},"geometry":{"type":"Point","coordinates":[-89.061003,17.155998]}},
+{"type":"Feature","id":"ne-place-1159122709","properties":{"name":"Corozal Town","type":"small-town","population":8724},"geometry":{"type":"Point","coordinates":[-88.388001,18.397998]}},
+{"type":"Feature","id":"ne-place-1159132137","properties":{"name":"Dangriga","type":"town","population":10750},"geometry":{"type":"Point","coordinates":[-88.22,16.970035]}},
+{"type":"Feature","id":"ne-place-1159144449","properties":{"name":"Belize City","type":"city","population":63028},"geometry":{"type":"Point","coordinates":[-88.188374,17.498711]}},
+{"type":"Feature","id":"ne-place-1159144451","properties":{"name":"Orange Walk Town","type":"town","population":20835},"geometry":{"type":"Point","coordinates":[-88.55998,18.090432]}},
+{"type":"Feature","id":"ne-place-1159144457","properties":{"name":"Punta Gorda","type":"small-town","population":7748},"geometry":{"type":"Point","coordinates":[-88.810016,16.100347]}},
+{"type":"Feature","id":"ne-place-1159151109","properties":{"name":"Belmopan","type":"town","population":15220},"geometry":{"type":"Point","coordinates":[-88.767073,17.252033]}}
+]}

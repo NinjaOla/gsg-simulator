@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159120283","properties":{"name":"Port Sudan","role":"dual"},"geometry":{"type":"Point","coordinates":[37.216066,19.576064]}},
+{"type":"Feature","id":"ne-airport-1159123949","properties":{"name":"Khartoum International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[32.550153,15.592223]}},
+{"type":"Feature","id":"ne-airport-1159126827","properties":{"name":"Port Sudan New International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[37.238748,19.434105]}}
+]}

@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159121969","properties":{"name":"Gdańsk Lech Wałęsa Airport","role":"international"},"geometry":{"type":"Point","coordinates":[18.468442,54.380703]}},
+{"type":"Feature","id":"ne-airport-1159122175","properties":{"name":"John Paul II International Airport Kraków-Balice","role":"international"},"geometry":{"type":"Point","coordinates":[19.800977,50.072263]}},
+{"type":"Feature","id":"ne-airport-1159127105","properties":{"name":"Warsaw Chopin Airport","role":"international"},"geometry":{"type":"Point","coordinates":[20.972726,52.171027]}}
+]}

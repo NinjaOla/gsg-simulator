@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159121857","properties":{"name":"Aba Tenna Dejazmach Yilma International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[41.857757,9.612678]}},
+{"type":"Feature","id":"ne-airport-1159124593","properties":{"name":"Addis Ababa Bole International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[38.79319,8.98173]}}
+]}

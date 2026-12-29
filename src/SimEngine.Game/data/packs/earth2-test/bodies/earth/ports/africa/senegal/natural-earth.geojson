@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088307","properties":{"name":"Kaolack","role":"industrial"},"geometry":{"type":"Point","coordinates":[-16.071967,14.129444]}},
+{"type":"Feature","id":"ne-port-1730088309","properties":{"name":"Ziguinchor","role":"industrial"},"geometry":{"type":"Point","coordinates":[-16.26808,12.589722]}},
+{"type":"Feature","id":"ne-port-1730089477","properties":{"name":"Dakar","role":"industrial"},"geometry":{"type":"Point","coordinates":[-17.429942,14.67739]}}
+]}

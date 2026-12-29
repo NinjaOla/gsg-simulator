@@ -1,0 +1,7 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088287","properties":{"name":"Aguadilla","role":"industrial"},"geometry":{"type":"Point","coordinates":[-67.157067,18.429444]}},
+{"type":"Feature","id":"ne-port-1730088289","properties":{"name":"Arecibo","role":"industrial"},"geometry":{"type":"Point","coordinates":[-66.700353,18.481389]}},
+{"type":"Feature","id":"ne-port-1730088291","properties":{"name":"Mayaguez","role":"industrial"},"geometry":{"type":"Point","coordinates":[-67.15689,18.213889]}},
+{"type":"Feature","id":"ne-port-1730088895","properties":{"name":"Ponce","role":"industrial"},"geometry":{"type":"Point","coordinates":[-66.611384,17.96963]}},
+{"type":"Feature","id":"ne-port-1730089635","properties":{"name":"San Juan","role":"industrial"},"geometry":{"type":"Point","coordinates":[-66.086964,18.44412]}}
+]}

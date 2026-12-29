@@ -1,0 +1,10 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159113845","properties":{"name":"Ahvaz International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[48.747107,31.343159]}},
+{"type":"Feature","id":"ne-airport-1159114153","properties":{"name":"Zahedan Airport","role":"international"},"geometry":{"type":"Point","coordinates":[60.900709,29.475294]}},
+{"type":"Feature","id":"ne-airport-1159121625","properties":{"name":"Bandar Abbas International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[56.368886,27.210326]}},
+{"type":"Feature","id":"ne-airport-1159122885","properties":{"name":"Tabriz International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[46.244713,38.131111]}},
+{"type":"Feature","id":"ne-airport-1159124485","properties":{"name":"Isfahan International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[51.876392,32.746081]}},
+{"type":"Feature","id":"ne-airport-1159125495","properties":{"name":"Mashhad International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[59.642194,36.22755]}},
+{"type":"Feature","id":"ne-airport-1159126021","properties":{"name":"Shiraz International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[52.589771,29.545801]}},
+{"type":"Feature","id":"ne-airport-1159126059","properties":{"name":"Mehrabad International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[51.320807,35.691374]}}
+]}

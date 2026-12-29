@@ -1,0 +1,15 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159114447","properties":{"name":"Liverpool John Lennon Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-2.858621,53.336375]}},
+{"type":"Feature","id":"ne-airport-1159114519","properties":{"name":"Newcastle International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-1.710346,55.037085]}},
+{"type":"Feature","id":"ne-airport-1159114989","properties":{"name":"Bristol Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-2.710865,51.386293]}},
+{"type":"Feature","id":"ne-airport-1159115353","properties":{"name":"Cardiff Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-3.339569,51.398622]}},
+{"type":"Feature","id":"ne-airport-1159115559","properties":{"name":"Edinburgh Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-3.364285,55.948554]}},
+{"type":"Feature","id":"ne-airport-1159116605","properties":{"name":"London Luton Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-0.376227,51.880295]}},
+{"type":"Feature","id":"ne-airport-1159119807","properties":{"name":"Leeds Bradford Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-1.659831,53.869082]}},
+{"type":"Feature","id":"ne-airport-1159122245","properties":{"name":"Gatwick Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-0.162962,51.155757]}},
+{"type":"Feature","id":"ne-airport-1159122331","properties":{"name":"Manchester Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-2.273372,53.36249]}},
+{"type":"Feature","id":"ne-airport-1159122687","properties":{"name":"Birmingham Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-1.733732,52.452909]}},
+{"type":"Feature","id":"ne-airport-1159123759","properties":{"name":"Belfast International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-6.216169,54.661558]}},
+{"type":"Feature","id":"ne-airport-1159125213","properties":{"name":"Glasgow Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-4.431678,55.864183]}},
+{"type":"Feature","id":"ne-airport-1159127237","properties":{"name":"Heathrow Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-0.453157,51.470996]}}
+]}

@@ -1,0 +1,9 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159115799","properties":{"name":"Gibraltar International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-5.346772,36.151275]}},
+{"type":"Feature","id":"ne-airport-1159118637","properties":{"name":"Alicante Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-0.55723,38.286641]}},
+{"type":"Feature","id":"ne-airport-1159121091","properties":{"name":"Gran Canaria Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-15.389925,27.93689]}},
+{"type":"Feature","id":"ne-airport-1159123487","properties":{"name":"Palma de Mallorca Airport","role":"international"},"geometry":{"type":"Point","coordinates":[2.729977,39.565776]}},
+{"type":"Feature","id":"ne-airport-1159123501","properties":{"name":"Tenerife North Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-16.346318,28.487577]}},
+{"type":"Feature","id":"ne-airport-1159127159","properties":{"name":"Josep Tarradellas Airport Barcelona-El Prat","role":"international"},"geometry":{"type":"Point","coordinates":[2.078003,41.303155]}},
+{"type":"Feature","id":"ne-airport-1159127851","properties":{"name":"Adolfo Suarez Madrid-Barajas Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-3.569027,40.468128]}}
+]}

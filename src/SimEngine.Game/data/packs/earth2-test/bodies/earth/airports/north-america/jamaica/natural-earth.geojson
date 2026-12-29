@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159116641","properties":{"name":"Sangster International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-77.918391,18.501155]}},
+{"type":"Feature","id":"ne-airport-1159125285","properties":{"name":"Norman Manley International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-76.77869,17.937575]}}
+]}

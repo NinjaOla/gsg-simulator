@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087967","properties":{"name":"San-Pedro","role":"industrial"},"geometry":{"type":"Point","coordinates":[-6.61702,4.743056]}},
+{"type":"Feature","id":"ne-port-1730089091","properties":{"name":"Abidjan","role":"industrial"},"geometry":{"type":"Point","coordinates":[-3.965261,5.237692]}},
+{"type":"Feature","id":"ne-port-1730089563","properties":{"name":"Abidjan","role":"industrial"},"geometry":{"type":"Point","coordinates":[-4.020513,5.284992]}}
+]}

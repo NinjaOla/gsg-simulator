@@ -1,0 +1,7 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088169","properties":{"name":"Antalaha","role":"industrial"},"geometry":{"type":"Point","coordinates":[50.276207,-14.9]}},
+{"type":"Feature","id":"ne-port-1730088173","properties":{"name":"Manakara","role":"industrial"},"geometry":{"type":"Point","coordinates":[48.018787,-22.1425]}},
+{"type":"Feature","id":"ne-port-1730088175","properties":{"name":"Mananjary","role":"industrial"},"geometry":{"type":"Point","coordinates":[48.326207,-21.249167]}},
+{"type":"Feature","id":"ne-port-1730088177","properties":{"name":"Morondava","role":"industrial"},"geometry":{"type":"Point","coordinates":[44.271967,-20.288611]}},
+{"type":"Feature","id":"ne-port-1730088179","properties":{"name":"Toamasina","role":"industrial"},"geometry":{"type":"Point","coordinates":[49.421967,-18.157222]}}
+]}

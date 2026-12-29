@@ -1,0 +1,8 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730089001","properties":{"name":"East London","role":"industrial"},"geometry":{"type":"Point","coordinates":[27.901992,-33.025185]}},
+{"type":"Feature","id":"ne-port-1730089003","properties":{"name":"Mossel Bay","role":"industrial"},"geometry":{"type":"Point","coordinates":[21.418257,-34.375278]}},
+{"type":"Feature","id":"ne-port-1730089005","properties":{"name":"Richards Bay","role":"industrial"},"geometry":{"type":"Point","coordinates":[32.056452,-28.807064]}},
+{"type":"Feature","id":"ne-port-1730089511","properties":{"name":"Durban","role":"industrial"},"geometry":{"type":"Point","coordinates":[31.027693,-29.892156]}},
+{"type":"Feature","id":"ne-port-1730089513","properties":{"name":"Port Elizabeth","role":"industrial"},"geometry":{"type":"Point","coordinates":[25.635277,-33.961389]}},
+{"type":"Feature","id":"ne-port-1730089673","properties":{"name":"Cape Town","role":"industrial"},"geometry":{"type":"Point","coordinates":[18.435277,-33.909167]}}
+]}

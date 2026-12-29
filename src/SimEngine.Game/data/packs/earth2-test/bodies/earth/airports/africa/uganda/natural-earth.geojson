@@ -1,0 +1,3 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159121903","properties":{"name":"Entebbe International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[32.442757,0.044941]}}
+]}

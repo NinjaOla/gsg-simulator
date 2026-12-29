@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159129473","properties":{"name":"Tetovo","type":"city","population":119132},"geometry":{"type":"Point","coordinates":[20.970079,42.00923]}},
+{"type":"Feature","id":"ne-place-1159138957","properties":{"name":"Bitola","type":"city","population":86528},"geometry":{"type":"Point","coordinates":[21.339514,41.039057]}},
+{"type":"Feature","id":"ne-place-1159150073","properties":{"name":"Skopje","type":"metropolis","population":494087},"geometry":{"type":"Point","coordinates":[21.433461,42.000006]}}
+]}

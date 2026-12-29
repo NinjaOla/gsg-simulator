@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159114531","properties":{"name":"Golosón International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-86.851469,15.74516]}},
+{"type":"Feature","id":"ne-airport-1159117187","properties":{"name":"Ramón Villeda Morales International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-87.927237,15.455863]}},
+{"type":"Feature","id":"ne-airport-1159126049","properties":{"name":"Toncontín International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-87.219212,14.059985]}}
+]}

@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159115775","properties":{"name":"Exuma International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-75.872613,23.563883]}},
+{"type":"Feature","id":"ne-airport-1159121395","properties":{"name":"Grand Bahama International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-78.703934,26.548247]}},
+{"type":"Feature","id":"ne-airport-1159125627","properties":{"name":"Lynden Pindling International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-77.464847,25.048691]}}
+]}

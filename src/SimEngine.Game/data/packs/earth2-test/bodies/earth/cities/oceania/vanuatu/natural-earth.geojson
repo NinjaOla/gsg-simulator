@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159134859","properties":{"name":"Luganville","type":"town","population":13397},"geometry":{"type":"Point","coordinates":[167.176607,-15.512556]}},
+{"type":"Feature","id":"ne-place-1159150579","properties":{"name":"Port Vila","type":"town","population":44040},"geometry":{"type":"Point","coordinates":[168.316641,-17.73335]}}
+]}

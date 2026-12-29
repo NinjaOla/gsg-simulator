@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087411","properties":{"name":"Damietta","role":"industrial"},"geometry":{"type":"Point","coordinates":[31.759187,31.466667]}},
+{"type":"Feature","id":"ne-port-1730087413","properties":{"name":"Safaga","role":"industrial"},"geometry":{"type":"Point","coordinates":[33.941284,26.742222]}},
+{"type":"Feature","id":"ne-port-1730088375","properties":{"name":"Alexandria","role":"industrial"},"geometry":{"type":"Point","coordinates":[30.184518,31.279104]}},
+{"type":"Feature","id":"ne-port-1730089573","properties":{"name":"Port Said","role":"industrial"},"geometry":{"type":"Point","coordinates":[32.306007,31.253333]}}
+]}

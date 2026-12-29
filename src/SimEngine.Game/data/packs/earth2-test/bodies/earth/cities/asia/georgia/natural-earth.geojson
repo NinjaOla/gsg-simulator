@@ -1,0 +1,9 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159130705","properties":{"name":"Kutaisi","type":"city","population":183945},"geometry":{"type":"Point","coordinates":[42.729991,42.249991]}},
+{"type":"Feature","id":"ne-place-1159130711","properties":{"name":"Tskhinvali","type":"town","population":38502},"geometry":{"type":"Point","coordinates":[43.975031,42.232498]}},
+{"type":"Feature","id":"ne-place-1159142257","properties":{"name":"Poti","type":"town","population":47149},"geometry":{"type":"Point","coordinates":[41.671606,42.155656]}},
+{"type":"Feature","id":"ne-place-1159142261","properties":{"name":"Rustavi","type":"city","population":157063},"geometry":{"type":"Point","coordinates":[45.050004,41.570368]}},
+{"type":"Feature","id":"ne-place-1159147265","properties":{"name":"Batumi","type":"city","population":155542},"geometry":{"type":"Point","coordinates":[41.630007,41.600005]}},
+{"type":"Feature","id":"ne-place-1159148621","properties":{"name":"Sukhumi","type":"city","population":81546},"geometry":{"type":"Point","coordinates":[41.020018,43.020021]}},
+{"type":"Feature","id":"ne-place-1159150961","properties":{"name":"Tbilisi","populationYear":2000,"type":"metropolis","population":1100000},"geometry":{"type":"Point","coordinates":[44.78885,41.726956]}}
+]}

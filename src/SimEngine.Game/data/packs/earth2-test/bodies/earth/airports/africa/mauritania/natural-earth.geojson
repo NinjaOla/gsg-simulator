@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159119205","properties":{"name":"Atar International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-13.05117,20.498271]}},
+{"type":"Feature","id":"ne-airport-1159119989","properties":{"name":"Nouadhibou International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-17.03344,20.929052]}},
+{"type":"Feature","id":"ne-airport-1159120023","properties":{"name":"Nouakchott–Oumtounsy International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-15.951926,18.097923]}}
+]}

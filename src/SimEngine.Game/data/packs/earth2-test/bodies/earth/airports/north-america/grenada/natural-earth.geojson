@@ -1,0 +1,3 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159121987","properties":{"name":"Maurice Bishop International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-61.785853,12.007268]}}
+]}

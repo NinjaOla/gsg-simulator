@@ -1,0 +1,7 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088101","properties":{"name":"Djupivogur","role":"industrial"},"geometry":{"type":"Point","coordinates":[-14.286514,64.660556]}},
+{"type":"Feature","id":"ne-port-1730088103","properties":{"name":"Faskrudsfjordur","role":"industrial"},"geometry":{"type":"Point","coordinates":[-14.007297,64.931225]}},
+{"type":"Feature","id":"ne-port-1730088105","properties":{"name":"Raufarhofn","role":"industrial"},"geometry":{"type":"Point","coordinates":[-15.941461,66.456389]}},
+{"type":"Feature","id":"ne-port-1730089195","properties":{"name":"Reykjavik","role":"industrial"},"geometry":{"type":"Point","coordinates":[-21.844306,64.143457]}},
+{"type":"Feature","id":"ne-port-1730089199","properties":{"name":"Seydisfjordur","role":"industrial"},"geometry":{"type":"Point","coordinates":[-14.00424,65.262778]}}
+]}

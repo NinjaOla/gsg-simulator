@@ -1,0 +1,14 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087347","properties":{"name":"Banes","role":"industrial"},"geometry":{"type":"Point","coordinates":[-75.704323,20.920632]}},
+{"type":"Feature","id":"ne-port-1730087349","properties":{"name":"Caibarien","role":"industrial"},"geometry":{"type":"Point","coordinates":[-79.469317,22.529167]}},
+{"type":"Feature","id":"ne-port-1730087351","properties":{"name":"Isabela de Sagua","role":"industrial"},"geometry":{"type":"Point","coordinates":[-80.01627,22.93766]}},
+{"type":"Feature","id":"ne-port-1730087353","properties":{"name":"Nuevitas","role":"industrial"},"geometry":{"type":"Point","coordinates":[-77.252952,21.559467]}},
+{"type":"Feature","id":"ne-port-1730087979","properties":{"name":"Baracoa","role":"industrial"},"geometry":{"type":"Point","coordinates":[-74.502297,20.353056]}},
+{"type":"Feature","id":"ne-port-1730087981","properties":{"name":"Nicaro","role":"industrial"},"geometry":{"type":"Point","coordinates":[-75.552905,20.70533]}},
+{"type":"Feature","id":"ne-port-1730087983","properties":{"name":"Nueva Gerona","role":"industrial"},"geometry":{"type":"Point","coordinates":[-82.793227,21.903333]}},
+{"type":"Feature","id":"ne-port-1730088629","properties":{"name":"Cienfuegos","role":"industrial"},"geometry":{"type":"Point","coordinates":[-80.45371,22.14]}},
+{"type":"Feature","id":"ne-port-1730088631","properties":{"name":"Manzanillo","role":"industrial"},"geometry":{"type":"Point","coordinates":[-77.13351,20.3375]}},
+{"type":"Feature","id":"ne-port-1730088633","properties":{"name":"Matanzas","role":"industrial"},"geometry":{"type":"Point","coordinates":[-81.537533,23.047976]}},
+{"type":"Feature","id":"ne-port-1730088635","properties":{"name":"Santiago de Cuba","role":"industrial"},"geometry":{"type":"Point","coordinates":[-75.856714,20.001667]}},
+{"type":"Feature","id":"ne-port-1730089101","properties":{"name":"Mariel","role":"industrial"},"geometry":{"type":"Point","coordinates":[-82.756007,23.006389]}}
+]}

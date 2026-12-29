@@ -1,0 +1,9 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159118197","properties":{"name":"Haapsalu","type":"town","population":11805},"geometry":{"type":"Point","coordinates":[23.541389,58.943056]}},
+{"type":"Feature","id":"ne-place-1159119053","properties":{"name":"Viljandi","type":"town","population":20309},"geometry":{"type":"Point","coordinates":[25.59,58.363889]}},
+{"type":"Feature","id":"ne-place-1159130121","properties":{"name":"Kohtla-Järve","type":"town","population":46060},"geometry":{"type":"Point","coordinates":[27.283337,59.399978]}},
+{"type":"Feature","id":"ne-place-1159140697","properties":{"name":"Narva","type":"city","population":66980},"geometry":{"type":"Point","coordinates":[28.160286,59.377628]}},
+{"type":"Feature","id":"ne-place-1159148453","properties":{"name":"Tartu","type":"city","population":101092},"geometry":{"type":"Point","coordinates":[26.709884,58.383941]}},
+{"type":"Feature","id":"ne-place-1159148515","properties":{"name":"Pärnu","type":"town","population":44192},"geometry":{"type":"Point","coordinates":[24.513583,58.374743]}},
+{"type":"Feature","id":"ne-place-1159150877","properties":{"name":"Tallinn","type":"metropolis","population":394024},"geometry":{"type":"Point","coordinates":[24.728041,59.433877]}}
+]}

@@ -1,0 +1,8 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159132327","properties":{"name":"Zenica","type":"city","population":164423},"geometry":{"type":"Point","coordinates":[17.919981,44.219974]}},
+{"type":"Feature","id":"ne-place-1159145043","properties":{"name":"Mostar","type":"city","population":163067},"geometry":{"type":"Point","coordinates":[17.820039,43.350492]}},
+{"type":"Feature","id":"ne-place-1159145879","properties":{"name":"Tuzla","type":"city","population":144334},"geometry":{"type":"Point","coordinates":[18.680038,44.550471]}},
+{"type":"Feature","id":"ne-place-1159145885","properties":{"name":"Prijedor","type":"city","population":104858},"geometry":{"type":"Point","coordinates":[16.700004,44.980393]}},
+{"type":"Feature","id":"ne-place-1159145889","properties":{"name":"Banja Luka","type":"metropolis","population":221738},"geometry":{"type":"Point","coordinates":[17.179974,44.780405]}},
+{"type":"Feature","id":"ne-place-1159151177","properties":{"name":"Sarajevo","type":"metropolis","population":696731},"geometry":{"type":"Point","coordinates":[18.383002,43.850022]}}
+]}

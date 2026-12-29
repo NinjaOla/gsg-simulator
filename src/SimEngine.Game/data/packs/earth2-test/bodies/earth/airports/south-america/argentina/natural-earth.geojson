@@ -1,0 +1,14 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159118745","properties":{"name":"Rosario – Islas Malvinas International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-60.780079,-32.916227]}},
+{"type":"Feature","id":"ne-airport-1159119237","properties":{"name":"San Carlos de Bariloche Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-71.16143,-41.145998]}},
+{"type":"Feature","id":"ne-airport-1159119751","properties":{"name":"Gobernador Horacio Guzmán International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-65.093767,-24.386101]}},
+{"type":"Feature","id":"ne-airport-1159120379","properties":{"name":"Rio Grande Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-67.753027,-53.781475]}},
+{"type":"Feature","id":"ne-airport-1159120391","properties":{"name":"Piloto Civil Norberto Fernández International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-69.306471,-51.611698]}},
+{"type":"Feature","id":"ne-airport-1159120509","properties":{"name":"Martín Miguel de Güemes International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-65.478476,-24.844374]}},
+{"type":"Feature","id":"ne-airport-1159120721","properties":{"name":"Teniente Benjamín Matienzo International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-65.108125,-26.835731]}},
+{"type":"Feature","id":"ne-airport-1159121107","properties":{"name":"Comandante Armando Tola International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-72.053857,-50.283901]}},
+{"type":"Feature","id":"ne-airport-1159124243","properties":{"name":"Astor Piazzolla International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-57.581615,-37.933216]}},
+{"type":"Feature","id":"ne-airport-1159125023","properties":{"name":"Ingeniero Aeronáutico Ambrosio L.V. Taravella International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-64.212316,-31.315681]}},
+{"type":"Feature","id":"ne-airport-1159126679","properties":{"name":"Governor Francisco Gabrielli International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-68.798484,-32.8278]}},
+{"type":"Feature","id":"ne-airport-1159127481","properties":{"name":"Ministro Pistarini International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-58.541246,-34.813647]}}
+]}

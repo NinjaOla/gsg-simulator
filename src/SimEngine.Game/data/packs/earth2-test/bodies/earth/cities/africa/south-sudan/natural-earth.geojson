@@ -1,0 +1,17 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159122273","properties":{"name":"Bentiu","type":"small-town","population":7653},"geometry":{"type":"Point","coordinates":[29.833333,9.233333]}},
+{"type":"Feature","id":"ne-place-1159134951","properties":{"name":"Maridi","type":"town","population":14224},"geometry":{"type":"Point","coordinates":[29.47695,4.915112]}},
+{"type":"Feature","id":"ne-place-1159134955","properties":{"name":"Yei","type":"city","population":185000},"geometry":{"type":"Point","coordinates":[30.680029,4.090382]}},
+{"type":"Feature","id":"ne-place-1159134961","properties":{"name":"Melut","type":"small-town","population":6407},"geometry":{"type":"Point","coordinates":[32.200039,10.43369]}},
+{"type":"Feature","id":"ne-place-1159134965","properties":{"name":"Nasir","type":"small-town","population":1741},"geometry":{"type":"Point","coordinates":[33.066601,8.600391]}},
+{"type":"Feature","id":"ne-place-1159134969","properties":{"name":"Gogrial","type":"city","population":50065},"geometry":{"type":"Point","coordinates":[28.116671,8.533729]}},
+{"type":"Feature","id":"ne-place-1159135027","properties":{"name":"Kapoeta","type":"small-town","population":7042},"geometry":{"type":"Point","coordinates":[33.590239,4.772123]}},
+{"type":"Feature","id":"ne-place-1159147873","properties":{"name":"Aweil","type":"town","population":46705},"geometry":{"type":"Point","coordinates":[27.400022,8.766557]}},
+{"type":"Feature","id":"ne-place-1159147961","properties":{"name":"Rumbek","type":"town","population":32083},"geometry":{"type":"Point","coordinates":[29.683294,6.80001]}},
+{"type":"Feature","id":"ne-place-1159147963","properties":{"name":"Yambio","type":"town","population":40382},"geometry":{"type":"Point","coordinates":[28.416343,4.570534]}},
+{"type":"Feature","id":"ne-place-1159147965","properties":{"name":"Bor","type":"town","population":26782},"geometry":{"type":"Point","coordinates":[31.559148,6.207204]}},
+{"type":"Feature","id":"ne-place-1159147995","properties":{"name":"Nimule","type":"small-town","population":242},"geometry":{"type":"Point","coordinates":[32.050023,3.599999]}},
+{"type":"Feature","id":"ne-place-1159149449","properties":{"name":"Juba","type":"city","population":111975},"geometry":{"type":"Point","coordinates":[31.580026,4.829975]}},
+{"type":"Feature","id":"ne-place-1159149451","properties":{"name":"Malakal","type":"city","population":160765},"geometry":{"type":"Point","coordinates":[31.65599,9.536897]}},
+{"type":"Feature","id":"ne-place-1159150631","properties":{"name":"Wau","type":"city","population":127384},"geometry":{"type":"Point","coordinates":[27.98996,7.699981]}}
+]}

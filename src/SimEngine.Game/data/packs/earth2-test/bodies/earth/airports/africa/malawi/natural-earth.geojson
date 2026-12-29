@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159121581","properties":{"name":"Chileka International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[34.971944,-15.681384]}},
+{"type":"Feature","id":"ne-airport-1159125359","properties":{"name":"Lilongwe International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[33.782789,-13.788623]}}
+]}

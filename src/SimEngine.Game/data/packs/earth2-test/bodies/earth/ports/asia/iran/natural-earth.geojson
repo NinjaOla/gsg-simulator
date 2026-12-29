@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088097","properties":{"name":"Khorramshahr","role":"industrial"},"geometry":{"type":"Point","coordinates":[48.185453,30.4325]}},
+{"type":"Feature","id":"ne-port-1730088755","properties":{"name":"Bushehr","role":"industrial"},"geometry":{"type":"Point","coordinates":[50.836867,28.984722]}},
+{"type":"Feature","id":"ne-port-1730089193","properties":{"name":"Bandar Abbas","role":"industrial"},"geometry":{"type":"Point","coordinates":[56.202926,27.167667]}}
+]}

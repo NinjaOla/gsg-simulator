@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159115383","properties":{"name":"Charles Kirkconnell International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-79.879462,19.689865]}},
+{"type":"Feature","id":"ne-airport-1159124261","properties":{"name":"Owen Roberts International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-81.357671,19.295911]}}
+]}

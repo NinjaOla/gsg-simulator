@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087593","properties":{"name":"Galle","role":"industrial"},"geometry":{"type":"Point","coordinates":[80.224971,6.033333]}},
+{"type":"Feature","id":"ne-port-1730088799","properties":{"name":"Trincomalee","role":"industrial"},"geometry":{"type":"Point","coordinates":[81.203887,8.558333]}},
+{"type":"Feature","id":"ne-port-1730089217","properties":{"name":"Colombo","role":"industrial"},"geometry":{"type":"Point","coordinates":[79.850177,6.951389]}}
+]}

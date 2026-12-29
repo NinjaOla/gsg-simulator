@@ -1,0 +1,3 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159124759","properties":{"name":"Belgrade Nikola Tesla Airport","role":"international"},"geometry":{"type":"Point","coordinates":[20.291285,44.819077]}}
+]}

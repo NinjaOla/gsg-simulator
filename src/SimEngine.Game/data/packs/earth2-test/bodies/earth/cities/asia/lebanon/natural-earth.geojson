@@ -1,0 +1,8 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159119175","properties":{"name":"Baabda","type":"small-town","population":9000},"geometry":{"type":"Point","coordinates":[35.533296,33.833304]}},
+{"type":"Feature","id":"ne-place-1159119221","properties":{"name":"Nabatieh","type":"city","population":80000},"geometry":{"type":"Point","coordinates":[35.450002,33.383304]}},
+{"type":"Feature","id":"ne-place-1159129477","properties":{"name":"Sidon","type":"city","population":173894},"geometry":{"type":"Point","coordinates":[35.368787,33.563028]}},
+{"type":"Feature","id":"ne-place-1159139037","properties":{"name":"Zahlé","type":"city","population":78145},"geometry":{"type":"Point","coordinates":[35.904154,33.850116]}},
+{"type":"Feature","id":"ne-place-1159148623","properties":{"name":"Tripoli","type":"metropolis","population":530000},"geometry":{"type":"Point","coordinates":[35.831661,34.438267]}},
+{"type":"Feature","id":"ne-place-1159150957","properties":{"name":"Beirut","populationYear":2000,"type":"metropolis","population":1487000},"geometry":{"type":"Point","coordinates":[35.507762,33.873921]}}
+]}

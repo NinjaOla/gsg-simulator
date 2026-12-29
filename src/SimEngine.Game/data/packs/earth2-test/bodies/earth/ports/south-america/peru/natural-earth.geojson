@@ -1,0 +1,9 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087653","properties":{"name":"Callao","role":"industrial"},"geometry":{"type":"Point","coordinates":[-77.141814,-12.045278]}},
+{"type":"Feature","id":"ne-port-1730087655","properties":{"name":"Matarani","role":"industrial"},"geometry":{"type":"Point","coordinates":[-72.10424,-16.997778]}},
+{"type":"Feature","id":"ne-port-1730088259","properties":{"name":"Chimbote","role":"industrial"},"geometry":{"type":"Point","coordinates":[-78.607774,-9.076667]}},
+{"type":"Feature","id":"ne-port-1730088263","properties":{"name":"Ilo","role":"industrial"},"geometry":{"type":"Point","coordinates":[-71.343757,-17.646944]}},
+{"type":"Feature","id":"ne-port-1730088265","properties":{"name":"Mollendo","role":"industrial"},"geometry":{"type":"Point","coordinates":[-72.010247,-17.031111]}},
+{"type":"Feature","id":"ne-port-1730088267","properties":{"name":"Pisco","role":"industrial"},"geometry":{"type":"Point","coordinates":[-76.221967,-13.733056]}},
+{"type":"Feature","id":"ne-port-1730088877","properties":{"name":"Talara","role":"industrial"},"geometry":{"type":"Point","coordinates":[-81.274617,-4.573056]}}
+]}

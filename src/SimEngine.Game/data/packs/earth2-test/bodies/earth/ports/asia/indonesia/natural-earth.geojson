@@ -1,0 +1,18 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087491","properties":{"name":"Sorong","role":"industrial"},"geometry":{"type":"Point","coordinates":[131.250444,-0.872442]}},
+{"type":"Feature","id":"ne-port-1730088075","properties":{"name":"Sorong","role":"industrial"},"geometry":{"type":"Point","coordinates":[131.02653,-1.309643]}},
+{"type":"Feature","id":"ne-port-1730088077","properties":{"name":"Lhokseumawe","role":"industrial"},"geometry":{"type":"Point","coordinates":[97.142874,5.166667]}},
+{"type":"Feature","id":"ne-port-1730088079","properties":{"name":"Nunukan","role":"industrial"},"geometry":{"type":"Point","coordinates":[117.654947,4.145556]}},
+{"type":"Feature","id":"ne-port-1730088083","properties":{"name":"Panjang","role":"industrial"},"geometry":{"type":"Point","coordinates":[105.307067,-5.460278]}},
+{"type":"Feature","id":"ne-port-1730088085","properties":{"name":"Tanjung Priok","role":"industrial"},"geometry":{"type":"Point","coordinates":[106.8904,-6.101389]}},
+{"type":"Feature","id":"ne-port-1730088473","properties":{"name":"Belawan","role":"industrial"},"geometry":{"type":"Point","coordinates":[98.68,3.78]}},
+{"type":"Feature","id":"ne-port-1730088475","properties":{"name":"Semarang","role":"industrial"},"geometry":{"type":"Point","coordinates":[110.415122,-6.957728]}},
+{"type":"Feature","id":"ne-port-1730088479","properties":{"name":"Kupang","role":"industrial"},"geometry":{"type":"Point","coordinates":[123.584945,-10.172104]}},
+{"type":"Feature","id":"ne-port-1730088489","properties":{"name":"Ujungpandang","role":"industrial"},"geometry":{"type":"Point","coordinates":[119.402166,-5.130588]}},
+{"type":"Feature","id":"ne-port-1730088739","properties":{"name":"Banjarmasin","role":"industrial"},"geometry":{"type":"Point","coordinates":[114.5553,-3.321944]}},
+{"type":"Feature","id":"ne-port-1730088741","properties":{"name":"Tanjung Pandan","role":"industrial"},"geometry":{"type":"Point","coordinates":[107.638255,-2.756468]}},
+{"type":"Feature","id":"ne-port-1730089181","properties":{"name":"Surabaya","role":"industrial"},"geometry":{"type":"Point","coordinates":[113.959304,-7.666353]}},
+{"type":"Feature","id":"ne-port-1730089183","properties":{"name":"Manado","role":"industrial"},"geometry":{"type":"Point","coordinates":[124.838644,1.472782]}},
+{"type":"Feature","id":"ne-port-1730089185","properties":{"name":"Senipah","role":"industrial"},"geometry":{"type":"Point","coordinates":[117.149024,-1.002368]}},
+{"type":"Feature","id":"ne-port-1730089439","properties":{"name":"Surabaya","role":"industrial"},"geometry":{"type":"Point","coordinates":[112.733959,-7.216489]}}
+]}

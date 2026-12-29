@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159146023","properties":{"name":"Ponce","type":"city","population":160334},"geometry":{"type":"Point","coordinates":[-66.616642,18.000386]}},
+{"type":"Feature","id":"ne-place-1159146025","properties":{"name":"Mayagüez","type":"metropolis","population":291339},"geometry":{"type":"Point","coordinates":[-67.139711,18.20151]}},
+{"type":"Feature","id":"ne-place-1159149067","properties":{"name":"Arecibo","type":"city","population":69307},"geometry":{"type":"Point","coordinates":[-66.729994,18.440023]}},
+{"type":"Feature","id":"ne-place-1159151181","properties":{"name":"San Juan","populationYear":2000,"type":"metropolis","population":2237000},"geometry":{"type":"Point","coordinates":[-66.129979,18.440023]}}
+]}

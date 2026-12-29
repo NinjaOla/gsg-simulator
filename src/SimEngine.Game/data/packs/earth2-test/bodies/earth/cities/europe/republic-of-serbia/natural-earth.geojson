@@ -1,0 +1,9 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159130873","properties":{"name":"Subotica","type":"city","population":100000},"geometry":{"type":"Point","coordinates":[19.680028,46.070016]}},
+{"type":"Feature","id":"ne-place-1159131621","properties":{"name":"Kragujevac","type":"city","population":171197},"geometry":{"type":"Point","coordinates":[20.920004,44.01996]}},
+{"type":"Feature","id":"ne-place-1159131625","properties":{"name":"Zrenjanin","type":"city","population":64053},"geometry":{"type":"Point","coordinates":[20.399468,45.378637]}},
+{"type":"Feature","id":"ne-place-1159144041","properties":{"name":"Čačak","type":"city","population":170000},"geometry":{"type":"Point","coordinates":[20.330118,43.889736]}},
+{"type":"Feature","id":"ne-place-1159144045","properties":{"name":"Niš","type":"metropolis","population":250000},"geometry":{"type":"Point","coordinates":[21.899996,43.330416]}},
+{"type":"Feature","id":"ne-place-1159144059","properties":{"name":"Novi Sad","type":"metropolis","population":225457},"geometry":{"type":"Point","coordinates":[19.849941,45.250376]}},
+{"type":"Feature","id":"ne-place-1159151079","properties":{"name":"Belgrade","populationYear":2000,"type":"metropolis","population":1127000},"geometry":{"type":"Point","coordinates":[20.466045,44.820591]}}
+]}

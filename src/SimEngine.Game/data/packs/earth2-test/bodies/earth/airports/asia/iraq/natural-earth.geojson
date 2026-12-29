@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159118205","properties":{"name":"Mosul International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[43.145802,36.308601]}},
+{"type":"Feature","id":"ne-airport-1159121643","properties":{"name":"Basra International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[47.668377,30.552799]}},
+{"type":"Feature","id":"ne-airport-1159125925","properties":{"name":"Baghdad International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[44.228913,33.268163]}}
+]}

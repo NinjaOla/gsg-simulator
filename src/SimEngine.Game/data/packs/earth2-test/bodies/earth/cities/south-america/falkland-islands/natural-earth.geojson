@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159146031","properties":{"name":"Fox Bay","type":"small-town","population":120},"geometry":{"type":"Point","coordinates":[-60.086963,-51.95059]}},
+{"type":"Feature","id":"ne-place-1159151183","properties":{"name":"Stanley","type":"small-town","population":2213},"geometry":{"type":"Point","coordinates":[-57.849968,-51.700011]}}
+]}

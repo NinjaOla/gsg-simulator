@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159117403","properties":{"name":"Shannon Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-8.922429,52.693454]}},
+{"type":"Feature","id":"ne-airport-1159120103","properties":{"name":"Cork Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-8.490142,51.848541]}},
+{"type":"Feature","id":"ne-airport-1159126945","properties":{"name":"Dublin Airport","role":"international"},"geometry":{"type":"Point","coordinates":[-6.243885,53.427008]}}
+]}

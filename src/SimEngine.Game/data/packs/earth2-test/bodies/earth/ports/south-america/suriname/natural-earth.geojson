@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088913","properties":{"name":"Nieuw Nickerie","role":"industrial"},"geometry":{"type":"Point","coordinates":[-57.001767,5.951667]}},
+{"type":"Feature","id":"ne-port-1730089291","properties":{"name":"Paramaribo","role":"industrial"},"geometry":{"type":"Point","coordinates":[-55.138987,5.82]}}
+]}

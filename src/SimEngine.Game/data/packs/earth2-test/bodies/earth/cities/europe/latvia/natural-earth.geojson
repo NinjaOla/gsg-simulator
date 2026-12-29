@@ -1,0 +1,8 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159128241","properties":{"name":"Rēzekne","type":"town","population":38340},"geometry":{"type":"Point","coordinates":[27.316565,56.500025]}},
+{"type":"Feature","id":"ne-place-1159136347","properties":{"name":"Ventspils","type":"town","population":42884},"geometry":{"type":"Point","coordinates":[21.560585,57.389868]}},
+{"type":"Feature","id":"ne-place-1159136381","properties":{"name":"Jelgava","type":"city","population":67207},"geometry":{"type":"Point","coordinates":[23.712806,56.652704]}},
+{"type":"Feature","id":"ne-place-1159146449","properties":{"name":"Liepāja","type":"city","population":85132},"geometry":{"type":"Point","coordinates":[21.010025,56.509973]}},
+{"type":"Feature","id":"ne-place-1159148307","properties":{"name":"Daugavpils","type":"city","population":111564},"geometry":{"type":"Point","coordinates":[26.509999,55.87996]}},
+{"type":"Feature","id":"ne-place-1159150811","properties":{"name":"Riga","type":"metropolis","population":742572},"geometry":{"type":"Point","coordinates":[24.099965,56.950024]}}
+]}

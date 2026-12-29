@@ -1,0 +1,7 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088145","properties":{"name":"Gunsan","role":"industrial"},"geometry":{"type":"Point","coordinates":[126.588104,35.959722]}},
+{"type":"Feature","id":"ne-port-1730088147","properties":{"name":"Pohang","role":"industrial"},"geometry":{"type":"Point","coordinates":[129.402827,36.019722]}},
+{"type":"Feature","id":"ne-port-1730088149","properties":{"name":"Samcheok","role":"industrial"},"geometry":{"type":"Point","coordinates":[129.18828,37.433611]}},
+{"type":"Feature","id":"ne-port-1730088151","properties":{"name":"Sokcho","role":"industrial"},"geometry":{"type":"Point","coordinates":[128.592344,38.206944]}},
+{"type":"Feature","id":"ne-port-1730088155","properties":{"name":"Ulsan","role":"industrial"},"geometry":{"type":"Point","coordinates":[129.38563,35.487778]}}
+]}

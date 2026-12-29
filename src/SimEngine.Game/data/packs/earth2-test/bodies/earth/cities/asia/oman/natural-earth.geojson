@@ -1,0 +1,12 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159128941","properties":{"name":"'Alayat Sama’il","type":"town","population":47718},"geometry":{"type":"Point","coordinates":[57.978208,23.303189]}},
+{"type":"Feature","id":"ne-place-1159132343","properties":{"name":"Hilf","type":"small-town","population":8500},"geometry":{"type":"Point","coordinates":[58.876762,20.656153]}},
+{"type":"Feature","id":"ne-place-1159137881","properties":{"name":"Mirbat","type":"small-town","population":1120},"geometry":{"type":"Point","coordinates":[54.691793,16.992437]}},
+{"type":"Feature","id":"ne-place-1159137899","properties":{"name":"Ibri","type":"city","population":101640},"geometry":{"type":"Point","coordinates":[56.516953,23.22539]}},
+{"type":"Feature","id":"ne-place-1159146587","properties":{"name":"Salalah","type":"metropolis","population":203877},"geometry":{"type":"Point","coordinates":[54.085215,17.025458]}},
+{"type":"Feature","id":"ne-place-1159146591","properties":{"name":"Sohar","type":"city","population":151349},"geometry":{"type":"Point","coordinates":[56.734419,24.361973]}},
+{"type":"Feature","id":"ne-place-1159146593","properties":{"name":"Seeb","type":"metropolis","population":237816},"geometry":{"type":"Point","coordinates":[58.182536,23.680246]}},
+{"type":"Feature","id":"ne-place-1159148149","properties":{"name":"Nizwa","type":"city","population":72076},"geometry":{"type":"Point","coordinates":[57.531413,22.92639]}},
+{"type":"Feature","id":"ne-place-1159148153","properties":{"name":"Sur","type":"city","population":71152},"geometry":{"type":"Point","coordinates":[59.534805,22.575817]}},
+{"type":"Feature","id":"ne-place-1159150717","properties":{"name":"Muscat","type":"metropolis","population":734697},"geometry":{"type":"Point","coordinates":[58.378311,23.585179]}}
+]}

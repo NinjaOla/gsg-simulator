@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087993","properties":{"name":"Manta","role":"industrial"},"geometry":{"type":"Point","coordinates":[-80.723449,-0.934938]}},
+{"type":"Feature","id":"ne-port-1730087995","properties":{"name":"Esmeraldas","role":"industrial"},"geometry":{"type":"Point","coordinates":[-79.650461,0.989099]}},
+{"type":"Feature","id":"ne-port-1730089571","properties":{"name":"Guayaquil","role":"industrial"},"geometry":{"type":"Point","coordinates":[-79.902473,-2.284167]}}
+]}

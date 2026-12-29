@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159118101","properties":{"name":"Sunchon Airport","role":"international"},"geometry":{"type":"Point","coordinates":[125.890825,39.411966]}},
+{"type":"Feature","id":"ne-airport-1159125167","properties":{"name":"Pyongyang International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[125.675322,39.200177]}}
+]}

@@ -1,0 +1,3 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159125191","properties":{"name":"Sir Seretse Khama International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[25.924381,-24.558072]}}
+]}

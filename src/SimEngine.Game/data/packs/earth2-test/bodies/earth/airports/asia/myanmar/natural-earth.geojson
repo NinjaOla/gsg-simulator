@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159116657","properties":{"name":"Mandalay International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[95.970654,21.705549]}},
+{"type":"Feature","id":"ne-airport-1159125883","properties":{"name":"Yangon International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[96.134195,16.901154]}}
+]}

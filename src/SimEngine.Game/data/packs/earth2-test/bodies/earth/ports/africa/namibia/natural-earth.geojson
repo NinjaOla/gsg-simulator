@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088215","properties":{"name":"Walvis Bay","role":"industrial"},"geometry":{"type":"Point","coordinates":[14.50053,-22.940556]}},
+{"type":"Feature","id":"ne-port-1730088821","properties":{"name":"Luderitz","role":"industrial"},"geometry":{"type":"Point","coordinates":[15.155115,-26.638201]}}
+]}

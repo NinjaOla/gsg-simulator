@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730087641","properties":{"name":"Qalhat","role":"industrial"},"geometry":{"type":"Point","coordinates":[59.420554,22.656667]}},
+{"type":"Feature","id":"ne-port-1730087643","properties":{"name":"Sohar","role":"industrial"},"geometry":{"type":"Point","coordinates":[56.735381,24.376445]}},
+{"type":"Feature","id":"ne-port-1730088251","properties":{"name":"Salalah","role":"industrial"},"geometry":{"type":"Point","coordinates":[54.00318,16.941667]}},
+{"type":"Feature","id":"ne-port-1730089259","properties":{"name":"Muscat","role":"industrial"},"geometry":{"type":"Point","coordinates":[58.409011,23.606667]}}
+]}

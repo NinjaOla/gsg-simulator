@@ -1,0 +1,9 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159116105","properties":{"name":"Ilorin International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[4.49484,8.435377]}},
+{"type":"Feature","id":"ne-airport-1159116745","properties":{"name":"Maiduguri International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[13.085139,11.853471]}},
+{"type":"Feature","id":"ne-airport-1159122607","properties":{"name":"Port Harcourt International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[6.949897,5.007003]}},
+{"type":"Feature","id":"ne-airport-1159123699","properties":{"name":"Nnamdi Azikiwe International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[7.27026,9.004377]}},
+{"type":"Feature","id":"ne-airport-1159124357","properties":{"name":"Sadiq Abubakar III International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[5.200226,12.917482]}},
+{"type":"Feature","id":"ne-airport-1159125263","properties":{"name":"Mallam Aminu Kano International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[8.522137,12.045707]}},
+{"type":"Feature","id":"ne-airport-1159125373","properties":{"name":"Murtala Muhammed International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[3.321124,6.578259]}}
+]}

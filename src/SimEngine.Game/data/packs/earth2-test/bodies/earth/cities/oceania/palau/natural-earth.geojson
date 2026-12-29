@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159146053","properties":{"name":"Koror","type":"town","population":11200},"geometry":{"type":"Point","coordinates":[134.469501,7.345226]}},
+{"type":"Feature","id":"ne-place-1159149073","properties":{"name":"Melekeok","type":"small-town","population":7026},"geometry":{"type":"Point","coordinates":[134.626549,7.487396]}}
+]}

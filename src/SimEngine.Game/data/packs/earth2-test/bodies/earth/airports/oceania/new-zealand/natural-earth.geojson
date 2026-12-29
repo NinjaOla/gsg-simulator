@@ -1,0 +1,8 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-airport-1159119413","properties":{"name":"Dunedin International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[170.200027,-45.923431]}},
+{"type":"Feature","id":"ne-airport-1159120211","properties":{"name":"Palmerston North International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[175.621283,-40.323318]}},
+{"type":"Feature","id":"ne-airport-1159123897","properties":{"name":"Hamilton International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[175.336221,-37.865841]}},
+{"type":"Feature","id":"ne-airport-1159124957","properties":{"name":"Christchurch International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[172.538676,-43.488549]}},
+{"type":"Feature","id":"ne-airport-1159126235","properties":{"name":"Wellington International Airport","role":"international"},"geometry":{"type":"Point","coordinates":[174.811665,-41.328989]}},
+{"type":"Feature","id":"ne-airport-1159127251","properties":{"name":"Auckland Airport","role":"international"},"geometry":{"type":"Point","coordinates":[174.791719,-37.006355]}}
+]}

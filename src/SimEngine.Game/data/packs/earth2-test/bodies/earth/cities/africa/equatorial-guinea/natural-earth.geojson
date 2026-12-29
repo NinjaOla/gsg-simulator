@@ -1,0 +1,8 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-place-1159117991","properties":{"name":"Evinayong","type":"small-town","population":8462},"geometry":{"type":"Point","coordinates":[10.566703,1.449999]}},
+{"type":"Feature","id":"ne-place-1159118007","properties":{"name":"Luba","type":"small-town","population":8655},"geometry":{"type":"Point","coordinates":[8.55,3.449997]}},
+{"type":"Feature","id":"ne-place-1159140317","properties":{"name":"Calatrava","type":"small-town","population":628},"geometry":{"type":"Point","coordinates":[9.418588,1.116403]}},
+{"type":"Feature","id":"ne-place-1159140323","properties":{"name":"Mongomo","type":"small-town","population":6560},"geometry":{"type":"Point","coordinates":[11.31656,1.633684]}},
+{"type":"Feature","id":"ne-place-1159148423","properties":{"name":"Bata","type":"city","population":173046},"geometry":{"type":"Point","coordinates":[9.769987,1.870001]}},
+{"type":"Feature","id":"ne-place-1159150867","properties":{"name":"Malabo","type":"city","population":155963},"geometry":{"type":"Point","coordinates":[8.783278,3.750015]}}
+]}

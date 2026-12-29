@@ -1,0 +1,10 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"ne-port-1730088269","properties":{"name":"Dumaguete","role":"industrial"},"geometry":{"type":"Point","coordinates":[123.308127,9.311944]}},
+{"type":"Feature","id":"ne-port-1730088271","properties":{"name":"General Santos","role":"industrial"},"geometry":{"type":"Point","coordinates":[125.15424,6.086111]}},
+{"type":"Feature","id":"ne-port-1730088491","properties":{"name":"Davao","role":"industrial"},"geometry":{"type":"Point","coordinates":[125.609377,7.060638]}},
+{"type":"Feature","id":"ne-port-1730088879","properties":{"name":"Masbate","role":"industrial"},"geometry":{"type":"Point","coordinates":[123.620298,12.367218]}},
+{"type":"Feature","id":"ne-port-1730088881","properties":{"name":"Subic Bay","role":"industrial"},"geometry":{"type":"Point","coordinates":[120.27368,14.803267]}},
+{"type":"Feature","id":"ne-port-1730089261","properties":{"name":"Cebu","role":"industrial"},"geometry":{"type":"Point","coordinates":[123.922674,10.306389]}},
+{"type":"Feature","id":"ne-port-1730089263","properties":{"name":"Zamboanga","role":"industrial"},"geometry":{"type":"Point","coordinates":[122.072322,6.905178]}},
+{"type":"Feature","id":"ne-port-1730089633","properties":{"name":"Manila","role":"industrial"},"geometry":{"type":"Point","coordinates":[120.96366,14.496886]}}
+]}
