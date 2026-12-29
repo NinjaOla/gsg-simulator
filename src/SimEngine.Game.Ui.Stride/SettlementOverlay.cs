@@ -82,10 +82,8 @@ internal sealed class SettlementOverlay : IDisposable
                 Name = id, Width = place.Style.Size, Height = place.Style.Size, Content = symbol,
                 BackgroundColor = GlobeSurface.ParseColor(place.Style.Color),
                 BorderColor = ink, BorderThickness = new Thickness(1, 1, 1, 1),
-                Visibility = Visibility.Collapsed,
             };
             dot.SetCanvasPinOrigin(new Vector3(0.5f, 0.5f, 0));
-            canvas.Children.Add(dot);
             _markers.Add(new(GeoProjection.ToUnitSphere((float)place.Longitude, (float)place.Latitude), place, dot));
         }
         _label = new TextBlock { Font = font, TextSize = 17, TextColor = Color.White };
@@ -109,22 +107,27 @@ internal sealed class SettlementOverlay : IDisposable
         var mouse = input.MousePosition;
         var nearest = float.PositiveInfinity;
         Place? hovered = null;
+        // Even collapsed children consume Stride UI depth. Keep only on-screen
+        // markers attached, in draw order, with the tooltip always last.
+        var index = 0;
         foreach (var (normal, place, dot) in _markers)
         {
+            var attached = _canvas.Children[index] == dot;
             if ((Layers & place.Layer) == 0 || orbit.Zoom < place.Style.MinZoom || Vector3.Dot(eye, normal) <= _radius)
             {
-                dot.Visibility = Visibility.Collapsed;
+                if (attached) _canvas.Children.RemoveAt(index);
                 continue;
             }
             var point = Vector3.TransformCoordinate(orbit.Target.Center + normal * _radius, orbit.Camera.ViewProjectionMatrix);
             if (MathF.Abs(point.X) >= 1 || MathF.Abs(point.Y) >= 1)
             {
-                dot.Visibility = Visibility.Collapsed;
+                if (attached) _canvas.Children.RemoveAt(index);
                 continue;
             }
+            if (!attached) _canvas.Children.Insert(index, dot);
+            index++;
             var x = 0.5f + point.X / 2;
             var y = 0.5f - point.Y / 2;
-            dot.Visibility = Visibility.Visible;
             dot.SetCanvasRelativePosition(new Vector3(x, y, 0));
             var delta = new Vector2((mouse.X - x) * _canvas.ActualWidth, (mouse.Y - y) * _canvas.ActualHeight);
             var distance = delta.LengthSquared();

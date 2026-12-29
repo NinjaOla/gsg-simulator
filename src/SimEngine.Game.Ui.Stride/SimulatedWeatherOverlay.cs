@@ -204,7 +204,7 @@ internal sealed class SimulatedWeatherOverlay : IDisposable
         var visible = !orbit.InOverview && orbit.Target.IsHome;
         if (visible) ReadKeys(input);
         var layer = _layer is null ? null : MapLayer.Find(_layer);
-        Choices.Visibility = visible && Active && showUiText ? Visibility.Visible : Visibility.Collapsed;
+        Choices.Visibility = visible && Active ? Visibility.Visible : Visibility.Collapsed;
         foreach (var (id, box) in _choices) box.BackgroundColor = id == _layer ? new Color(40, 81, 121) : Color.Transparent;
         foreach (var toggle in new[] { _pressure, _night, _streaks, _cells, _provinces }) toggle.Box!.BackgroundColor = toggle.On ? Gold : Color.Transparent;
         if (Active) _borders.Get<ModelComponent>().Enabled = _provinces.On;

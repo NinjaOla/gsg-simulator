@@ -111,9 +111,9 @@ internal sealed class MapModePanel
         }
     }
 
-    public void Update(InputManager input, bool home, bool showUi)
+    public void Update(InputManager input, bool home)
     {
-        Panel.Visibility = home && showUi ? Visibility.Visible : Visibility.Collapsed;
+        Panel.Visibility = home ? Visibility.Visible : Visibility.Collapsed;
         if (!home) return;
         if (_hasWeather && input.IsKeyPressed(Keys.W))
             Select(_hasClimate ? MapMode.Climate : Selected switch

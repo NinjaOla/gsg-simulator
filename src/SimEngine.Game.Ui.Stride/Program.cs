@@ -345,7 +345,7 @@ void Update(Scene _, GameTime gameTime)
     }
     if (orbit != null && mapModes != null)
     {
-        mapModes.Update(game.Input, !orbit.InOverview && orbit.Target.IsHome, showUiText);
+        mapModes.Update(game.Input, !orbit.InOverview && orbit.Target.IsHome);
         ApplyLayers();
     }
     globeLabels.Visibility = showUiText ? Visibility.Visible : Visibility.Collapsed;
