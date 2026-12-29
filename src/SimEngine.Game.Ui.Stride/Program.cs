@@ -69,7 +69,7 @@ GlobeLines? rivers = null;
 GlobeLines? roads = null;
 GlobeLines? railways = null;
 GlobeLines? frontier = null;
-bool transportVisible = true;
+MapModePanel? mapModes = null;
 SettlementOverlay? settlements = null;
 var settlementMarkers = new Canvas();
 var unitMarkers = new Canvas();
@@ -289,7 +289,8 @@ void Update(Scene _, GameTime gameTime)
             railways = null;
             frontier?.Dispose();
             frontier = null;
-            transportVisible = true;
+            if (mapModes != null) gameHud.Children.Remove(mapModes.Panel);
+            mapModes = null;
             settlements?.Dispose();
             settlements = null;
             settlementMarkers.Children.Clear();
@@ -297,7 +298,6 @@ void Update(Scene _, GameTime gameTime)
             if (weather is not null)
             {
                 gameHud.Children.Remove(weather.Panel);
-                gameHud.Children.Remove(weather.Modes.Panel);
                 weather.Dispose();
                 weather = null;
             }
@@ -338,15 +338,15 @@ void Update(Scene _, GameTime gameTime)
 
     if (orbit is not null && game.Input.IsKeyPressed(Keys.U))
         showUiText = !showUiText;
-    if (roads != null && game.Input.IsKeyPressed(Keys.J))
-        roads.Visible = !roads.Visible;
-    if (settlements != null && game.Input.IsKeyPressed(Keys.C))
-        settlements.Visible = !settlements.Visible;
-    if (game.Input.IsKeyPressed(Keys.K))
+    if (simulatedWeather != null && orbit != null && connection.State is { } world)
     {
-        transportVisible = !transportVisible;
-        if (railways != null) railways.Visible = transportVisible;
-        if (settlements != null) settlements.TransportVisible = transportVisible;
+        simulatedWeather.Update(game.Input, game.GraphicsContext.CommandList, orbit, world.CurrentDate, showUiText,
+            (float)gameTime.Elapsed.TotalSeconds);
+    }
+    if (orbit != null && mapModes != null)
+    {
+        mapModes.Update(game.Input, !orbit.InOverview && orbit.Target.IsHome, showUiText);
+        ApplyLayers();
     }
     globeLabels.Visibility = showUiText ? Visibility.Visible : Visibility.Collapsed;
     overlay!.Visibility = Visibility.Visible;
@@ -375,12 +375,7 @@ void Update(Scene _, GameTime gameTime)
     {
         var state = connection.State;
         weather.Update(game.Input, game.GraphicsContext.CommandList, orbit, state?.CurrentDate,
-            state?.TickDuration ?? TimeSpan.FromHours(1), state?.Weather, showUiText);
-    }
-    if (simulatedWeather is not null && orbit is not null && connection.State is { } world)
-    {
-        simulatedWeather.Update(game.Input, game.GraphicsContext.CommandList, orbit, world.CurrentDate, showUiText,
-            (float)gameTime.Elapsed.TotalSeconds);
+            state?.TickDuration ?? TimeSpan.FromHours(1), state?.Weather, showUiText, mapModes!.Selected);
     }
     physicalLand?.Update();
     barriers?.Update();
@@ -393,15 +388,33 @@ void Update(Scene _, GameTime gameTime)
     }
 }
 
+void ApplyLayers()
+{
+    var layers = mapModes!.VisibleLayers;
+    if (roads != null) roads.Visible = layers.HasFlag(MapLayers.Roads);
+    if (railways != null) railways.Visible = layers.HasFlag(MapLayers.Railways);
+    if (rivers != null) rivers.Visible = layers.HasFlag(MapLayers.Rivers);
+    if (settlements != null) settlements.Layers = layers;
+    if (activeCameraEntity?.Get<GlobePickScript>()?.Units is { } units) units.Layers = layers;
+    if (simulatedWeather?.Active != true)
+        borderEntity!.Get<ModelComponent>().Enabled = !mapModes.IsBaseMap || layers.HasFlag(MapLayers.Borders);
+    if (frontier != null) frontier.Visible = layers.HasFlag(MapLayers.Borders);
+}
+
 static bool IsSessionError(Exception ex) => ex is IOException or SocketException or TimeoutException or InvalidDataException
     or UnauthorizedAccessException or InvalidOperationException or ArgumentException or ContentMismatchException
     or CommandRejectedException or RemoteRequestException;
 
 string MapSelection()
 {
-    var mapHelp = roads == null ? "" : roads.Visible ? "   J: hide roads" : "   J: show roads";
-    if (connection.Settlements.Count > 0) mapHelp += settlements?.Visible == true ? "   C: hide towns" : "   C: show towns";
-    if (railways != null || connection.Hubs.Count > 0) mapHelp += transportVisible ? "   K: hide transport" : "   K: show transport";
+    var layers = mapModes?.VisibleLayers ?? MapLayers.None;
+    var mapHelp = "";
+    if (mapModes?.IsBaseMap == true)
+    {
+        if (roads != null) mapHelp += roads.Visible ? "   J: hide roads" : "   J: show roads";
+        if (connection.Settlements.Count > 0) mapHelp += (layers & MapLayers.Places) != 0 ? "   C: hide towns" : "   C: show towns";
+        if (railways != null || connection.Hubs.Count > 0) mapHelp += (layers & MapLayers.RailAndHubs) != 0 ? "   K: hide rail/hubs" : "   K: show rail/hubs";
+    }
     if (physicalLand == null || orbit is not { InOverview: false, Target.IsHome: true } ||
         activeCameraEntity?.Get<GlobePickScript>() is not { SelectedLocation: { } point } pick)
         return mapHelp;
@@ -411,7 +424,7 @@ string MapSelection()
         place += $" ({owner})";
     if (connection.Ground?.IsBlocked(new(point.Longitude, point.Latitude)) == true)
         place += " (impassable)";
-    if (pick.SelectedPlace is { } item && (item.Hub ? transportVisible : settlements?.Visible == true) && item.Name != place)
+    if (pick.SelectedPlace is { } item && (layers & item.Layer) != 0 && orbit.Zoom >= item.Style.MinZoom && item.Name != place)
         place = $"{item.Name}, {place}";
     var scale = orbit.Target.Body is { } body
         ? $"   ~{orbit.UnitsPerPixel * body.RadiusKm * 1000 / orbit.Target.Radius:F0} m/pixel at centre" : "";
@@ -559,7 +572,7 @@ void UpdateSession(TextBlock text, SessionSetup options)
             if (selected.FrontContacts.Length > 0) unitHelp += $"   front: {selected.FrontContacts.Length} opposing";
             if (selected.Moving) unitHelp += $"   ETA {state.CurrentDate + selected.Remaining:yyyy-MM-dd HH:mm}";
         }
-        if (picker.SelectedLink is { } link)
+        if (picker.SelectedLink is { } link && units.Shows(link))
         {
             var closed = state.ClosedLinks.Contains(link.Id);
             unitHelp += $"\n{link.Kind} {link.Id}   I: {(closed ? "reopen" : "disable")}";
@@ -727,10 +740,12 @@ void StartGameScene(string geoJsonPath, Universe? universe)
         {
             weather = new WeatherOverlay(game.GraphicsDevice, home.Get<ModelComponent>(), backdrop, status!.Font,
                 stationMarkers, climate, connection.ClimateMap);
-            picker.Panels = [weather.Modes.Panel];
             gameHud.Children.Add(weather.Panel);
-            gameHud.Children.Add(weather.Modes.Panel);
         }
+        mapModes = new MapModePanel(status!.Font, connection, weather != null, climate != null, simulatedWeather);
+        picker.Panels = [.. picker.Panels, mapModes.Panel];
+        gameHud.Children.Add(mapModes.Panel);
+        ApplyLayers();
     }
 
     global::System.Console.WriteLine(

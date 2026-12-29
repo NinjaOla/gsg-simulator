@@ -85,6 +85,14 @@ internal sealed class SimulatedWeatherOverlay : IDisposable
 
     /// <summary>Layer and extras, right.</summary>
     public Border Choices { get; }
+    public bool Active
+    {
+        get => _layer != null;
+        set
+        {
+            if (value != Active) Choose(value ? MapLayer.All[0].Id : null);
+        }
+    }
     /// <summary>Chosen place and legend, left.</summary>
     public StackPanel Details { get; }
 
@@ -196,15 +204,15 @@ internal sealed class SimulatedWeatherOverlay : IDisposable
         var visible = !orbit.InOverview && orbit.Target.IsHome;
         if (visible) ReadKeys(input);
         var layer = _layer is null ? null : MapLayer.Find(_layer);
-        Choices.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        Choices.Visibility = visible && Active && showUiText ? Visibility.Visible : Visibility.Collapsed;
         foreach (var (id, box) in _choices) box.BackgroundColor = id == _layer ? new Color(40, 81, 121) : Color.Transparent;
         foreach (var toggle in new[] { _pressure, _night, _streaks, _cells, _provinces }) toggle.Box!.BackgroundColor = toggle.On ? Gold : Color.Transparent;
-        _borders.Get<ModelComponent>().Enabled = _provinces.On;
+        if (Active) _borders.Get<ModelComponent>().Enabled = _provinces.On;
 
         UpdateMap(commands, layer, now);
         var frame = layer is not null && _shown?.For.Layer == layer.Id ? _shown.Frame : null;
-        UpdatePlace(now);
-        Details.Visibility = visible && showUiText ? Visibility.Visible : Visibility.Collapsed;
+        if (Active) UpdatePlace(now);
+        Details.Visibility = visible && Active && showUiText ? Visibility.Visible : Visibility.Collapsed;
         UpdateLegend(layer, frame);
 
         var eye = (orbit.Camera.Entity.Transform.Position - orbit.Target.Center) / orbit.Target.Radius;
@@ -218,8 +226,9 @@ internal sealed class SimulatedWeatherOverlay : IDisposable
 
     private void ReadKeys(InputManager input)
     {
-        foreach (var toggle in new[] { _pressure, _night, _streaks, _cells, _provinces })
-            if (input.IsKeyPressed(toggle.Key)) toggle.On = !toggle.On;
+        if (Active)
+            foreach (var toggle in new[] { _pressure, _night, _streaks, _cells, _provinces })
+                if (input.IsKeyPressed(toggle.Key)) toggle.On = !toggle.On;
         var step = input.IsKeyPressed(Keys.W) ? 1 : input.IsKeyPressed(Keys.Q) ? -1 : 0;
         if (step == 0) return;
         // One more than there are maps: nothing but the globe.

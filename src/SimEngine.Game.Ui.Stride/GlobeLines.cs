@@ -12,6 +12,7 @@ namespace SimEngine.Game.Ui.Stride;
 /// <summary>Map symbols only. The land mask, not the ribbon width, determines the banks.</summary>
 internal sealed class GlobeLines : IDisposable
 {
+    public const float TransportMinZoom = 6;
     private readonly record struct Style(string Name, Color Color, float Lift, float Width, float MinZoom);
     private readonly List<Layer> _layers = [];
     private readonly ModelComponent _surface;
@@ -51,14 +52,14 @@ internal sealed class GlobeLines : IDisposable
     }
 
     public static GlobeLines Railways(global::Stride.Engine.Game game, Entity globe, IReadOnlyList<GeoJsonFeature> rails, float radius) =>
-        new(game, globe, rails.Select(f => (f, new Style("Railways", new Color(35, 42, 60), 0.0012f, 2, 6))), radius);
+        new(game, globe, rails.Select(f => (f, new Style("Railways", new Color(35, 42, 60), 0.0012f, 2, TransportMinZoom))), radius);
 
     public static GlobeLines Roads(global::Stride.Engine.Game game, Entity globe, IReadOnlyList<RoadSegment> roads, float radius) =>
         new(game, globe, roads.Select(road =>
         {
             var color = GlobeSurface.ParseColor(road.Structure.Color ?? road.Type.Color);
             var lift = road.Structure.Color == null ? 0.0007f : 0.001f;
-            return (road.Source, new Style("Roads", color, lift, road.Structure.Width, 6));
+            return (road.Source, new Style("Roads", color, lift, road.Structure.Width, TransportMinZoom));
         }), radius);
 
     private GlobeLines(global::Stride.Engine.Game game, Entity globe, IEnumerable<(GeoJsonFeature Source, Style Style)> features, float radius)

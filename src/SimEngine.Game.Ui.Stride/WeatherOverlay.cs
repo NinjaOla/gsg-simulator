@@ -58,14 +58,12 @@ internal sealed class WeatherOverlay : IDisposable
     private int _focus = -1;
 
     public Border Panel { get; }
-    public MapModePanel Modes { get; }
 
     public WeatherOverlay(GraphicsDevice device, ModelComponent earth, GlobeSurface.BackdropPixel[] backdrop,
         SpriteFont font, Canvas labels, ClimateOverlay? climate, EnvironmentMap? map)
     {
         _climate = climate;
         _map = map;
-        Modes = new MapModePanel(font, climate is not null);
         _regions = map is null ? [.. EarthExamples.Regions] : [.. map.Stations.Select(map.Region)];
         _stations = _regions.Select(r => GeoProjection.ToUnitSphere(r.LongitudeE6 / 1_000_000f, r.LatitudeE6 / 1_000_000f)).ToArray();
         _readings = new TextBlock[_regions.Length];
@@ -123,13 +121,12 @@ internal sealed class WeatherOverlay : IDisposable
     }
 
     public void Update(InputManager input, CommandList commands, GlobeOrbitCameraController orbit,
-        DateTimeOffset? sessionTime, TimeSpan tickDuration, WeatherSummary? summary, bool showUiText)
+        DateTimeOffset? sessionTime, TimeSpan tickDuration, WeatherSummary? summary, bool showUiText, MapMode mode)
     {
         var visible = !orbit.InOverview && orbit.Target.IsHome;
-        Modes.Update(input, visible);
-        if (Modes.Selected != _layer)
-            SetLayer(Modes.Selected, sessionTime is null);
-        var showWeather = visible && _layer is not (MapMode.Off or MapMode.Climate);
+        if (mode != _layer)
+            SetLayer(mode, sessionTime is null);
+        var showWeather = visible && _layer is MapMode.Temperature or MapMode.Weather;
         Panel.Visibility = showWeather && showUiText ? Visibility.Visible : Visibility.Collapsed;
         if (!showWeather)
         {
@@ -254,7 +251,7 @@ internal sealed class WeatherOverlay : IDisposable
         _shown = null;
         _scale.Children.Clear();
         _earth.Materials.Remove(0);
-        if (layer is MapMode.Off or MapMode.Climate)
+        if (layer is MapMode.Terrain or MapMode.Transport or MapMode.Climate)
         {
             if (layer == MapMode.Climate)
                 _climate?.Show();

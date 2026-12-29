@@ -16,15 +16,27 @@ internal sealed class UnitOverlay(SessionStateCache state, string playerId, Canv
     private readonly Dictionary<uint, Border> _markers = [];
     private readonly List<Border> _dots = [];
     private readonly List<TextBlock> _closures = [];
+    public MapLayers Layers { get; set; }
+    private MapLayers _inRange;
+
+    public bool Shows(TransportLink link) => (Layers & _inRange).HasFlag(link.Kind switch
+    {
+        "airport" => MapLayers.Airports,
+        "port" => MapLayers.Ports,
+        "rail" => MapLayers.Railways,
+        _ => MapLayers.Roads,
+    });
 
     public TransportLink? NearestLink(float lon, float lat)
     {
+        if ((Layers & _inRange) == 0) return null;
         var scale = MathF.Cos(MathUtil.DegreesToRadians(lat));
         Vector2 Offset(GroundPoint p) => new((float)(p.Longitude - lon) * scale, (float)(p.Latitude - lat));
         var best = 0.02f * 0.02f;
         TransportLink? nearest = null;
         foreach (var link in links.Values)
         {
+            if (!Shows(link)) continue;
             var a = Offset(link.Points[0]);
             foreach (var p in link.Points)
             {
@@ -48,7 +60,12 @@ internal sealed class UnitOverlay(SessionStateCache state, string playerId, Canv
     public bool Update(GlobeOrbitCameraController orbit, InputManager input, bool overPanel)
     {
         canvas.Visibility = !orbit.InOverview && orbit.Target.IsHome ? Visibility.Visible : Visibility.Collapsed;
+        _inRange = MapLayers.None;
         if (canvas.Visibility != Visibility.Visible) return false;
+        if (orbit.Zoom >= GlobeLines.TransportMinZoom)
+            _inRange |= MapLayers.Roads | MapLayers.Railways;
+        if (orbit.Zoom >= SettlementOverlay.HubMinZoom)
+            _inRange |= MapLayers.Airports | MapLayers.Ports;
         var owner = state.GetControlledCountry(playerId)?.ControllableEntityId;
         var units = state.Units;
         if (units.Count < _markers.Count || units.Any(u => !_markers.ContainsKey(u.Id)))
@@ -70,7 +87,7 @@ internal sealed class UnitOverlay(SessionStateCache state, string playerId, Canv
         var closures = 0;
         foreach (var id in state.ClosedLinks)
         {
-            if (!links.TryGetValue(id, out var link)) continue;
+            if (!links.TryGetValue(id, out var link) || !Shows(link)) continue;
             var middle = link.Points[link.Points.Length / 2];
             if (Project(middle.Longitude, middle.Latitude) is not { } pos || !Visible(pos)) continue;
             if (_closures.Count == closures)

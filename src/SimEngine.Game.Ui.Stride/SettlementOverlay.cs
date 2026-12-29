@@ -14,8 +14,12 @@ namespace SimEngine.Game.Ui.Stride;
 
 internal sealed class SettlementOverlay : IDisposable
 {
+    public const float HubMinZoom = 12;
     internal sealed record Place(string Name, string Label, double Longitude, double Latitude, SettlementType Style,
-        bool Hub = false, bool Area = false);
+        MapLayers Layer)
+    {
+        public bool Area => Layer == MapLayers.UrbanAreas;
+    }
     private sealed record Area(Place Place, Geometry Shape);
     private readonly List<Area> _areas = [];
     private readonly List<(float MinZoom, GlobeLand Mesh)> _areaMeshes = [];
@@ -26,8 +30,7 @@ internal sealed class SettlementOverlay : IDisposable
     private readonly Border _tip;
     private readonly float _radius;
     private readonly ModelComponent _surface;
-    public bool Visible { get; set; } = true;
-    public bool TransportVisible { get; set; } = true;
+    public MapLayers Layers { get; set; }
 
     public SettlementOverlay(IReadOnlyList<Settlement> places, IReadOnlyList<TransportHub> hubs, Canvas canvas, SpriteFont font, float radius, Entity globe, GraphicsDevice device)
     {
@@ -43,7 +46,8 @@ internal sealed class SettlementOverlay : IDisposable
             var label = town.PopulationIncludedIn is { } parent
                 ? $"{town.Name}   Counted in {names[parent]}"
                 : $"{town.Name}   {town.Population:N0} residents{year}";
-            var place = new Place(town.Name, label, town.Longitude, town.Latitude, town.Style, Area: town.Footprint != null);
+            var place = new Place(town.Name, label, town.Longitude, town.Latitude, town.Style,
+                town.Footprint == null ? MapLayers.Towns : MapLayers.UrbanAreas);
             if (town.Footprint is { } footprint)
             {
                 var shape = reader.Read<Geometry>(footprint.GetRawText());
@@ -65,8 +69,9 @@ internal sealed class SettlementOverlay : IDisposable
         {
             var kind = hub.Airport ? "airport" : "port";
             var role = hub.Role == "dual" ? "international / military" : hub.Role;
-            var style = new SettlementType(16, hub.Airport ? "#B4EDFF" : "#66E1B7", 12);
-            Add(hub.Id, new Place($"{hub.Name} ({kind})", $"{hub.Name}   {role} {kind}", hub.Longitude, hub.Latitude, style, Hub: true),
+            var style = new SettlementType(16, hub.Airport ? "#B4EDFF" : "#66E1B7", HubMinZoom);
+            Add(hub.Id, new Place($"{hub.Name} ({kind})", $"{hub.Name}   {role} {kind}", hub.Longitude, hub.Latitude, style,
+                hub.Airport ? MapLayers.Airports : MapLayers.Ports),
                 new TextBlock { Font = font, Text = hub.Airport ? "A" : "P", TextSize = 13, TextColor = ink, HorizontalAlignment = HorizontalAlignment.Center });
         }
 
@@ -92,10 +97,12 @@ internal sealed class SettlementOverlay : IDisposable
 
     public Place? Update(GlobeOrbitCameraController orbit, InputManager input, bool overPanel)
     {
-        var show = (Visible || TransportVisible) && !orbit.InOverview && orbit.Target.IsHome && !_surface.Materials.ContainsKey(0);
+        var show = (Layers & (MapLayers.Places | MapLayers.Airports | MapLayers.Ports)) != 0 &&
+            !orbit.InOverview && orbit.Target.IsHome && !_surface.Materials.ContainsKey(0);
+        var showAreas = show && (Layers & MapLayers.UrbanAreas) != 0;
         _canvas.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         foreach (var (minZoom, mesh) in _areaMeshes)
-            mesh.Update(show && Visible && orbit.Zoom >= minZoom);
+            mesh.Update(showAreas && orbit.Zoom >= minZoom);
         if (!show) return null;
 
         var eye = orbit.Camera.Entity.Transform.Position - orbit.Target.Center;
@@ -104,7 +111,7 @@ internal sealed class SettlementOverlay : IDisposable
         Place? hovered = null;
         foreach (var (normal, place, dot) in _markers)
         {
-            if (!(place.Hub ? TransportVisible : Visible) || orbit.Zoom < place.Style.MinZoom || Vector3.Dot(eye, normal) <= _radius)
+            if ((Layers & place.Layer) == 0 || orbit.Zoom < place.Style.MinZoom || Vector3.Dot(eye, normal) <= _radius)
             {
                 dot.Visibility = Visibility.Collapsed;
                 continue;
@@ -131,7 +138,7 @@ internal sealed class SettlementOverlay : IDisposable
 
         _tip.Visibility = Visibility.Collapsed;
         if (overPanel || input.IsMouseButtonDown(MouseButton.Right)) return null;
-        if (Visible && hovered == null && _areas.Count > 0 &&
+        if (showAreas && hovered == null && _areas.Count > 0 &&
             GlobePickScript.TryIntersectSphere(orbit.Camera.GetPickRay(mouse), orbit.Target.Center, _radius + AreaLift, out var hit))
         {
             var (lon, lat) = GeoProjection.ToLonLat(hit - orbit.Target.Center);

@@ -539,8 +539,14 @@ Other centres remain selectable points. Simplify at 350 m in local metre
 coordinates unless that loses the anchor, clip to dry land inset 1 m and
 keep the component containing the anchor. Unmatched areas are not drawn.
 
-**K** also toggles airports (A) and ports (P) from zoom 12. The 729 airports
-include military and mixed-use fields, major airports and those named
+In Stride, **Terrain** starts with infrastructure hidden. Select **Transport**
+in the bottom-right map panel to show roads and railways from zoom 6 and
+airports (A) and ports (P) from zoom 12. Toggle layers independently;
+each mode keeps its choices for the current session. **J** toggles roads,
+**K** toggles railways and hubs together, and **C** toggles settlements and
+urban areas together.
+
+The 729 airports include military and mixed-use fields, major airports and those named
 international. Exclude spaceports. Treat major civilian airports as
 international and the 1,074 distinct ports as industrial for this preview;
 these roles are assumptions, not verified operations.
@@ -550,9 +556,9 @@ and coordinates. Move 27 airports and 451 ports to the nearest dry land
 inset 30 m (up to 2.1 and 9.3 km respectively). Country folders use the
 nearest admin-0 polygon, not ownership. These are approximate markers.
 
-Press **J** for roads and **K** for railways worldwide. These Natural Earth
-1:10m overlays use the two global files, not the separate North America
-supplements. They are for visual comparison, not routing. No junctions or
+The Natural Earth 1:10m road and railway overlays use the two global files,
+not the separate North America supplements. They are for visual comparison,
+not routing. No junctions or
 bridges are inferred. Weather and ground units are disabled.
 
 Norway and Sweden retain their original admin-0 border splits. The remaining
